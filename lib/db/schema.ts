@@ -11,6 +11,7 @@ import {
   index,
   primaryKey,
   foreignKey,
+  check,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 import type { PermissionSet } from "../permissions";
@@ -112,6 +113,7 @@ export const siteRoles = pgTable("site_roles", {
 }, (table) => [
   uniqueIndex("site_roles_site_name_idx").on(table.siteId, sql`lower(${table.name})`),
   uniqueIndex("site_roles_id_site_idx").on(table.id, table.siteId),
+  check("site_roles_permissions_object", sql`jsonb_typeof(${table.permissions}) = 'object'`),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -141,6 +143,7 @@ export const memberships = pgTable("memberships", {
     foreignColumns: [siteRoles.id, siteRoles.siteId],
   }),
   index("memberships_custom_role_idx").on(table.customRoleId),
+  check("memberships_custom_role_editor_only", sql`${table.customRoleId} IS NULL OR ${table.role} = 'editor'`),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -326,6 +329,7 @@ export const authTokens = pgTable("auth_tokens", {
     columns: [table.customRoleId, table.siteId],
     foreignColumns: [siteRoles.id, siteRoles.siteId],
   }),
+  check("auth_tokens_custom_role_editor_only", sql`${table.customRoleId} IS NULL OR ${table.membershipRole} = 'editor'`),
 ]);
 
 // ---------------------------------------------------------------------------
