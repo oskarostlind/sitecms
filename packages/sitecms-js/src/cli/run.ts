@@ -169,6 +169,83 @@ export function schemaVersionFor(config: Partial<SitecmsConfig>): number {
   return Array.isArray(config.collections) && config.collections.length > 0 ? 2 : 1;
 }
 
+const COLLECTION_KEYS = ["key", "label", "singular", "description", "titleField", "slug", "sortable"] as const;
+const FIELD_KEYS = ["key", "type", "label", "help", "required", "options", "maxLength", "multiline", "min", "max", "integer"] as const;
+
+function pick(source: unknown, keys: readonly string[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (!source || typeof source !== "object") return out;
+  for (const key of keys) {
+    const value = (source as Record<string, unknown>)[key];
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
+/**
+ * `collections` i det JSON-format sitecms dokumenterat för schema-sync v2
+ * (docs/RELEASE-1.0.md Fas 2): bara kända nycklar, i deklarationens ordning,
+ * utan `undefined`. Värdena skickas som de är — sitecms validerar och svarar
+ * med svenska fel per fält. Saknas `collections` i configen skickas inget
+ * (då rör sitecms inte befintliga samlingar, inte ens med --prune).
+ */
+export function collectionsForSync(collections: unknown): Record<string, unknown>[] | undefined {
+  if (!Array.isArray(collections)) return undefined;
+  return collections.map((collection) => {
+    const out = pick(collection, COLLECTION_KEYS);
+    const fields = (collection as { fields?: unknown } | null)?.fields;
+    out.fields = Array.isArray(fields) ? fields.map((field) => pick(field, FIELD_KEYS)) : fields;
+    return out;
+  });
+}
+
+/** Rader som beskriver `collections` i svaret från POST …/schema (tom lista om fältet saknas). */
+/** `ok` = klart, `warn` = varning, `item` = rad i en varningslista. */
+export type SyncLine = { kind: "ok" | "warn" | "item"; text: string };
+
+export function collectionSyncLines(report: unknown): SyncLine[] {
+  if (!report || typeof report !== "object") return [];
+  const r = report as {
+    created?: number;
+    updated?: number;
+    pruned?: { collections?: number; fields?: number };
+    orphans?: { collection: string; field: string }[];
+    orphanCollections?: string[];
+  };
+  const n = (value: unknown) => (typeof value === "number" ? value : 0);
+  const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  const prunedCollections = n(r.pruned?.collections);
+  const prunedFields = n(r.pruned?.fields);
+  const lines: SyncLine[] = [
+    {
+      kind: "ok",
+      text:
+        `Samlingar: skapade ${n(r.created)}, uppdaterade ${n(r.updated)}` +
+        (prunedCollections || prunedFields
+          ? `, tog bort ${plural(prunedCollections, "samling", "samlingar")} och ${plural(prunedFields, "fält", "fält")}`
+          : "") +
+        ".",
+    },
+  ];
+  const orphans = Array.isArray(r.orphans) ? r.orphans : [];
+  if (orphans.length) {
+    lines.push({
+      kind: "warn",
+      text: `${plural(orphans.length, "fält", "fält")} i samlingar finns i sitecms men inte i configen (döljs, datat behålls; kör med --prune för att ta bort):`,
+    });
+    for (const o of orphans.slice(0, 20)) lines.push({ kind: "item", text: `  • ${o.collection} / ${o.field}` });
+    if (orphans.length > 20) lines.push({ kind: "item", text: `  … och ${orphans.length - 20} till` });
+  }
+  const orphanCollections = Array.isArray(r.orphanCollections) ? r.orphanCollections : [];
+  if (orphanCollections.length) {
+    lines.push({
+      kind: "warn",
+      text: `${plural(orphanCollections.length, "samling", "samlingar")} finns i sitecms men inte i configen (behålls; kör med --prune för att ta bort): ${orphanCollections.join(", ")}`,
+    });
+  }
+  return lines;
+}
+
 /** Enkel .gitignore-matchning för filer i projektroten. */
 function gitignoreMatches(pattern: string, file: string): boolean {
   if (pattern.endsWith("/")) return false;
@@ -382,9 +459,11 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     // revalidate-URL:en från den när den är tom, och en preview-adress skulle
     // annars bli kvar för alltid.
     const { siteUrl: site, skipped } = resolveSiteUrl(process.env);
+    const collections = collectionsForSync(config.collections);
     const body = {
       version: schemaVersionFor(config),
       ...config,
+      ...(collections ? { collections } : {}),
       ...(flag("prune") ? { prune: true } : {}),
       ...(site ? { siteUrl: site.url } : {}),
     };
@@ -423,6 +502,10 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
       log(c.yellow(`⚠ ${orphans.length} fält finns i sitecms men inte i configen (behålls; kör med --prune för att ta bort):`));
       for (const o of orphans.slice(0, 20)) log(c.yellow(`  • ${o.pageSlug} / ${o.key}`));
       if (orphans.length > 20) log(c.yellow(`  … och ${orphans.length - 20} till`));
+    }
+    // Fas 2: `collections` finns i svaret bara när configen deklarerade samlingar.
+    for (const line of collectionSyncLines(json!.collections)) {
+      log(line.kind === "ok" ? c.green("✔ ") + line.text : c.yellow(line.kind === "warn" ? `⚠ ${line.text}` : line.text));
     }
 
     if (typeof json!.revalidateUrl === "string" && json!.revalidateUrl) {

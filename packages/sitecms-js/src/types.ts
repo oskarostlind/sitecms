@@ -16,6 +16,8 @@ export type Block = {
   /** Färdig HTML för richtext-block, annars null. */
   html: string | null;
   label?: string | null;
+  /** Hjälptext i panelen (från schema-sync), eller null. */
+  help?: string | null;
   /**
    * true när värdet är lånat från standardspråket för att översättningen
    * saknas (bara när innehållet hämtats med `locale`).
@@ -30,27 +32,23 @@ export type Page = {
   blocks: Block[];
 };
 
-export type Service = {
-  title: string;
-  description: string | null;
-  price: string | null;
+/**
+ * Fältvis fallback när innehåll hämtats med `locale` på ett annat språk än
+ * standardspråket (tjänster, SEO, inlägg och poster). Saknas utan `locale`.
+ */
+export type LocaleFallback = {
+  /** true när minst ett fält är lånat från standardspråket. */
+  fallback?: boolean;
+  /** Fälten som är lånade från standardspråket, t.ex. ["title", "excerpt"]. */
+  fallbackFields?: string[];
 };
 
-export type Seo = {
-  pageSlug: string;
-  title: string | null;
-  description: string | null;
-  ogImage: string | null;
-};
-
-export type Content = {
-  site: { name: string; domain: string | null };
-  pages: Page[];
-  services: Service[];
-  seo: Seo[];
-  /** true när innehållet kommer från en förhandsgranskning (med osparade ändringar). */
-  preview?: boolean;
-  /** Språket svaret gäller (när sajten har flera språk och `locale` skickades). */
+/**
+ * Språkfälten som sitecms lägger sist i svaret när `locale` skickades
+ * (content, posts). Saknas utan `locale` — då är svaret exakt som förut.
+ */
+export type LocaleInfo = {
+  /** Språket svaret gäller. */
   locale?: string;
   /** Sajtens alla språk (BCP-47). */
   locales?: string[];
@@ -58,7 +56,29 @@ export type Content = {
   defaultLocale?: string;
 };
 
-export type PostSummary = {
+export type Service = LocaleFallback & {
+  title: string;
+  description: string | null;
+  price: string | null;
+};
+
+export type Seo = LocaleFallback & {
+  pageSlug: string;
+  title: string | null;
+  description: string | null;
+  ogImage: string | null;
+};
+
+export type Content = LocaleInfo & {
+  site: { name: string; domain: string | null };
+  pages: Page[];
+  services: Service[];
+  seo: Seo[];
+  /** true när innehållet kommer från en förhandsgranskning (med osparade ändringar). */
+  preview?: boolean;
+};
+
+export type PostSummary = LocaleFallback & {
   slug: string;
   title: string;
   excerpt: string | null;
@@ -97,30 +117,33 @@ export type Health = {
 export type ResolvedBlock = { value: string; html: string; alt: string };
 
 // ---------------------------------------------------------------------------
-// Samlingar (egna innehållstyper) — GET …/collections[/key[/slug]]
+// Samlingar (egna innehållstyper) — GET …/collections[/key[/slugOrId]]
+// Formen är exakt serverns (docs/RELEASE-1.0.md Fas 2, lib/collections/serialize.ts).
 // ---------------------------------------------------------------------------
 
 /** Fälttyper i en samling. */
 export type EntryFieldType = "text" | "richtext" | "image" | "number" | "boolean" | "date" | "select" | "url";
 
-/** Ett fält i en samling, som det beskrivs av sitecms. */
+/** Ett fält i en samling, som det beskrivs av sitecms (dolda fält skickas inte). */
 export type CollectionField = {
   key: string;
   type: EntryFieldType;
   label: string | null;
-  help?: string | null;
-  required?: boolean;
-  /** Valen för select-fält. */
+  help: string | null;
+  required: boolean;
+  /** Valen, bara för select-fält. */
   options?: { value: string; label: string }[];
 };
 
-/** En samling (svaret från `getCollections()`). */
+/** En samling, som den beskrivs i `GET …/collections/<key>` och `…/<slugOrId>`. */
 export type Collection = {
   key: string;
   label: string;
-  singular: string | null;
-  /** Fältet som används som postens rubrik i panelen. */
-  titleField: string | null;
+  /** Namn på en post, t.ex. "Medarbetare" (samma som `label` om inget angavs). */
+  singular: string;
+  description: string | null;
+  /** Fältet som är postens titel (`Entry.title`). */
+  titleField: string;
   /** true när posterna har en egen slug (adress). */
   slug: boolean;
   /** true när posterna sorteras manuellt (dra-och-släpp). */
@@ -128,36 +151,52 @@ export type Collection = {
   fields: CollectionField[];
 };
 
-/** Richtext-fält: markdown + färdig HTML (som block). */
-export type EntryRichtext = { value: string | null; html: string | null };
-/** Bildfält: URL + alt-text (som block). */
-export type EntryImage = { value: string | null; alt: string | null };
-/** Värdet i ett fält i en post. */
+/** En samling i listan från `getCollections()` (`GET …/collections`). */
+export type CollectionSummary = Collection & {
+  /** Antal publicerade poster. */
+  entryCount: number;
+};
+
+/** Richtext-fält med innehåll: markdown + färdig HTML (som block). Tomt fält → null. */
+export type EntryRichtext = { value: string; html: string };
+/** Bildfält med bild: URL + alt-text (som block). Tomt fält → null. */
+export type EntryImage = { value: string; alt: string | null };
+/**
+ * Värdet i ett fält i en post: text/date/select/url → sträng, number → tal,
+ * boolean → true/false (false när tomt), richtext/image → objekt. Tomt → null.
+ */
 export type EntryValue = string | number | boolean | null | EntryRichtext | EntryImage;
 
-/** En publicerad post i en samling. */
-export type Entry<T extends Record<string, unknown> = Record<string, EntryValue>> = {
+/** En publicerad post i en samling. Varje synligt fält finns i `data`. */
+export type Entry<T extends Record<string, unknown> = Record<string, EntryValue>> = LocaleFallback & {
   id: string;
   /** Postens slug, eller null om samlingen saknar slug. */
   slug: string | null;
+  /** Värdet i samlingens titelfält. */
+  title: string;
+  /** Postens plats i samlingens ordning. */
+  sortOrder: number;
   publishedAt: string | null;
-  /** Ordning (när samlingen är sortable). */
-  sortOrder?: number;
+  updatedAt: string;
   /** Fältvärden, nyckel → värde. */
   data: T;
-  /** Språket posten levererades på (när `locale` skickades). */
-  locale?: string;
-  /** Fält vars värde är lånat från standardspråket. */
-  fallback?: string[];
 };
 
 /** Svaret från `GET …/collections/<key>` (det `getEntriesPage()` returnerar). */
-export type EntryList<T extends Record<string, unknown> = Record<string, EntryValue>> = {
+export type EntryList<T extends Record<string, unknown> = Record<string, EntryValue>> = LocaleInfo & {
+  collection: Collection;
   entries: Entry<T>[];
-  /** Totalt antal publicerade poster (om servern anger det). */
-  total?: number;
-  limit?: number;
-  offset?: number;
+  /** Totalt antal publicerade poster i samlingen. */
+  total: number;
+  /** Använd gräns (1–200, default 100). */
+  limit: number;
+  offset: number;
+};
+
+/** Svaret från `GET …/collections/<key>/<slugOrId>`. */
+export type EntryResponse<T extends Record<string, unknown> = Record<string, EntryValue>> = LocaleInfo & {
+  collection: Collection;
+  entry: Entry<T>;
 };
 
 // ---------------------------------------------------------------------------

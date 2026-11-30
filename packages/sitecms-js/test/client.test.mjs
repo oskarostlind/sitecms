@@ -118,23 +118,48 @@ test("locale: skickas som ?locale= bara när det är satt; per anrop vinner öve
   assert.equal(fetch.calls.at(-1).url, `${API}/api/v1/site/health`);
 });
 
-test("samlingar: getCollections, getEntries (limit/offset/locale), getEntriesPage, getEntry (404 → null)", async () => {
-  const ENTRY = { id: "e1", slug: "anna", publishedAt: null, data: { namn: "Anna", bio: { value: "*hej*", html: "<p><em>hej</em></p>" } } };
+test("samlingar: serverns format (Fas 2) — getCollections, getEntries, getEntriesPage, getEntry (404 → null)", async () => {
+  // Exakt de former sitecms svarar med (lib/collections/serialize.ts, app/api/v1/_lib/collections.ts).
+  const COLLECTION = {
+    key: "medarbetare",
+    label: "Medarbetare",
+    singular: "Medarbetare",
+    description: null,
+    titleField: "namn",
+    slug: true,
+    sortable: true,
+    fields: [
+      { key: "namn", type: "text", label: "Namn", help: null, required: true },
+      { key: "bio", type: "richtext", label: null, help: null, required: false },
+      { key: "bild", type: "image", label: null, help: null, required: false },
+      { key: "avdelning", type: "select", label: null, help: null, required: false, options: [{ value: "el", label: "El" }] },
+    ],
+  };
+  const ENTRY = {
+    id: "e1",
+    slug: "anna",
+    title: "Anna",
+    sortOrder: 0,
+    publishedAt: "2026-11-30T10:00:00.000Z",
+    updatedAt: "2026-11-30T10:00:00.000Z",
+    data: { namn: "Anna", bio: { value: "*hej*", html: "<p><em>hej</em></p>" }, bild: { value: "https://x/a.jpg", alt: "Anna" }, avdelning: null },
+  };
+  const LIST = { collection: COLLECTION, entries: [ENTRY], total: 7, limit: 1, offset: 2 };
   const fetch = mockFetch((url) => {
     const path = new URL(url).pathname;
-    if (path.endsWith("/collections")) return json(200, { collections: [{ key: "medarbetare", label: "Medarbetare" }] });
-    if (path.endsWith("/collections/medarbetare")) return json(200, { entries: [ENTRY], total: 7, limit: 1, offset: 2 });
-    if (path.endsWith("/collections/medarbetare/anna")) return json(200, { entry: ENTRY });
-    if (path.endsWith("/collections/saknas")) return json(404, { error: "Samlingen finns inte." });
-    return json(404, { error: "Hittades inte." });
+    if (path.endsWith("/collections")) return json(200, { collections: [{ ...COLLECTION, entryCount: 7 }] });
+    if (path.endsWith("/collections/medarbetare")) return json(200, LIST);
+    if (path.endsWith("/collections/medarbetare/anna")) return json(200, { collection: COLLECTION, entry: ENTRY });
+    if (path.endsWith("/collections/saknas")) return json(404, { error: 'Samlingen "saknas" hittades inte.' });
+    return json(404, { error: "Posten hittades inte." });
   });
   const cms = createSitecms({ apiKey: KEY, apiUrl: API, fetch });
-  assert.deepEqual(await cms.getCollections(), [{ key: "medarbetare", label: "Medarbetare" }]);
+  assert.deepEqual(await cms.getCollections(), [{ ...COLLECTION, entryCount: 7 }]);
   assert.deepEqual(await cms.getEntries("medarbetare", { limit: 1, offset: 2, locale: "en" }), [ENTRY]);
-  assert.deepEqual(await cms.getEntriesPage("medarbetare"), { entries: [ENTRY], total: 7, limit: 1, offset: 2 });
+  assert.deepEqual(await cms.getEntriesPage("medarbetare"), LIST);
   assert.deepEqual(await cms.getEntry("medarbetare", "anna"), ENTRY);
   assert.equal(await cms.getEntry("medarbetare", "okänd"), null);
-  await assert.rejects(() => cms.getEntries("saknas"), (err) => err instanceof SitecmsError && err.status === 404 && /Samlingen finns inte/.test(err.message));
+  await assert.rejects(() => cms.getEntries("saknas"), (err) => err instanceof SitecmsError && err.status === 404 && /Samlingen "saknas" hittades inte/.test(err.message));
   assert.deepEqual(
     fetch.calls.map((c) => c.url),
     [
@@ -146,9 +171,40 @@ test("samlingar: getCollections, getEntries (limit/offset/locale), getEntriesPag
       `${API}/api/v1/site/collections/saknas`,
     ],
   );
-  // Ogiltiga limit/offset skickas inte.
+  // Ogiltiga limit/offset skickas inte (servern svarar 400 på limit 0).
   await cms.getEntries("medarbetare", { limit: -1, offset: Number.NaN });
   assert.equal(fetch.calls.at(-1).url, `${API}/api/v1/site/collections/medarbetare`);
+  await cms.getEntries("medarbetare", { limit: 0, offset: 0 });
+  assert.equal(fetch.calls.at(-1).url, `${API}/api/v1/site/collections/medarbetare?offset=0`);
+});
+
+test("locale-svaret (Fas 3): locale/locales/defaultLocale och fallback/fallbackFields går igenom oförändrade; okänt språk → 400", async () => {
+  const LOCALIZED = {
+    ...CONTENT,
+    pages: [{ slug: "home", title: "Start", blocks: [{ key: "hero.title", type: "text", value: "Hello", alt: null, html: null, fallback: false }] }],
+    services: [{ title: "Tjänst", description: null, price: null, fallback: true, fallbackFields: ["title"] }],
+    seo: [{ pageSlug: "home", title: "T", description: null, ogImage: null, fallback: true, fallbackFields: ["title", "description"] }],
+    locale: "en",
+    locales: ["sv", "en"],
+    defaultLocale: "sv",
+  };
+  const POSTS = {
+    posts: [{ slug: "a", title: "A", excerpt: null, coverImage: null, coverImageAlt: null, publishedAt: null, fallback: true, fallbackFields: ["excerpt"] }],
+    locale: "en",
+    locales: ["sv", "en"],
+    defaultLocale: "sv",
+  };
+  const fetch = mockFetch((url) => {
+    const u = new URL(url);
+    if (u.searchParams.get("locale") === "xx") return json(400, { error: 'Språket "xx" finns inte på sajten.', code: "locale_unknown" });
+    if (u.pathname.endsWith("/content")) return json(200, LOCALIZED);
+    if (u.pathname.endsWith("/posts")) return json(200, POSTS);
+    return json(404, { error: "Hittades inte." });
+  });
+  const cms = createSitecms({ apiKey: KEY, apiUrl: API, fetch, locale: "en" });
+  assert.deepEqual(await cms.getContent(), LOCALIZED);
+  assert.deepEqual(await cms.getPosts(), POSTS.posts);
+  await assert.rejects(() => cms.getContent({ locale: "xx" }), (err) => err instanceof SitecmsError && err.status === 400 && /finns inte på sajten/.test(err.message));
 });
 
 test("requestInit: default inget för read, no-store för preview och write; egen funktion per sort", async () => {

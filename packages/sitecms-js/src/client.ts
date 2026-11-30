@@ -7,10 +7,11 @@ import { env, warnOnce } from "./env.js";
 import { block, image, seo, text } from "./helpers.js";
 import { PREVIEW_HEADER } from "./constants.js";
 import type {
-  Collection,
+  CollectionSummary,
   Content,
   Entry,
   EntryList,
+  EntryResponse,
   EntryValue,
   Health,
   Post,
@@ -103,7 +104,7 @@ export type LocaleOptions = {
 };
 
 export type EntriesOptions = LocaleOptions & {
-  /** Max antal poster. */
+  /** Max antal poster (1–200; sitecms använder 100 om det utelämnas och sänker allt över 200 till 200). */
   limit?: number;
   /** Hoppa över så många poster (sidindelning). */
   offset?: number;
@@ -129,8 +130,8 @@ function cleanLocale(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-function cleanInt(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined;
+function cleanInt(value: unknown, min = 0): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= min ? Math.floor(value) : undefined;
 }
 
 /**
@@ -243,12 +244,13 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
     opts: EntriesOptions = {},
   ): Promise<EntryList<T>> {
     const path = withQuery(`/collections/${encodeURIComponent(collection)}`, {
-      limit: cleanInt(opts.limit),
+      // sitecms svarar 400 på limit 0 — ogiltiga värden skickas inte alls.
+      limit: cleanInt(opts.limit, 1),
       offset: cleanInt(opts.offset),
       locale: localeFor(opts),
     });
-    const data = await request<EntryList<T>>(path);
-    return { ...data!, entries: data?.entries ?? [] };
+    const data = (await request<EntryList<T>>(path))!;
+    return { ...data, entries: data.entries ?? [] };
   }
 
   return {
@@ -324,9 +326,13 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
       return data?.post ?? null;
     },
 
-    /** Sajtens samlingar (egna innehållstyper) med fält. Kräver en sitecms-server med samlingar. */
-    async getCollections(opts: LocaleOptions = {}): Promise<Collection[]> {
-      const data = await request<{ collections: Collection[] }>(withQuery("/collections", { locale: localeFor(opts) }));
+    /**
+     * Sajtens samlingar (egna innehållstyper) med synliga fält och antal
+     * publicerade poster (`GET …/collections` → `{ collections }`). Kräver en
+     * sitecms-server med samlingar. `locale` skickas med som på övriga anrop.
+     */
+    async getCollections(opts: LocaleOptions = {}): Promise<CollectionSummary[]> {
+      const data = await request<{ collections: CollectionSummary[] }>(withQuery("/collections", { locale: localeFor(opts) }));
       return data?.collections ?? [];
     },
 
@@ -341,7 +347,11 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
       return (await entriesPage<T>(collection, opts)).entries;
     },
 
-    /** Som `getEntries`, men med `total`, `limit` och `offset` för sidindelning. */
+    /**
+     * Hela svaret från `GET …/collections/<key>`: `{ collection, entries, total,
+     * limit, offset }` (plus `locale`, `locales`, `defaultLocale` när servern
+     * levererar ett språk) — för sidindelning.
+     */
     getEntriesPage: entriesPage,
 
     /** En publicerad post (slug eller id), eller null om den inte finns. */
@@ -353,7 +363,7 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
       const path = withQuery(`/collections/${encodeURIComponent(collection)}/${encodeURIComponent(slugOrId)}`, {
         locale: localeFor(opts),
       });
-      const data = await request<{ entry: Entry<T> }>(path, { allow404: true });
+      const data = await request<EntryResponse<T>>(path, { allow404: true });
       return data?.entry ?? null;
     },
 

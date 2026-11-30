@@ -22,30 +22,47 @@ export type SitecmsPage = {
   blocks?: SitecmsBlock[];
 };
 
-/** Ett fält i en samling. */
+/**
+ * Ett fält i en samling. Skickas till sitecms som det står (schema-sync v2,
+ * docs/RELEASE-1.0.md Fas 2); sitecms validerar och svarar med svenska fel.
+ */
 export type SitecmsCollectionField = {
-  /** Unik i samlingen. a–z, 0–9, punkt, bindestreck, understreck. */
+  /** Unik i samlingen. Börjar med en bokstav; bokstäver a–z/A–Z, siffror, bindestreck, understreck (högst 64). */
   key: string;
-  type: EntryFieldType;
+  /** Default "text". */
+  type?: EntryFieldType;
   label?: string;
   help?: string;
   required?: boolean;
-  /** Val för select-fält: värden, eller värde + etikett. */
+  /** select: valen — värden, eller värde + etikett (minst ett). */
   options?: (string | { value: string; label?: string })[];
+  /** text: högst så många tecken (1–2 000, default 2 000). */
+  maxLength?: number;
+  /** text: tillåt radbrytningar. */
+  multiline?: boolean;
+  /** number: minsta värde. */
+  min?: number;
+  /** number: största värde. */
+  max?: number;
+  /** number: bara heltal. */
+  integer?: boolean;
 };
 
 /**
  * En egen innehållstyp (samling), t.ex. medarbetare, projekt eller recept.
  * Kräver en sitecms-server med stöd för samlingar (schemaversion 2).
+ * Högst 20 samlingar, 30 fält per samling och 2 000 poster per samling.
  */
 export type SitecmsCollection = {
-  /** a–z, 0–9, punkt, bindestreck, understreck. */
+  /** Små bokstäver a–z, siffror, bindestreck, understreck; börjar med bokstav eller siffra. */
   key: string;
   /** Namn i panelens meny, t.ex. "Medarbetare". */
   label: string;
-  /** Namn på en post, t.ex. "Medarbetare". */
+  /** Namn på en post, t.ex. "Medarbetare" (default `label`). */
   singular?: string;
-  /** Fältet som används som postens rubrik i panelen. */
+  /** Visas i panelen, t.ex. "Visas på /om-oss". */
+  description?: string;
+  /** Fältet (av typen text) som är postens titel. Default det första textfältet. */
   titleField?: string;
   /** true → posterna får en slug (egen adress). */
   slug?: boolean;

@@ -12,7 +12,14 @@ sitecms-next 0.6.1. Inga beroenden; Node 18.17+, Deno, Bun och Edge-runtimes.
 - Språk: `locale` på klienten eller per anrop, skickas som `?locale=` bara när
   det är satt.
 - Samlingar: `getCollections`, `getEntries`, `getEntriesPage`, `getEntry` mot
-  `…/collections[/key[/slug]]`.
+  `…/collections[/key[/slugOrId]]`, med typerna exakt som serverns svar
+  (`{ collections }` med `entryCount`, `{ collection, entries, total, limit,
+  offset }`, `{ collection, entry }`; post `{ id, slug, title, sortOrder,
+  publishedAt, updatedAt, data }`). Språksvarets `locale`, `locales`,
+  `defaultLocale` och `fallback`/`fallbackFields` är typade.
+- `sync` skickar `collections` i det format sitecms dokumenterat (schemaversion
+  2) och skriver ut samlingsdelen av svaret (skapade/uppdaterade/borttagna,
+  dolda fält och samlingar som bara finns i sitecms).
 - `requestInit(kind)` för ramverkens cache-inställningar, `previewToken` för
   förhandsgranskning, `clientName` för felmeddelanden i adaptrar.
 - Hjälpare `text`, `image`, `block`, `seo`, `editable`; `defineConfig` med

@@ -30,7 +30,7 @@ import { loadNextHeaders } from "#next-headers";
 import type { NextHeadersModule } from "#next-headers";
 import { createSitecms as createCoreClient, PREVIEW_COOKIE } from "sitecms-js";
 import type {
-  Collection,
+  CollectionSummary,
   Content,
   EntriesOptions,
   Entry,
@@ -71,15 +71,19 @@ export type {
   BlockType,
   Collection,
   CollectionField,
+  CollectionSummary,
   Content,
   EntriesOptions,
   Entry,
   EntryFieldType,
   EntryImage,
   EntryList,
+  EntryResponse,
   EntryRichtext,
   EntryValue,
   Health,
+  LocaleFallback,
+  LocaleInfo,
   LocaleOptions,
   Page,
   Post,
@@ -218,7 +222,7 @@ export function getPost(slug: string, options?: LocaleOptions): Promise<Post | n
   return client().getPost(slug, options);
 }
 /** Sajtens samlingar (standardklienten, läser env). Kräver en sitecms-server med samlingar. */
-export function getCollections(options?: LocaleOptions): Promise<Collection[]> {
+export function getCollections(options?: LocaleOptions): Promise<CollectionSummary[]> {
   return client().getCollections(options);
 }
 /** Publicerade poster i en samling (standardklienten, läser env). */

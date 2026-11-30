@@ -5,7 +5,17 @@
  *   import { runCli } from "sitecms-js/cli";
  *   await runCli({ bin: "sitecms-astro", packageName: "sitecms-astro", version: "0.1.0", cliFile: fileURLToPath(import.meta.url), … });
  */
-export { CONFIG_NAMES, DOCS_URL, lockedWarningLines, runCli, schemaVersionFor, wrapText } from "./run.js";
+export {
+  CONFIG_NAMES,
+  DOCS_URL,
+  collectionSyncLines,
+  collectionsForSync,
+  lockedWarningLines,
+  runCli,
+  schemaVersionFor,
+  wrapText,
+} from "./run.js";
+export type { SyncLine } from "./run.js";
 export type { CliAdapter, CliColors, InitContext } from "./run.js";
 export {
   REVALIDATE_PATH,

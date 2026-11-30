@@ -70,21 +70,32 @@ await cms.getContent({ locale: "de" });         // eller per anrop
 ```
 
 `?locale=` skickas bara när ett språk är satt — utan det levereras
-standardspråket exakt som tidigare. Saknas en översättning lånas värdet från
-standardspråket och blocket får `fallback: true`. Kräver en sitecms-server
-med stöd för flera språk.
+standardspråket exakt som tidigare. Med språk får svaret `locale`, `locales`
+och `defaultLocale`. Saknas en översättning lånas värdet från standardspråket:
+blocket får `fallback: true`, tjänster, SEO-rader och inlägg får
+`fallback: true` och `fallbackFields` (t.ex. `["title"]`). Ett okänt språk ger
+`SitecmsError` med status 400. Kräver en sitecms-server med stöd för flera språk.
 
 ### Samlingar (egna innehållstyper)
 
 ```ts
 const team = await cms.getEntries("medarbetare", { limit: 20 });
 const anna = await cms.getEntry("medarbetare", "anna");     // slug eller id, eller null
-const page = await cms.getEntriesPage("projekt", { limit: 10, offset: 10 }); // { entries, total, limit, offset }
-const types = await cms.getCollections();
+const page = await cms.getEntriesPage("projekt", { limit: 10, offset: 10 }); // { collection, entries, total, limit, offset }
+const types = await cms.getCollections();                    // [{ key, label, …, fields, entryCount }]
 ```
 
+En post är `{ id, slug, title, sortOrder, publishedAt, updatedAt, data }`.
+Varje synligt fält finns i `data` (null när det är tomt): richtext som
+`{ value, html }`, bild som `{ value, alt }`, nummer som tal, boolean som
+true/false och övriga som sträng. `limit` är 1–200 (default 100).
+
 Samlingar deklareras i `sitecms.config` och synkas med `sitecms sync`
-(schemaversion 2). Kräver en sitecms-server med stöd för samlingar.
+(schemaversion 2). `sync` skriver ut vad som skapades/uppdaterades och vilka
+fält eller samlingar som bara finns kvar i sitecms (de döljs men datat
+behålls; `--prune` tar bort dem). Fälttyper: `text`, `richtext`, `image`,
+`number`, `boolean`, `date`, `select` (`options`), `url`. Kräver en
+sitecms-server med stöd för samlingar.
 
 ```ts
 import { defineConfig } from "sitecms-js";

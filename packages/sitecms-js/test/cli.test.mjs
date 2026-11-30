@@ -7,13 +7,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addSyncToPrebuild, findSyncScript, schemaVersionFor, upsertEnvText } from "../dist/cli/index.js";
+import { addSyncToPrebuild, collectionSyncLines, collectionsForSync, findSyncScript, schemaVersionFor, upsertEnvText } from "../dist/cli/index.js";
 
 const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(PKG_DIR, "dist", "cli.js");
 const GOOD_KEY = "sk_test_godkand";
 
-const state = { requests: [], locked: null, revalidateUrl: null, webhook: null };
+const state = { requests: [], locked: null, revalidateUrl: null, webhook: null, collectionsReport: null };
 let server;
 let baseUrl;
 const tempDirs = [];
@@ -45,7 +45,15 @@ before(async () => {
       if (req.method === "GET") return send(200, { version: 1, pages: [], lastSchemaSyncAt: null });
       if (state.locked) return send(200, { ok: true, locked: true, ...state.locked });
       if (body.version !== 1 && body.version !== 2) return send(400, { error: "Ogiltigt schema.", issues: ["version"] });
-      return send(200, { ok: true, created: { pages: body.pages.length, blocks: 1 }, updated: { pages: 0, blocks: 0 }, orphans: [], revalidateUrl: null });
+      return send(200, {
+        ok: true,
+        created: { pages: body.pages.length, blocks: 1 },
+        updated: { pages: 0, blocks: 0 },
+        orphans: [],
+        revalidateUrl: null,
+        // Som sitecms (Fas 2): `collections` bara när deklarationen hade samlingar.
+        ...(Array.isArray(body.collections) ? { collections: state.collectionsReport ?? { created: body.collections.length, updated: 0, pruned: { collections: 0, fields: 0 }, orphans: [], orphanCollections: [] } } : {}),
+      });
     });
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -62,6 +70,7 @@ function reset() {
   state.locked = null;
   state.revalidateUrl = null;
   state.webhook = null;
+  state.collectionsReport = null;
 }
 
 function run(cwd, args, extraEnv = {}) {
@@ -137,8 +146,76 @@ test("init (generiskt, --no-install): env, gitignore, config från sitecms-js, p
   assert.equal(existsSync(join(dir, "app")), false);
 });
 
-test("sync: samlingar ger schemaversion 2; låst sajt → varning och exit 0", async () => {
+test("collectionsForSync: Fas 2:s JSON-format — kända nycklar, ordning, inga undefined", () => {
+  assert.equal(collectionsForSync(undefined), undefined);
+  assert.deepEqual(collectionsForSync([]), []);
+  assert.deepEqual(
+    collectionsForSync([
+      {
+        key: "medarbetare",
+        label: "Medarbetare",
+        singular: undefined,
+        description: "Visas på /om-oss",
+        titleField: "namn",
+        slug: true,
+        sortable: true,
+        render: () => null,
+        fields: [
+          { key: "namn", type: "text", label: "Namn", required: true, maxLength: 80, component: "X" },
+          { key: "timpris", type: "number", min: 0, max: 5000, integer: true },
+          { key: "avdelning", type: "select", options: ["Bygg", { value: "el", label: "El" }] },
+          { key: "bio", type: "richtext", multiline: true, help: "Kort" },
+        ],
+      },
+    ]),
+    [
+      {
+        key: "medarbetare",
+        label: "Medarbetare",
+        description: "Visas på /om-oss",
+        titleField: "namn",
+        slug: true,
+        sortable: true,
+        fields: [
+          { key: "namn", type: "text", label: "Namn", required: true, maxLength: 80 },
+          { key: "timpris", type: "number", min: 0, max: 5000, integer: true },
+          { key: "avdelning", type: "select", options: ["Bygg", { value: "el", label: "El" }] },
+          { key: "bio", type: "richtext", help: "Kort", multiline: true },
+        ],
+      },
+    ],
+  );
+});
+
+test("collectionSyncLines: created/updated/pruned, dolda fält och kvarvarande samlingar", () => {
+  assert.deepEqual(collectionSyncLines(undefined), []);
+  assert.deepEqual(collectionSyncLines({ created: 1, updated: 0, pruned: { collections: 0, fields: 0 }, orphans: [], orphanCollections: [] }), [
+    { kind: "ok", text: "Samlingar: skapade 1, uppdaterade 0." },
+  ]);
+  const lines = collectionSyncLines({
+    created: 0,
+    updated: 2,
+    pruned: { collections: 1, fields: 3 },
+    orphans: [{ collection: "team", field: "gammal" }],
+    orphanCollections: ["projekt", "recept"],
+  });
+  assert.deepEqual(lines[0], { kind: "ok", text: "Samlingar: skapade 0, uppdaterade 2, tog bort 1 samling och 3 fält." });
+  assert.equal(lines[1].kind, "warn");
+  assert.match(lines[1].text, /^1 fält i samlingar finns i sitecms men inte i configen/);
+  assert.deepEqual(lines[2], { kind: "item", text: "  • team / gammal" });
+  assert.deepEqual(lines[3].kind, "warn");
+  assert.match(lines[3].text, /2 samlingar finns i sitecms men inte i configen .*: projekt, recept$/);
+});
+
+test("sync: samlingar ger schemaversion 2 och Fas 2:s format, svaret skrivs ut; låst sajt → varning och exit 0", async () => {
   reset();
+  state.collectionsReport = {
+    created: 1,
+    updated: 0,
+    pruned: { collections: 0, fields: 0 },
+    orphans: [{ collection: "team", field: "gammal" }],
+    orphanCollections: ["projekt"],
+  };
   const dir = project({
     "sitecms.config.mjs":
       'import { defineConfig } from "sitecms-js";\n' +
@@ -148,8 +225,20 @@ test("sync: samlingar ger schemaversion 2; låst sajt → varning och exit 0", a
   assert.equal(res.code, 0, res.stderr);
   const post = state.requests.find((r) => r.method === "POST");
   assert.equal(post.body.version, 2);
-  assert.equal(post.body.collections[0].key, "team");
+  assert.deepEqual(post.body.collections, [{ key: "team", label: "Team", fields: [{ key: "namn", type: "text" }] }]);
   assert.deepEqual(post.body.locales, ["sv", "en"]);
+  assert.match(res.stdout, /Samlingar: skapade 1, uppdaterade 0\./);
+  assert.match(res.stdout, /1 fält i samlingar finns i sitecms men inte i configen/);
+  assert.match(res.stdout, /team \/ gammal/);
+  assert.match(res.stdout, /1 samling finns i sitecms men inte i configen .*: projekt/);
+
+  // Utan samlingar i configen: inget `collections` i anropet och ingen samlingsrad.
+  reset();
+  const plain = project({ "sitecms.config.mjs": "export default { pages: [] };\n" });
+  const plainRes = await run(plain, ["sync"], { CMS_API_KEY: GOOD_KEY });
+  assert.equal(plainRes.code, 0, plainRes.stderr);
+  assert.equal("collections" in state.requests.find((r) => r.method === "POST").body, false);
+  assert.doesNotMatch(plainRes.stdout, /Samlingar:/);
 
   reset();
   state.locked = { message: "Kontot saknar aktivt abonnemang." };
