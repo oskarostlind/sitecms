@@ -50,3 +50,26 @@ Env (sitecms):
 
 Utan `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` låses ingenting, inga betalmejl skickas och abonnemangssidan visar
 "Betalning öppnar snart". Provperiodsmejlen går via den dagliga cronen och kräver `APP_URL`, `RESEND_API_KEY`, `MAIL_FROM`.
+
+## E2E
+
+`npm run e2e` kör hela kedjan i en ren container och städar efter sig: lokal Postgres → migrationer → seed → `next build` + `next start` av panelen → en minimal kundsajt (`e2e/fixtures/next`, Next.js med `packages/sitecms-next`) → Playwright-scenarier. Inga Stripe-nycklar, ingen extern mejl och inga hemligheter i repot (lösenord, `AUTH_SECRET` och API-nycklar slumpas per körning och ligger bara i `.tmp/e2e/`, som är gitignorerad).
+
+```bash
+npm run e2e                          # alla scenarier
+npm run e2e -- --only auth,blocks    # urval (delsträng av scenarionamn, kommaseparerat)
+npm run e2e -- --list                # lista scenarier
+npm run e2e -- --keep                # lämna miljön igång (adresser skrivs ut), Ctrl+C städar
+npm run e2e -- --attach --only posts # kör scenarier mot en miljö som startats med --keep
+npm run e2e -- --skip-build          # återanvänd .next/ från en tidigare build
+```
+
+Scenarier (en fil per område under `e2e/scenarios/`, delad hjälpmodul i `e2e/lib/test.mjs`): inloggning och tenant-isolering, content-API, redigera block → kundsajten efter revalidate, inlägg, tjänster, SEO, medlemsinbjudan, låst sajt, schema-sync via CLI och live-förhandsgranskning.
+
+- **Postgres:** `embedded-postgres` (devDependency, version pinnad) startar riktig PostgreSQL 18 från npm-binärer i en temp-katalog på en ledig port. Valt framför PGlite eftersom det är samma server som produktion (flera anslutningar och transaktioner fungerar med `pg`/`drizzle-orm/node-postgres`). Paketet är taggat beta av sina utgivare och ger ca 40 MB extra install (även på Vercel, som installerar devDependencies). Som root använder det användaren `postgres` (skapas vid behov).
+- **Bas-schema:** produktionsdatabasen byggdes med `drizzle-kit push` och `drizzle-manual/` innehåller bara ändringar ovanpå. Harnessen genererar därför basen med `drizzle-kit export --sql` från `lib/db/schema.ts`, tillämpar den och kör sedan `scripts/migrate.ts` (idempotensen kontrolleras genom att tömma `_migrations` och köra om). Begränsning: schemat är redan komplett när migrationerna körs, så en migration som saknas i `drizzle-manual/` men finns i schemat upptäcks inte här.
+- **Testläge:** all testspecifik kod ligger bakom `lib/e2e.ts`. `e2eEnabled()` kräver `SITECMS_E2E=1`, `DATABASE_DRIVER=pg`, att `VERCEL*` saknas och en `DATABASE_URL` mot loopback, så den kan inte aktiveras på Vercel. Den slår på mejl-utkorg (JSON-filer i `SITECMS_E2E_OUTBOX`, så inbjudningslänkar kan läsas), billing-spärr utan Stripe (`SITECMS_E2E_BILLING=1`) och webhook-mål på loopback. `NODE_ENV` används medvetet inte (`next start` är production).
+- **pg-stöd:** `scripts/migrate.ts` och `lib/db` använder `pg` när `DATABASE_DRIVER=pg`; annars är beteendet (Neon) oförändrat. `runBatch()` i `lib/db/index.ts` ersätter `db.batch` i schema-sync och kör i en transaktion på pg.
+- **Webbläsare:** scenarierna kör riktig headless Chromium via Playwright (`npx playwright install chromium`). Kedjan är medföljande Chromium → `playwright install chromium` → systemets Chrome → tydligt fel. Rena HTTP-steg (API, mejl, DB) körs utan webbläsare.
+- **Live-förhandsgranskning:** cookies gäller per värd och SameSite=Lax följer inte med i en iframe mellan `localhost` och `127.0.0.1`, så scenariot öppnar panelen på `panel.e2e.localhost` och sajten på `site.e2e.localhost` (same-site, olika värdar; Chromium löser `*.localhost` utan DNS).
+- Kör inte `next dev` samtidigt: bygget använder `.next/`.
