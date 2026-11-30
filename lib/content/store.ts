@@ -9,7 +9,7 @@
  *
  * Atomicitet: neon-http saknar interaktiva transaktioner, så varje skrivning
  * byggs som en lista frågor och körs med `db.batch` (en transaktion i Neon)
- * eller, med pg-drivern, i `db.transaction` (se runAtomic). Läsningar sker
+ * eller, med pg-drivern, i `db.transaction` (runAtomic i lib/db/atomic.ts). Läsningar sker
  * före skrivningen; att ingen annan hunnit publicera emellan garanteras av det
  * unika indexet på (enhet, parent_revision_id) — en samtidig skrivning får
  * unique violation och hela batchen rullas tillbaka.
@@ -17,6 +17,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNotNull, lte, ne, notInArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import { isUniqueViolation, runAtomic, type AtomicQ } from "@/lib/db/atomic";
 import {
   blocks,
   contentDrafts,
@@ -127,38 +128,10 @@ function entityWhere(table: typeof contentDrafts | typeof contentRevisions, ref:
 }
 
 // ---------------------------------------------------------------------------
-// Atomisk körning (neon-http: batch, pg: transaktion)
+// Atomisk körning — delad modul lib/db/atomic.ts (neon-http: batch, pg: transaktion)
 // ---------------------------------------------------------------------------
 
-type Q = typeof db;
-type Queries = [BatchItem<"pg">, ...BatchItem<"pg">[]];
-
-/**
- * Kör frågorna som EN transaktion. `build` får query-byggaren att använda:
- * `db` för neon-http (batch) eller transaktionen för pg. Samma kod fungerar
- * därmed med båda drivrutinerna (lib/db/index.ts).
- */
-export async function runAtomic(build: (q: Q) => BatchItem<"pg">[]): Promise<void> {
-  const batch = (db as unknown as { batch?: (q: Queries) => Promise<unknown[]> }).batch;
-  if (typeof batch === "function") {
-    const items = build(db);
-    if (items.length > 0) await batch.call(db, items as Queries);
-    return;
-  }
-  const transaction = (db as unknown as { transaction: (fn: (tx: Q) => Promise<void>) => Promise<void> }).transaction;
-  await transaction.call(db, async (tx) => {
-    for (const item of build(tx)) await (item as unknown as Promise<unknown>);
-  });
-}
-
-export function isUniqueViolation(err: unknown): boolean {
-  let current: unknown = err;
-  for (let depth = 0; current && depth < 4; depth += 1) {
-    if ((current as { code?: unknown }).code === "23505") return true;
-    current = (current as { cause?: unknown }).cause;
-  }
-  return false;
-}
+type Q = AtomicQ;
 
 // ---------------------------------------------------------------------------
 // Läsa live-läget

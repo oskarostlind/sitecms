@@ -1,5 +1,5 @@
 import { and, asc, count, eq, isNull, max, ne } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import { isUniqueViolation, runAtomic, type AtomicWrite } from "@/lib/db/atomic";
 import { nanoid } from "nanoid";
 import { db, collections, entries } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
@@ -39,21 +39,6 @@ type EntryTarget = { siteId: string; collection: CollectionRow; entryId: string;
 
 const NOT_FOUND = "Posten hittades inte. Den kan ha tagits bort av någon annan.";
 
-function isUniqueViolation(err: unknown): boolean {
-  const code = (err as { code?: unknown } | null)?.code ?? (err as { cause?: { code?: unknown } } | null)?.cause?.code;
-  return code === "23505";
-}
-
-/** Kör flera skrivningar atomiskt (Neon: en batch = en transaktion). Pg-drivern (lokalt/e2e) saknar batch → i tur och ordning. */
-async function runWrites(writes: BatchItem<"pg">[]): Promise<void> {
-  if (writes.length === 0) return;
-  const batch = (db as unknown as { batch?: (q: BatchItem<"pg">[]) => Promise<unknown> }).batch;
-  if (typeof batch === "function") {
-    await batch.call(db, writes as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
-    return;
-  }
-  for (const write of writes) await write;
-}
 
 async function loadEntry(siteId: string, collectionId: string, entryId: string): Promise<EntryRow | null> {
   const [row] = await db
@@ -324,14 +309,14 @@ export async function reorderEntries({ siteId, collection, orderedIds, actor }: 
 
   const byId = new Map(rows.map((r) => [r.id, r]));
   const now = new Date();
-  const writes: BatchItem<"pg">[] = [];
+  const writes: AtomicWrite[] = [];
   let touchedPublished = false;
   orderedIds.forEach((id, index) => {
     const row = byId.get(id)!;
     if (row.sortOrder === index) return;
     if (row.published) touchedPublished = true;
-    writes.push(
-      db
+    writes.push((q) =>
+      q
         .update(entries)
         .set({ sortOrder: index, updatedAt: now })
         .where(and(eq(entries.id, id), eq(entries.siteId, siteId), eq(entries.collectionId, collection.id))),
@@ -339,7 +324,8 @@ export async function reorderEntries({ siteId, collection, orderedIds, actor }: 
   });
   if (writes.length === 0) return { ok: true };
 
-  await runWrites(writes);
+  // En transaktion (lib/db/atomic.ts): antingen flyttas alla eller ingen.
+  await runAtomic((q) => writes.map((write) => write(q)));
   await logActivity({
     userId: actor.userId,
     userEmail: actor.userEmail,

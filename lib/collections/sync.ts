@@ -1,5 +1,5 @@
 import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import type { AtomicWrite } from "@/lib/db/atomic";
 import { db, collections, entries } from "@/lib/db";
 import { COLLECTION_LIMITS, type SchemaCollection } from "./types";
 import { fieldSignature, mergeCollectionFields, type CollectionSyncReport } from "./rules";
@@ -33,7 +33,8 @@ export class CollectionLimitError extends Error {
 }
 
 export type CollectionSyncPlan = {
-  writes: BatchItem<"pg">[];
+  /** Skrivningarna, byggda med query-byggaren från runAtomic (lib/db/atomic.ts). */
+  writes: AtomicWrite[];
   report: CollectionSyncReport;
   /** Samlingar som just fick slug påslaget och har poster utan slug (fylls i efteråt). */
   slugBackfill: string[];
@@ -43,7 +44,7 @@ export type CollectionSyncPlan = {
 
 /**
  * Räknar fram skrivningarna för en sajts samlingar. Läser nuvarande läge
- * men skriver ingenting — anroparen kör `writes` i sin batch.
+ * men skriver ingenting — anroparen kör `writes` i sin `runAtomic`.
  */
 export async function planCollectionSync(
   siteId: string,
@@ -72,7 +73,7 @@ export async function planCollectionSync(
     );
   }
 
-  const writes: BatchItem<"pg">[] = [];
+  const writes: AtomicWrite[] = [];
   const inserts: (typeof collections.$inferInsert)[] = [];
   const slugBackfill: string[] = [];
 
@@ -113,8 +114,8 @@ export async function planCollectionSync(
 
     if (changed) {
       report.updated += 1;
-      writes.push(
-        db
+      writes.push((q) =>
+        q
           .update(collections)
           .set({
             label: collection.label,
@@ -137,8 +138,8 @@ export async function planCollectionSync(
       // data - 'a' - 'b' … : tar bort nycklarna ur varje post i samlingen.
       let stripped: SQL = sql`${entries.data}`;
       for (const key of prunedKeys) stripped = sql`(${stripped}) - ${key}::text`;
-      writes.push(
-        db
+      writes.push((q) =>
+        q
           .update(entries)
           .set({ data: stripped })
           .where(and(eq(entries.collectionId, current.id), eq(entries.siteId, siteId))),
@@ -158,9 +159,9 @@ export async function planCollectionSync(
 
   // Poster försvinner via ON DELETE CASCADE.
   if (orphanIds.length > 0) {
-    writes.unshift(db.delete(collections).where(and(inArray(collections.id, orphanIds), eq(collections.siteId, siteId))));
+    writes.unshift((q) => q.delete(collections).where(and(inArray(collections.id, orphanIds), eq(collections.siteId, siteId))));
   }
-  if (inserts.length > 0) writes.push(db.insert(collections).values(inserts));
+  if (inserts.length > 0) writes.push((q) => q.insert(collections).values(inserts));
 
   return { writes, report, slugBackfill };
 }

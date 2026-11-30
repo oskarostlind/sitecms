@@ -1,5 +1,5 @@
 import { asc, eq, inArray } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import { runAtomic, type AtomicWrite } from "@/lib/db/atomic";
 import { db, blocks, pages, sites } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
 import type { SiteSchema } from "@/lib/schema-validate";
@@ -143,7 +143,7 @@ export async function applySchema(
     else blocksByPageId.set(block.pageId, [block]);
   }
 
-  const queries: BatchItem<"pg">[] = [];
+  const queries: AtomicWrite[] = [];
   const newPages: (typeof pages.$inferInsert)[] = [];
   const newBlocks: (typeof blocks.$inferInsert)[] = [];
 
@@ -174,8 +174,8 @@ export async function applySchema(
 
       if (changed) {
         report.updated.pages += 1;
-        queries.push(
-          db
+        queries.push((q) =>
+          q
             .update(pages)
             .set({
               title: declaredPage.title,
@@ -239,8 +239,8 @@ export async function applySchema(
       if (!changed) return;
 
       report.updated.blocks += 1;
-      queries.push(
-        db
+      queries.push((q) =>
+        q
           .update(blocks)
           .set({
             type: declaredBlock.type,
@@ -284,18 +284,18 @@ export async function applySchema(
 
   // Ordning: radera först (frigör inget unikt, men håller batchen begriplig),
   // sedan nya sidor före nya block (FK), sist uppdateringar och sajtens tidsstämpel.
-  const writes: BatchItem<"pg">[] = [];
+  const writes: AtomicWrite[] = [];
   for (const ids of chunk(orphanBlockIds, INSERT_CHUNK)) {
-    writes.push(db.delete(blocks).where(inArray(blocks.id, ids)));
+    writes.push((q) => q.delete(blocks).where(inArray(blocks.id, ids)));
   }
   for (const ids of chunk(orphanPageIds, INSERT_CHUNK)) {
-    writes.push(db.delete(pages).where(inArray(pages.id, ids)));
+    writes.push((q) => q.delete(pages).where(inArray(pages.id, ids)));
   }
   for (const rows of chunk(newPages, INSERT_CHUNK)) {
-    writes.push(db.insert(pages).values(rows));
+    writes.push((q) => q.insert(pages).values(rows));
   }
   for (const rows of chunk(newBlocks, INSERT_CHUNK)) {
-    writes.push(db.insert(blocks).values(rows));
+    writes.push((q) => q.insert(blocks).values(rows));
   }
   writes.push(...queries);
 
@@ -308,9 +308,10 @@ export async function applySchema(
     report.collections = collectionPlan.report;
   }
 
-  writes.push(db.update(sites).set({ lastSchemaSyncAt: now }).where(eq(sites.id, siteId)));
+  writes.push((q) => q.update(sites).set({ lastSchemaSyncAt: now }).where(eq(sites.id, siteId)));
 
-  await db.batch(writes as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
+  // EN transaktion med båda drivrutinerna (lib/db/atomic.ts): neon-http batch, pg transaktion.
+  await runAtomic((q) => writes.map((write) => write(q)));
 
   await logActivity({
     userId: actor.userId,
