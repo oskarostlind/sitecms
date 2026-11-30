@@ -129,7 +129,8 @@ export async function createSite(formData: FormData): Promise<void> {
 
   const [site] = await db
     .insert(sites)
-    .values({ name, slug, domain, revalidateUrl, createdByUserId: user.id, billingTrialEndsAt })
+    // Nya sajter startar i utkastläge (docs/RELEASE-1.0.md fas 1); befintliga påverkas inte.
+    .values({ name, slug, domain, revalidateUrl, createdByUserId: user.id, billingTrialEndsAt, draftMode: true })
     .returning();
 
   // The creator owns the site. Admins already see every site; the membership

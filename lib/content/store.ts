@@ -413,6 +413,10 @@ function applyQueries<T extends EntityType>(q: Q, ref: EntityRef<T>, live: Entit
       if (removed.length > 0) {
         out.push(q.delete(services).where(and(eq(services.siteId, siteId), inArray(services.id, removed))));
       }
+      // Ändras ordningen (eller kommer en ny tjänst till) skrivs sort_order = index
+      // på alla rader, så att äldre luckor i sort_order aldrig kan blanda ordningen.
+      const kept = l.items.filter((item) => keepIds.includes(item.id)).map((item) => item.id);
+      const reorder = n.items.some((item) => !liveById.has(item.id)) || kept.join(",") !== keepIds.filter((id) => liveById.has(id)).join(",");
       n.items.forEach((item, index) => {
         const current = liveById.get(item.id);
         if (!current) {
@@ -431,6 +435,7 @@ function applyQueries<T extends EntityType>(q: Q, ref: EntityRef<T>, live: Entit
         }
         const c = current.item;
         if (
+          !reorder &&
           current.index === index &&
           c.title === item.title &&
           (c.description ?? null) === (item.description ?? null) &&

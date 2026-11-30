@@ -1,0 +1,172 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { db, sites } from "@/lib/db";
+import { requireSiteAccess } from "@/lib/guard";
+import { isSiteLocked, requireSiteOwnerWrite, requireSiteWrite, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { logActivity } from "@/lib/audit";
+import {
+  cancelSchedule,
+  discardDraft,
+  getDraftMode,
+  getRevision,
+  listDrafts,
+  publishDraft,
+  resolveAllDrafts,
+  restoreRevision,
+  scheduleDraft,
+  type EntityRef,
+} from "@/lib/content/store";
+import { isEntityType, stockholmLocalToUtc, type EntityType, type FieldChange } from "@/lib/content/model";
+import { historyHref } from "@/lib/content/links";
+
+/**
+ * Server actions för sparraden (Publicera · Schemalägg · Förkasta),
+ * historiken (Återställ) och utkastläget i Inställningar
+ * (docs/RELEASE-1.0.md fas 1). Alla: inloggad medlem på sajten + sajten får
+ * inte vara låst (docs/BILLING.md). Att enheten hör till sajten kontrolleras
+ * i lib/content/store.ts.
+ */
+
+export type ContentActionResult =
+  | { ok: true; message: string; scheduledAt?: string | null }
+  | {
+      ok: false;
+      error: string;
+      /** "conflict" = någon annan har publicerat sedan utkastet påbörjades. */
+      code?: "conflict" | "locked" | "invalid" | "not-found" | "no-draft";
+      changes?: FieldChange[];
+    };
+
+type Target = { siteId: string; type: EntityType; entityId: string };
+
+async function guard(target: Target): Promise<{ ok: true; ref: EntityRef; actor: { userId: string; email: string } } | { ok: false; result: ContentActionResult }> {
+  const user = await requireSiteAccess(target.siteId);
+  if (!isEntityType(target.type) || typeof target.entityId !== "string" || !target.entityId || target.entityId.length > 200) {
+    return { ok: false, result: { ok: false, error: "Ogiltig begäran.", code: "invalid" } };
+  }
+  if (await isSiteLocked(target.siteId)) {
+    return { ok: false, result: { ok: false, error: SITE_LOCKED_MESSAGE, code: "locked" } };
+  }
+  return {
+    ok: true,
+    ref: { siteId: target.siteId, type: target.type, entityId: target.entityId },
+    actor: { userId: user.id, email: user.email },
+  };
+}
+
+function refresh(siteId: string) {
+  revalidatePath(`/admin/sites/${siteId}`, "layout");
+}
+
+/** Publicera utkastet nu. `force` = "Publicera ändå" efter en konflikt. */
+export async function publishContent(target: Target, options: { force?: boolean } = {}): Promise<ContentActionResult> {
+  const g = await guard(target);
+  if (!g.ok) return g.result;
+  try {
+    const result = await publishDraft(g.ref, { actor: g.actor, force: Boolean(options.force) });
+    if (!result.ok) return { ok: false, error: result.error, code: result.code, changes: result.changes };
+    refresh(target.siteId);
+    return { ok: true, message: "Publicerat. Ändringen syns på sajten inom några sekunder." };
+  } catch (err) {
+    console.error("publishContent misslyckades", err);
+    return { ok: false, error: "Kunde inte publicera. Försök igen." };
+  }
+}
+
+export async function discardContentDraft(target: Target): Promise<ContentActionResult> {
+  const g = await guard(target);
+  if (!g.ok) return g.result;
+  try {
+    await discardDraft(g.ref, g.actor);
+    refresh(target.siteId);
+    return { ok: true, message: "Utkastet är förkastat. Det som syns på sajten är oförändrat." };
+  } catch (err) {
+    console.error("discardContentDraft misslyckades", err);
+    return { ok: false, error: "Kunde inte förkasta utkastet. Försök igen." };
+  }
+}
+
+/** Schemalägg: datum (YYYY-MM-DD) och tid (HH:MM) i svensk tid. */
+export async function scheduleContent(target: Target, date: string, time: string): Promise<ContentActionResult> {
+  const g = await guard(target);
+  if (!g.ok) return g.result;
+  const parsed = stockholmLocalToUtc(String(date ?? ""), String(time ?? ""));
+  if (!parsed.ok) return { ok: false, error: parsed.error, code: "invalid" };
+  try {
+    const result = await scheduleDraft(g.ref, parsed.at, { actor: g.actor });
+    if (!result.ok) return { ok: false, error: result.error, code: result.code };
+    refresh(target.siteId);
+    return { ok: true, message: "Publiceringen är schemalagd.", scheduledAt: result.scheduledAt.toISOString() };
+  } catch (err) {
+    console.error("scheduleContent misslyckades", err);
+    return { ok: false, error: "Kunde inte schemalägga. Försök igen." };
+  }
+}
+
+export async function cancelContentSchedule(target: Target): Promise<ContentActionResult> {
+  const g = await guard(target);
+  if (!g.ok) return g.result;
+  try {
+    await cancelSchedule(g.ref, g.actor);
+    refresh(target.siteId);
+    return { ok: true, message: "Schemaläggningen är borttagen. Utkastet ligger kvar.", scheduledAt: null };
+  } catch (err) {
+    console.error("cancelContentSchedule misslyckades", err);
+    return { ok: false, error: "Kunde inte ta bort schemaläggningen. Försök igen." };
+  }
+}
+
+/**
+ * "Återställ den här versionen" (form action på historiksidan). I utkastläge
+ * blir versionen ett utkast, annars publiceras den direkt (revision `restore`).
+ */
+export async function restoreContentRevision(siteId: string, revisionId: string): Promise<void> {
+  const user = await requireSiteWrite(siteId);
+  const revision = await getRevision(siteId, revisionId);
+  if (!revision) redirect(`/admin/sites/${siteId}?error=not-found`);
+  const back = historyHref(siteId, revision.type, revision.entityId);
+  const draftMode = await getDraftMode(siteId);
+  const result = await restoreRevision(siteId, revisionId, { actor: { userId: user.id, email: user.email }, draftMode });
+  refresh(siteId);
+  if (!result.ok) redirect(`${back}&error=${result.code}`);
+  redirect(`${back}&restored=${result.mode}`);
+}
+
+/**
+ * Växeln "Utkastläge" i Inställningar (ägare). Slås den AV medan utkast
+ * finns måste användaren välja: publicera alla (`resolve=publish`) eller
+ * förkasta alla (`resolve=discard`); utan val skickas hon tillbaka till
+ * bekräftelsen (`?draftmode=confirm`).
+ */
+export async function setDraftMode(siteId: string, formData: FormData): Promise<void> {
+  const user = await requireSiteOwnerWrite(siteId);
+  const enabled = formData.get("draftMode") === "on";
+  const resolve = formData.get("resolve");
+  const base = `/admin/sites/${siteId}/installningar`;
+
+  if (!enabled) {
+    const drafts = await listDrafts(siteId);
+    if (drafts.length > 0) {
+      if (resolve !== "publish" && resolve !== "discard") redirect(`${base}?draftmode=confirm#utkastlage`);
+      const outcome = await resolveAllDrafts(siteId, resolve, { userId: user.id, email: user.email });
+      if (outcome.failed > 0) {
+        refresh(siteId);
+        redirect(`${base}?draftmode=failed#utkastlage`);
+      }
+    }
+  }
+
+  await db.update(sites).set({ draftMode: enabled, updatedAt: new Date() }).where(eq(sites.id, siteId));
+  await logActivity({
+    userId: user.id,
+    userEmail: user.email,
+    siteId,
+    action: "sites.draft_mode",
+    detail: enabled ? "Slog på utkastläge" : "Slog av utkastläge",
+  });
+  refresh(siteId);
+  redirect(`${base}?draftmode=${enabled ? "on" : "off"}#utkastlage`);
+}

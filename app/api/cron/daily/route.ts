@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sites } from "@/lib/db/schema";
@@ -7,6 +6,8 @@ import { siteUrl } from "@/lib/site-url";
 import { purgeOldVisitors } from "@/lib/traffic";
 import { sendTrialMails, type TrialMailSummary } from "@/lib/billing/mails";
 import { appUrl } from "@/lib/app-url";
+import { isCronAuthorized } from "@/lib/cron-auth";
+import { publishDue, pruneRevisions } from "@/lib/content/store";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -31,6 +32,9 @@ const PAGESPEED_DEADLINE_MS = 240_000;
  *   1. purgeOldVisitors()  — raderar traffic_visitors äldre än 2 dagar
  *   1b. sendTrialMails()   — provperiodsmejl (docs/BILLING.md), bara när
  *       betalning är påslagen; körs före SEO så att PSI-deadlinen inte tar dem
+ *   1c. publishDue() + pruneRevisions() — reserv för schemalagda utkast om
+ *       /api/cron/publish inte kan köras var 5:e minut, och rensning av gamla
+ *       revisioner (docs/RELEASE-1.0.md fas 1)
  *   2. runSeoScore för alla sajter, PSI i grupper om 5 med Promise.allSettled;
  *      sajter utan domän får content-only.
  * Ett fel stoppar aldrig resten. Svarar med en JSON-sammanfattning.
@@ -40,7 +44,7 @@ export async function GET(request: Request) {
   if (!secret) {
     return NextResponse.json({ error: "CRON_SECRET är inte satt" }, { status: 503 });
   }
-  if (!isAuthorized(request.headers.get("authorization"), secret)) {
+  if (!isCronAuthorized(request.headers.get("authorization"), secret)) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
 
@@ -60,6 +64,20 @@ export async function GET(request: Request) {
     billingMails = await sendTrialMails(await appUrl());
   } catch (err) {
     console.error("cron/daily: sendTrialMails misslyckades", err instanceof Error ? err.message : err);
+  }
+
+  // 1c. Schemalagda utkast (reserv) och gamla revisioner.
+  let scheduledPublished = 0;
+  let prunedRevisions = 0;
+  try {
+    scheduledPublished = (await publishDue({ limit: 500 })).published;
+  } catch (err) {
+    console.error("cron/daily: publishDue misslyckades", err instanceof Error ? err.message : err);
+  }
+  try {
+    prunedRevisions = await pruneRevisions();
+  } catch (err) {
+    console.error("cron/daily: pruneRevisions misslyckades", err instanceof Error ? err.message : err);
   }
 
   // 2. SEO-poäng för alla sajter.
@@ -115,15 +133,7 @@ export async function GET(request: Request) {
   );
 
   return NextResponse.json(
-    { purgedVisitors, billingMails, scored, contentOnly, failed, ms },
+    { purgedVisitors, billingMails, scheduledPublished, prunedRevisions, scored, contentOnly, failed, ms },
     { headers: { "Cache-Control": "private, no-store" } },
   );
-}
-
-/** Konstanttidsjämförelse av Bearer-token. */
-function isAuthorized(header: string | null, secret: string): boolean {
-  if (!header) return false;
-  const expected = Buffer.from(`Bearer ${secret}`);
-  const actual = Buffer.from(header);
-  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }

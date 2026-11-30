@@ -8,6 +8,7 @@ import { requireSiteOwnerWrite, requireSiteWrite } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getTodaySeoScoreRow, runSeoScore } from "@/lib/seo-score";
+import { deleteDraftsFor, getDraftMode, recordRevision, saveEntity } from "@/lib/content/store";
 
 /** Minsta tid mellan två manuella omräkningar per sajt (docs/SEO-TRAFIK.md §6). */
 const SCORE_RUN_COOLDOWN_MS = 10 * 60 * 1000;
@@ -45,6 +46,7 @@ export async function createSeoMeta(siteId: string, formData: FormData): Promise
     .insert(seoMeta)
     .values({ siteId, pageSlug, title: "", description: "", ogImage: "" })
     .returning({ id: seoMeta.id });
+  await recordRevision({ siteId, type: "seo", entityId: pageSlug }, "direct", { userId: user.id, email: user.email });
 
   await afterChange(siteId);
   await logActivity({
@@ -57,6 +59,11 @@ export async function createSeoMeta(siteId: string, formData: FormData): Promise
   redirect(`/admin/sites/${siteId}/seo/${created.id}`);
 }
 
+/**
+ * Sparar SEO för en sida. Utkastläge av: live + revision (som förut) och
+ * tillbaka till listan. Utkastläge på: bara utkastet, och man stannar kvar
+ * för att kunna publicera (docs/RELEASE-1.0.md fas 1).
+ */
 export async function updateSeoMeta(
   siteId: string,
   seoId: string,
@@ -67,6 +74,7 @@ export async function updateSeoMeta(
   const title = readString(formData, "title") || null;
   const description = readString(formData, "description") || null;
   const ogImage = readString(formData, "ogImage") || null;
+  const baseRevisionId = readString(formData, "baseRevisionId") || null;
 
   const [existing] = await db
     .select({ pageSlug: seoMeta.pageSlug })
@@ -74,10 +82,24 @@ export async function updateSeoMeta(
     .where(and(eq(seoMeta.id, seoId), eq(seoMeta.siteId, siteId)))
     .limit(1);
 
-  await db
-    .update(seoMeta)
-    .set({ title, description, ogImage, updatedAt: new Date() })
-    .where(and(eq(seoMeta.id, seoId), eq(seoMeta.siteId, siteId)));
+  if (!existing) {
+    redirect(`/admin/sites/${siteId}/seo`);
+  }
+
+  const draftMode = await getDraftMode(siteId);
+  const result = await saveEntity(
+    { siteId, type: "seo", entityId: existing.pageSlug },
+    { title, description, ogImage },
+    { draftMode, actor: { userId: user.id, email: user.email }, baseRevisionId },
+  );
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+
+  if (draftMode) {
+    revalidatePath(`/admin/sites/${siteId}`, "layout");
+    redirect(`/admin/sites/${siteId}/seo/${seoId}?draft=saved`);
+  }
 
   await afterChange(siteId);
   await logActivity({
@@ -85,7 +107,7 @@ export async function updateSeoMeta(
     userEmail: user.email,
     siteId,
     action: "seo.update",
-    detail: `Uppdaterade SEO för /${existing?.pageSlug ?? "okänd sida"}`,
+    detail: `Uppdaterade SEO för /${existing.pageSlug}`,
   });
   redirect(`/admin/sites/${siteId}/seo`);
 }
@@ -100,6 +122,7 @@ export async function deleteSeoMeta(siteId: string, seoId: string): Promise<void
     .limit(1);
 
   await db.delete(seoMeta).where(and(eq(seoMeta.id, seoId), eq(seoMeta.siteId, siteId)));
+  if (existing) await deleteDraftsFor({ siteId, type: "seo", entityId: existing.pageSlug });
 
   await afterChange(siteId);
   if (existing) {

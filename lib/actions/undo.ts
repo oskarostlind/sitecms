@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { auditLogs, blocks, posts } from "@/lib/db/schema";
@@ -9,6 +9,21 @@ import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { isUndoData, type PostSnapshot, type UndoData } from "@/lib/undo-data";
+import { recordRevision, type EntityRef } from "@/lib/content/store";
+
+/** Enheterna som en ångring skrev live — de får en revision (docs/RELEASE-1.0.md fas 1). */
+async function undoneEntities(siteId: string, data: UndoData): Promise<EntityRef[]> {
+  if (data.kind === "blocks") {
+    const ids = data.blocks.map((b) => b.blockId);
+    if (ids.length === 0) return [];
+    const rows = await db
+      .selectDistinct({ pageId: blocks.pageId })
+      .from(blocks)
+      .where(and(eq(blocks.siteId, siteId), inArray(blocks.id, ids)));
+    return rows.map((row) => ({ siteId, type: "page" as const, entityId: row.pageId }));
+  }
+  return [{ siteId, type: "post", entityId: data.post.id }];
+}
 
 export type UndoResult =
   | { ok: true; detail: string }
@@ -143,6 +158,14 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
   } catch (err) {
     console.error("undoActivity: kunde inte återställa", err);
     return { ok: false, error: "Kunde inte ångra ändringen. Försök igen." };
+  }
+
+  try {
+    for (const ref of await undoneEntities(entry.siteId, entry.undoData)) {
+      await recordRevision(ref, "direct", { userId: user.id, email: user.email });
+    }
+  } catch (err) {
+    console.error("undoActivity: kunde inte skriva revision", err);
   }
 
   try {
