@@ -27,6 +27,12 @@ import { join } from "node:path";
 const FIXTURE_SLUG = "i18n-api-fixture";
 const GOLDEN_PATH = join(process.cwd(), "scripts/fixtures/i18n-api-golden.json");
 const writeGolden = process.argv.includes("--write-golden");
+/**
+ * Samlings-API:t (integrationen, punkt C): svaren utan ?locale sparades med
+ * koden FÖRE `?locale` på collections (`--write-collections-golden`).
+ */
+const COLLECTIONS_GOLDEN_PATH = join(process.cwd(), "scripts/fixtures/i18n-collections-golden.json");
+const writeCollectionsGolden = process.argv.includes("--write-collections-golden");
 
 if (!process.env.DATABASE_URL || process.env.DATABASE_DRIVER !== "pg") {
   console.log("i18n-api-test: HOPPAR ÖVER (kräver DATABASE_URL till en lokal Postgres och DATABASE_DRIVER=pg).");
@@ -37,7 +43,7 @@ type Snap = { status: number; body: string };
 
 async function main() {
   const { eq } = await import("drizzle-orm");
-  const { db, sites, pages, blocks, posts, services, seoMeta, apiKeys } = await import("../lib/db");
+  const { db, sites, pages, blocks, posts, services, seoMeta, apiKeys, collections, entries } = await import("../lib/db");
   const { generateApiKey, apiKeyColumns } = await import("../lib/api-keys");
   const siteContent = await import("../app/api/v1/site/content/route");
   const slugContent = await import("../app/api/v1/sites/[slug]/content/route");
@@ -45,6 +51,12 @@ async function main() {
   const slugPosts = await import("../app/api/v1/sites/[slug]/posts/route");
   const sitePost = await import("../app/api/v1/site/posts/[postSlug]/route");
   const slugPost = await import("../app/api/v1/sites/[slug]/posts/[postSlug]/route");
+  const siteCollections = await import("../app/api/v1/site/collections/route");
+  const slugCollections = await import("../app/api/v1/sites/[slug]/collections/route");
+  const siteCollection = await import("../app/api/v1/site/collections/[key]/route");
+  const slugCollection = await import("../app/api/v1/sites/[slug]/collections/[key]/route");
+  const siteEntry = await import("../app/api/v1/site/collections/[key]/[slugOrId]/route");
+  const slugEntry = await import("../app/api/v1/sites/[slug]/collections/[key]/[slugOrId]/route");
 
   // --- Fixture -------------------------------------------------------------
   await db.delete(sites).where(eq(sites.slug, FIXTURE_SLUG));
@@ -102,6 +114,57 @@ async function main() {
     ])
     .returning({ id: posts.id });
 
+  // Samling med fasta id:n och tider så att svaren går att jämföra byte för byte.
+  const [teamCollection] = await db
+    .insert(collections)
+    .values({
+      siteId: site.id,
+      key: "team",
+      label: "Team",
+      singular: "Medarbetare",
+      titleField: "namn",
+      hasSlug: true,
+      sortable: true,
+      fields: [
+        { key: "namn", type: "text", label: "Namn", help: null, required: true },
+        { key: "bio", type: "richtext", label: "Om mig", help: null, required: false },
+        { key: "roll", type: "select", label: "Roll", help: null, required: false, options: [{ value: "snickare", label: "Snickare" }, { value: "el", label: "Elektriker" }] },
+        { key: "bild", type: "image", label: "Porträtt", help: null, required: false },
+        { key: "timpris", type: "number", label: "Timpris", help: null, required: false },
+        { key: "aktiv", type: "boolean", label: "Aktiv", help: null, required: false },
+      ],
+    })
+    .returning({ id: collections.id });
+  const fixed = new Date("2026-11-02T08:00:00Z");
+  const ANNA = "6f3c1a52-1111-4c8e-9a00-000000000001";
+  const BO = "6f3c1a52-1111-4c8e-9a00-000000000002";
+  await db.insert(entries).values([
+    {
+      id: ANNA,
+      siteId: site.id,
+      collectionId: teamCollection.id,
+      slug: "anna",
+      data: { namn: "Anna", bio: "Bygger **tak**.", roll: "snickare", bild: { value: "https://bilder.example.se/anna.jpg", alt: "Anna på taket" }, timpris: 650, aktiv: true },
+      sortOrder: 0,
+      published: true,
+      publishedAt: fixed,
+      createdAt: fixed,
+      updatedAt: fixed,
+    },
+    {
+      id: BO,
+      siteId: site.id,
+      collectionId: teamCollection.id,
+      slug: "bo",
+      data: { namn: "Bo", roll: "el" },
+      sortOrder: 1,
+      published: true,
+      publishedAt: fixed,
+      createdAt: fixed,
+      updatedAt: fixed,
+    },
+  ]);
+
   // --- Hjälpare ------------------------------------------------------------
   const headers = { "x-api-key": apiKey };
   const req = (path: string) => new Request(`http://localhost${path}`, { headers });
@@ -131,7 +194,41 @@ async function main() {
     };
   }
 
+  const entryParams = (key: string, slugOrId: string) => ({ params: Promise.resolve({ key, slugOrId }) });
+  const slugEntryParams = (key: string, slugOrId: string) => ({ params: Promise.resolve({ slug: FIXTURE_SLUG, key, slugOrId }) });
+  /** Samlings-API:t, båda varianterna, med samma query. */
+  async function collectionsAll(query: string): Promise<Record<string, Snap>> {
+    const amp = query ? `&${query.slice(1)}` : "";
+    return {
+      "site/collections": await snap(await siteCollections.GET(req(`/api/v1/site/collections${query}`))),
+      "sites/[slug]/collections": await snap(await slugCollections.GET(req(`/api/v1/sites/${FIXTURE_SLUG}/collections${query}`), slugParams)),
+      "site/collections/team": await snap(
+        await siteCollection.GET(req(`/api/v1/site/collections/team${query}`), { params: Promise.resolve({ key: "team" }) }),
+      ),
+      "sites/[slug]/collections/team?limit=1": await snap(
+        await slugCollection.GET(req(`/api/v1/sites/${FIXTURE_SLUG}/collections/team?limit=1${amp}`), {
+          params: Promise.resolve({ slug: FIXTURE_SLUG, key: "team" }),
+        }),
+      ),
+      "site/collections/team/anna": await snap(await siteEntry.GET(req(`/api/v1/site/collections/team/anna${query}`), entryParams("team", "anna"))),
+      "sites/[slug]/collections/team/<id>": await snap(
+        await slugEntry.GET(req(`/api/v1/sites/${FIXTURE_SLUG}/collections/team/${ANNA}${query}`), slugEntryParams("team", ANNA)),
+      ),
+      "site/collections/saknas": await snap(
+        await siteCollection.GET(req(`/api/v1/site/collections/saknas${query}`), { params: Promise.resolve({ key: "saknas" }) }),
+      ),
+    };
+  }
+
   const before = await all("");
+  const collectionsBefore = await collectionsAll("");
+
+  if (writeCollectionsGolden) {
+    writeFileSync(COLLECTIONS_GOLDEN_PATH, JSON.stringify(collectionsBefore, null, 2) + "\n");
+    await db.delete(sites).where(eq(sites.slug, FIXTURE_SLUG));
+    console.log(`i18n-api-test: skrev ${COLLECTIONS_GOLDEN_PATH}`);
+    return;
+  }
 
   if (writeGolden) {
     mkdirSync(join(process.cwd(), "scripts/fixtures"), { recursive: true });
