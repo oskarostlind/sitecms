@@ -1,0 +1,19 @@
+---
+import { getPosts } from "sitecms-astro";
+import Base from "../../layouts/Base.astro";
+
+const posts = await getPosts();
+---
+<Base title="Nyheter">
+  <main>
+    <h1>Nyheter</h1>
+    <ul id="nyheter">
+      {posts.map((p) => (
+        <li>
+          <a href={`/blogg/${p.slug}`}>{p.title}</a>
+          {p.excerpt && <p>{p.excerpt}</p>}
+        </li>
+      ))}
+    </ul>
+  </main>
+</Base>

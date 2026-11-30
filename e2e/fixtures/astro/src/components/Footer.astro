@@ -1,0 +1,8 @@
+---
+// Anropar getContent() utan argument: förhandsgranskningens token kommer ur middlewarens kontext.
+import { getContent, text, editable } from "sitecms-astro";
+const content = await getContent();
+---
+<footer>
+  <p {...editable("home", "footer.text")}>{text(content, "home", "footer.text", "Fotnot saknas")}</p>
+</footer>

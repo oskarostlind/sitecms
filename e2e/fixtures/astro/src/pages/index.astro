@@ -1,0 +1,31 @@
+---
+import { getContent, getPosts, text, image, block, seo, editable } from "sitecms-astro";
+import Base from "../layouts/Base.astro";
+
+const content = await getContent({ request: Astro });
+const posts = (await getPosts()).slice(0, 3);
+const meta = seo(content, "home");
+const hero = image(content, "home", "hero.image");
+const intro = block(content, "home", "intro.body");
+---
+<Base title={meta?.title ?? content.site.name} description={meta?.description}>
+  <main>
+    <h1 {...editable("home", "hero.title")}>{text(content, "home", "hero.title", "Välkommen")}</h1>
+    {hero && <img {...editable("home", "hero.image")} src={hero.src} alt={hero.alt} />}
+    <div {...editable("home", "intro.body")} set:html={intro.html} />
+
+    <h2>Tjänster</h2>
+    <ul id="tjanster">
+      {content.services.map((s) => (
+        <li>{s.title}{s.price && <> — <span class="pris">{s.price}</span></>}</li>
+      ))}
+    </ul>
+
+    <h2>Nyheter</h2>
+    <ul id="nyheter">
+      {posts.map((p) => (
+        <li><a href={`/blogg/${p.slug}`}>{p.title}</a></li>
+      ))}
+    </ul>
+  </main>
+</Base>
