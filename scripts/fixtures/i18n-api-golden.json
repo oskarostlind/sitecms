@@ -1,0 +1,30 @@
+{
+  "site/content": {
+    "status": 200,
+    "body": "{\"site\":{\"name\":\"I18n API-fixture\",\"domain\":\"i18n.example.se\"},\"pages\":[{\"slug\":\"home\",\"title\":\"Startsida\",\"description\":\"Det besökaren ser först.\",\"blocks\":[{\"key\":\"hero.title\",\"type\":\"text\",\"value\":\"Välkommen\",\"alt\":null,\"html\":null,\"label\":\"Rubrik\",\"help\":null},{\"key\":\"hero.body\",\"type\":\"richtext\",\"value\":\"Vi bygger **hus**.\",\"alt\":null,\"html\":\"<p>Vi bygger <strong>hus</strong>.</p>\",\"label\":null,\"help\":null},{\"key\":\"hero.image\",\"type\":\"image\",\"value\":\"https://bilder.example.se/hus.jpg\",\"alt\":\"Ett rött hus\",\"html\":null,\"label\":null,\"help\":null},{\"key\":\"hero.cta\",\"type\":\"text\",\"value\":\"Kontakta oss\",\"alt\":null,\"html\":null,\"label\":null,\"help\":null}]},{\"slug\":\"om-oss\",\"title\":\"Om oss\",\"description\":null,\"blocks\":[{\"key\":\"about.title\",\"type\":\"text\",\"value\":\"Om företaget\",\"alt\":null,\"html\":null,\"label\":null,\"help\":\"Kort\"}]}],\"services\":[{\"title\":\"Takbyte\",\"description\":\"Vi byter tak.\",\"price\":\"Från 50 000 kr\"},{\"title\":\"Fönster\",\"description\":null,\"price\":null}],\"seo\":[{\"pageSlug\":\"home\",\"title\":\"Byggfirman\",\"description\":\"Vi bygger hus i Luleå.\",\"ogImage\":\"https://bilder.example.se/og.jpg\"}]}"
+  },
+  "sites/[slug]/content": {
+    "status": 200,
+    "body": "{\"site\":{\"name\":\"I18n API-fixture\",\"domain\":\"i18n.example.se\"},\"pages\":[{\"slug\":\"home\",\"title\":\"Startsida\",\"description\":\"Det besökaren ser först.\",\"blocks\":[{\"key\":\"hero.title\",\"type\":\"text\",\"value\":\"Välkommen\",\"alt\":null,\"html\":null,\"label\":\"Rubrik\",\"help\":null},{\"key\":\"hero.body\",\"type\":\"richtext\",\"value\":\"Vi bygger **hus**.\",\"alt\":null,\"html\":\"<p>Vi bygger <strong>hus</strong>.</p>\",\"label\":null,\"help\":null},{\"key\":\"hero.image\",\"type\":\"image\",\"value\":\"https://bilder.example.se/hus.jpg\",\"alt\":\"Ett rött hus\",\"html\":null,\"label\":null,\"help\":null},{\"key\":\"hero.cta\",\"type\":\"text\",\"value\":\"Kontakta oss\",\"alt\":null,\"html\":null,\"label\":null,\"help\":null}]},{\"slug\":\"om-oss\",\"title\":\"Om oss\",\"description\":null,\"blocks\":[{\"key\":\"about.title\",\"type\":\"text\",\"value\":\"Om företaget\",\"alt\":null,\"html\":null,\"label\":null,\"help\":\"Kort\"}]}],\"services\":[{\"title\":\"Takbyte\",\"description\":\"Vi byter tak.\",\"price\":\"Från 50 000 kr\"},{\"title\":\"Fönster\",\"description\":null,\"price\":null}],\"seo\":[{\"pageSlug\":\"home\",\"title\":\"Byggfirman\",\"description\":\"Vi bygger hus i Luleå.\",\"ogImage\":\"https://bilder.example.se/og.jpg\"}]}"
+  },
+  "site/posts": {
+    "status": 200,
+    "body": "{\"posts\":[{\"slug\":\"nytt-tak\",\"title\":\"Nytt tak på Hertsön\",\"excerpt\":\"Ett snabbt jobb.\",\"coverImage\":\"https://bilder.example.se/tak.jpg\",\"coverImageAlt\":\"Taket\",\"publishedAt\":\"2026-11-01T10:00:00.000Z\"}]}"
+  },
+  "sites/[slug]/posts": {
+    "status": 200,
+    "body": "{\"posts\":[{\"slug\":\"nytt-tak\",\"title\":\"Nytt tak på Hertsön\",\"excerpt\":\"Ett snabbt jobb.\",\"coverImage\":\"https://bilder.example.se/tak.jpg\",\"coverImageAlt\":\"Taket\",\"publishedAt\":\"2026-11-01T10:00:00.000Z\"}]}"
+  },
+  "site/posts/nytt-tak": {
+    "status": 200,
+    "body": "{\"post\":{\"slug\":\"nytt-tak\",\"title\":\"Nytt tak på Hertsön\",\"excerpt\":\"Ett snabbt jobb.\",\"body\":\"## Rubrik\\n\\nText med *kursiv*.\",\"bodyHtml\":\"<h2>Rubrik</h2><p>Text med <em>kursiv</em>.</p>\",\"coverImage\":\"https://bilder.example.se/tak.jpg\",\"coverImageAlt\":\"Taket\",\"publishedAt\":\"2026-11-01T10:00:00.000Z\"}}"
+  },
+  "sites/[slug]/posts/nytt-tak": {
+    "status": 200,
+    "body": "{\"post\":{\"slug\":\"nytt-tak\",\"title\":\"Nytt tak på Hertsön\",\"excerpt\":\"Ett snabbt jobb.\",\"body\":\"## Rubrik\\n\\nText med *kursiv*.\",\"bodyHtml\":\"<h2>Rubrik</h2><p>Text med <em>kursiv</em>.</p>\",\"coverImage\":\"https://bilder.example.se/tak.jpg\",\"coverImageAlt\":\"Taket\",\"publishedAt\":\"2026-11-01T10:00:00.000Z\"}}"
+  },
+  "site/posts/utkast": {
+    "status": 404,
+    "body": "{\"error\":\"Inlägget hittades inte.\"}"
+  }
+}

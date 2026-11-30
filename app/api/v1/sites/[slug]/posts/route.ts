@@ -19,5 +19,5 @@ export async function GET(
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  return postsResponse(auth.site);
+  return postsResponse(auth.site, request);
 }

@@ -23,6 +23,8 @@
     "test:traffic": "tsx scripts/traffic-test.ts",
     "test:stats": "tsx scripts/stats-test.ts",
     "test:billing": "tsx scripts/billing-test.ts",
+    "test:i18n": "tsx scripts/i18n-test.ts",
+    "test:i18n-api": "tsx scripts/i18n-api-test.ts",
     "stripe:setup": "tsx scripts/stripe-setup.ts"
   },
   "dependencies": {

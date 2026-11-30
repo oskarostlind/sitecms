@@ -5,6 +5,8 @@ import { CONTENT_CACHE_HEADERS, type ApiSite } from "@/app/api/v1/_lib/auth";
 import { markdownToHtml } from "@/lib/markdown";
 import { applyPreviewOverrides, findValidPreviewSession, readPreviewHeader } from "@/lib/preview";
 import { previewInvalidResponse } from "@/app/api/v1/_lib/preview";
+import { localeFields, resolveApiLocale } from "@/app/api/v1/_lib/locale";
+import { localizeContentBody } from "@/app/api/v1/_lib/localize";
 
 /**
  * Shared body of GET /api/v1/sites/[slug]/content and GET /api/v1/site/content.
@@ -28,6 +30,14 @@ import { previewInvalidResponse } from "@/app/api/v1/_lib/preview";
  * one), `html` is recomputed from the merged markdown, and the body gets
  * `"preview": true`. Invalid/expired token → 401 `preview_invalid`. Without
  * the header the response is exactly as before.
+ *
+ * Flera språk (docs/RELEASE-1.0.md Fas 3): `?locale=xx` ger innehållet på
+ * språket xx med fältvis fallback till standardspråket (`fallback` per block,
+ * `fallback`/`fallbackFields` per tjänst och SEO-rad) plus `locale`,
+ * `locales` och `defaultLocale` sist i svaret. Standardspråket = samma svar
+ * som utan parameter + de tre fälten. Okänt språk → 400. Utan parameter (eller
+ * tom) är svaret exakt som före Fas 3. I förhandsgranskning läggs
+ * översättningen ovanpå (preview-värdena gäller standardspråket).
  */
 export async function contentResponse(site: ApiSite, request?: Request): Promise<Response> {
   const previewToken = request ? readPreviewHeader(request) : null;
@@ -35,6 +45,11 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
   if (previewToken && !previewSession) {
     return previewInvalidResponse();
   }
+
+  // Fas 3: ?locale= (null = ingen parameter → svaret byggs exakt som tidigare).
+  const localeResult = await resolveApiLocale(site, request);
+  if (!localeResult.ok) return localeResult.response;
+  const apiLocale = localeResult.locale;
 
   const [sitePages, siteServices, siteSeo] = await Promise.all([
     db.select().from(pages).where(eq(pages.siteId, site.id)).orderBy(asc(pages.sortOrder)),
@@ -95,6 +110,17 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
     })),
     ...(previewSession ? { preview: true } : {}),
   };
+
+  // Fas 3: ?locale= — översättningar ovanpå, de tre språkfälten sist.
+  if (apiLocale) {
+    const localized = apiLocale.isDefault
+      ? body
+      : await localizeContentBody(site.id, apiLocale.locale, body, {
+          pageIds: sitePages.map((page) => page.id),
+          serviceIds: siteServices.map((service) => service.id),
+        });
+    return NextResponse.json({ ...localized, ...localeFields(apiLocale) }, { headers: CONTENT_CACHE_HEADERS });
+  }
 
   return NextResponse.json(body, { headers: CONTENT_CACHE_HEADERS });
 }
