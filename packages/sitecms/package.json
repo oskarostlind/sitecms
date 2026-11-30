@@ -1,0 +1,39 @@
+{
+  "name": "sitecms",
+  "version": "0.0.1",
+  "description": "CLI for sitecms, the Swedish headless CMS for small-business sites. Kommandoraden för sitecms – just nu en hänvisning till sitecms-next.",
+  "homepage": "https://sitecms.se",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oskarostlind/sitecms.git",
+    "directory": "packages/sitecms"
+  },
+  "bugs": {
+    "url": "https://github.com/oskarostlind/sitecms/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "sitecms": "bin/sitecms.mjs"
+  },
+  "files": [
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "sitecms",
+    "cms",
+    "headless-cms",
+    "nextjs-cms",
+    "cli"
+  ],
+  "scripts": {
+    "typecheck": "node --check bin/sitecms.mjs",
+    "test": "node bin/sitecms.mjs > /dev/null",
+    "build": "node --check bin/sitecms.mjs"
+  }
+}
