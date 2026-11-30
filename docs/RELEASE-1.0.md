@@ -444,6 +444,25 @@ skrivande rad ska gå via `requireWritePermission`/`requireEntityWrite` så bill
 > `{ entry }` (404 → null); post `{ id, slug, publishedAt, sortOrder?, data }`, richtext-
 > och bildfält som `{ value, html }` / `{ value, alt }`. `sync` skickar `version: 2` när
 > configen har `collections`. Kvar: Astro/Nuxt/SvelteKit-adaptrarna och fixtures.
+> *Integrationen:* klientens typer följer nu serverns faktiska form (se "Integration" nedan).
+
+## Integration (branch `integ`, 2026-11-30)
+
+fas1 → fas2 → fas3 → fas4 → fas5-paket sammanslagna (en merge-commit per gren), därefter:
+- `lib/db/atomic.ts`: `runAtomic` + `isUniqueViolation`, den enda vägen till `db.batch`
+  (neon-http batch / pg-transaktion). Används av `lib/content/store.ts`, `lib/collections/store.ts`
+  och `lib/schema-sync.ts` (som tidigare föll med pg-drivern). Bygg frågorna med `q`, inte `db`.
+- 0016: `site_roles (id, site_id)` är en UNIQUE-constraint (`site_roles_id_site_unique`) i stället
+  för ett unikt index, så att `drizzle-kit export/push` (harnessens grundschema) skapar den före de
+  sammansatta nycklarna. 0013–0016 körda i ordning ovanpå 940ba13-schemat + 0001–0012, två gånger.
+- `readDraftMode`/`readCollections` (lib/permissions/guard.ts) läser `sites.draftMode`/`collections`.
+- sitecms-js: typer och `sync` enligt Fas 2:s och Fas 3:s faktiska svar.
+- Inte gjort (nästa steg): behörigheter på alla actions/sidor, utkast/historik för poster och
+  översättningar, språkväljare i redigeringsvyerna — kopplingslistan står i integrationsrapporten.
+- Kända kontraktsglapp att besluta om: `services` har entity_id `"all"` i Fas 1 men sajtens id i
+  Fas 3 (`servicesEntityId`); standardspråket heter `'sv'` i `content_drafts/revisions.locale`
+  (Fas 1, konstant) men `''` i `publish_requests.locale` (Fas 4) — och sajtens standardspråk kan
+  vara ett annat än `sv` (Fas 3).
 
 ## Fas 6 — dokumentation och marknadssidor
 
