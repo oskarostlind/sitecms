@@ -299,6 +299,15 @@ async function main() {
   check("utan proxy används Astros clientAddress", direct.status === 204 && directEvent?.ip === "127.0.0.1", JSON.stringify(directEvent));
   const junk = await fetch(`${base}/api/sitecms/events`, { method: "POST", headers: { "content-type": "text/plain" }, body: "inte json" });
   check("ogiltig body → 204 och inget skickas vidare", junk.status === 204 && eventsReceived().length === beforeEvents + 2);
+  // Klienten (sitecms-js/analytics-client) skickar application/json: Astros origin-kontroll gäller bara
+  // formulärtyper, så en Origin som inte matchar (bakom en proxy) stoppar inte pixeln.
+  const asJson = await fetch(`${base}/api/sitecms/events`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://kund.example", "user-agent": "Mozilla/5.0 (smoke) Chrome/130" },
+    body: JSON.stringify({ p: "/json" }),
+  });
+  const jsonEvent = JSON.parse(eventsReceived().at(-1)?.body ?? "{}").events?.[0];
+  check("application/json med annan Origin (som bakom en proxy) → 204 och vidare till sitecms", asJson.status === 204 && jsonEvent?.p === "/json", `${asJson.status} ${JSON.stringify(jsonEvent)}`);
 
   // 5. Förhandsgranskning: preview-routen, cookies, token vidare till sitecms, frame-ancestors
   const bad = await fetch(`${base}/api/sitecms/preview?token=fel&path=/`, { redirect: "manual" });

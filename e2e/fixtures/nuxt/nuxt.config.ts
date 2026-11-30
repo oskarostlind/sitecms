@@ -1,3 +1,5 @@
+// @ts-nocheck — typkontrolleras av ramverkets egna verktyg, inte av panelens tsconfig i repo-roten
+// (som tar med alla **/*.ts utom packages/ och inte når fixturens beroenden).
 // Fixturen för e2e: SSR med node-preset, modulen från arbetskatalogen.
 export default defineNuxtConfig({
   compatibilityDate: "2026-01-01",

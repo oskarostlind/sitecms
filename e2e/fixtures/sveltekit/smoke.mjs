@@ -16,7 +16,8 @@
 //   6. prerenderad sida: statisk tills sajten byggs om; deploy hook anropas av revalidate
 //   7. förhandsgranskningen i en riktig webbläsare (valfritt: kräver playwright-core + Chrome/Chromium):
 //      <SitecmsPreview /> skickar ready till panelen, tar emot patch, hämtar om data med
-//      invalidateAll vid refresh (utan sidomladdning) och skickar ready efter klientnavigering
+//      refreshAll (Kit 3; invalidateAll i äldre Kit 2) vid refresh (utan sidomladdning) och skickar
+//      ready efter klientnavigering
 //   8. dev-läge: nyckeln i .env.local når appen via $app/env/private + configureSitecms (inte process.env)
 //
 // Inget nätverk utöver localhost. Exit-kod 1 om något misslyckas.
@@ -315,7 +316,7 @@ async function browserChecks() {
     const refreshed = await waitMsg("refreshed");
     check("refresh → panelen får refreshed", Boolean(refreshed));
     await waitMsg("ready", (m) => m !== ready, 3000);
-    check("refresh hämtade om data med preview-token (invalidateAll)", mock.contentCalls.length > callsBefore && mock.contentCalls.at(-1).preview === true);
+    check("refresh hämtade om data med preview-token (refreshAll i Kit 3, annars invalidateAll)", mock.contentCalls.length > callsBefore && mock.contentCalls.at(-1).preview === true);
     check("… och sidan visar det nya utkastet", (await h1()) === "Utkast: Efter sparning", await h1());
     check("… utan sidomladdning (klientstate kvar)", (await frame().evaluate(() => window.__marker)) === "kvar");
 
@@ -460,6 +461,16 @@ try {
   });
   check("cross-origin text/plain → 403 (SvelteKits CSRF-skydd; därför ORIGIN bakom proxy)", crossOrigin.status === 403, String(crossOrigin.status));
   const ip = forwarded?.body.events?.[0]?.ip;
+  // Klienten (sitecms-js/analytics-client) skickar application/json, som CSRF-skyddet inte gäller —
+  // så pixeln fungerar även när Origin inte matchar den adress SvelteKit tror sig ha (bakom en proxy).
+  const jsonBefore = mock.events.length;
+  const asJson = await fetch(`${APP}/api/sitecms/events`, {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://kund.example", "user-agent": "Mozilla/5.0 (smoke)" },
+    body: JSON.stringify({ p: "/json" }),
+  });
+  check("application/json med annan Origin (som bakom en proxy) → 204, inget CSRF-stopp", asJson.status === 204, String(asJson.status));
+  check("…och skickades vidare till sitecms", mock.events.length === jsonBefore + 1 && mock.events.at(-1)?.body.events?.[0]?.p === "/json");
   check("med besökarens IP från getClientAddress (adaptern, inte x-forwarded-for)", ip === "127.0.0.1" || ip === "::1" || ip === "::ffff:127.0.0.1", String(ip));
 
   // -------------------------------------------------------------------------
