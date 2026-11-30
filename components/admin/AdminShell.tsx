@@ -15,6 +15,7 @@ import {
   History,
   Inbox,
   Image as ImageIcon,
+  Languages,
   LayoutDashboard,
   Library,
   LogOut,
@@ -33,6 +34,7 @@ import {
 import { Avatar, Logo, ToastProvider, buttonClassName } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { displayDomain, siteUrl } from "@/lib/site-url";
+import { hasMultipleLocales } from "@/lib/i18n/locales";
 import type { Site } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -46,6 +48,8 @@ type SiteNavItem = {
   exact?: boolean;
   /** Visas bara för admin och sajtens ägare (inte för redaktörer). */
   ownerOnly?: boolean;
+  /** Visas bara när sajten har fler än ett språk (docs/RELEASE-1.0.md Fas 3). */
+  multiLocaleOnly?: boolean;
 };
 
 const SITE_NAV: SiteNavItem[] = [
@@ -55,6 +59,7 @@ const SITE_NAV: SiteNavItem[] = [
   { label: "Tjänster & priser", segment: "services", icon: BriefcaseBusiness },
   { label: "Förfrågningar", segment: "forfragningar", icon: Inbox },
   { label: "SEO & Trafik", segment: "seo", icon: Search },
+  { label: "Översättningar", segment: "oversattningar", icon: Languages, multiLocaleOnly: true },
   { label: "Media", segment: "media", icon: ImageIcon },
   { label: "Aktivitet", segment: "aktivitet", icon: History },
   { label: "Medlemmar", segment: "medlemmar", icon: Users, ownerOnly: true },
@@ -176,8 +181,9 @@ export default function AdminShell({
   const activeSite = activeSiteId ? (sites.find((s) => s.id === activeSiteId) ?? null) : null;
 
   const isOwnerOfActive = isAdmin || (activeSiteId ? ownedSiteIds.includes(activeSiteId) : false);
+  const activeMultiLocale = activeSite ? hasMultipleLocales(activeSite) : false;
   const siteNav = withCollectionNav(
-    SITE_NAV.filter((item) => !item.ownerOnly || isOwnerOfActive),
+    SITE_NAV.filter((item) => (!item.ownerOnly || isOwnerOfActive) && (!item.multiLocaleOnly || activeMultiLocale)),
     activeSiteId ? (collectionNav?.[activeSiteId] ?? []) : [],
     isOwnerOfActive,
   );

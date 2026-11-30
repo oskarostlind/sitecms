@@ -61,6 +61,11 @@ export const sites = pgTable("sites", {
   // Utkastläge (docs/RELEASE-1.0.md fas 1): true = Spara skriver ett utkast som
   // publiceras separat. Av för befintliga sajter, på för nya (createSite).
   draftMode: boolean("draft_mode").notNull().default(false),
+  // Flera språk (docs/RELEASE-1.0.md Fas 3, migration 0015). Standardspråkets
+  // innehåll ligger i live-tabellerna; övriga språk i content_translations.
+  // Regler (BCP-47, högst 10, standardspråket ingår): lib/i18n/locales.ts.
+  defaultLocale: text("default_locale").notNull().default("sv"),
+  locales: text("locales").array().notNull().default(sql`'{sv}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -606,6 +611,30 @@ export const entries = pgTable("entries", {
   index("entries_collection_sort_idx").on(table.collectionId, table.sortOrder),
   index("entries_collection_published_idx").on(table.collectionId, table.published, table.publishedAt),
   index("entries_site_idx").on(table.siteId),
+]);
+
+// ---------------------------------------------------------------------------
+// content_translations (flera språk, docs/RELEASE-1.0.md Fas 3, migration 0015)
+// ---------------------------------------------------------------------------
+/**
+ * Publicerad översättning av en enhet till ett annat språk än sajtens
+ * standardspråk. `data` har formen i lib/i18n/shapes.ts (samma som Fas 1:s
+ * utkast/revisioner för enhetstypen). Läs/skriv via lib/i18n/store.ts.
+ */
+export const contentTranslations = pgTable("content_translations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  // 'page' | 'post' | 'services' | 'seo' | 'entry' (lib/i18n/shapes.ts TranslatableEntityType)
+  entityType: text("entity_type").notNull(),
+  // page/post/entry: radens uuid som text · services: sajtens id · seo: page_slug
+  entityId: text("entity_id").notNull(),
+  locale: text("locale").notNull(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  updatedBy: uuid("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("content_translations_entity_locale_idx").on(table.siteId, table.entityType, table.entityId, table.locale),
+  index("content_translations_site_locale_idx").on(table.siteId, table.locale, table.entityType),
 ]);
 
 // ---------------------------------------------------------------------------

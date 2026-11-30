@@ -7,6 +7,8 @@ import { applyPreviewOverrides, findValidPreviewSession, readPreviewHeader } fro
 import { previewInvalidResponse } from "@/app/api/v1/_lib/preview";
 import { previewDrafts, publishDueLazily } from "@/lib/content/store";
 import { mergePageDraft, serializePage } from "@/lib/content/model";
+import { localeFields, resolveApiLocale } from "@/app/api/v1/_lib/locale";
+import { localizeContentBody } from "@/app/api/v1/_lib/localize";
 
 /**
  * Shared body of GET /api/v1/sites/[slug]/content and GET /api/v1/site/content.
@@ -35,6 +37,14 @@ import { mergePageDraft, serializePage } from "@/lib/content/model";
  * först (lat publicering — en indexerad EXISTS-fråga när inget är schemalagt,
  * parallellt med preview-uppslaget). I preview-läge läggs sajtens utkast
  * (sidor, tjänster, SEO) över live och de osparade ändringarna över det.
+ *
+ * Flera språk (docs/RELEASE-1.0.md Fas 3): `?locale=xx` ger innehållet på
+ * språket xx med fältvis fallback till standardspråket (`fallback` per block,
+ * `fallback`/`fallbackFields` per tjänst och SEO-rad) plus `locale`,
+ * `locales` och `defaultLocale` sist i svaret. Standardspråket = samma svar
+ * som utan parameter + de tre fälten. Okänt språk → 400. Utan parameter (eller
+ * tom) är svaret exakt som före Fas 3. I förhandsgranskning läggs
+ * översättningen ovanpå (preview-värdena gäller standardspråket).
  */
 export async function contentResponse(site: ApiSite, request?: Request): Promise<Response> {
   const previewToken = request ? readPreviewHeader(request) : null;
@@ -46,6 +56,11 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
     return previewInvalidResponse();
   }
   const drafts = previewSession ? await previewDrafts(site.id) : null;
+
+  // Fas 3: ?locale= (null = ingen parameter → svaret byggs exakt som tidigare).
+  const localeResult = await resolveApiLocale(site, request);
+  if (!localeResult.ok) return localeResult.response;
+  const apiLocale = localeResult.locale;
 
   const [sitePages, siteServices, siteSeo] = await Promise.all([
     db.select().from(pages).where(eq(pages.siteId, site.id)).orderBy(asc(pages.sortOrder)),
@@ -67,11 +82,13 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
     : [];
   const withDrafts = drafts ? applyPageDrafts(savedBlocks, drafts.pages) : savedBlocks;
   const allBlocks = previewSession ? applyPreviewOverrides(withDrafts, previewSession.overrides) : withDrafts;
-  const shownServices = drafts?.services
-    ? drafts.services.items
-        .filter((item) => item.visible)
-        .map((item) => ({ title: item.title, description: item.description, price: item.price }))
-    : siteServices.map((service) => ({ title: service.title, description: service.description, price: service.price }));
+  // Id:n i samma ordning som `services` i svaret (Fas 3:s översättningar slås upp per tjänst-id).
+  const shownServiceRows = drafts?.services ? drafts.services.items.filter((item) => item.visible) : siteServices;
+  const shownServices = shownServiceRows.map((item) => ({
+    title: item.title,
+    description: item.description,
+    price: item.price,
+  }));
   const shownSeo = drafts
     ? siteSeo.map((entry) => ({ ...entry, ...(drafts.seo.get(entry.pageSlug) ?? {}) }))
     : siteSeo;
@@ -111,6 +128,17 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
     })),
     ...(previewSession ? { preview: true } : {}),
   };
+
+  // Fas 3: ?locale= — översättningar ovanpå, de tre språkfälten sist.
+  if (apiLocale) {
+    const localized = apiLocale.isDefault
+      ? body
+      : await localizeContentBody(site.id, apiLocale.locale, body, {
+          pageIds: sitePages.map((page) => page.id),
+          serviceIds: shownServiceRows.map((service) => service.id),
+        });
+    return NextResponse.json({ ...localized, ...localeFields(apiLocale) }, { headers: CONTENT_CACHE_HEADERS });
+  }
 
   return NextResponse.json(body, { headers: CONTENT_CACHE_HEADERS });
 }

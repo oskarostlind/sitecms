@@ -258,6 +258,47 @@ kommer med Fas 1); radering bekräftas och kan inte ångras. `GET …/schema` be
   text visas som referens bredvid; översikt "X av Y fält översatta" per sida och språk.
 - Live-förhandsgranskning och SEO-poäng: standardspråket (poängen) respektive valt språk (preview).
 
+### Så blev det (grunden, branch `fas3`)
+
+Byggt fristående från Fas 1:s redigeringsvyer; resten kopplas in vid integrationen (nedan).
+
+- **Migration `0015_locales.sql`:** `sites.default_locale` (`'sv'`), `sites.locales` (`'{sv}'`),
+  `content_translations` enligt kontraktet + `updated_by uuid null` (vem som sparade senast),
+  unikt index `(site_id, entity_type, entity_id, locale)` och index `(site_id, locale, entity_type)`.
+  `entity_id` är **text**: page/post = uuid som text, `services` = sajtens id, `seo` = `page_slug`.
+- **`lib/i18n/` (ren, inga DB-importer, `npm run test:i18n`):** `locales.ts` (BCP-47-delmängd
+  `sv`, `en-GB`, `zh-Hant`, `es-419`, `smj`; `_` godtas; högst 10; standardspråket måste ingå;
+  svenska visningsnamn; `resolveRequestedLocale` för API:t), `shapes.ts` (**dataformaten — kontrakt
+  mot Fas 1**, se filens kommentar), `merge.ts` (fältvis fallback: blank/null/saknad översättning →
+  standardspråket; `fallback: true` bara när något faktiskt lånades), `fields.ts` (översättbara fält
+  per enhetstyp inkl. förberett `entry` med text/richtext/select-etikett, "X av Y fält översatta"
+  där bara fält med källvärde räknas, formulär → data).
+- **DB:** `lib/i18n/store.ts` (`getTranslations`, `getTranslation`, `getTranslationsForLocale`,
+  `upsertTranslation`, `deleteTranslationsForLocale`, `deleteTranslationsForEntity`,
+  `countTranslationsByLocale`, `siteHasTranslations`, `getSiteLocaleSettings` — alla filtrerar på
+  `site_id`), `lib/i18n/entities.ts` (standardspråkets innehåll som fält + översiktslistan),
+  `lib/i18n/save.ts` (**ETT ställe** där en översättning sparas: språkkontroll, tenant-kontroll,
+  sanering, upsert, audit `translations.save`, revalidate-webhook; `publishTranslation()` är
+  inkopplingspunkten för Fas 1:s publicering).
+- **API:** `?locale=` på content, posts, posts/[slug] (båda route-varianterna), via
+  `app/api/v1/_lib/locale.ts` + `localize.ts`. Utan parameter (eller tom) görs ingen extra fråga
+  och svaret är byte-identiskt (golden-fil `scripts/fixtures/i18n-api-golden.json` skapad med koden
+  före Fas 3, `npm run test:i18n-api` mot lokal Postgres). Standardspråket = samma svar + `locale`,
+  `locales`, `defaultLocale` sist. Annat språk: block får `fallback`, tjänster/SEO/inlägg får
+  `fallback` + `fallbackFields`; `html`/`bodyHtml` räknas om. Okänt/ogiltigt språk → 400
+  `{ error, code: "locale_unknown" }`. Med preview-header läggs översättningen ovanpå preview-värdena.
+- **Panel:** Inställningar → Språk (ägare, `requireSiteOwnerWrite`; audit `site.locale_added`,
+  `site.locale_removed`, `site.locale_default_changed`). Ta bort språk raderar dess översättningar
+  efter bekräftelse (antal visas). Byte av standardspråk spärras när det finns översättningar, med
+  förklaring. `/admin/sites/[siteId]/oversattningar` (redaktörer och ägare, `requireSiteWrite` vid
+  spara): språkval, "X av Y fält översatta" för sidor/inlägg/tjänster/SEO, redigering fält för fält
+  med standardspråkets text bredvid. Menyraden "Översättningar" visas bara med fler än ett språk.
+- **Kvar till integrationen:** språkväljare i Fas 1:s redigeringsvyer (som anropar
+  `lib/i18n/save.ts`), utkast/historik per språk (byt `publishTranslation`-steget i `saveTranslation`
+  mot utkast när `draft_mode`), samlingarnas poster (`entry`, fälten finns i `fields.ts`), preview på
+  valt språk, `locale` i npm-paketen, `?locale` på collections-routerna, städning av översättningar
+  när en sida/ett inlägg/en SEO-rad raderas (`deleteTranslationsForEntity`).
+
 ## Fas 4 — egna roller
 
 - Fasta roller kvar: `owner`, `editor` (editor = alla innehållsbehörigheter + publicera).
