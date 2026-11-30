@@ -291,3 +291,44 @@ export function paymentFailedEmail({ name, url }: { name?: string | null; url: s
     }),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Egna roller (fas 4): "Begär publicering"
+// ---------------------------------------------------------------------------
+
+/**
+ * Till ägare/redaktörer som kan publicera, när en medlem utan
+ * publiceringsrätt ber om publicering av ett utkast. Högst ett mejl per enhet
+ * och timme (lib/permissions/publish-request.ts).
+ */
+export function publishRequestEmail({
+  name,
+  requesterName,
+  siteName,
+  entityLabel,
+  url,
+}: {
+  name?: string | null;
+  requesterName: string;
+  siteName: string;
+  /** T.ex. "sidan Startsida" eller "inlägget Vårens nyheter". */
+  entityLabel: string;
+  url: string;
+}): EmailContent {
+  const subject = `${requesterName} vill publicera ${entityLabel} på ${siteName}`;
+  const intro = `${requesterName} har gjort ändringar i ${entityLabel} på ${siteName} och ber dig publicera dem.`;
+  const how = "Granska utkastet och klicka på Publicera om det ser bra ut. Ändringarna syns inte på hemsidan förrän någon publicerar.";
+  const footer = "Du får det här mejlet eftersom du kan publicera på sajten. Vi skickar högst ett mejl i timmen för samma sak.";
+
+  return {
+    subject,
+    text: [greeting(name), "", intro, how, "", url, "", footer].join("\n"),
+    html: layout({
+      preheader: `${requesterName} ber om publicering av ${entityLabel}.`,
+      heading: "Ändringar väntar på publicering",
+      paragraphs: [greeting(name), intro, how],
+      button: { label: "Granska och publicera", url },
+      footer,
+    }),
+  };
+}

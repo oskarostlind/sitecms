@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, quoteRequests, quoteStatusValues, type QuoteStatus } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { requirePermission } from "@/lib/permissions/guard";
 import { logActivity } from "@/lib/audit";
 import { deleteAttachmentBlobs } from "@/lib/quote-attachments";
 
@@ -14,8 +14,14 @@ const STATUS_LABELS: Record<QuoteStatus, string> = {
   arkiverad: "arkiverad",
 };
 
+/*
+ * Fas 4: quotes.manage (som kräver quotes.view). Ingen billing-guard — som
+ * förut: förfrågningarna är besökarnas och ska gå att hantera även på en låst
+ * sajt (docs/BILLING.md listar dem inte bland det som stängs).
+ */
+
 export async function setQuoteStatus(siteId: string, quoteId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteAccess(siteId);
+  const { user } = await requirePermission(siteId, "quotes.manage");
   const status = formData.get("status");
   if (typeof status !== "string" || !quoteStatusValues.includes(status as QuoteStatus)) {
     redirect(`/admin/sites/${siteId}/forfragningar/${quoteId}?error=status`);
@@ -43,7 +49,7 @@ export async function setQuoteStatus(siteId: string, quoteId: string, formData: 
 
 /** Permanently deletes a request (e.g. when the customer asks to be forgotten), including its attachment blobs. */
 export async function deleteQuote(siteId: string, quoteId: string): Promise<void> {
-  const user = await requireSiteAccess(siteId);
+  const { user } = await requirePermission(siteId, "quotes.manage");
   const [row] = await db
     .delete(quoteRequests)
     .where(and(eq(quoteRequests.id, quoteId), eq(quoteRequests.siteId, siteId)))

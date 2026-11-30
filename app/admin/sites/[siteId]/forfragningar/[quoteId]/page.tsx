@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db, quoteRequests, quoteStatusValues } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { hasPermission, requirePermission } from "@/lib/permissions/guard";
 import { deleteQuote, setQuoteStatus } from "@/lib/actions/quotes";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import { FileText, Image as ImageIcon } from "lucide-react";
@@ -29,7 +29,8 @@ export default async function QuoteDetailPage({
   searchParams: Promise<{ saved?: string }>;
 }) {
   const { siteId, quoteId } = await params;
-  await requireSiteAccess(siteId);
+  const access = await requirePermission(siteId, "quotes.view");
+  const canManage = hasPermission(access, "quotes.manage");
   const { saved } = await searchParams;
 
   const [q] = await db
@@ -165,6 +166,7 @@ export default async function QuoteDetailPage({
         </p>
       </div>
 
+      {canManage ? (
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
         <form action={setQuoteStatus.bind(null, siteId, q.id)} className="flex flex-wrap items-end gap-3">
           <div>
@@ -199,6 +201,17 @@ export default async function QuoteDetailPage({
           </ConfirmButton>
         </form>
       </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm">
+          <a
+            href={`mailto:${q.email}?subject=${encodeURIComponent(`Sv: Offertförfrågan – ${q.jobType}`)}`}
+            className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+          >
+            Svara via e-post
+          </a>
+          <p className="text-sm text-neutral-500">Din roll kan läsa förfrågningar men inte ändra status eller radera dem.</p>
+        </div>
+      )}
     </div>
   );
 }

@@ -47,6 +47,7 @@ import {
   type PermissionSet,
 } from "../lib/permissions";
 import { permissionsFromForm } from "../lib/permissions/form";
+import { inviteEmail, publishRequestEmail } from "../lib/emails";
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -681,6 +682,41 @@ test("formulär: samlingar utan fas 2-tabell kan bara vara alla", () => {
   assert.deepEqual(permissionsFromForm(form([["perm.collections.edit", "on"]]), { pages: [], collections: [] }), {
     "collections.edit": "all",
   });
+});
+
+// ---------------------------------------------------------------------------
+// Mejl
+// ---------------------------------------------------------------------------
+
+test("mejl: begäran om publicering escapar och har länk", () => {
+  const mail = publishRequestEmail({
+    name: "Olle",
+    requesterName: "Anna <script>",
+    siteName: "Bygg & Co",
+    entityLabel: "sidan Startsida",
+    url: "https://sitecms.se/admin/sites/x/pages/y",
+  });
+  assert.match(mail.subject, /Anna <script> vill publicera sidan Startsida på Bygg & Co/);
+  assert.doesNotMatch(mail.html, /<script>/);
+  assert.match(mail.html, /Anna &lt;script&gt;/);
+  assert.match(mail.text, /https:\/\/sitecms\.se\/admin\/sites\/x\/pages\/y/);
+});
+
+test("mejl: inbjudan med egen roll visar rollens namn, inte redaktör", () => {
+  const mail = inviteEmail({
+    siteName: "Bygg",
+    inviterName: "Olle",
+    role: "editor",
+    customRole: { name: "Skribent", description: "Skriver inlägg." },
+    url: "https://sitecms.se/invite?token=x",
+  });
+  assert.match(mail.text, /Du får rollen Skribent — Skriver inlägg\./);
+  assert.doesNotMatch(mail.text, /redaktör/);
+  const plain = inviteEmail({ siteName: "Bygg", inviterName: "Olle", role: "editor", url: "https://x.se" });
+  assert.match(plain.text, /redaktör/);
+  // En egen roll på en ägarinbjudan ignoreras.
+  const owner = inviteEmail({ siteName: "Bygg", inviterName: "Olle", role: "owner", customRole: { name: "Skribent", description: null }, url: "https://x.se" });
+  assert.doesNotMatch(owner.text, /Skribent/);
 });
 
 console.log(`permissions: ${passed} tester gröna`);

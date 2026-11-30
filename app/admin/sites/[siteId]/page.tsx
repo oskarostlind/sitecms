@@ -21,7 +21,8 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { auditLogs, blocks, media, pages, posts, seoMeta, services, sites, users } from "@/lib/db/schema";
-import { requireSiteAccessWithRole } from "@/lib/guard";
+import { FORBIDDEN_PERMISSION_ERROR, FORBIDDEN_PERMISSION_MESSAGE, hasPermission, requireSiteAccessDetails } from "@/lib/permissions/guard";
+import type { Capability } from "@/lib/permissions";
 import { describeActivity } from "@/lib/audit-labels";
 import { formatDateTime, formatNumber, relativeTime } from "@/lib/format";
 import { displayDomain, siteUrl } from "@/lib/site-url";
@@ -59,9 +60,29 @@ async function safe<T>(label: string, promise: Promise<T>): Promise<T | null> {
   }
 }
 
-export default async function SiteOverviewPage({ params }: { params: Promise<{ siteId: string }> }) {
+/** Fas 4: vilken behörighet en länk i översikten kräver (efter första segmentet). */
+const SEGMENT_PERMISSIONS: Record<string, Capability[]> = {
+  pages: ["pages.edit"],
+  posts: ["posts.edit"],
+  services: ["services.edit"],
+  media: ["media.manage"],
+  seo: ["seo.edit", "traffic.view"],
+  forfragningar: ["quotes.view"],
+};
+
+export default async function SiteOverviewPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ siteId: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const { siteId } = await params;
-  const { isOwner } = await requireSiteAccessWithRole(siteId);
+  const { error } = await searchParams;
+  const access = await requireSiteAccessDetails(siteId);
+  const { isOwner } = access;
+  const canTraffic = hasPermission(access, "traffic.view");
+  const canSeo = hasPermission(access, "seo.edit");
 
   const [
     [site],
@@ -129,7 +150,7 @@ export default async function SiteOverviewPage({ params }: { params: Promise<{ s
       .where(eq(auditLogs.siteId, siteId))
       .orderBy(desc(auditLogs.createdAt))
       .limit(RECENT_ACTIVITY),
-    safe<TrafficSummary>("getTrafficSummary", getTrafficSummary(siteId, 7)),
+    canTraffic ? safe<TrafficSummary>("getTrafficSummary", getTrafficSummary(siteId, 7)) : Promise.resolve(null),
     safe<SeoScore | null>("getLatestSeoScore", getLatestSeoScore(siteId)),
   ]);
 
@@ -268,6 +289,17 @@ export default async function SiteOverviewPage({ params }: { params: Promise<{ s
     });
   }
 
+  // Fas 4: visa bara det rollen får öppna.
+  const hrefAllowed = (href: string) => {
+    const segment = href.slice(base.length + 1).split(/[/?#]/)[0];
+    const required = SEGMENT_PERMISSIONS[segment];
+    return !required || required.some((c) => hasPermission(access, c));
+  };
+  const visibleStats = stats.filter((stat) =>
+    stat.label === "Besökare 7 dagar" ? canTraffic : stat.label === "SEO-poäng" ? canSeo : hrefAllowed(stat.href),
+  );
+  const visibleTodos = todos.filter((todo) => hrefAllowed(todo.href) && (!todo.key.startsWith("finding:") || canSeo));
+
   const quickLinks: { label: string; description: string; href: string; icon: LucideIcon }[] = [
     { label: "Redigera sidor", description: "Ändra texter och bilder på hemsidan.", href: `${base}/pages`, icon: FileText },
     { label: "Skriv ett inlägg", description: "Berätta om ett nytt projekt eller en nyhet.", href: `${base}/posts/new`, icon: PenLine },
@@ -299,15 +331,21 @@ export default async function SiteOverviewPage({ params }: { params: Promise<{ s
         }
         actions={
           <>
-            <ButtonLink href={editStartHref} icon={<FileText />}>
-              Redigera startsidan
-            </ButtonLink>
-            <ButtonLink href={`${base}/posts/new`} variant="secondary" icon={<Plus />}>
-              Nytt inlägg
-            </ButtonLink>
+            {hasPermission(access, "pages.edit") ? (
+              <ButtonLink href={editStartHref} icon={<FileText />}>
+                Redigera startsidan
+              </ButtonLink>
+            ) : null}
+            {hasPermission(access, "posts.edit") ? (
+              <ButtonLink href={`${base}/posts/new`} variant="secondary" icon={<Plus />}>
+                Nytt inlägg
+              </ButtonLink>
+            ) : null}
           </>
         }
       />
+
+      {error === FORBIDDEN_PERMISSION_ERROR ? <Alert tone="danger">{FORBIDDEN_PERMISSION_MESSAGE}</Alert> : null}
 
       {ownerDeliveryNotice ? (
         <Alert
@@ -329,7 +367,7 @@ export default async function SiteOverviewPage({ params }: { params: Promise<{ s
 
       {/* Statistik */}
       <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-        {stats.map((stat) => {
+        {visibleStats.map((stat) => {
           const Icon = stat.icon;
           return (
             <li key={stat.label} className="min-w-0">
@@ -368,14 +406,14 @@ export default async function SiteOverviewPage({ params }: { params: Promise<{ s
           <CardDescription>Små saker som gör hemsidan bättre.</CardDescription>
         </CardHeader>
         <CardContent>
-          {todos.length === 0 ? (
+          {visibleTodos.length === 0 ? (
             <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
               <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-600" />
               Allt ser bra ut – inget att åtgärda just nu.
             </p>
           ) : (
             <ul className="divide-y divide-neutral-100">
-              {todos.map((todo) => {
+              {visibleTodos.map((todo) => {
                 const Icon = todo.icon;
                 return (
                   <li key={todo.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
@@ -447,7 +485,7 @@ export default async function SiteOverviewPage({ params }: { params: Promise<{ s
           </CardHeader>
           <CardContent className="px-2 pb-2 sm:px-3 sm:pb-3">
             <ul>
-              {quickLinks.map((link) => {
+              {quickLinks.filter((link) => hrefAllowed(link.href)).map((link) => {
                 const Icon = link.icon;
                 return (
                   <li key={link.href}>
