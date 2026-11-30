@@ -6,7 +6,8 @@
     "sitecms-js",
     "sitecms-next",
     "sitecms-astro",
-    "sitecms-nuxt"
+    "sitecms-nuxt",
+    "sitecms-sveltekit"
   ],
   "scripts": {
     "build": "npm run build --workspaces",

@@ -1,0 +1,27 @@
+{
+  "name": "sitecms-fixture-sveltekit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal SvelteKit-app (adapter-node, SSR) som använder sitecms-sveltekit från arbetskatalogen. Byggs och körs av smoke.mjs mot en mock av sitecms API.",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "node build",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "sitecms-sveltekit": "file:../../../packages/sitecms-sveltekit"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^6.0.6",
+    "@sveltejs/kit": "^3.4.1",
+    "@sveltejs/vite-plugin-svelte": "^7.3.2",
+    "svelte": "^5.59.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.0"
+  },
+  "overrides": {
+    "sitecms-js": "file:../../../packages/sitecms-js"
+  }
+}
