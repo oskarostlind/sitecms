@@ -1,0 +1,96 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { JsonLd } from "@/components/JsonLd";
+import { GuideShell, SpaceBreadcrumbs, SpaceHero } from "@/components/guides/GuideShell";
+import { ByLine, DirectAnswer, RelatedList, UI } from "@/components/public/PublicBits";
+import { EN_COMPARISONS, latestEnComparisonDate } from "@/lib/compare/en";
+import { absoluteUrl, breadcrumbJsonLd, hreflangAlternates, personJsonLd } from "@/lib/seo";
+
+export const dynamic = "force-static";
+
+export const metadata: Metadata = {
+  title: "Compare sitecms with other CMSs",
+  description:
+    "Honest comparisons between sitecms and Sanity, Payload, Strapi and Contentful, including when each alternative fits better and what sitecms does not do.",
+  alternates: { canonical: "/en/compare", languages: hreflangAlternates("/jamfor", "/en/compare") },
+  openGraph: { locale: "en_US" },
+};
+
+export default function CompareIndex() {
+  const modified = latestEnComparisonDate();
+  const t = UI.en;
+  return (
+    <GuideShell active="jamfor" locale="en">
+      <main>
+        <JsonLd
+          nodes={[
+            {
+              "@type": "CollectionPage",
+              name: "Compare sitecms with other CMSs",
+              url: absoluteUrl("/en/compare"),
+              inLanguage: "en",
+              dateModified: modified,
+              mainEntity: {
+                "@type": "ItemList",
+                itemListElement: EN_COMPARISONS.map((c, i) => ({
+                  "@type": "ListItem",
+                  position: i + 1,
+                  url: absoluteUrl(`/en/compare/${c.slug}`),
+                  name: c.h1,
+                })),
+              },
+            },
+            personJsonLd,
+            breadcrumbJsonLd([
+              { name: "sitecms", path: "/en" },
+              { name: "Compare", path: "/en/compare" },
+            ]),
+          ]}
+        />
+        <SpaceHero planet="corner" innerClassName="pb-14 pt-8 sm:pb-20 sm:pt-10">
+          <SpaceBreadcrumbs label={t.crumbs} items={[{ label: "sitecms", href: "/en" }, { label: "Compare" }]} />
+          <p className="mt-8 text-xs font-semibold uppercase tracking-[0.18em] text-brand-400">Comparisons</p>
+          <h1 className="mt-3 max-w-3xl text-balance text-3xl font-extrabold tracking-[-0.02em] text-ink sm:text-5xl sm:leading-[1.05]">
+            sitecms compared with other CMSs
+          </h1>
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-muted">
+            Four honest comparisons. We say plainly when another option is better, for example for several languages, large editorial teams or custom content types.
+          </p>
+          <div className="mt-6">
+            <ByLine published="2026-11-30" modified={modified} reviewedLabel="Last reviewed" lang="en" />
+          </div>
+        </SpaceHero>
+        <div className="mx-auto max-w-4xl space-y-10 px-4 pb-16 pt-10 sm:px-6 sm:pt-12">
+          <DirectAnswer label={t.answer}>
+            <p>
+              sitecms fits small Next.js sites where the customer only changes text, images, news and prices, and where Swedish is fine for the panel. For several languages, custom content types or visual page building, other systems fit better. The Swedish site has{" "}
+              <Link href="/jamfor">more comparisons</Link>, including Wix, Webflow and WordPress.
+            </p>
+          </DirectAnswer>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {EN_COMPARISONS.map((c) => (
+              <li key={c.slug}>
+                <Link
+                  href={`/en/compare/${c.slug}`}
+                  className="group flex h-full flex-col rounded-2xl border border-neutral-200 bg-white p-5 shadow-[0_1px_2px_rgba(4,6,15,0.04)] transition-[border-color,box-shadow] duration-200 hover:border-brand-500/50 hover:shadow-[0_12px_32px_-16px_rgba(4,6,15,0.25)]"
+                >
+                  <span className="font-semibold leading-snug text-neutral-900 group-hover:text-brand-700">sitecms or {c.name}</span>
+                  <span className="mt-2 flex-1 text-sm leading-relaxed text-neutral-600">{c.summary}</span>
+                  <span className="mt-3 text-xs text-neutral-500">Best for: {c.bestFor}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <RelatedList
+            title={t.related}
+            links={[
+              { href: "/en/pricing", label: "Pricing" },
+              { href: "/en/what-is-sitecms", label: "What is sitecms?" },
+              { href: "/en/docs", label: "Documentation" },
+            ]}
+          />
+        </div>
+      </main>
+    </GuideShell>
+  );
+}

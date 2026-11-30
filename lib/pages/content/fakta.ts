@@ -4,6 +4,7 @@ import type { ContentPage } from "../types";
 
 const page: ContentPage = {
   slug: "fakta",
+  pair: { sv: "/fakta", en: "/en/what-is-sitecms" },
   title: "Fakta om sitecms: pris, teknik, begränsningar",
   h1: "Fakta om sitecms",
   description:
