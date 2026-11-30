@@ -14,6 +14,9 @@ import { ButtonLink, Card, CardContent, PageHeader, buttonClassName } from "@/co
 import { getEditorState, publishDueLazily } from "@/lib/content/store";
 import { historyHref } from "@/lib/content/links";
 import { isSiteLocked } from "@/lib/billing/guard";
+import { resolveEditorLocale } from "@/lib/i18n/editor";
+import { LocaleSwitcher, withLocaleParam } from "@/components/admin/LocaleSwitcher";
+import { TranslationPanel } from "@/components/admin/TranslationPanel";
 
 const FLASH_MESSAGES = {
   draftsaved: { title: "Utkast sparat", description: "Ändringen syns inte på sajten förrän du klickar på Publicera." },
@@ -21,12 +24,15 @@ const FLASH_MESSAGES = {
 
 export default async function EditSeoPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ siteId: string; seoId: string }>;
+  searchParams: Promise<{ locale?: string; error?: string }>;
 }) {
   const { siteId, seoId } = await params;
   await requireSiteAccess(siteId);
   await publishDueLazily(siteId);
+  const { locale: requestedLocale, error } = await searchParams;
 
   const [[entry], [site]] = await Promise.all([
     db
@@ -39,6 +45,32 @@ export default async function EditSeoPage({
 
   if (!entry) {
     notFound();
+  }
+
+  // Språkväljaren (integrationen D).
+  const editorLocale = await resolveEditorLocale(siteId, requestedLocale);
+  const basePath = `/admin/sites/${siteId}/seo/${entry.id}`;
+  const switcher = editorLocale.multiple ? (
+    <LocaleSwitcher settings={editorLocale.settings} current={editorLocale.code} hrefFor={(code) => withLocaleParam(basePath, code)} />
+  ) : null;
+  if (editorLocale.translation) {
+    return (
+      <div className="max-w-5xl">
+        <PageHeader
+          title={`SEO: ${entry.pageSlug}`}
+          breadcrumbs={[{ label: "SEO", href: `/admin/sites/${siteId}/seo` }, { label: entry.pageSlug }]}
+        />
+        {switcher}
+        <TranslationPanel
+          siteId={siteId}
+          entityType="seo"
+          entityId={entry.pageSlug}
+          locale={editorLocale}
+          returnTo={withLocaleParam(basePath, editorLocale.code)}
+          error={error}
+        />
+      </div>
+    );
   }
 
   const { state, draftData } = await getEditorState({ siteId, type: "seo", entityId: entry.pageSlug });
@@ -78,6 +110,7 @@ export default async function EditSeoPage({
         }
       />
 
+      {switcher}
       {state.draftMode || state.draft ? (
         <Card className="mb-6">
           <CardContent className="pt-5 sm:pt-6">

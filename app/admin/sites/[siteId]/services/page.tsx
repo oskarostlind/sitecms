@@ -4,6 +4,9 @@ import { getEditorState, loadLive, publishDueLazily } from "@/lib/content/store"
 import { servicesEntityId } from "@/lib/content/model";
 import { historyHref } from "@/lib/content/links";
 import { isSiteLocked } from "@/lib/billing/guard";
+import { resolveEditorLocale } from "@/lib/i18n/editor";
+import { LocaleSwitcher, withLocaleParam } from "@/components/admin/LocaleSwitcher";
+import { TranslationPanel } from "@/components/admin/TranslationPanel";
 import { DraftBar } from "@/components/admin/DraftBar";
 import { createService, updateService, deleteService, moveService } from "@/lib/actions/services";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
@@ -25,12 +28,38 @@ const labelClass = "mb-1 flex items-center gap-2 text-xs font-medium text-neutra
 
 export default async function ServicesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ siteId: string }>;
+  searchParams: Promise<{ locale?: string; error?: string }>;
 }) {
   const { siteId } = await params;
   await requireSiteAccess(siteId);
   await publishDueLazily(siteId);
+  const { locale: requestedLocale, error } = await searchParams;
+
+  // Språkväljaren (integrationen D).
+  const editorLocale = await resolveEditorLocale(siteId, requestedLocale);
+  const basePath = `/admin/sites/${siteId}/services`;
+  const switcher = editorLocale.multiple ? (
+    <LocaleSwitcher settings={editorLocale.settings} current={editorLocale.code} hrefFor={(code) => withLocaleParam(basePath, code)} />
+  ) : null;
+  if (editorLocale.translation) {
+    return (
+      <div>
+        <PageHeader title="Tjänster & priser" description="Titel, beskrivning och pris översätts per tjänst. Ordning och synlighet delas mellan språken." />
+        {switcher}
+        <TranslationPanel
+          siteId={siteId}
+          entityType="services"
+          entityId={servicesEntityId(siteId)}
+          locale={editorLocale}
+          returnTo={withLocaleParam(basePath, editorLocale.code)}
+          error={error}
+        />
+      </div>
+    );
+  }
 
   // Hela listan är en enhet (fas 1): i utkastläge visas och redigeras utkastet.
   const ref = { siteId, type: "services" as const, entityId: servicesEntityId(siteId) };
@@ -66,6 +95,7 @@ export default async function ServicesPage({
         }
       />
 
+      {switcher}
       {state.draftMode || state.draft ? (
         <Card className="mb-6">
           <CardContent className="pt-5 sm:pt-6">

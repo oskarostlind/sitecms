@@ -4,6 +4,7 @@ import { ArrowRight, Languages } from "lucide-react";
 import { requireSiteAccessWithRole } from "@/lib/guard";
 import { localeLabel, normalizeLocale } from "@/lib/i18n/locales";
 import { translationLocales } from "@/lib/i18n/locale-key";
+import { editorHref } from "@/lib/content/links";
 import { progressText, sumProgress, type TranslationProgress } from "@/lib/i18n/fields";
 import { getSiteLocaleSettings } from "@/lib/i18n/store";
 import { loadTranslationOverview, type OverviewItem } from "@/lib/i18n/entities";
@@ -37,16 +38,20 @@ function progressTone(progress: TranslationProgress): "success" | "warning" | "n
   return progress.translated >= progress.total ? "success" : "warning";
 }
 
+/** Översättningen redigeras i enhetens egen redigeringsvy med språkväljaren (`?locale=`). */
 function editHref(siteId: string, locale: string, item: OverviewItem): string {
-  const query = new URLSearchParams({ locale, type: item.entityType, id: item.entityId });
-  return `/admin/sites/${siteId}/oversattningar/redigera?${query.toString()}`;
+  return (
+    editorHref(siteId, item.entityType, item.entityId, { seoId: item.seoId, collectionKey: item.collectionKey, locale }) ??
+    `/admin/sites/${siteId}/oversattningar?locale=${encodeURIComponent(locale)}`
+  );
 }
 
 /**
  * Översättningar (docs/RELEASE-1.0.md Fas 3): välj språk → se hur mycket av
  * sidor, inlägg, tjänster och SEO som är översatt → öppna en enhet och
- * översätt fält för fält. Redaktörer och ägare. Fristående från
- * redigeringsvyerna; språkväljaren där kommer med integrationen.
+ * översätt fält för fält. Redaktörer och ägare. "Översätt" leder in i
+ * enhetens redigeringsvy med språkväljaren (`?locale=`), där utkast,
+ * publicering och historik gäller det valda språket.
  */
 export default async function TranslationsPage({
   params,
@@ -91,7 +96,14 @@ export default async function TranslationsPage({
   const normalized = normalizeLocale(requested);
   const locale = normalized && otherLocales.includes(normalized) ? normalized : otherLocales[0];
   const overview = await loadTranslationOverview(siteId, locale);
-  const all = [...overview.pages, ...overview.posts, ...(overview.services ? [overview.services] : []), ...overview.seo];
+  const all = [...overview.pages, ...overview.posts, ...(overview.services ? [overview.services] : []), ...overview.seo, ...overview.entries];
+  // Poster grupperade per samling, i samlingarnas ordning.
+  const entryGroups = new Map<string, { label: string; items: typeof overview.entries }>();
+  for (const entry of overview.entries) {
+    const group = entryGroups.get(entry.collectionKey) ?? { label: entry.collectionLabel, items: [] };
+    group.items.push(entry);
+    entryGroups.set(entry.collectionKey, group);
+  }
   const total = sumProgress(all.map((item) => item.progress));
 
   return (
@@ -169,6 +181,18 @@ export default async function TranslationsPage({
           empty="Inga SEO-inställningar ännu."
           testId="translations-seo"
         />
+        {[...entryGroups.entries()].map(([key, group]) => (
+          <OverviewCard
+            key={key}
+            siteId={siteId}
+            locale={locale}
+            title={group.label}
+            description="Text- och formaterade textfält i posterna. Bilder, nummer, datum, ja/nej, val och ordning delas mellan språken."
+            items={group.items}
+            empty="Inga poster ännu."
+            testId={`translations-collection-${key}`}
+          />
+        ))}
       </div>
     </div>
   );

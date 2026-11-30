@@ -12,14 +12,20 @@ import { History } from "lucide-react";
 import { getEditorState, publishDueLazily } from "@/lib/content/store";
 import { historyHref } from "@/lib/content/links";
 import { isSiteLocked } from "@/lib/billing/guard";
+import { resolveEditorLocale } from "@/lib/i18n/editor";
+import { LocaleSwitcher, withLocaleParam } from "@/components/admin/LocaleSwitcher";
+import { TranslationPanel } from "@/components/admin/TranslationPanel";
 
 export default async function EditEntryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ siteId: string; key: string; entryId: string }>;
+  searchParams: Promise<{ locale?: string; error?: string }>;
 }) {
   const { siteId, key: rawKey, entryId } = await params;
   await requireSiteAccess(siteId);
+  const { locale: requestedLocale, error } = await searchParams;
 
   const collection = await getCollectionByKey(siteId, decodeURIComponent(rawKey));
   if (!collection) notFound();
@@ -29,6 +35,30 @@ export default async function EditEntryPage({
   if (!entry) notFound();
 
   const listHref = `/admin/sites/${siteId}/samlingar/${encodeURIComponent(collection.key)}`;
+  // Språkväljaren (integrationen D).
+  const editorLocale = await resolveEditorLocale(siteId, requestedLocale);
+  const basePath = `${listHref}/${entry.id}`;
+  const switcher = editorLocale.multiple ? (
+    <LocaleSwitcher settings={editorLocale.settings} current={editorLocale.code} hrefFor={(code) => withLocaleParam(basePath, code)} />
+  ) : null;
+  if (editorLocale.translation) {
+    const liveTitle = entryTitle(collection.titleField, entry.data) || "(Utan titel)";
+    return (
+      <div>
+        <PageHeader title={liveTitle} breadcrumbs={[{ label: collection.label, href: listHref }, { label: liveTitle }]} />
+        {switcher}
+        <TranslationPanel
+          siteId={siteId}
+          entityType="entry"
+          entityId={entry.id}
+          locale={editorLocale}
+          returnTo={withLocaleParam(basePath, editorLocale.code)}
+          error={error}
+        />
+      </div>
+    );
+  }
+
   const { state, draftData } = await getEditorState({ siteId, type: "entry", entityId: entry.id });
   const locked = state.draftMode || state.draft ? await isSiteLocked(siteId) : false;
   // Formuläret utgår från utkastet när det finns; det publicerade ligger kvar på sajten.
@@ -60,6 +90,7 @@ export default async function EditEntryPage({
           </>
         }
       />
+      {switcher}
       <EntryForm
         // Ny nyckel när posten eller utkastet sparats om på servern, så att formuläret startar från det sparade.
         key={`${entry.updatedAt.toISOString()}|${state.draft?.updatedAt ?? "live"}`}

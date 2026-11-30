@@ -12,6 +12,9 @@ import { Alert, ButtonLink, PageHeader, buttonClassName } from "@/components/ui"
 import { getEditorState, publishDueLazily } from "@/lib/content/store";
 import { historyHref } from "@/lib/content/links";
 import { isSiteLocked } from "@/lib/billing/guard";
+import { resolveEditorLocale } from "@/lib/i18n/editor";
+import { LocaleSwitcher, withLocaleParam } from "@/components/admin/LocaleSwitcher";
+import { TranslationPanel } from "@/components/admin/TranslationPanel";
 
 const FLASH_MESSAGES = {
   draftsaved: { title: "Utkast sparat", description: "Ändringen syns inte på sajten förrän du klickar på Publicera." },
@@ -24,11 +27,11 @@ export default async function EditPostPage({
   searchParams,
 }: {
   params: Promise<{ siteId: string; postId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; locale?: string }>;
 }) {
   const { siteId, postId } = await params;
   await requireSiteAccess(siteId);
-  const { error } = await searchParams;
+  const { error, locale: requestedLocale } = await searchParams;
 
   // Förfallna schemalagda utkast publiceras innan sidan visas (fas 1).
   await publishDueLazily(siteId);
@@ -41,6 +44,31 @@ export default async function EditPostPage({
 
   if (!post) {
     notFound();
+  }
+
+  const editorLocale = await resolveEditorLocale(siteId, requestedLocale);
+  const basePath = `/admin/sites/${siteId}/posts/${post.id}`;
+  const switcher = editorLocale.multiple ? (
+    <LocaleSwitcher settings={editorLocale.settings} current={editorLocale.code} hrefFor={(code) => withLocaleParam(basePath, code)} />
+  ) : null;
+  if (editorLocale.translation) {
+    return (
+      <div>
+        <PageHeader
+          title={post.title || "(Utan titel)"}
+          breadcrumbs={[{ label: "Inlägg", href: `/admin/sites/${siteId}/posts` }, { label: post.title || "(Utan titel)" }]}
+        />
+        {switcher}
+        <TranslationPanel
+          siteId={siteId}
+          entityType="post"
+          entityId={post.id}
+          locale={editorLocale}
+          returnTo={withLocaleParam(basePath, editorLocale.code)}
+          error={error}
+        />
+      </div>
+    );
   }
 
   const { state, draftData } = await getEditorState({ siteId, type: "post", entityId: post.id });
@@ -98,6 +126,7 @@ export default async function EditPostPage({
           </>
         }
       />
+      {switcher}
       {error === "save" ? (
         <div className="mb-6">
           <Alert tone="danger">Kunde inte spara utkastet. Ladda om sidan och försök igen.</Alert>

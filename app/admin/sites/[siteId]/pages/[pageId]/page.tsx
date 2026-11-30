@@ -30,6 +30,9 @@ import type { BlockDTO, BlockGroupDTO } from "@/components/admin/types";
 import { getEditorState, publishDueLazily } from "@/lib/content/store";
 import { historyHref } from "@/lib/content/links";
 import { isSiteLocked } from "@/lib/billing/guard";
+import { resolveEditorLocale } from "@/lib/i18n/editor";
+import { LocaleSwitcher, withLocaleParam } from "@/components/admin/LocaleSwitcher";
+import { TranslationPanel } from "@/components/admin/TranslationPanel";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "missing-key": "Fyll i en nyckel för fältet, t.ex. hero.title.",
@@ -49,11 +52,11 @@ export default async function PageEditorPage({
   searchParams,
 }: {
   params: Promise<{ siteId: string; pageId: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; locale?: string }>;
 }) {
   const { siteId, pageId } = await params;
   const { isOwner } = await requireSiteAccessWithRole(siteId);
-  const { error } = await searchParams;
+  const { error, locale: requestedLocale } = await searchParams;
 
   const [page] = await db
     .select()
@@ -65,6 +68,36 @@ export default async function PageEditorPage({
 
   // Förfallna schemalagda utkast publiceras innan sidan visas (fas 1).
   await publishDueLazily(siteId);
+
+  // Språkväljaren (integrationen D): på ett översättningsspråk visas översättningsredigeringen.
+  const editorLocale = await resolveEditorLocale(siteId, requestedLocale);
+  const basePath = `/admin/sites/${siteId}/pages/${page.id}`;
+  const switcher = editorLocale.multiple ? (
+    <LocaleSwitcher settings={editorLocale.settings} current={editorLocale.code} hrefFor={(code) => withLocaleParam(basePath, code)} />
+  ) : null;
+  if (editorLocale.translation) {
+    return (
+      <div>
+        <PageHeader
+          breadcrumbs={[{ label: "Sidor", href: `/admin/sites/${siteId}/pages` }, { label: page.title }]}
+          title={page.title}
+          description={`/${page.slug}`}
+          actions={<PreviewToggleButton />}
+        />
+        {switcher}
+        <TranslationPanel
+          siteId={siteId}
+          entityType="page"
+          entityId={page.id}
+          locale={editorLocale}
+          returnTo={withLocaleParam(basePath, editorLocale.code)}
+          error={error}
+          preview={{ pageSlug: page.slug, isOwner }}
+        />
+      </div>
+    );
+  }
+
   const { state: draftState, draftData } = await getEditorState({ siteId, type: "page", entityId: page.id });
   const locked = draftState.draftMode || draftState.draft ? await isSiteLocked(siteId) : false;
 
@@ -174,6 +207,7 @@ export default async function PageEditorPage({
           </>
         }
       />
+      {switcher}
       </div>
 
       <PageBlockEditor

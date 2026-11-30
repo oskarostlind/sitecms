@@ -226,6 +226,10 @@ export type OverviewItem = {
   title: string;
   hint?: string;
   progress: TranslationProgress;
+  /** SEO: seo_meta.id (redigeringsvyns adress). */
+  seoId?: string;
+  /** Poster: samlingens nyckel (redigeringsvyns adress). */
+  collectionKey?: string;
 };
 
 export type TranslationOverview = {
@@ -265,7 +269,7 @@ export async function loadTranslationOverview(siteId: string, locale: string): P
       .where(eq(services.siteId, siteId))
       .orderBy(asc(services.sortOrder)),
     db
-      .select({ pageSlug: seoMeta.pageSlug, title: seoMeta.title, description: seoMeta.description })
+      .select({ id: seoMeta.id, pageSlug: seoMeta.pageSlug, title: seoMeta.title, description: seoMeta.description })
       .from(seoMeta)
       .where(eq(seoMeta.siteId, siteId))
       .orderBy(asc(seoMeta.pageSlug)),
@@ -326,6 +330,7 @@ export async function loadTranslationOverview(siteId: string, locale: string): P
       entityType: "seo" as const,
       entityId: seo.pageSlug,
       title: seo.pageSlug,
+      seoId: seo.id,
       progress: translationProgress(seoFields(seo, translations.seo.get(seo.pageSlug))),
     })),
     entries: siteEntries.map((entry) => ({
