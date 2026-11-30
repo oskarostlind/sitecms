@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   PREVIEW_COOKIE,
   PREVIEW_ORIGIN_COOKIE,
+  defaultPanelOrigins,
   normalizeOrigin,
   parseCookieHeader,
   parseEditableValue,
@@ -89,6 +90,29 @@ test("previewFrameHeaders: default, CMS_API_URL och egen lista", () => {
     assert.equal(previewFrameHeaders(["https://*.vercel.app", "inte en url"])[0].value, "frame-ancestors 'self' https://*.vercel.app");
   } finally {
     console.warn = original;
+  }
+});
+
+test("previewFrameHeaders/defaultPanelOrigins: env-option vid anropet (objekt eller funktion), före process.env", () => {
+  assert.deepEqual(defaultPanelOrigins(), ["https://sitecms.se", "https://www.sitecms.se"]);
+  process.env.CMS_API_URL = "https://process.example";
+  try {
+    assert.equal(
+      previewFrameHeaders(undefined, { env: { CMS_API_URL: "https://panel.example/" } })[0].value,
+      "frame-ancestors 'self' https://panel.example https://www.sitecms.se",
+    );
+    assert.equal(
+      previewFrameHeaders(null, { env: (n) => (n === "CMS_API_URL" ? "http://localhost:4000" : undefined) })[0].value,
+      "frame-ancestors 'self' http://localhost:4000 https://www.sitecms.se",
+    );
+    // Saknas i env → process.env, räknat vid varje anrop.
+    assert.equal(previewFrameHeaders(undefined, { env: {} })[0].value, "frame-ancestors 'self' https://process.example https://www.sitecms.se");
+    process.env.CMS_API_URL = "https://senare.example";
+    assert.deepEqual(defaultPanelOrigins(), ["https://senare.example", "https://www.sitecms.se"]);
+    // En egen lista vinner över env.
+    assert.equal(previewFrameHeaders(["https://egen.example"], { env: { CMS_API_URL: "https://x.example" } })[0].value, "frame-ancestors 'self' https://egen.example");
+  } finally {
+    delete process.env.CMS_API_URL;
   }
 });
 

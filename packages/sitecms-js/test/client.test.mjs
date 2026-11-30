@@ -1,7 +1,7 @@
 // Klienten (createSitecms) mot dist/ — fetch mockas, ingen nätverkstrafik.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SitecmsError, apiBase, block, createSitecms, editable, image, seo, text } from "../dist/index.js";
+import { SitecmsError, apiBase, block, cacheSize, clearCache, createSitecms, editable, image, seo, text } from "../dist/index.js";
 
 const KEY = "sk_test_core";
 const API = "https://cms.example";
@@ -296,4 +296,128 @@ test("hjälpare: block/text/image/seo/editable", () => {
   assert.deepEqual(editable("home", "hero.title"), { "data-sitecms": "home:hero.title" });
   const cms = createSitecms({ apiKey: KEY, fetch: mockFetch() });
   assert.equal(cms.text, text);
+});
+
+test("förhandsgranskning per anrop: getContent({ previewToken }) ersätter klientens token; null/false → publicerat", async () => {
+  const fetch = mockFetch((url, init) =>
+    new Headers(init.headers).get("x-sitecms-preview") ? json(200, { ...CONTENT, preview: true }) : json(200, CONTENT),
+  );
+  let reads = 0;
+  const cms = createSitecms({ apiKey: KEY, apiUrl: API, fetch, previewToken: () => (reads++, "klientens") });
+
+  const a = await cms.getContent({ previewToken: "anropets" });
+  assert.equal(a.preview, true);
+  assert.equal(fetch.calls[0].headers.get("x-sitecms-preview"), "anropets");
+  assert.equal(reads, 0, "klientens källa läses inte när anropet har en token");
+
+  for (const value of [null, false, "", "   "]) {
+    const plain = await cms.getContent({ previewToken: value });
+    assert.equal(plain.preview, undefined, String(value));
+    assert.equal(fetch.calls.at(-1).headers.get("x-sitecms-preview"), null);
+  }
+  assert.equal(reads, 0);
+
+  await cms.getContent();
+  assert.equal(fetch.calls.at(-1).headers.get("x-sitecms-preview"), "klientens");
+  assert.equal(reads, 1);
+
+  // Klient utan previewToken: anropets token räcker. Locale följer med.
+  const plainClient = createSitecms({ apiKey: KEY, apiUrl: API, fetch });
+  await plainClient.getContent({ previewToken: " t2 ", locale: "en" });
+  assert.equal(fetch.calls.at(-1).url, `${API}/api/v1/site/content?locale=en`);
+  assert.equal(fetch.calls.at(-1).headers.get("x-sitecms-preview"), "t2");
+  assert.equal(fetch.calls.at(-1).init.cache, "no-store");
+});
+
+test("läscache: av som standard; ttlSeconds sparar lyckade läsanrop, aldrig preview/health/fel; clearCache och TTL", async () => {
+  clearCache();
+  const fetch = mockFetch((url, init) => {
+    if (new Headers(init.headers).get("x-sitecms-preview")) return json(200, { ...CONTENT, preview: true });
+    if (url.endsWith("/posts/saknas")) return json(404, { error: "Hittades inte." });
+    if (url.endsWith("/posts")) return json(200, { posts: [] });
+    if (url.endsWith("/health")) return json(200, { ok: true });
+    return json(200, CONTENT);
+  });
+
+  // Av som standard.
+  const off = createSitecms({ apiKey: KEY, apiUrl: API, fetch });
+  await off.getContent();
+  await off.getContent();
+  assert.equal(fetch.calls.length, 2);
+  assert.equal(cacheSize(), 0);
+  assert.equal(off.clearCache(), 0);
+
+  const cms = createSitecms({ apiKey: KEY, apiUrl: API, fetch, cache: { ttlSeconds: 60 } });
+  fetch.calls.length = 0;
+  const first = await cms.getContent();
+  const second = await cms.getContent();
+  assert.equal(fetch.calls.length, 1, "andra anropet från cachen");
+  assert.deepEqual(second, first);
+  assert.notEqual(second, first, "varje anrop får ett eget objekt");
+  second.pages.length = 0;
+  assert.equal((await cms.getContent()).pages.length, 1, "en ändring i svaret påverkar inte cachen");
+
+  // Olika sökvägar (locale) är olika poster; preview, health och 404 cachas aldrig.
+  await cms.getContent({ locale: "en" });
+  await cms.getContent({ previewToken: "t" });
+  await cms.getContent({ previewToken: "t" });
+  await cms.health();
+  await cms.health();
+  assert.equal(await cms.getPost("saknas"), null);
+  assert.equal(await cms.getPost("saknas"), null);
+  await cms.getPosts();
+  await cms.getPosts();
+  const urls = fetch.calls.map((c) => c.url.replace(API, ""));
+  assert.deepEqual(urls, [
+    "/api/v1/site/content",
+    "/api/v1/site/content?locale=en",
+    "/api/v1/site/content",
+    "/api/v1/site/content",
+    "/api/v1/site/health",
+    "/api/v1/site/health",
+    "/api/v1/site/posts/saknas",
+    "/api/v1/site/posts/saknas",
+    "/api/v1/site/posts",
+  ]);
+  assert.equal(cacheSize(), 3);
+
+  // En annan nyckel delar inte poster; cms.clearCache tömmer bara den egna klientens.
+  const other = createSitecms({ apiKey: "sk_annan", apiUrl: API, fetch, cache: { ttlSeconds: 60 } });
+  await other.getContent();
+  assert.equal(cacheSize(), 4);
+  assert.equal(cms.clearCache(), 3);
+  assert.equal(cacheSize(), 1);
+  fetch.calls.length = 0;
+  await cms.getContent();
+  assert.equal(fetch.calls.length, 1, "hämtas igen efter clearCache");
+  // clearCache() från paketet tömmer allt.
+  assert.equal(clearCache(), 2);
+
+  // TTL: utgången post hämtas om. maxEntries kastar den äldsta.
+  const realNow = Date.now;
+  try {
+    let now = realNow();
+    Date.now = () => now;
+    const short = createSitecms({ apiKey: KEY, apiUrl: API, fetch, cache: { ttlSeconds: 1, maxEntries: 2 } });
+    fetch.calls.length = 0;
+    await short.getContent();
+    await short.getContent();
+    assert.equal(fetch.calls.length, 1);
+    now += 1500;
+    await short.getContent();
+    assert.equal(fetch.calls.length, 2);
+    await short.getContent({ locale: "en" });
+    await short.getPosts();
+    assert.equal(cacheSize(), 2);
+  } finally {
+    Date.now = realNow;
+    clearCache();
+  }
+
+  // Ogiltiga inställningar = av.
+  for (const cache of [false, { ttlSeconds: 0 }, { ttlSeconds: -5 }, { ttlSeconds: Number.NaN }]) {
+    const c = createSitecms({ apiKey: KEY, apiUrl: API, fetch, cache });
+    await c.getContent();
+    assert.equal(cacheSize(), 0, JSON.stringify(cache));
+  }
 });

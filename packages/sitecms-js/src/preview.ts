@@ -11,7 +11,8 @@
  * Färdiga handlers med Web Request/Response finns i `sitecms-js/server`.
  */
 import { apiBase } from "./client.js";
-import { env } from "./env.js";
+import { envFrom } from "./env.js";
+import type { EnvSource } from "./env.js";
 import { DEFAULT_API_URL } from "./client.js";
 import { PREVIEW_COOKIE, PREVIEW_HEADER, PREVIEW_ORIGIN_COOKIE } from "./constants.js";
 
@@ -31,6 +32,7 @@ export {
   validPreviewPart,
 } from "./constants.js";
 export type { PreviewField, PreviewPanelMessage, PreviewSiteMessage } from "./constants.js";
+export type { EnvSource };
 
 /** Svenska felmeddelanden som preview-routen visar. */
 export const PREVIEW_MESSAGES = {
@@ -224,6 +226,11 @@ export type VerifyPreviewTokenOptions = {
   apiKey?: string;
   /** Egen fetch, t.ex. för tester. Default globalThis.fetch. */
   fetch?: typeof fetch;
+  /**
+   * Läs CMS_API_KEY, CMS_API_URL och CMS_SITE härifrån före `process.env`, vid
+   * varje anrop (plattformar utan `process.env`). Uttryckliga värden går före.
+   */
+  env?: EnvSource;
 };
 
 export type PreviewTokenVerification =
@@ -244,9 +251,12 @@ export async function verifyPreviewToken(
   if (!token || token.length > 512) return { ok: false, status: 401, message: PREVIEW_MESSAGES.invalid };
 
   const explicitKey = options.apiKey !== undefined;
-  const apiKey = (options.apiKey ?? env("CMS_API_KEY")).trim();
+  const apiKey = (options.apiKey ?? envFrom(options.env, "CMS_API_KEY")).trim();
   if (!apiKey) return { ok: false, status: 500, message: PREVIEW_MESSAGES.noKey };
-  const base = apiBase(options.apiUrl ?? env("CMS_API_URL"), options.site ?? (explicitKey ? "" : env("CMS_SITE")));
+  const base = apiBase(
+    options.apiUrl ?? envFrom(options.env, "CMS_API_URL"),
+    options.site ?? (explicitKey ? "" : envFrom(options.env, "CMS_SITE")),
+  );
   const doFetch = options.fetch ?? globalThis.fetch;
 
   let res: Response;
@@ -267,15 +277,33 @@ export async function verifyPreviewToken(
 
 const WILDCARD_SOURCE = /^https:\/\/\*\.[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/i;
 
+export type PreviewFrameHeadersOptions = {
+  /** Läs CMS_API_URL härifrån före `process.env` (plattformar utan `process.env`). */
+  env?: EnvSource;
+};
+
+/**
+ * Panelens standard-origins vid anropet: origin för CMS_API_URL (ur `env`,
+ * annars `process.env`; saknas den https://sitecms.se) plus https://www.sitecms.se.
+ */
+export function defaultPanelOrigins(options: PreviewFrameHeadersOptions = {}): string[] {
+  const apiUrl = envFrom(options.env, "CMS_API_URL").replace(/\/+$/, "");
+  return [normalizeOrigin(apiUrl) ?? DEFAULT_API_URL, "https://www.sitecms.se"];
+}
+
 /**
  * Headers som låter panelen bädda in sajten i en iframe (CSP `frame-ancestors`).
- * Default: origin för CMS_API_URL (annars https://sitecms.se) plus
- * https://www.sitecms.se. Ta bort `X-Frame-Options` på sajten — CSP
- * `frame-ancestors` ersätter den.
+ * Default: `defaultPanelOrigins()` — origin för CMS_API_URL (annars
+ * https://sitecms.se) plus https://www.sitecms.se, räknat vid anropet. Anropa
+ * den i en middleware/hook (vid körning) när CMS_API_URL bara finns i
+ * produktionsmiljön; i `next.config` räknas den vid bygget. Ta bort
+ * `X-Frame-Options` på sajten — CSP `frame-ancestors` ersätter den.
  */
-export function previewFrameHeaders(panelOrigins?: string[]): { key: string; value: string }[] {
-  const input =
-    panelOrigins ?? [normalizeOrigin(env("CMS_API_URL").replace(/\/+$/, "")) ?? DEFAULT_API_URL, "https://www.sitecms.se"];
+export function previewFrameHeaders(
+  panelOrigins?: string[] | null,
+  options: PreviewFrameHeadersOptions = {},
+): { key: string; value: string }[] {
+  const input = panelOrigins ?? defaultPanelOrigins(options);
   const sources: string[] = [];
   for (const raw of input) {
     const value = String(raw ?? "").trim().replace(/\/+$/, "");

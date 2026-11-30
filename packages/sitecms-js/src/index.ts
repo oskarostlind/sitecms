@@ -25,7 +25,11 @@ export {
   apiBase,
   createSitecms,
 } from "./client.js";
+export { cacheSize, clearCache } from "./cache.js";
+export type { CacheOptions } from "./cache.js";
+export type { EnvSource } from "./env.js";
 export type {
+  ContentOptions,
   EntriesOptions,
   LocaleOptions,
   PreviewTokenSource,

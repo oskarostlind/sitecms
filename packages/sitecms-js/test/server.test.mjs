@@ -213,3 +213,39 @@ test("readPreviewState/getPreviewToken: från Cookie-headern", () => {
   assert.equal(getPreviewToken(null), null);
   assert.equal(getPreviewToken(`sitecms_preview=${"x".repeat(600)}`), null);
 });
+
+test("env-option: handleRevalidateWebhook, handlePreview och verifyPreviewToken läser env vid anropet före process.env", async () => {
+  const { verifyPreviewToken } = await import("../dist/preview.js");
+  // Revalidate: nyckeln bara i env-källan (ingen process.env).
+  const ok = await handleRevalidateWebhook(signedRequest("{}"), { env: { CMS_API_KEY: KEY } });
+  assert.equal(ok.status, 200);
+  const viaFn = await handleRevalidateWebhook(signedRequest("{}"), { env: (name) => (name === "CMS_API_KEY" ? KEY : undefined) });
+  assert.equal(viaFn.status, 200);
+  const legacy = await handleRevalidateWebhook(new Request("https://kund.se/x", { method: "POST", body: JSON.stringify({ secret: "s" }) }), {
+    env: { CMS_REVALIDATE_SECRET: "s" },
+  });
+  assert.equal(legacy.status, 200);
+  // Explicit apiKey går före env.
+  const explicit = await handleRevalidateWebhook(signedRequest("{}"), { apiKey: "annan", env: { CMS_API_KEY: KEY } });
+  assert.equal(explicit.status, 401);
+
+  // Preview: nyckel, adress och slug ur env (CMS_SITE används när apiKey inte anges uttryckligen).
+  const fetch = mockFetch(() => json(200, { ok: true, expiresAt: null, panelOrigin: "https://sitecms.se" }));
+  const env = { CMS_API_KEY: KEY, CMS_API_URL: API, CMS_SITE: "kund" };
+  const res = await handlePreview(new Request(`https://kund.se/api/sitecms/preview?token=${TOKEN}&path=/`), { env, fetch });
+  assert.equal(res.status, 307);
+  assert.equal(fetch.calls[0].url, `${API}/api/v1/sites/kund/preview`);
+  assert.equal(fetch.calls[0].headers.get("x-api-key"), KEY);
+  const keyRoute = await verifyPreviewToken(TOKEN, { apiKey: KEY, env, fetch });
+  assert.equal(keyRoute.ok, true);
+  assert.equal(fetch.calls[1].url, `${API}/api/v1/site/preview`, "uttrycklig apiKey → CMS_SITE läses inte");
+  const none = await verifyPreviewToken(TOKEN, { env: {}, fetch });
+  assert.deepEqual([none.ok, none.status], [false, 500]);
+
+  // Värdena läses vid varje anrop, inte när handlern skapas.
+  const late = {};
+  const lazy = (request) => handleRevalidateWebhook(request, { env: late });
+  assert.equal((await lazy(signedRequest("{}"))).status, 500);
+  late.CMS_API_KEY = KEY;
+  assert.equal((await lazy(signedRequest("{}"))).status, 200);
+});

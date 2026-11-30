@@ -10,9 +10,11 @@ export {
   DOCS_URL,
   collectionSyncLines,
   collectionsForSync,
+  gitignoreMatches,
   lockedWarningLines,
   runCli,
   schemaVersionFor,
+  today,
   wrapText,
 } from "./run.js";
 export type { SyncLine } from "./run.js";

@@ -12,11 +12,19 @@
  *   // POST /api/sitecms/events — trafikpixeln
  *   handleEvents(request)
  *
- * Utelämnade värden läses från miljön (CMS_API_KEY, CMS_API_URL, CMS_SITE,
- * CMS_REVALIDATE_SECRET) när `process.env` finns; skicka dem uttryckligen
- * i runtimes utan `process.env`.
+ * Utelämnade värden läses vid varje anrop (aldrig vid bygget): först ur
+ * `options.env` (ett objekt eller en funktion, t.ex. Workers `env`, SvelteKits
+ * `$env/dynamic/private` eller Astros `locals.runtime.env`), sedan ur
+ * `process.env` — CMS_API_KEY, CMS_API_URL, CMS_SITE och CMS_REVALIDATE_SECRET.
+ * Uttryckliga värden (`apiKey`, `apiUrl`, `site` …) går alltid före.
+ *
+ * `site`/`CMS_SITE`: utan `site` används nyckel-routerna `/api/v1/site/…`
+ * (nyckeln identifierar sajten). CMS_SITE läses bara när `apiKey` INTE anges
+ * uttryckligen — en nyckel som skickas in gäller sin egen sajt och får inte
+ * krocka med en gammal CMS_SITE i miljön.
  */
-import { env } from "./env.js";
+import { envFrom } from "./env.js";
+import type { EnvSource } from "./env.js";
 import { verifyWebhookDetailed } from "./webhook.js";
 import type { WebhookVerification } from "./webhook.js";
 import { PREVIEW_COOKIE, PREVIEW_MAX_AGE, PREVIEW_ORIGIN_COOKIE } from "./constants.js";
@@ -33,6 +41,7 @@ import {
 import type { PreviewState, VerifyPreviewTokenOptions } from "./preview.js";
 
 export { handleEvents } from "./analytics.js";
+export type { EnvSource };
 export type { HandleEventsOptions } from "./analytics.js";
 export { readPreviewState };
 export type { PreviewState };
@@ -56,6 +65,8 @@ export type RevalidateWebhookOptions = {
    * Får bodyn (tolkad JSON, eller `{}`). Kastar den skickas felet vidare.
    */
   onRevalidate?: (payload: RevalidatePayload, verification: Extract<WebhookVerification, { ok: true }>) => void | Promise<void>;
+  /** Läs CMS_API_KEY/CMS_REVALIDATE_SECRET härifrån före `process.env` (plattformar utan `process.env`). */
+  env?: EnvSource;
 };
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -71,8 +82,8 @@ function json(body: unknown, status = 200): Response {
  * - 200 `{ revalidated: true, now }` efter `onRevalidate`.
  */
 export async function handleRevalidateWebhook(request: Request, options: RevalidateWebhookOptions = {}): Promise<Response> {
-  const apiKey = (options.apiKey ?? env("CMS_API_KEY")).trim();
-  const secret = (options.legacySecret ?? env("CMS_REVALIDATE_SECRET")).trim();
+  const apiKey = (options.apiKey ?? envFrom(options.env, "CMS_API_KEY")).trim();
+  const secret = (options.legacySecret ?? envFrom(options.env, "CMS_REVALIDATE_SECRET")).trim();
   if (!apiKey && !secret) {
     return json(
       {

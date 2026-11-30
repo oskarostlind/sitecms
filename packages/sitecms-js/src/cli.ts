@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * sitecms — generiskt CLI för alla ramverk (paketet sitecms-js).
+ * sitecms-js — generiskt CLI för alla ramverk.
  *
  *   npx sitecms-js init [nyckel]     Koppla projektet till sitecms (en gång)
- *   sitecms sync                     Synka sajtens fält till sitecms (prebuild)
- *   sitecms doctor                   Felsök kopplingen
+ *   sitecms-js sync                  Synka sajtens fält till sitecms (prebuild)
+ *   sitecms-js doctor                Felsök kopplingen
  *
- * Next.js-projekt: använd sitecms-next (npx sitecms-next init) i stället.
+ * Paketnamnet `sitecms` finns inte på npm (`npx sitecms` fungerar inte) —
+ * kommandot heter som paketet. Ramverksprojekt: använd adapterns eget CLI
+ * (npx sitecms-next init, sitecms-astro, sitecms-nuxt, sitecms-sveltekit).
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -25,10 +27,9 @@ function ownVersion(): string {
 }
 
 await runCli({
-  bin: "sitecms",
-  npx: "sitecms-js",
+  bin: "sitecms-js",
   packageName: "sitecms-js",
   version: ownVersion(),
   cliFile: CLI_FILE,
-  title: "sitecms — koppla en sajt till sitecms (alla ramverk)",
+  title: "sitecms-js — koppla en sajt till sitecms (alla ramverk)",
 });

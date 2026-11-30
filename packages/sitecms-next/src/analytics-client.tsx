@@ -14,6 +14,9 @@ import { usePathname } from "next/navigation.js";
 import { sendPageview, shouldTrack, utmQuery } from "sitecms-js/analytics-client";
 import type { AnalyticsPayload } from "sitecms-js/analytics-client";
 
+/** Content-Type för sidvisningarna i sitecms-next (oförändrad sedan 0.6). */
+const LEGACY_CONTENT_TYPE = "text/plain;charset=UTF-8";
+
 export type SitecmsAnalyticsClientProps = {
   /** Sajtens route som tar emot sidvisningar. Default "/api/sitecms/events". */
   endpoint?: string;
@@ -40,7 +43,10 @@ export function SitecmsAnalyticsClient({ endpoint = "/api/sitecms/events" }: Sit
     if (referrer) payload.r = referrer.slice(0, 2000);
     const q = utmQuery(window.location.search);
     if (q) payload.q = q;
-    sendPageview(endpoint, payload);
+    // sitecms-next behåller text/plain (som ≤ 0.7.0): enkel CORS-request utan
+    // preflight, och Next.js route handlers har inget CSRF-skydd som stoppar den.
+    // Befintliga sajter (middleware, brandväggsregler) ser exakt samma anrop.
+    sendPageview(endpoint, payload, { contentType: LEGACY_CONTENT_TYPE });
   }, [pathname, endpoint]);
 
   return null;
