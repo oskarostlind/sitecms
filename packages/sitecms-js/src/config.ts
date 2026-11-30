@@ -1,5 +1,5 @@
 /**
- * Typer för `sitecms.config.(ts|mjs|js|json)` — strukturen som `sitecms sync`
+ * Typer för `sitecms.config.(ts|mjs|js|json)` — strukturen som `sitecms-js sync` (eller adapterns `sync`)
  * skickar till sitecms (sidor och fält, och från schemaversion 2 samlingar).
  */
 import type { BlockType, EntryFieldType } from "./types.js";

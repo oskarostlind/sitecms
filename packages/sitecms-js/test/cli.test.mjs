@@ -124,7 +124,7 @@ test("hjälpare: bin-parametern i prebuild, sync-mönster och env-kommentar", ()
   assert.equal(findSyncScript({ build: "mysitecms sync" }), null);
   assert.equal(
     upsertEnvText("CMS_API_KEY=a\n", "CMS_API_KEY", "b", "2026-11-30").text,
-    "# CMS_API_KEY=a (ersatt av sitecms init 2026-11-30)\nCMS_API_KEY=b\n",
+    "# CMS_API_KEY=a (ersatt av sitecms-js init 2026-11-30)\nCMS_API_KEY=b\n",
   );
   assert.equal(schemaVersionFor({ pages: [] }), 1);
   assert.equal(schemaVersionFor({ pages: [], collections: [] }), 1);

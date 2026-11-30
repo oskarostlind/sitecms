@@ -1,13 +1,19 @@
 # sitecms-astro
 
+<!-- sitecms:intro -->
 sitecms is a Swedish headless CMS for small businesses: the business owner edits
 texts, images, news, services and prices on their own website, and the developer
-connects an Astro site (Astro 5 or later) with this npm package, a typed client
-plus an Astro integration and a one-command setup (`npx sitecms-astro init`) with
-live preview. The admin panel and support are in Swedish, and prices are in SEK.
-There are 30 days free without a card. More at [sitecms.se](https://sitecms.se).
+connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
+`sitecms-astro` (Astro 5 or later), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit`
+(SvelteKit 2 and 3) or the framework-agnostic core `sitecms-js`, each a typed client
+plus a one-command setup with live preview. The admin panel and support are in
+Swedish, and prices are in SEK. There are 30 days free without a card. More at
+[sitecms.se](https://sitecms.se).
 
-sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Astro-sajt med npm-paketet sitecms-astro.
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+<!-- /sitecms:intro -->
+
+**This package:** Astro 5 or later: a typed client and an Astro integration that adds the webhook, preview and analytics routes. Set up with `npx sitecms-astro init`.
 
 Koppla en Astro-sajt till [sitecms](https://sitecms.se) med **en miljövariabel och
 ett kommando**: typad klient, en Astro-integration som lägger till webhook-,
@@ -20,21 +26,24 @@ automatiskt); inga tredjepartsberoenden. MIT-licens.
 - Dokumentation: <https://sitecms.se/docs>
 - Priser: <https://sitecms.se/priser>
 
+<!-- sitecms:pris -->
 ## Pris
 
 - **30 dagar gratis, inget kort.** Under provperioden ingår allt, upp till 20 sajter.
 - Därefter betalar kontot för en plan (priset gäller per konto, inte per sajt):
-  **Solo** 1 sajt, 149 kr/mån · **Studio** upp till 5 sajter, 499 kr/mån ·
-  **Byrå** upp till 20 sajter, 1 490 kr/mån. Allt ingår i alla planer, de skiljer
-  sig bara i antal sajter. Årsbetalning kostar tio månader i stället för tolv.
+  **Solo** 1 sajt, 149 kr/mån · **Studio** upp till 5 sajter, 499 kr/mån · **Byrå** upp till 20 sajter, 1 490 kr/mån. Allt ingår i alla planer, de skiljer sig bara i antal sajter.
+  Årsbetalning kostar tio månader i stället för tolv.
 - **Ingen moms tillkommer** — priset är hela beloppet.
 - Aktuella priser och planer: <https://sitecms.se/priser>
 
 **Utan abonnemang:** när provperioden är slut och kontot som äger sajten inte har
 ett aktivt abonnemang låses panelen så att ingen kan redigera. Innehålls-API:t
-fortsätter svara, så sajten visar det innehåll som sparades senast. `sitecms-astro sync`
-hoppar då över synken med en varning i byggloggen och avslutas ändå med exit-kod 0,
-så bygget går igenom. Abonnemang hanteras på <https://sitecms.se/admin/abonnemang>.
+fortsätter svara, så sajten visar det innehåll som sparades senast. CLI:ts `sync`
+(`sitecms-next sync`, `sitecms-astro sync`, `sitecms-nuxt sync`, `sitecms-sveltekit sync`
+eller `sitecms-js sync`) hoppar då över synken med en varning i byggloggen och avslutas
+ändå med exit-kod 0, så bygget går igenom. Abonnemang hanteras på
+<https://sitecms.se/admin/abonnemang>.
+<!-- /sitecms:pris -->
 
 ## Kom igång
 
@@ -202,10 +211,12 @@ förut. Samlingar och flera språk kräver en sitecms-server med stöd för dem.
 
 `createSitecms({ apiKey, apiUrl, locale, cacheSeconds, fetch })` skapar en klient med samma
 metoder (flera sajter i ett projekt, tester). Läsanrop kan cachas i processens minne:
-`cacheSeconds: 300` (eller env `SITECMS_CACHE_SECONDS=300`). Av som standard. Revalidate-rutten
-tömmer cachen när kunden sparar (`clearCache()` gör det för hand); förhandsgranskning och fel
-(t.ex. 404) cachas aldrig. Cachen finns per process: på serverless-hosting med flera instanser
-når webhooken bara en av dem — använd ingen cache eller en kort TTL där.
+`cacheSeconds: 300` (eller env `SITECMS_CACHE_SECONDS=300`). Av som standard. Det är kärnans
+läscache (`createSitecms({ cache })` i sitecms-js). Revalidate-rutten tömmer cachen när kunden
+sparar (`clearCache()` gör det för hand); förhandsgranskning, `health()` och fel (t.ex. 404)
+cachas aldrig. Cachen finns per process: på serverless-hosting med flera instanser når webhooken
+bara en av dem — använd ingen cache eller en kort TTL där. Förhandsgranskningens token går per
+anrop (`getContent({ request: Astro })`), så en klient delas mellan samtidiga förfrågningar.
 
 ## Deklarera fälten
 
@@ -434,11 +445,15 @@ Testat: Astro 7.4.13 med `@astrojs/node` 11.1.14 (hela rökprovet, även i Chrom
 rökprov mot Astro 5.18.2 (`@astrojs/node` 9.5.5) och 6.4.8 (`@astrojs/node` 10.1.4). Vercel- och
 Netlify-adaptrarna är inte körda här; rutterna är vanliga Astro-endpoints och middleware.
 
-- **Astro 5 och 6, Node-adaptern:** Astros origin-kontroll nekar POST med `text/plain` (som
-  trafikpixelns `sendBeacon`) när `Origin` inte stämmer med `Astro.url.origin`, och med Node-adaptern
-  är det bara angivna domäner som styr den adressen. Sätt
-  `security: { allowedDomains: [{ hostname: "din-domän.se" }] }` om `/api/sitecms/events` svarar 403
-  (Astro 7 kontrollerar `Sec-Fetch-Site` först och har inte det problemet på https).
+- **Astros origin-kontroll** (`security.checkOrigin`) nekar POST med formulärtyper som
+  `text/plain` när `Origin` inte stämmer med `Astro.url.origin`. Trafikpixeln skickar därför
+  `application/json` (sitecms-js), som kontrollen inte gäller — `/api/sitecms/events` fungerar även
+  bakom en proxy utan `security.allowedDomains`. (`allowedDomains` behövs fortfarande för att Astro
+  ska lita på `x-forwarded-for` som besökarens IP.)
+- **Cloudflare:** rutterna och middlewaren läser `locals.runtime.env` (Astro 5:s
+  Cloudflare-adapter) före `process.env`, vid varje anrop. Med `nodejs_compat` och ett
+  kompatibilitetsdatum från 2025-04-01 finns variablerna också i `process.env`. Egna endpoints:
+  `createEventsEndpoint({ env })` m.fl. tar en egen env-källa.
 - **Vercel:** förrenderade sidor och statiska filer kör inte middleware. Deploy hooks tar emot
   POST.
 - **Node:** bakom en proxy, sätt `security.allowedDomains` (annars blir `clientAddress` proxyns
@@ -483,7 +498,7 @@ export async function POST({ request }: { request: Request }) {
 ## Exporter
 
 `sitecms-astro` — klienten (`getContent`, `getPosts`, `getPost`, `getCollections`, `getEntries`,
-`getEntry`, `health`, `submitQuoteRequest`, `uploadQuoteAttachment`, `createSitecms`), hjälparna
+`getEntriesPage`, `getEntry`, `health`, `submitQuoteRequest`, `uploadQuoteAttachment`, `createSitecms`), hjälparna
 (`text`, `image`, `block`, `seo`, `editable`), `defineConfig`, `isPreview`, `clearCache`,
 `hashIp`, `verifyWebhook`, `verifyWebhookDetailed`, `verifyRevalidateSecret`, `SitecmsError` och
 typerna. `sitecms-astro/integration` — `sitecms()` (default och namngiven). `sitecms-astro/endpoints`

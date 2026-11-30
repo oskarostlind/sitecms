@@ -1,16 +1,28 @@
 # sitecms-js
 
-**English:** Framework-agnostic core for [sitecms](https://sitecms.se), a Swedish headless CMS for small businesses. A typed `fetch` client (content, posts, collections, locales, quote requests), webhook verification, Web-standard `Request`/`Response` handlers for revalidation, live preview and cookie-free analytics, a vanilla live-preview script (click-to-edit inside the sitecms panel) and the `sitecms` CLI (`init`, `sync`, `doctor`). Zero dependencies; runs on Node 18+, Deno, Bun, Cloudflare Workers and Vercel/Netlify Edge. Using Next.js? Install [`sitecms-next`](https://www.npmjs.com/package/sitecms-next), which is built on this package. Docs (Swedish): https://sitecms.se/docs
+<!-- sitecms:intro -->
+sitecms is a Swedish headless CMS for small businesses: the business owner edits
+texts, images, news, services and prices on their own website, and the developer
+connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
+`sitecms-astro` (Astro 5 or later), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit`
+(SvelteKit 2 and 3) or the framework-agnostic core `sitecms-js`, each a typed client
+plus a one-command setup with live preview. The admin panel and support are in
+Swedish, and prices are in SEK. There are 30 days free without a card. More at
+[sitecms.se](https://sitecms.se).
 
----
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+<!-- /sitecms:intro -->
+
+**This package:** the framework-agnostic core: a typed `fetch` client, webhook verification, Web-standard `Request`/`Response` handlers (revalidate, live preview, cookie-free analytics), a vanilla live-preview script and the `sitecms-js` CLI (`npx sitecms-js init`). Zero dependencies; Node 18.17+, Deno, Bun, Cloudflare Workers and edge runtimes. Using a framework? Install its adapter instead; they are built on this package.
 
 Den ramverksoberoende kärnan i sitecms. Allt som inte är knutet till ett
-visst ramverk finns här, och adaptrarna (`sitecms-next`, och snart Astro, Nuxt
-och SvelteKit) är tunna lager ovanpå.
+visst ramverk finns här, och adaptrarna (`sitecms-next`, `sitecms-astro`,
+`sitecms-nuxt` och `sitecms-sveltekit`) är tunna lager ovanpå.
 
 - **Klient** — `createSitecms()` med `getContent`, `getPosts`, `getPost`,
   `getCollections`, `getEntries`, `getEntry`, `health`, `submitQuoteRequest`,
-  `uploadQuoteAttachment`. Språk med `locale`.
+  `uploadQuoteAttachment`. Språk med `locale`, förhandsgranskningens token per
+  anrop och valfri läscache med `clearCache()`.
 - **Hjälpare** — `text`, `image`, `block`, `seo`, `editable`, `defineConfig`.
 - **Webhook** — `verifyWebhook`, `verifyWebhookDetailed`, `verifyRevalidateSecret`, `hashIp`.
 - **Route-handlers** (`sitecms-js/server`) — `handleRevalidateWebhook`,
@@ -21,7 +33,9 @@ och SvelteKit) är tunna lager ovanpå.
   omladdning när kunden skriver i panelen.
 - **Trafik** (`sitecms-js/analytics-client` + `handleEvents`) — cookiefri
   sidvisningspixel.
-- **CLI** — `sitecms init`, `sitecms sync`, `sitecms doctor`, `sitecms check`, `sitecms pull`.
+- **CLI** — `sitecms-js init`, `sitecms-js sync`, `sitecms-js doctor`, `sitecms-js check`,
+  `sitecms-js pull` (`npx sitecms-js init` första gången). Paketet `sitecms` finns
+  inte på npm — skriv alltid `sitecms-js` (eller ramverkspaketets eget kommando).
 
 Inga beroenden. Node 18.17+ (Web Crypto: Node 20+ rekommenderas), Deno, Bun,
 Cloudflare Workers och Edge-runtimes. Inga ramverksimporter.
@@ -35,11 +49,12 @@ npx sitecms-js init <nyckel>
 Nyckeln finns under Integration för sajten i sitecms-panelen. `init`
 verifierar nyckeln, sparar `CMS_API_KEY` i `.env.local`, installerar
 `sitecms-js`, skapar `sitecms.config.mjs` (eller `.ts`), lägger till
-`"prebuild": "sitecms sync"` och synkar. Kör det igen när som helst — inget
+`"prebuild": "sitecms-js sync"` och synkar. Kör det igen när som helst — inget
 skrivs över.
 
-Använder du Next.js: `npx sitecms-next init` i stället (färdiga routes och
-komponenter).
+Använder du ett ramverk: `npx sitecms-next init`, `npx sitecms-astro init`,
+`npx sitecms-nuxt init` eller `npx sitecms-sveltekit init` i stället (färdiga
+routes och komponenter).
 
 ## Hämta innehåll
 
@@ -61,6 +76,13 @@ const post = await cms.getPost("nyhet-1");  // eller null
 
 I runtimes utan `process.env` (t.ex. Cloudflare Workers): skicka värdena
 uttryckligen, `createSitecms({ apiKey: env.CMS_API_KEY })`.
+
+**`site` och `CMS_SITE`:** utan `site` går anropen till nyckel-routerna
+`/api/v1/site/…` — nyckeln identifierar sajten, och det är det rekommenderade.
+`site` (eller `CMS_SITE`) väljer de äldre slug-routerna `/api/v1/sites/<slug>/…`
+(som sitecms-next 0.2.x). `CMS_SITE` läses bara när `apiKey` *inte* anges
+uttryckligen: en nyckel som skickas in gäller sin egen sajt och får inte krocka
+med en gammal `CMS_SITE` i miljön. Samma regel gäller route-handlerna nedan.
 
 ### Språk
 
@@ -90,7 +112,7 @@ Varje synligt fält finns i `data` (null när det är tomt): richtext som
 `{ value, html }`, bild som `{ value, alt }`, nummer som tal, boolean som
 true/false och övriga som sträng. `limit` är 1–200 (default 100).
 
-Samlingar deklareras i `sitecms.config` och synkas med `sitecms sync`
+Samlingar deklareras i `sitecms.config` och synkas med `sitecms-js sync`
 (schemaversion 2). `sync` skriver ut vad som skapades/uppdaterades och vilka
 fält eller samlingar som bara finns kvar i sitecms (de döljs men datat
 behålls; `--prune` tar bort dem). Fälttyper: `text`, `richtext`, `image`,
@@ -120,7 +142,35 @@ export default defineConfig({
 });
 ```
 
-### Cache och ramverk
+### Förhandsgranskningens token per anrop
+
+En klient kan delas mellan samtidiga requests: ge token till just det anropet.
+
+```ts
+import { getPreviewToken } from "sitecms-js/server";
+
+const cms = createSitecms();                                    // en gång
+const content = await cms.getContent({ previewToken: getPreviewToken(request) });
+```
+
+En sträng ersätter klientens `previewToken`-källa; `null`, `false` eller tom
+sträng ger publicerat innehåll. Utelämnad används klientens `previewToken`.
+
+### Läscache
+
+```ts
+const cms = createSitecms({ cache: { ttlSeconds: 300 } });   // av som standard
+cms.clearCache();                                             // t.ex. i revalidate-webhooken
+```
+
+Lyckade läsanrop sparas i minnet `ttlSeconds` sekunder (högst `maxEntries`,
+default 500). Förhandsgranskning, offertanrop, `health()` och fel cachas aldrig,
+och varje anrop får ett eget objekt. `cms.clearCache()` tömmer klientens poster;
+`clearCache()` från `sitecms-js` tömmer allt i processen (`cacheSize()` räknar).
+Cachen finns per process: på serverless med flera instanser når webhooken bara
+en av dem — använd då ingen cache eller en kort TTL.
+
+### Cache i ramverket
 
 `requestInit` lägger till fält i varje `fetch`-anrop per sort (`read`,
 `preview`, `write`). Default: inget för läsningar, `cache: "no-store"` för
@@ -133,8 +183,21 @@ createSitecms({ requestInit: (kind) => (kind === "read" ? { next: { tags: ["site
 ## Route-handlers (`sitecms-js/server`)
 
 Alla tar en Web-standard `Request` och returnerar en `Response`. Utelämnade
-värden läses från miljön (`CMS_API_KEY`, `CMS_API_URL`, `CMS_SITE`,
-`CMS_REVALIDATE_SECRET`).
+värden (`CMS_API_KEY`, `CMS_API_URL`, `CMS_SITE`, `CMS_REVALIDATE_SECRET`) läses
+vid varje anrop — aldrig vid bygget — först ur `env` och sedan ur `process.env`.
+`env` är ett objekt med variablerna eller en funktion `(name) => värde`, för
+plattformar utan `process.env` eller ramverkens egna env-moduler:
+
+```ts
+// Cloudflare Workers
+export default {
+  fetch: (request: Request, env: Env) => handlePreview(request, { env }),
+};
+// SvelteKit 2: import { env } from "$env/dynamic/private"; handleEvents(request, { env })
+```
+
+Uttryckliga värden (`apiKey`, `apiUrl`, `site`, `legacySecret`) går alltid före
+`env`. `site`/`CMS_SITE` följer samma regel som klienten (se ovan).
 
 ```ts
 import { handleRevalidateWebhook, handlePreview, handleEvents, getPreviewToken } from "sitecms-js/server";
@@ -191,7 +254,10 @@ bild direkt medan kunden skriver och laddar om sidan när ändringen är sparad
 (skicka `onRefresh` för att i stället hämta om data i ett SPA). Utanför
 iframen visas en liten bar med "Avsluta". Låt panelen bädda in sajten med
 `previewFrameHeaders()` från `sitecms-js/preview` (CSP `frame-ancestors`) och
-ta bort `X-Frame-Options`.
+ta bort `X-Frame-Options`. Utan egen lista används `defaultPanelOrigins()`:
+origin för `CMS_API_URL` (annars https://sitecms.se) plus https://www.sitecms.se,
+räknat när funktionen anropas — anropa den i en middleware/hook
+(`previewFrameHeaders(undefined, { env })`) om adressen bara finns vid körning.
 
 ## Trafik (`sitecms-js/analytics-client`)
 
@@ -205,29 +271,51 @@ från localhost, automatiserade webbläsare eller kända bottar. Följer
 `history.pushState` automatiskt; sätt `history: false` och anropa `track()`
 från ramverkets router om du hellre vill det. sitecms lagrar bara dagsaggregat.
 
+Sidvisningarna skickas som `application/json` till sajtens egen route (samma
+origin, ingen preflight). Ramverkens CSRF-/origin-skydd (Astros
+`security.checkOrigin`, SvelteKits `csrf.checkOrigin`) stoppar `text/plain`-POST
+när origin inte matchar, t.ex. bakom en proxy — men inte JSON. `contentType`
+väljer en annan typ (`startAnalytics({ contentType: "text/plain;charset=UTF-8" })`,
+som sitecms-next använder). `handleEvents` tar emot båda.
+
 ## CLI
 
 ```
-sitecms init [nyckel] [--force] [--no-install]   Koppla projektet (npx sitecms-js init första gången)
-sitecms sync [--prune] [--strict] [--config <fil>]
-sitecms doctor                                   Node, paketet, nyckeln, configen, anslutningen, webhooken
-sitecms check                                    Verifierar nyckeln och visar webhook-status
-sitecms pull                                     Skriver ut strukturen i sitecms (JSON)
+sitecms-js init [nyckel] [--force] [--no-install]   Koppla projektet (npx sitecms-js init första gången)
+sitecms-js sync [--prune] [--strict] [--config <fil>]
+sitecms-js doctor                                   Node, paketet, nyckeln, configen, anslutningen, webhooken
+sitecms-js check                                    Verifierar nyckeln och visar webhook-status
+sitecms-js pull                                     Skriver ut strukturen i sitecms (JSON)
 ```
 
 `sync` bryter aldrig ett bygge: saknas nyckeln hoppas steget över (varning i
 CI, `--strict` för att faila), och är sajtens panel låst (inget abonnemang)
 visas en varning och bygget fortsätter.
 
-Adaptrar bygger sitt eget kommando ovanpå `runCli` från `sitecms-js/cli`.
+Adaptrar bygger sitt eget kommando ovanpå `runCli` från `sitecms-js/cli`:
+`envFile` väljer filen som `init` sparar nyckeln i (default `.env.local`; Nuxt
+använder `.env`) och `syncScripts` fler pre-scripts som ska köra sync (t.ex.
+`["pregenerate"]`). `gitignoreMatches`, `today`, `addSyncToPrebuild(raw, bin,
+script)`, `upsertEnvText` m.fl. exporteras också.
 
+<!-- sitecms:pris -->
 ## Pris
 
-30 dagar gratis, inget kort. Därefter **Solo** 1 sajt 149 kr/mån, **Studio** upp
-till 5 sajter 499 kr/mån eller **Byrå** upp till 20 sajter 1 490 kr/mån (per
-konto, ingen moms tillkommer). Utan abonnemang låses panelen men innehålls-API:t
-fortsätter svara, och `sitecms sync` bryter aldrig bygget. Aktuella priser:
-<https://sitecms.se/priser>.
+- **30 dagar gratis, inget kort.** Under provperioden ingår allt, upp till 20 sajter.
+- Därefter betalar kontot för en plan (priset gäller per konto, inte per sajt):
+  **Solo** 1 sajt, 149 kr/mån · **Studio** upp till 5 sajter, 499 kr/mån · **Byrå** upp till 20 sajter, 1 490 kr/mån. Allt ingår i alla planer, de skiljer sig bara i antal sajter.
+  Årsbetalning kostar tio månader i stället för tolv.
+- **Ingen moms tillkommer** — priset är hela beloppet.
+- Aktuella priser och planer: <https://sitecms.se/priser>
+
+**Utan abonnemang:** när provperioden är slut och kontot som äger sajten inte har
+ett aktivt abonnemang låses panelen så att ingen kan redigera. Innehålls-API:t
+fortsätter svara, så sajten visar det innehåll som sparades senast. CLI:ts `sync`
+(`sitecms-next sync`, `sitecms-astro sync`, `sitecms-nuxt sync`, `sitecms-sveltekit sync`
+eller `sitecms-js sync`) hoppar då över synken med en varning i byggloggen och avslutas
+ändå med exit-kod 0, så bygget går igenom. Abonnemang hanteras på
+<https://sitecms.se/admin/abonnemang>.
+<!-- /sitecms:pris -->
 
 ## Licens
 

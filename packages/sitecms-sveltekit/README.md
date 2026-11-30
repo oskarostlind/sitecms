@@ -1,13 +1,19 @@
 # sitecms-sveltekit
 
+<!-- sitecms:intro -->
 sitecms is a Swedish headless CMS for small businesses: the business owner edits
 texts, images, news, services and prices on their own website, and the developer
-connects a SvelteKit site (SvelteKit 2 or 3, Svelte 5) with this npm package, a typed
-client plus a one-command setup (`npx sitecms-sveltekit init`) with live preview. The
-admin panel and support are in Swedish, and prices are in SEK. There are 30 days
-free without a card. More at [sitecms.se](https://sitecms.se).
+connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
+`sitecms-astro` (Astro 5 or later), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit`
+(SvelteKit 2 and 3) or the framework-agnostic core `sitecms-js`, each a typed client
+plus a one-command setup with live preview. The admin panel and support are in
+Swedish, and prices are in SEK. There are 30 days free without a card. More at
+[sitecms.se](https://sitecms.se).
 
-sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en SvelteKit-sajt med npm-paketet sitecms-sveltekit.
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+<!-- /sitecms:intro -->
+
+**This package:** SvelteKit 2 and 3 with Svelte 5: client, `handle` hook, endpoints and components. Set up with `npx sitecms-sveltekit init`.
 
 Koppla en sajt till [sitecms](https://sitecms.se) med **en miljövariabel och
 ett kommando**: typad klient, signerad revalidate-endpoint, live-förhandsgranskning
@@ -18,21 +24,24 @@ ramverksoberoende kärnan [`sitecms-js`](https://www.npmjs.com/package/sitecms-j
 - Dokumentation: <https://sitecms.se/docs>
 - Priser: <https://sitecms.se/priser>
 
+<!-- sitecms:pris -->
 ## Pris
 
 - **30 dagar gratis, inget kort.** Under provperioden ingår allt, upp till 20 sajter.
 - Därefter betalar kontot för en plan (priset gäller per konto, inte per sajt):
-  **Solo** 1 sajt, 149 kr/mån · **Studio** upp till 5 sajter, 499 kr/mån ·
-  **Byrå** upp till 20 sajter, 1 490 kr/mån. Allt ingår i alla planer, de skiljer
-  sig bara i antal sajter. Årsbetalning kostar tio månader i stället för tolv.
+  **Solo** 1 sajt, 149 kr/mån · **Studio** upp till 5 sajter, 499 kr/mån · **Byrå** upp till 20 sajter, 1 490 kr/mån. Allt ingår i alla planer, de skiljer sig bara i antal sajter.
+  Årsbetalning kostar tio månader i stället för tolv.
 - **Ingen moms tillkommer** — priset är hela beloppet.
 - Aktuella priser och planer: <https://sitecms.se/priser>
 
 **Utan abonnemang:** när provperioden är slut och kontot som äger sajten inte har
 ett aktivt abonnemang låses panelen så att ingen kan redigera. Innehålls-API:t
-fortsätter svara, så sajten visar det innehåll som sparades senast. `sitecms-sveltekit sync`
-hoppar då över synken med en varning i byggloggen och avslutas ändå med exit-kod 0,
-så bygget går igenom. Abonnemang hanteras på <https://sitecms.se/admin/abonnemang>.
+fortsätter svara, så sajten visar det innehåll som sparades senast. CLI:ts `sync`
+(`sitecms-next sync`, `sitecms-astro sync`, `sitecms-nuxt sync`, `sitecms-sveltekit sync`
+eller `sitecms-js sync`) hoppar då över synken med en varning i byggloggen och avslutas
+ändå med exit-kod 0, så bygget går igenom. Abonnemang hanteras på
+<https://sitecms.se/admin/abonnemang>.
+<!-- /sitecms:pris -->
 
 ## Kom igång
 
@@ -281,10 +290,12 @@ sida är statisk och kan inte visa osparade ändringar (hooken körs inte heller
 
 `<SitecmsPreview />` laddar klientskriptet (`sitecms-js/preview-client`) med dynamisk import
 bara när servern sagt att förhandsgranskning är aktiv — vanliga besökare får inget extra
-JavaScript. Vid `refresh` från panelen anropas `invalidateAll()`, så sidans `load`-funktioner körs
-om med preview-token (ingen sidomladdning), och `ready` skickas igen efter varje
-klientnavigering (`afterNavigate`). Utanför panelen visas en liten bar med "Avsluta".
-(`invalidateAll` är utfasad i SvelteKit 3 till förmån för `refreshAll`, men fungerar.)
+JavaScript. Vid `refresh` från panelen hämtas sidans data om — med `refreshAll()` i
+SvelteKit 3 (och Kit 2-versioner som har den), annars `invalidateAll()` — så sidans
+`load`-funktioner körs om med preview-token (ingen sidomladdning), och `ready` skickas igen
+efter varje klientnavigering (`afterNavigate`). Funktionen väljs vid körning, så varken Kit 2
+(saknad export) eller Kit 3 (utfasad funktion) ger varningar. Utanför panelen visas en liten
+bar med "Avsluta".
 
 Cookiesen är `HttpOnly; Secure; SameSite=None; Partitioned` (lax på `http://localhost`) så
 att de fungerar i panelens iframe.
@@ -298,10 +309,12 @@ sitecms lagrar bara dagsaggregat.
 
 - Bakom en proxy: ställ in adapterns IP-header (adapter-node: `ADDRESS_HEADER` och `XFF_DEPTH`),
   annars får alla besökare proxyns adress.
-- Pixeln skickas som `text/plain` (så att inget preflight behövs). SvelteKit avvisar
-  cross-origin `POST` med den innehållstypen (CSRF-skyddet, i produktion). Webbläsaren skickar
-  `Origin`, så det fungerar när SvelteKit vet sajtens riktiga adress: på adapter-node bakom en
-  proxy, sätt `ORIGIN` (eller `PROTOCOL_HEADER`/`HOST_HEADER`), annars svarar events-endpointen 403.
+- Pixeln skickas som `application/json` till sajtens egen origin (ingen preflight).
+  SvelteKits CSRF-skydd (`csrf.checkOrigin`) gäller bara formulärtyper (`text/plain`,
+  `application/x-www-form-urlencoded`, `multipart/form-data`), så events-endpointen fungerar
+  även bakom en proxy där SvelteKit inte vet sajtens riktiga adress. Endpointen tar fortfarande
+  emot `text/plain` från äldre klienter — då gäller CSRF-skyddet (sätt `ORIGIN` på adapter-node
+  bakom en proxy).
 
 ## Prerenderat eller SSR
 

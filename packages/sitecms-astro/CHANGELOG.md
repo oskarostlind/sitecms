@@ -4,10 +4,14 @@
 
 Första versionen.
 
-- Klient: `getContent`, `getPosts`, `getPost`, `getCollections`, `getEntries`, `getEntry`, `health`,
-  `submitQuoteRequest`, `uploadQuoteAttachment`, `createSitecms`, med `locale` och valfri minnescache
-  (`cacheSeconds` / `SITECMS_CACHE_SECONDS`). Förhandsgranskningens token tas från `request` eller
-  från middlewarens kontext.
+- Klient: `getContent`, `getPosts`, `getPost`, `getCollections`, `getEntries`, `getEntriesPage`,
+  `getEntry`, `health`, `submitQuoteRequest`, `uploadQuoteAttachment`, `createSitecms`, med `locale`
+  och valfri minnescache (`cacheSeconds` / `SITECMS_CACHE_SECONDS`, kärnans läscache).
+  Förhandsgranskningens token tas från `request` eller från middlewarens kontext och skickas per
+  anrop (en delad klient). Typerna följer serverns svar (`CollectionSummary`, `EntryList`, …).
+- Rutterna och middlewaren läser `locals.runtime.env` (Cloudflare) eller en egen `env` före
+  `process.env`, vid varje anrop; panelens origin för `frame-ancestors` räknas vid körning.
+- Trafikpixeln skickar `application/json`, så Astros origin-kontroll inte stoppar den bakom en proxy.
 - Hjälpare: `text`, `image`, `block`, `seo`, `editable`, `defineConfig`, `isPreview`.
 - Integration `sitecms()` (`sitecms-astro/integration`): injicerar `/api/sitecms/revalidate`,
   `/api/sitecms/events` och `/api/sitecms/preview` när det finns en adapter (eller i `astro dev`),

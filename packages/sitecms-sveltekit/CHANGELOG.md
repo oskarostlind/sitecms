@@ -15,12 +15,15 @@ Första versionen. Byggd ovanpå den ramverksoberoende kärnan `sitecms-js` (^0.
   `preview` (`?token`/`?disable`, sätter `__prerender_bypass` när ISR-token finns).
   Fabriker: `createRevalidate`, `createEvents`, `createPreview`.
 - Komponenter (Svelte 5): `SitecmsPreview` (`sitecms-sveltekit/preview`; laddar
-  klientskriptet bara när förhandsgranskning är aktiv, `invalidateAll` vid refresh,
+  klientskriptet bara när förhandsgranskning är aktiv, `refreshAll` vid refresh — eller
+  `invalidateAll` på Kit 2-versioner utan `refreshAll`, valt vid körning utan varningar —
   `ready` efter `afterNavigate`) och `SitecmsAnalytics` (`sitecms-sveltekit/analytics`).
 - Hjälpare och typer i huvudingången: `text`, `image`, `block`, `seo`, `editable`,
   `defineConfig`. Inget importeras från SvelteKit där, så `sitecms.config.ts` kan läsas av Node.
 - Paketet importerar inga virtuella SvelteKit-moduler. Miljövariabler: anrop → `configureSitecms({ env })`
-  → `process.env`. `init` skriver hooken med `$app/env/private` (SvelteKit 3, tillsammans med
+  → `process.env`, lästa vid varje anrop och skickade till sitecms-js `env`-option (nyckel, adress,
+  `CMS_SITE` och panelens origin räknas av kärnan). Trafikpixeln skickar `application/json`, så
+  SvelteKits CSRF-skydd inte stoppar den bakom en proxy. `init` skriver hooken med `$app/env/private` (SvelteKit 3, tillsammans med
   `src/env.ts`) eller `$env/dynamic/private` (SvelteKit 2).
 - CLI `sitecms-sveltekit` (`init`, `sync`, `pull`, `check`, `doctor`) via `runCli` i `sitecms-js/cli`.
   `init` skapar de tre endpoints, `hooks.server`, `src/env` (SvelteKit 3), `sitecms.config` och

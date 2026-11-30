@@ -1,13 +1,19 @@
 # sitecms-nuxt
 
+<!-- sitecms:intro -->
 sitecms is a Swedish headless CMS for small businesses: the business owner edits
 texts, images, news, services and prices on their own website, and the developer
-connects a Nuxt site (Nuxt 4) with this Nuxt module, typed composables plus a
-one-command setup (`npx sitecms-nuxt init`) with live preview. The admin panel
-and support are in Swedish, and prices are in SEK. There are 30 days free
-without a card. More at [sitecms.se](https://sitecms.se).
+connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
+`sitecms-astro` (Astro 5 or later), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit`
+(SvelteKit 2 and 3) or the framework-agnostic core `sitecms-js`, each a typed client
+plus a one-command setup with live preview. The admin panel and support are in
+Swedish, and prices are in SEK. There are 30 days free without a card. More at
+[sitecms.se](https://sitecms.se).
 
-sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Nuxt-sajt med Nuxt-modulen sitecms-nuxt.
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+<!-- /sitecms:intro -->
+
+**This package:** a Nuxt 4 module with composables, server utils and routes. Set up with `npx sitecms-nuxt init`.
 
 Koppla en Nuxt-sajt till [sitecms](https://sitecms.se) med **en miljövariabel och
 ett kommando**: Nuxt-modul, composables för sidor, server-utils, signerad
@@ -22,21 +28,24 @@ automatiskt). MIT-licens.
 Version 0.1 är testad mot Nuxt 4.7 (Nitro 2, h3 1) med Node 22. Nuxt 3 stöds inte
 i 0.1.
 
+<!-- sitecms:pris -->
 ## Pris
 
 - **30 dagar gratis, inget kort.** Under provperioden ingår allt, upp till 20 sajter.
 - Därefter betalar kontot för en plan (priset gäller per konto, inte per sajt):
-  **Solo** 1 sajt, 149 kr/mån · **Studio** upp till 5 sajter, 499 kr/mån ·
-  **Byrå** upp till 20 sajter, 1 490 kr/mån. Allt ingår i alla planer, de skiljer
-  sig bara i antal sajter. Årsbetalning kostar tio månader i stället för tolv.
+  **Solo** 1 sajt, 149 kr/mån · **Studio** upp till 5 sajter, 499 kr/mån · **Byrå** upp till 20 sajter, 1 490 kr/mån. Allt ingår i alla planer, de skiljer sig bara i antal sajter.
+  Årsbetalning kostar tio månader i stället för tolv.
 - **Ingen moms tillkommer** — priset är hela beloppet.
 - Aktuella priser och planer: <https://sitecms.se/priser>
 
 **Utan abonnemang:** när provperioden är slut och kontot som äger sajten inte har
 ett aktivt abonnemang låses panelen så att ingen kan redigera. Innehålls-API:t
-fortsätter svara, så sajten visar det innehåll som sparades senast. `sitecms-nuxt sync`
-hoppar då över synken med en varning i byggloggen och avslutas ändå med exit-kod 0,
-så bygget går igenom. Abonnemang hanteras på <https://sitecms.se/admin/abonnemang>.
+fortsätter svara, så sajten visar det innehåll som sparades senast. CLI:ts `sync`
+(`sitecms-next sync`, `sitecms-astro sync`, `sitecms-nuxt sync`, `sitecms-sveltekit sync`
+eller `sitecms-js sync`) hoppar då över synken med en varning i byggloggen och avslutas
+ändå med exit-kod 0, så bygget går igenom. Abonnemang hanteras på
+<https://sitecms.se/admin/abonnemang>.
+<!-- /sitecms:pris -->
 
 ## Kom igång
 
@@ -49,23 +58,23 @@ API-nyckeln från **Integration** för sajten i sitecms-panelen (eller kör
 `npx sitecms-nuxt init <nyckel>`). Kommandot:
 
 - kontrollerar `package.json` och nyckeln mot sitecms innan något skrivs,
-- sparar `CMS_API_KEY` i **`.env`** (Nuxt läser `.env`, inte `.env.local`) och i `.env.local`
-  (som CLI:t läser), och ser till att `.gitignore` täcker `.env`,
+- sparar `CMS_API_KEY` i **`.env`** (Nuxt läser `.env`, inte `.env.local`) och ser till att
+  `.gitignore` täcker `.env`,
 - installerar `sitecms-nuxt` om det saknas,
 - lägger `'sitecms-nuxt'` först i `modules` i `nuxt.config.ts` — eller, om filen har en
   ovanlig form, skriver ut exakt vad som ska läggas till,
 - skapar `sitecms.config.ts` — från strukturen som redan finns i sitecms, annars ett kort exempel,
-- lägger till `"prebuild": "sitecms-nuxt sync"` i `package.json` och synkar direkt.
+- lägger till `"prebuild": "sitecms-nuxt sync"` och `"pregenerate": "sitecms-nuxt sync"`
+  i `package.json` (`nuxt generate` kör inte `prebuild`) och synkar direkt.
 
 Rutterna (revalidate, events, preview), pluginen och headern läggs till av modulen
-själv — det finns inga filer att skapa. Kör du `nuxt generate`: `npm` kör inte
-`prebuild` före `generate`, så lägg `"pregenerate": "sitecms-nuxt sync"` i `scripts` själv.
+själv — det finns inga filer att skapa.
 
 Det går att köra flera gånger. `sitecms.config.*` skrivs aldrig över. `.env`,
-`.env.local`, `.gitignore`, `nuxt.config` och `package.json` kompletteras med en
-rad var utan att annat ändras. En annan `CMS_API_KEY` i `.env` lämnas orörd (med en
-varning) om du inte kör `--force`, och då kommenteras den gamla raden ut i stället
-för att raderas.
+`.gitignore`, `nuxt.config` och `package.json` kompletteras med en rad var utan att
+annat ändras. Finns en annan `CMS_API_KEY` i `.env` frågar init först (i en terminal);
+utan terminal stoppar den utan att ändra något om du inte kör `--force`, och då
+kommenteras den gamla raden ut i stället för att raderas.
 
 **Sedan:** lägg `CMS_API_KEY=…` som miljövariabel hos ditt webbhotell och deploya.
 
@@ -96,8 +105,8 @@ Alla är valfria:
 | `apiUrl` | `CMS_API_URL`, annars `https://sitecms.se` | Bara mot en egen/lokal sitecms. |
 | `analytics` | `true` | Trafikpixel: klientplugin + `/api/sitecms/events`. Kräver en server. |
 | `preview` | `true` | Förhandsgranskning: `/api/sitecms/preview`, klientplugin och `frame-ancestors`. Kräver en server. |
-| `panelOrigins` | – | Extra origins som får bädda in sajten (utöver sitecms.se). |
-| `frameHeaders` | `true` | Sätt `Content-Security-Policy: frame-ancestors …` på alla sidor. Av om du hanterar CSP själv. |
+| `panelOrigins` | – | Origins som får bädda in sajten. Default: origin för `CMS_API_URL` (annars sitecms.se) och www.sitecms.se, räknat vid körning. En egen lista ersätter defaulten. |
+| `frameHeaders` | `true` | Sätt `Content-Security-Policy: frame-ancestors …` på alla svar (servermiddleware, vid körning). Av om du hanterar CSP själv. |
 | `cacheSeconds` | `60` | Sekunder som innehållet från composables cachas i Nitro. `0` = av. Alltid `0` under `nuxt dev`. |
 
 ## API-nyckeln stannar på servern
@@ -105,7 +114,7 @@ Alla är valfria:
 Modulen lägger en **privat** `runtimeConfig.sitecms` (aldrig under `public`):
 
 ```ts
-runtimeConfig.sitecms = { apiKey: "", apiUrl: "", revalidateSecret: "", deployHookUrl: "", cacheSeconds: 60 }
+runtimeConfig.sitecms = { apiKey: "", apiUrl: "", revalidateSecret: "", deployHookUrl: "", cacheSeconds: 60, frameHeaders: true, panelOrigins: [] }
 ```
 
 Hemligheterna är tomma platshållare. Servern läser dem **vid körning**, från
@@ -253,9 +262,10 @@ Kräver en server (SSR/hybrid). Allt sätts upp av modulen:
   själva token lämnar aldrig servern). Det visar ramar, tar emot `patch`/`highlight`/`overlays` från panelen
   och vid `refresh` hämtar om all data med `refreshNuxtData()` — sidan laddas inte om. `ready()` skickas vid
   `page:finish`, så panelen vet när en ny sida visats.
-- `Content-Security-Policy: frame-ancestors 'self' https://sitecms.se https://www.sitecms.se` (origin för
-  `CMS_API_URL` i stället för `https://sitecms.se` om den är satt **när bygget körs**; egna origins med
-  `panelOrigins`). **Ta bort `X-Frame-Options`** om sajten sätter den — CSP:n ersätter den. Hanterar du CSP
+- `Content-Security-Policy: frame-ancestors 'self' https://sitecms.se https://www.sitecms.se`, satt av
+  servermiddlewaren **vid körning**: origin för `runtimeConfig.sitecms.apiUrl` / `CMS_API_URL` /
+  `NUXT_SITECMS_API_URL` i stället för `https://sitecms.se` om den är satt i servermiljön (inte bara vid
+  bygget); egna origins med `panelOrigins`. **Ta bort `X-Frame-Options`** om sajten sätter den — CSP:n ersätter den. Hanterar du CSP
   själv: `frameHeaders: false` och lägg origins från `previewFrameHeaders()` (`sitecms-js/preview`) i din policy.
 - En servermiddleware som ger sidor med preview-cookien `Cache-Control: private, no-store` och går förbi
   Nitros route rule-cache, så den som förhandsgranskar varken får en cachad publik sida eller fyller cachen

@@ -31,10 +31,26 @@
       "import": "./dist/client.js",
       "default": "./dist/client.js"
     },
-    "./routes/revalidate": "./dist/routes/revalidate.js",
-    "./routes/events": "./dist/routes/events.js",
-    "./routes/preview": "./dist/routes/preview.js",
-    "./routes/middleware": "./dist/routes/middleware.js",
+    "./routes/revalidate": {
+      "types": "./dist/routes/revalidate.d.ts",
+      "import": "./dist/routes/revalidate.js",
+      "default": "./dist/routes/revalidate.js"
+    },
+    "./routes/events": {
+      "types": "./dist/routes/events.d.ts",
+      "import": "./dist/routes/events.js",
+      "default": "./dist/routes/events.js"
+    },
+    "./routes/preview": {
+      "types": "./dist/routes/preview.d.ts",
+      "import": "./dist/routes/preview.js",
+      "default": "./dist/routes/preview.js"
+    },
+    "./routes/middleware": {
+      "types": "./dist/routes/middleware.d.ts",
+      "import": "./dist/routes/middleware.js",
+      "default": "./dist/routes/middleware.js"
+    },
     "./SitecmsAnalytics.astro": "./components/SitecmsAnalytics.astro",
     "./env": {
       "types": "./env.d.ts"
@@ -59,7 +75,7 @@
     "astro": ">=5.0.0"
   },
   "engines": {
-    "node": ">=18.17"
+    "node": "^18.17.1 || ^20.3.0 || >=22.0.0"
   },
   "keywords": [
     "sitecms",

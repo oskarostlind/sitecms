@@ -418,11 +418,11 @@ export type EnvUpsert = { result: "created" | "appended" | "replaced" | "unchang
 /**
  * Sätter NAME=value i en env-fils text utan att röra andra rader. En rad med
  * ett annat värde raderas inte utan kommenteras ut:
- *   # CMS_API_KEY=gammal (ersatt av sitecms init 2026-10-21)
+ *   # CMS_API_KEY=gammal (ersatt av sitecms-js init 2026-10-21)
  * `by` är kommandot som står i kommentaren. Anroparen avgör om ett annat
  * värde får ersättas (fråga / --force).
  */
-export function upsertEnvText(existing: string | null, name: string, value: string, date: string, by = "sitecms init"): EnvUpsert {
+export function upsertEnvText(existing: string | null, name: string, value: string, date: string, by = "sitecms-js init"): EnvUpsert {
   if (existing === null) return { result: "created", text: `${name}=${value}\n`, replaced: [] };
   const eol = existing.includes("\r\n") ? "\r\n" : "\n";
   const re = envLineRe(name);
