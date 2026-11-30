@@ -132,7 +132,7 @@ export default async function Home() {
   related: [
     { href: "/guider/lat-kunden-redigera-nextjs", label: "Låt kunden redigera en Next.js-sajt", note: "Alternativen jämförda." },
     { href: "/guider/overlamna-hemsida-till-kund", label: "Överlämna en hemsida till kund", note: "Checklista." },
-    { href: "/jamfor", label: "Jämförelser", note: "sitecms mot sju alternativ." },
+    { href: "/jamfor", label: "Jämförelser", note: "sitecms mot andra CMS och hemsidebyggare." },
     { href: "/docs", label: "Dokumentation", note: "Allt om integrationen och API:t." },
   ],
   cta: {
