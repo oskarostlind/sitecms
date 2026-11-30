@@ -63,6 +63,10 @@ const ACTION_LABELS: Record<string, string> = {
   "billing.exempt_granted": "Gav ett konto gratis åtkomst",
   "billing.exempt_revoked": "Tog bort gratis åtkomst för ett konto",
   "billing.trial_changed": "Ändrade provperioden för ett konto",
+  "roles.create": "Skapade en roll",
+  "roles.update": "Ändrade en roll",
+  "roles.delete": "Tog bort en roll",
+  "content.publish_requested": "Bad om publicering",
 };
 
 /** Etikett för en action-nyckel, t.ex. "posts.create" → "Skapade ett inlägg". */

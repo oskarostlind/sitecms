@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
 import { requireUser, getUserSites, getOwnedSiteIds, type AuthUser } from "@/lib/guard";
 import { logoutAction } from "@/lib/auth-actions";
+import { getCustomRoleNav } from "@/lib/permissions/guard";
 import AdminShell, { type AdminShellBilling } from "@/components/admin/AdminShell";
 import { countPayerSites, getBillingState, lockedSites, TRIAL_BANNER_DAYS } from "@/lib/billing/access";
 import { getPlan } from "@/lib/billing/plans";
@@ -57,11 +58,22 @@ export default async function AdminLayout({
   children: React.ReactNode;
 }) {
   const user = await requireUser();
-  const [sites, ownedSiteIds] = await Promise.all([getUserSites(user), getOwnedSiteIds(user)]);
+  const [sites, ownedSiteIds, customRoleNav] = await Promise.all([
+    getUserSites(user),
+    getOwnedSiteIds(user),
+    getCustomRoleNav(user),
+  ]);
   const billing = await loadBilling(user, sites.map((s) => s.id));
 
   return (
-    <AdminShell user={user} sites={sites} ownedSiteIds={ownedSiteIds} billing={billing} logoutAction={logoutAction}>
+    <AdminShell
+      user={user}
+      sites={sites}
+      ownedSiteIds={ownedSiteIds}
+      customRoleNav={customRoleNav}
+      billing={billing}
+      logoutAction={logoutAction}
+    >
       {children}
     </AdminShell>
   );

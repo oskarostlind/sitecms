@@ -23,6 +23,7 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
   TrendingUp,
   UserRound,
   Users,
@@ -32,6 +33,7 @@ import {
 import { Avatar, Logo, ToastProvider, buttonClassName } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { displayDomain, siteUrl } from "@/lib/site-url";
+import type { PermissionKey } from "@/lib/permissions";
 import type { Site } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -45,18 +47,25 @@ type SiteNavItem = {
   exact?: boolean;
   /** Visas bara för admin och sajtens ägare (inte för redaktörer). */
   ownerOnly?: boolean;
+  /**
+   * Fas 4: för medlemmar med egen roll visas raden bara om rollen har minst en
+   * av behörigheterna. Utelämnad = alla medlemmar (Översikt, Aktivitet).
+   * Menyn är bara bekvämlighet — varje sida och action kontrollerar själv.
+   */
+  permissions?: PermissionKey[];
 };
 
 const SITE_NAV: SiteNavItem[] = [
   { label: "Översikt", segment: "", icon: LayoutDashboard, exact: true },
-  { label: "Sidor", segment: "pages", icon: FileText },
-  { label: "Inlägg", segment: "posts", icon: Newspaper },
-  { label: "Tjänster & priser", segment: "services", icon: BriefcaseBusiness },
-  { label: "Förfrågningar", segment: "forfragningar", icon: Inbox },
-  { label: "SEO & Trafik", segment: "seo", icon: Search },
-  { label: "Media", segment: "media", icon: ImageIcon },
+  { label: "Sidor", segment: "pages", icon: FileText, permissions: ["pages.edit"] },
+  { label: "Inlägg", segment: "posts", icon: Newspaper, permissions: ["posts.edit"] },
+  { label: "Tjänster & priser", segment: "services", icon: BriefcaseBusiness, permissions: ["services.edit"] },
+  { label: "Förfrågningar", segment: "forfragningar", icon: Inbox, permissions: ["quotes.view"] },
+  { label: "SEO & Trafik", segment: "seo", icon: Search, permissions: ["seo.edit", "traffic.view"] },
+  { label: "Media", segment: "media", icon: ImageIcon, permissions: ["media.manage"] },
   { label: "Aktivitet", segment: "aktivitet", icon: History },
   { label: "Medlemmar", segment: "medlemmar", icon: Users, ownerOnly: true },
+  { label: "Roller", segment: "roller", icon: ShieldCheck, ownerOnly: true },
   { label: "Integration", segment: "integration", icon: Plug, ownerOnly: true },
   { label: "Inställningar", segment: "installningar", icon: Settings, ownerOnly: true },
 ];
@@ -109,6 +118,11 @@ export type AdminShellProps = {
   sites: Site[];
   /** Sajter där användaren är ägare (alla sajter för admin). */
   ownedSiteIds: string[];
+  /**
+   * Fas 4: sajter där användaren har en egen roll → behörigheter som ger något.
+   * Sajter som saknas här visar menyn som för ägare/redaktör.
+   */
+  customRoleNav?: Record<string, PermissionKey[]>;
   billing?: AdminShellBilling | null;
   logoutAction: () => Promise<void>;
   children: React.ReactNode;
@@ -134,7 +148,7 @@ function siteHref(siteId: string, segment: string) {
 // Shell
 // ---------------------------------------------------------------------------
 
-export default function AdminShell({ user, sites, ownedSiteIds, billing, logoutAction, children }: AdminShellProps) {
+export default function AdminShell({ user, sites, ownedSiteIds, customRoleNav, billing, logoutAction, children }: AdminShellProps) {
   const pathname = usePathname() ?? "/admin";
   const isAdmin = user.role === "admin";
 
@@ -144,7 +158,12 @@ export default function AdminShell({ user, sites, ownedSiteIds, billing, logoutA
   const activeSite = activeSiteId ? (sites.find((s) => s.id === activeSiteId) ?? null) : null;
 
   const isOwnerOfActive = isAdmin || (activeSiteId ? ownedSiteIds.includes(activeSiteId) : false);
-  const siteNav = SITE_NAV.filter((item) => !item.ownerOnly || isOwnerOfActive);
+  const granted = !isOwnerOfActive && activeSiteId ? customRoleNav?.[activeSiteId] : undefined;
+  const siteNav = SITE_NAV.filter((item) => {
+    if (item.ownerOnly) return isOwnerOfActive;
+    if (granted && item.permissions) return item.permissions.some((p) => granted.includes(p));
+    return true;
+  });
 
   // Etikett för aktiv sektion (brödsmulan i topbaren).
   const sectionLabel = (() => {

@@ -46,6 +46,7 @@ import {
   type ContentEntity,
   type PermissionSet,
 } from "../lib/permissions";
+import { permissionsFromForm } from "../lib/permissions/form";
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -571,6 +572,115 @@ test("PermissionSet-typen täcker alla nycklar", () => {
     "history.restore": true,
   };
   assert.deepEqual(validatePermissions(all), OWNER_PERMISSIONS);
+});
+
+
+// ---------------------------------------------------------------------------
+// Rollformuläret (ingen behörighetshöjning via formulärfält)
+// ---------------------------------------------------------------------------
+
+function form(entries: [string, string][]) {
+  const fd = new FormData();
+  for (const [k, v] of entries) fd.append(k, v);
+  return fd;
+}
+const targets = { pages: ["home", "om-oss", "kontakt"], collections: ["medarbetare"] };
+
+test("formulär: tomt ger inga behörigheter", () => {
+  assert.deepEqual(permissionsFromForm(form([]), targets), {});
+});
+
+test("formulär: flaggor och alla sidor", () => {
+  const out = permissionsFromForm(
+    form([
+      ["perm.posts.edit", "on"],
+      ["perm.pages.edit", "on"],
+      ["scope.pages.edit", "all"],
+    ]),
+    targets,
+  );
+  assert.deepEqual(out, { "pages.edit": "all", "posts.edit": true });
+});
+
+test("formulär: utvalda sidor — okända mål slängs", () => {
+  const out = permissionsFromForm(
+    form([
+      ["perm.pages.edit", "on"],
+      ["scope.pages.edit", "list"],
+      ["target.pages.edit", "om-oss"],
+      ["target.pages.edit", "home"],
+      ["target.pages.edit", "finns-inte"],
+      ["target.pages.edit", "../../etc"],
+    ]),
+    targets,
+  );
+  assert.deepEqual(out, { "pages.edit": ["home", "om-oss"] });
+});
+
+test("formulär: utvalda utan val avvisas", () => {
+  throwsCode(
+    () =>
+      permissionsFromForm(
+        form([
+          ["perm.pages.edit", "on"],
+          ["scope.pages.edit", "list"],
+          ["target.pages.edit", "finns-inte"],
+        ]),
+        targets,
+      ),
+    "empty-list",
+  );
+});
+
+test("formulär: mål utan ikryssad behörighet ger ingenting", () => {
+  assert.deepEqual(permissionsFromForm(form([["scope.pages.edit", "list"], ["target.pages.edit", "home"]]), targets), {});
+});
+
+test("formulär: påhittade fält och ägarsaker ignoreras", () => {
+  const out = permissionsFromForm(
+    form([
+      ["perm.settings", "on"],
+      ["perm.members", "on"],
+      ["perm.roles", "on"],
+      ["perm.integration", "on"],
+      ["perm.structure", "on"],
+      ["perm.billing", "on"],
+      ["perm.admin", "on"],
+      ["isOwner", "true"],
+      ["role", "owner"],
+      ["permissions", JSON.stringify({ settings: true })],
+      ["perm.seo.edit", "yes"],
+    ]),
+    targets,
+  );
+  assert.deepEqual(out, {});
+  const access = custom(out);
+  for (const cap of OWNER_CAPABILITIES) assert.equal(can(access, cap), false);
+});
+
+test("formulär: hantera förfrågningar ger även läsa", () => {
+  assert.deepEqual(permissionsFromForm(form([["perm.quotes.manage", "on"]]), targets), {
+    "quotes.view": true,
+    "quotes.manage": true,
+  });
+});
+
+test("formulär: samlingar utan fas 2-tabell kan bara vara alla", () => {
+  throwsCode(
+    () =>
+      permissionsFromForm(
+        form([
+          ["perm.collections.edit", "on"],
+          ["scope.collections.edit", "list"],
+          ["target.collections.edit", "medarbetare"],
+        ]),
+        { pages: [], collections: [] },
+      ),
+    "empty-list",
+  );
+  assert.deepEqual(permissionsFromForm(form([["perm.collections.edit", "on"]]), { pages: [], collections: [] }), {
+    "collections.edit": "all",
+  });
 });
 
 console.log(`permissions: ${passed} tester gröna`);
