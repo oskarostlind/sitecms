@@ -3,7 +3,7 @@
  * i lib/permissions utan databas.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   CONTENT_EDIT_KEYS,
@@ -47,6 +47,16 @@ import {
   type PermissionSet,
 } from "../lib/permissions";
 import { permissionsFromForm } from "../lib/permissions/form";
+import {
+  activityRequirement,
+  canEntityAction,
+  canSeeActivityForRole,
+  contentEntityFromRef,
+  describeRequirement,
+  filterCollectionNav,
+  requirementAllows,
+} from "../lib/permissions/rules";
+import { ACTION_MATRIX, NON_ACTION_EXPORTS, PAGE_MATRIX, PAGE_MATRIX_EXCLUDED_PREFIXES } from "../lib/permissions/matrix";
 import { inviteEmail, publishRequestEmail } from "../lib/emails";
 
 let passed = 0;
@@ -717,6 +727,287 @@ test("mejl: inbjudan med egen roll visar rollens namn, inte redaktör", () => {
   // En egen roll på en ägarinbjudan ignoreras.
   const owner = inviteEmail({ siteName: "Bygg", inviterName: "Olle", role: "owner", customRole: { name: "Skribent", description: null }, url: "https://x.se" });
   assert.doesNotMatch(owner.text, /Skribent/);
+});
+
+
+// ---------------------------------------------------------------------------
+// Behörighetsmatrisen (statiskt): varje action, sida och route har en rad
+// ---------------------------------------------------------------------------
+
+const ROOT = process.cwd();
+
+function listFiles(dir: string, pattern: RegExp): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...listFiles(rel, pattern));
+    else if (pattern.test(entry.name)) out.push(rel);
+  }
+  return out;
+}
+
+/** Exporterade funktioner i en "use server"-fil → kropp (till nästa export). */
+function serverActionExports(file: string): Map<string, string> {
+  const src = readFileSync(join(ROOT, file), "utf8");
+  const out = new Map<string, string>();
+  if (!/^\s*["']use server["'];/.test(src)) return out;
+  const re = /^export (?:async )?function (\w+)/gm;
+  const starts: { name: string; index: number }[] = [];
+  for (let m = re.exec(src); m; m = re.exec(src)) starts.push({ name: m[1], index: m.index });
+  // Även `export const x = async (...) =>` räknas som action.
+  const constRe = /^export const (\w+)\s*=\s*async/gm;
+  for (let m = constRe.exec(src); m; m = constRe.exec(src)) starts.push({ name: m[1], index: m.index });
+  for (const start of starts) {
+    // Kroppen slutar vid första `}` i kolumn 0 (prettier-formaterad toppnivåfunktion).
+    const close = src.indexOf("\n}", start.index);
+    out.set(start.name, src.slice(start.index, close === -1 ? src.length : close + 2));
+  }
+  return out;
+}
+
+const actionFiles = [...listFiles("lib/actions", /\.ts$/), "lib/auth-actions.ts"];
+
+test("matris: varje server action i lib/actions (+ auth-actions) har en rad med guard i kroppen", () => {
+  const rows = new Map(ACTION_MATRIX.map((row) => [`${row.file}#${row.name}`, row]));
+  assert.equal(rows.size, ACTION_MATRIX.length, "dubbletter i ACTION_MATRIX");
+  const seen = new Set<string>();
+  const missing: string[] = [];
+  const unguarded: string[] = [];
+  for (const file of actionFiles) {
+    const exports = serverActionExports(file);
+    if (exports.size === 0) {
+      const src = readFileSync(join(ROOT, file), "utf8");
+      if (!/["']use server["']/.test(src)) {
+        assert.ok(NON_ACTION_EXPORTS.some((n) => n.file === file), `${file}: ingen "use server" och inte listad i NON_ACTION_EXPORTS`);
+      }
+      continue;
+    }
+    for (const [name, body] of exports) {
+      const key = `${file}#${name}`;
+      seen.add(key);
+      const row = rows.get(key);
+      if (!row) {
+        missing.push(key);
+        continue;
+      }
+      if (row.verify && !body.includes(row.verify)) unguarded.push(`${key} (saknar ${row.verify})`);
+      if (!row.verify) assert.equal(row.requirement.kind, "public", `${key}: bara publika rader får sakna verify`);
+    }
+  }
+  assert.deepEqual(missing, [], `actions utan rad i lib/permissions/matrix.ts: ${missing.join(", ")}`);
+  assert.deepEqual(unguarded, [], `actions vars guard inte står i kroppen: ${unguarded.join(", ")}`);
+  const stale = [...rows.keys()].filter((key) => !seen.has(key));
+  assert.deepEqual(stale, [], `rader för actions som inte finns: ${stale.join(", ")}`);
+});
+
+test("matris: inga gamla sajt-guards i lib/actions (requireSiteAccess/requireSiteWrite ger ingen behörighetskontroll)", () => {
+  const offenders: string[] = [];
+  for (const file of actionFiles) {
+    const src = readFileSync(join(ROOT, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    for (const old of ["requireSiteAccess(", "requireSiteWrite(", "requireSiteAccessWithRole(", "requireSiteWriteWithRole("]) {
+      if (src.includes(old)) offenders.push(`${file}: ${old}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+});
+
+test("matris: varje page/layout/route under app/admin och app/api har en rad med guard i filen", () => {
+  const files = [...listFiles("app/admin", /^(page\.tsx|layout\.tsx|route\.ts)$/), ...listFiles("app/api", /^(page\.tsx|layout\.tsx|route\.ts)$/)].filter(
+    (file) => !PAGE_MATRIX_EXCLUDED_PREFIXES.some((prefix) => file.startsWith(prefix)),
+  );
+  const rows = new Map(PAGE_MATRIX.map((row) => [row.file, row]));
+  assert.equal(rows.size, PAGE_MATRIX.length, "dubbletter i PAGE_MATRIX");
+  const missing = files.filter((file) => !rows.has(file));
+  assert.deepEqual(missing, [], `sidor/routes utan rad: ${missing.join(", ")}`);
+  const stale = [...rows.keys()].filter((file) => !files.includes(file));
+  assert.deepEqual(stale, [], `rader för filer som inte finns: ${stale.join(", ")}`);
+  for (const file of files) {
+    const row = rows.get(file)!;
+    const src = readFileSync(join(ROOT, file), "utf8");
+    if (row.verify) assert.ok(src.includes(row.verify), `${file}: saknar ${row.verify}`);
+    else assert.equal(row.requirement.kind, "public", `${file}: bara publika rader får sakna verify`);
+  }
+  // Inga gamla innehålls-guards på sajtens innehållssidor.
+  for (const file of files.filter((f) => f.startsWith("app/admin/sites/[siteId]/"))) {
+    const src = readFileSync(join(ROOT, file), "utf8");
+    const row = rows.get(file)!;
+    if (row.requirement.kind === "owner") continue;
+    assert.ok(!/requireSiteAccess(WithRole)?\(/.test(src), `${file}: använder fortfarande requireSiteAccess*`);
+  }
+});
+
+test("matris: billing — varje sajt-skrivning går via kombinerad guard; säkerhetsventilen bara för att ta bort åtkomst", () => {
+  const valve = ACTION_MATRIX.filter((row) => row.billing === "säkerhetsventil").map((row) => row.name).sort();
+  assert.deepEqual(valve, ["deleteApiKey", "removeMember", "removeSite", "revokeInvite"]);
+  for (const row of [...ACTION_MATRIX, ...PAGE_MATRIX]) {
+    if (row.access !== "skriver") continue;
+    const siteBound = !["public", "user", "admin"].includes(row.requirement.kind);
+    if (!siteBound) continue;
+    assert.ok(
+      row.billing === "ja" || row.billing === "säkerhetsventil" || row.billing === "medvetet öppet" || row.name === "endPreviewSession",
+      `${row.file}#${row.name}: skrivning utan billing (${row.billing})`,
+    );
+    if (row.billing === "medvetet öppet") assert.ok(row.note, `${row.name}: medvetet öppet kräver motivering`);
+  }
+});
+
+test("matris: describeRequirement ger text för varje rad", () => {
+  for (const row of [...ACTION_MATRIX, ...PAGE_MATRIX]) assert.ok(describeRequirement(row.requirement).length > 0);
+});
+
+// ---------------------------------------------------------------------------
+// Matrisens rena regler
+// ---------------------------------------------------------------------------
+
+const ROLE_OWNER: Access = resolveAccess({ isAdmin: false, membershipRole: "owner" })!;
+const ROLE_EDITOR: Access = resolveAccess({ isAdmin: false, membershipRole: "editor" })!;
+const ROLE_WRITER: Access = resolveAccess({
+  isAdmin: false,
+  membershipRole: "editor",
+  customRolePermissions: { "posts.edit": true, "pages.edit": ["home"] },
+})!;
+const ROLE_SELLER: Access = resolveAccess({ isAdmin: false, membershipRole: "editor", customRolePermissions: { "quotes.view": true } })!;
+
+test("canEntityAction: Skribent sparar utkast på home och inlägg, men publicerar inte", () => {
+  const home: ContentEntity = { type: "page", pageSlug: "home" };
+  const about: ContentEntity = { type: "page", pageSlug: "om-oss" };
+  const post: ContentEntity = { type: "post" };
+  assert.equal(canEntityAction(ROLE_WRITER, home, "save", { draftMode: true }), true);
+  assert.equal(canEntityAction(ROLE_WRITER, home, "save", { draftMode: false }), false);
+  assert.equal(canEntityAction(ROLE_WRITER, about, "save", { draftMode: true }), false);
+  assert.equal(canEntityAction(ROLE_WRITER, post, "save", { draftMode: true }), true);
+  assert.equal(canEntityAction(ROLE_WRITER, home, "publish", { draftMode: true }), false);
+  assert.equal(canEntityAction(ROLE_WRITER, home, "discard", { draftMode: true }), true);
+  assert.equal(canEntityAction(ROLE_WRITER, home, "request", { draftMode: true }), true);
+  assert.equal(canEntityAction(ROLE_WRITER, home, "request", { draftMode: false }), false);
+  assert.equal(canEntityAction(ROLE_WRITER, home, "restore", { draftMode: true }), false);
+  assert.equal(canEntityAction(ROLE_WRITER, home, "undo", { draftMode: true }), false);
+  assert.equal(canEntityAction(ROLE_WRITER, home, "view", { draftMode: false }), true);
+  assert.equal(canEntityAction(ROLE_WRITER, about, "view", { draftMode: false }), false);
+  // Ta bort: opublicerat inlägg räcker med redigera, publicerat kräver publicering.
+  assert.equal(canEntityAction(ROLE_WRITER, post, "delete", { draftMode: true, published: false }), true);
+  assert.equal(canEntityAction(ROLE_WRITER, post, "delete", { draftMode: true, published: true }), false);
+  assert.equal(canEntityAction(ROLE_WRITER, post, "delete", { draftMode: true }), false, "okänt läge = publicerat (fail closed)");
+  assert.equal(canEntityAction(ROLE_WRITER, { type: "services" }, "save", { draftMode: true }), false);
+});
+
+test("canEntityAction: ägare/redaktör får allt utom att begära publicering; Säljare inget innehåll", () => {
+  const entities: ContentEntity[] = [
+    { type: "page", pageSlug: "home" },
+    { type: "post" },
+    { type: "services" },
+    { type: "seo" },
+    { type: "entry", collectionKey: "medarbetare" },
+  ];
+  for (const role of [ROLE_OWNER, ROLE_EDITOR]) {
+    for (const entity of entities) {
+      for (const action of ["save", "publish", "restore", "discard", "delete", "undo", "edit", "view"] as const) {
+        for (const draftMode of [true, false]) assert.equal(canEntityAction(role, entity, action, { draftMode }), true, `${action} ${entity.type}`);
+      }
+      assert.equal(canEntityAction(role, entity, "request", { draftMode: true }), false);
+    }
+  }
+  for (const entity of entities) {
+    for (const action of ["save", "publish", "restore", "discard", "delete", "undo", "request", "edit", "view"] as const) {
+      assert.equal(canEntityAction(ROLE_SELLER, entity, action, { draftMode: true }), false);
+    }
+  }
+});
+
+test("requirementAllows: matrisens krav mot rollerna", () => {
+  const ctx = (access: Access | null, extra: Partial<Parameters<typeof requirementAllows>[1]> = {}) => ({
+    loggedIn: true,
+    isAdmin: false,
+    access,
+    draftMode: true,
+    ...extra,
+  });
+  assert.equal(requirementAllows({ kind: "owner", capability: "members" }, ctx(ROLE_OWNER)), true);
+  assert.equal(requirementAllows({ kind: "owner", capability: "members" }, ctx(ROLE_EDITOR)), false);
+  assert.equal(requirementAllows({ kind: "permission", permission: "quotes.manage" }, ctx(ROLE_SELLER)), false);
+  assert.equal(requirementAllows({ kind: "permission", permission: "quotes.view" }, ctx(ROLE_SELLER)), true);
+  assert.equal(requirementAllows({ kind: "member" }, ctx(null)), false);
+  assert.equal(requirementAllows({ kind: "admin" }, ctx(null, { isAdmin: true })), true);
+  assert.equal(requirementAllows({ kind: "public" }, ctx(null, { loggedIn: false })), true);
+  const pages = [{ type: "page" as const, pageSlug: "home" }, { type: "page" as const, pageSlug: "om-oss" }];
+  assert.equal(requirementAllows({ kind: "entities", entity: "page", action: "save" }, ctx(ROLE_WRITER, { entities: pages })), false);
+  assert.equal(requirementAllows({ kind: "entities", entity: "page", action: "save" }, ctx(ROLE_WRITER, { entities: [pages[0]] })), true);
+  assert.equal(requirementAllows({ kind: "entity", entity: "page", action: "save" }, ctx(ROLE_WRITER, { entities: [] })), false);
+});
+
+test("contentEntityFromRef: sidans slug och samlingens nyckel slås upp, okänt → null", () => {
+  const lookup = {
+    pageSlug: (id: string) => (id === "p1" ? "home" : null),
+    entryCollection: (id: string) => (id === "e1" ? "medarbetare" : undefined),
+  };
+  assert.deepEqual(contentEntityFromRef("page", "p1", lookup), { type: "page", pageSlug: "home" });
+  assert.equal(contentEntityFromRef("page", "p2", lookup), null);
+  assert.deepEqual(contentEntityFromRef("services", "site-uuid", lookup), { type: "services" });
+  assert.deepEqual(contentEntityFromRef("seo", "om-oss", lookup), { type: "seo" });
+  assert.deepEqual(contentEntityFromRef("post", "x", lookup), { type: "post" });
+  assert.deepEqual(contentEntityFromRef("entry", "e1", lookup), { type: "entry", collectionKey: "medarbetare" });
+  assert.equal(contentEntityFromRef("entry", "e2", lookup), null);
+  assert.equal(contentEntityFromRef("all", "x", lookup), null);
+});
+
+test("aktivitetsloggen: action-nyckel → krävd behörighet", () => {
+  const expected: Record<string, string> = {
+    "blocks.update": "pages.edit",
+    "blocks.create": "owner",
+    "blocks.delete": "owner",
+    "pages.create": "owner",
+    "posts.create": "posts.edit",
+    "posts.publish": "posts.edit",
+    "services.update": "services.edit",
+    "seo.update": "seo.edit",
+    "seo.score.run": "seo.edit",
+    "media.delete": "media.manage",
+    "quotes.status": "quotes.view",
+    "quotes.delete": "quotes.view",
+    "entries.create": "collections.edit",
+    "collections.sync": "collections.edit",
+    "content.published": "content",
+    "content.publish_requested": "content",
+    "translations.save": "content",
+    "activity.undo": "content",
+    "members.invite": "owner",
+    "roles.create": "owner",
+    "apikeys.create": "owner",
+    "sites.update": "owner",
+    "site.locale_added": "owner",
+    "schema.sync": "owner",
+    "sites.draft_mode": "owner",
+    "okänd.nyckel": "owner",
+    "blocks.updated_later": "owner",
+  };
+  for (const [action, requirement] of Object.entries(expected)) assert.equal(activityRequirement(action), requirement, action);
+});
+
+test("aktivitetsloggen: Säljare ser förfrågningar men inte inlägg eller ägarsaker; ägare/redaktör ser allt", () => {
+  assert.equal(canSeeActivityForRole(ROLE_SELLER, true, "quotes.status"), true);
+  assert.equal(canSeeActivityForRole(ROLE_SELLER, true, "posts.update"), false);
+  assert.equal(canSeeActivityForRole(ROLE_SELLER, true, "members.invite"), false);
+  assert.equal(canSeeActivityForRole(ROLE_SELLER, true, "content.published"), false);
+  assert.equal(canSeeActivityForRole(ROLE_WRITER, true, "quotes.status"), false);
+  assert.equal(canSeeActivityForRole(ROLE_WRITER, true, "posts.update"), true);
+  assert.equal(canSeeActivityForRole(ROLE_WRITER, true, "content.published"), true);
+  assert.equal(canSeeActivityForRole(ROLE_WRITER, true, "services.update"), false);
+  assert.equal(canSeeActivityForRole(ROLE_EDITOR, false, "members.invite"), true, "redaktör utan egen roll: som idag");
+  assert.equal(canSeeActivityForRole(ROLE_OWNER, false, "okänd"), true);
+  assert.equal(canSeeActivityForRole(null, true, "posts.update"), false);
+  // Egen roll med ALLA behörigheter ser ändå inte ägarsakernas rader.
+  const all = resolveAccess({ isAdmin: false, membershipRole: "editor", customRolePermissions: { ...EDITOR_PERMISSIONS } })!;
+  assert.equal(canSeeActivityForRole(all, true, "members.invite"), false);
+  assert.equal(canSeeActivityForRole(all, true, "quotes.delete"), true);
+});
+
+test("menyn: samlingsrader per nyckel för egen roll", () => {
+  const items = [{ key: "medarbetare", label: "Medarbetare" }, { key: "projekt", label: "Projekt" }];
+  assert.deepEqual(filterCollectionNav(items, "all"), items);
+  assert.deepEqual(filterCollectionNav(items, ["projekt"]), [items[1]]);
+  assert.deepEqual(filterCollectionNav(items, ["finns-inte"]), []);
+  assert.deepEqual(filterCollectionNav(items, null), []);
+  assert.deepEqual(filterCollectionNav(items, undefined), []);
 });
 
 console.log(`permissions: ${passed} tester gröna`);

@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireSiteWrite } from "@/lib/billing/guard";
+import { requireEntityAction } from "@/lib/permissions/content-guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getDraft, getDraftMode, loadLive, saveEntity, type LiveEntity } from "@/lib/content/store";
@@ -54,7 +54,7 @@ async function saveList(
 
 /** Adds a new blank service at the end of the list, ready for inline editing. */
 export async function createService(siteId: string): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const { user } = await requireEntityAction(siteId, { type: "services" }, "save");
   const current = await currentList(siteId);
 
   await saveList(siteId, user, current, [
@@ -80,7 +80,7 @@ export async function updateService(
   serviceId: string,
   formData: FormData,
 ): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const { user } = await requireEntityAction(siteId, { type: "services" }, "save");
 
   const title = readString(formData, "title") || "Namnlös tjänst";
   const description = readString(formData, "description") || null;
@@ -109,7 +109,7 @@ export async function updateService(
 }
 
 export async function deleteService(siteId: string, serviceId: string): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const { user } = await requireEntityAction(siteId, { type: "services" }, "save");
   const current = await currentList(siteId);
   const existing = current.items.find((item) => item.id === serviceId);
 
@@ -139,7 +139,7 @@ export async function moveService(
   serviceId: string,
   direction: "up" | "down",
 ): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const { user } = await requireEntityAction(siteId, { type: "services" }, "save");
   const current = await currentList(siteId);
 
   const index = current.items.findIndex((item) => item.id === serviceId);

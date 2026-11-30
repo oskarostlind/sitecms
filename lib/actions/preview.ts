@@ -4,8 +4,8 @@ import { headers } from "next/headers";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { sites } from "@/lib/db/schema";
-import { requireSiteAccess } from "@/lib/guard";
-import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { requireSiteAccessDetails } from "@/lib/permissions/guard";
+import { checkBlocksAction } from "@/lib/permissions/content-guard";
 import {
   createPreviewSession,
   deletePreviewSession,
@@ -36,9 +36,10 @@ export type SetPreviewOverridesResult =
  * enda origin kundsajten tar emot meddelanden från.
  */
 export async function startPreviewSession(siteId: string): Promise<StartPreviewResult> {
-  const user = await requireSiteAccess(siteId);
-  // Låst sajt (docs/BILLING.md): inga nya förhandsgranskningar.
-  if (await isSiteLocked(siteId)) return { ok: false, error: SITE_LOCKED_MESSAGE };
+  // Fas 4: pages.edit (någon sida) + billing — låst sajt (docs/BILLING.md): inga nya förhandsgranskningar.
+  const check = await checkBlocksAction(siteId, [], "edit");
+  if (!check.ok) return { ok: false, error: check.error };
+  const user = check.access.user;
 
   const panelOrigin = panelOriginFromHeaders(await headers());
   if (!panelOrigin) {
@@ -75,8 +76,10 @@ export async function setPreviewOverrides(
   token: string,
   updates: { blockId: string; value: string; alt?: string | null }[],
 ): Promise<SetPreviewOverridesResult> {
-  const user = await requireSiteAccess(siteId);
-  if (await isSiteLocked(siteId)) return { ok: false, error: SITE_LOCKED_MESSAGE, code: "invalid" };
+  // Fas 4: pages.edit för varje sida blocken hör till + billing.
+  const check = await checkBlocksAction(siteId, (Array.isArray(updates) ? updates : []).map((u) => u?.blockId), "edit");
+  if (!check.ok) return { ok: false, error: check.error, code: "invalid" };
+  const user = check.access.user;
   try {
     const result = await replacePreviewOverrides({ siteId, userId: user.id, token, updates });
     if (!result.ok) return { ok: false, error: result.error, code: result.code };
@@ -89,7 +92,8 @@ export async function setPreviewOverrides(
 
 /** Avslutar sessionen (Stäng / lämnar redigeraren). */
 export async function endPreviewSession(siteId: string, token: string): Promise<{ ok: true }> {
-  const user = await requireSiteAccess(siteId);
+  // Städar bara bort användarens egen session — öppet för alla medlemmar, även på låst sajt.
+  const { user } = await requireSiteAccessDetails(siteId);
   try {
     await deletePreviewSession({ siteId, userId: user.id, token });
   } catch (err) {

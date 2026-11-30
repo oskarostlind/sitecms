@@ -4,8 +4,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { blocks, pages } from "@/lib/db/schema";
-import { requireSiteAccess } from "@/lib/guard";
-import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { checkBlocksAction } from "@/lib/permissions/content-guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import type { BlockSnapshot } from "@/lib/undo-data";
@@ -35,8 +34,9 @@ export type UpdateBlocksResult =
   | { ok: false; error: string };
 
 /**
- * Sparar ett eller flera block för en sajt. Skyddas av requireSiteAccess
- * (kastar/redirectar om användaren saknar åtkomst till siteId) och
+ * Sparar ett eller flera block för en sajt. Skyddas av checkBlocksAction
+ * (fas 4: pages.edit för varje berörd sida, utan utkastläge även
+ * content.publish; redirectar om användaren saknar åtkomst till siteId) och
  * billing-guarden.
  *
  * Allt går via lib/content/store.ts (docs/RELEASE-1.0.md fas 1):
@@ -52,10 +52,10 @@ export async function updateBlocks(
   updates: BlockUpdate[],
   options: { baseRevisionId?: string | null } = {},
 ): Promise<UpdateBlocksResult> {
-  const user = await requireSiteAccess(siteId);
-  if (await isSiteLocked(siteId)) {
-    return { ok: false, error: SITE_LOCKED_MESSAGE };
-  }
+  // Fas 4: pages.edit för VARJE berörd sida (+ content.publish utan utkastläge) och billing.
+  const check = await checkBlocksAction(siteId, (updates ?? []).map((update) => update?.blockId), "save");
+  if (!check.ok) return { ok: false, error: check.error };
+  const user = check.access.user;
 
   const draftMode = await getDraftMode(siteId);
   if (!updates || updates.length === 0) {

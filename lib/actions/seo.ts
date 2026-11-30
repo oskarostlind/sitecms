@@ -4,7 +4,8 @@ import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, seoMeta } from "@/lib/db";
-import { requireSiteOwnerWrite, requireSiteWrite } from "@/lib/billing/guard";
+import { requireSiteOwnerWrite } from "@/lib/billing/guard";
+import { requireEntityAction } from "@/lib/permissions/content-guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getTodaySeoScoreRow, runSeoScore } from "@/lib/seo-score";
@@ -35,7 +36,7 @@ async function afterChange(siteId: string): Promise<void> {
 
 /** Creates a blank SEO entry for a new page slug, then jumps to editing it. */
 export async function createSeoMeta(siteId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const { user } = await requireEntityAction(siteId, { type: "seo" }, "save");
 
   const pageSlug = readString(formData, "pageSlug");
   if (!pageSlug) {
@@ -69,7 +70,7 @@ export async function updateSeoMeta(
   seoId: string,
   formData: FormData,
 ): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const { user } = await requireEntityAction(siteId, { type: "seo" }, "save");
 
   const title = readString(formData, "title") || null;
   const description = readString(formData, "description") || null;
@@ -113,7 +114,8 @@ export async function updateSeoMeta(
 }
 
 export async function deleteSeoMeta(siteId: string, seoId: string): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  // SEO-raden tas bort från sajten direkt (inget utkast) → kräver publicering.
+  const { user } = await requireEntityAction(siteId, { type: "seo" }, "publish");
 
   const [existing] = await db
     .select({ pageSlug: seoMeta.pageSlug })

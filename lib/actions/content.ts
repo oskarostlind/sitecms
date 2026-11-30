@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, sites } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
-import { isSiteLocked, requireSiteOwnerWrite, requireSiteWrite, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { requireSiteOwnerWrite } from "@/lib/billing/guard";
+import { checkContentTarget, clearPublishRequestFor, requireRevisionRestore } from "@/lib/permissions/content-guard";
+import type { EntityAction } from "@/lib/permissions/rules";
 import { logActivity } from "@/lib/audit";
 import {
   cancelSchedule,
@@ -43,19 +44,19 @@ export type ContentActionResult =
       ok: false;
       error: string;
       /** "conflict" = någon annan har publicerat sedan utkastet påbörjades. */
-      code?: "conflict" | "locked" | "invalid" | "not-found" | "no-draft";
+      code?: "conflict" | "locked" | "invalid" | "not-found" | "no-draft" | "forbidden";
       changes?: FieldChange[];
     };
 
 type Target = { siteId: string; type: EntityType; entityId: string };
 
-async function guard(target: Target): Promise<{ ok: true; ref: EntityRef; actor: { userId: string; email: string } } | { ok: false; result: ContentActionResult }> {
-  const user = await requireSiteAccess(target.siteId);
+async function guard(target: Target, action: EntityAction): Promise<{ ok: true; ref: EntityRef; actor: { userId: string; email: string } } | { ok: false; result: ContentActionResult }> {
+  // Fas 4: behörighet för enheten (sidans slug via pages.id + site_id) och billing i samma kontroll.
+  const check = await checkContentTarget(target, action);
+  if (!check.ok) return { ok: false, result: { ok: false, error: check.error, code: check.code } };
+  const user = check.access.user;
   if (!isEntityType(target.type) || typeof target.entityId !== "string" || !target.entityId || target.entityId.length > 200) {
     return { ok: false, result: { ok: false, error: "Ogiltig begäran.", code: "invalid" } };
-  }
-  if (await isSiteLocked(target.siteId)) {
-    return { ok: false, result: { ok: false, error: SITE_LOCKED_MESSAGE, code: "locked" } };
   }
   return {
     ok: true,
@@ -70,11 +71,12 @@ function refresh(siteId: string) {
 
 /** Publicera utkastet nu. `force` = "Publicera ändå" efter en konflikt. */
 export async function publishContent(target: Target, options: { force?: boolean } = {}): Promise<ContentActionResult> {
-  const g = await guard(target);
+  const g = await guard(target, "publish");
   if (!g.ok) return g.result;
   try {
     const result = await publishDraft(g.ref, { actor: g.actor, force: Boolean(options.force) });
     if (!result.ok) return { ok: false, error: result.error, code: result.code, changes: result.changes };
+    await clearPublishRequestFor(target);
     refresh(target.siteId);
     return { ok: true, message: "Publicerat. Ändringen syns på sajten inom några sekunder." };
   } catch (err) {
@@ -84,10 +86,11 @@ export async function publishContent(target: Target, options: { force?: boolean 
 }
 
 export async function discardContentDraft(target: Target): Promise<ContentActionResult> {
-  const g = await guard(target);
+  const g = await guard(target, "discard");
   if (!g.ok) return g.result;
   try {
     await discardDraft(g.ref, g.actor);
+    await clearPublishRequestFor(target);
     const live = await loadLive(g.ref);
     refresh(target.siteId);
     return { ok: true, message: "Utkastet är förkastat. Det som syns på sajten är oförändrat.", live: live?.data ?? null };
@@ -99,7 +102,7 @@ export async function discardContentDraft(target: Target): Promise<ContentAction
 
 /** Schemalägg: datum (YYYY-MM-DD) och tid (HH:MM) i svensk tid. */
 export async function scheduleContent(target: Target, date: string, time: string): Promise<ContentActionResult> {
-  const g = await guard(target);
+  const g = await guard(target, "publish");
   if (!g.ok) return g.result;
   const parsed = stockholmLocalToUtc(String(date ?? ""), String(time ?? ""));
   if (!parsed.ok) return { ok: false, error: parsed.error, code: "invalid" };
@@ -115,7 +118,7 @@ export async function scheduleContent(target: Target, date: string, time: string
 }
 
 export async function cancelContentSchedule(target: Target): Promise<ContentActionResult> {
-  const g = await guard(target);
+  const g = await guard(target, "publish");
   if (!g.ok) return g.result;
   try {
     await cancelSchedule(g.ref, g.actor);
@@ -132,7 +135,7 @@ export async function cancelContentSchedule(target: Target): Promise<ContentActi
  * blir versionen ett utkast, annars publiceras den direkt (revision `restore`).
  */
 export async function restoreContentRevision(siteId: string, revisionId: string): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const { user } = await requireRevisionRestore(siteId, revisionId);
   const revision = await getRevision(siteId, revisionId);
   if (!revision) redirect(`/admin/sites/${siteId}?error=not-found`);
   const back = historyHref(siteId, revision.type, revision.entityId);
