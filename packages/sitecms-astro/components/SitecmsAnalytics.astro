@@ -1,0 +1,36 @@
+---
+/**
+ * Cookiefri besöksstatistik — alternativ till att låta integrationen lägga in skriptet
+ * automatiskt (`sitecms({ analytics: false })` + den här komponenten sist i layouten).
+ *
+ *   ---
+ *   import SitecmsAnalytics from "sitecms-astro/SitecmsAnalytics.astro";
+ *   ---
+ *   <body>
+ *     <slot />
+ *     <SitecmsAnalytics />
+ *   </body>
+ *
+ * Skickar en sidvisning till /api/sitecms/events (som integrationen lägger till; kräver
+ * on-demand-rendering). Skickar ingenting i förhandsgranskningen, på localhost, från
+ * automatiserade webbläsare eller kända bottar. Inga cookies. Fungerar på förrenderade sidor.
+ */
+export interface Props {
+  /** Sökvägen till events-routen. Default /api/sitecms/events. */
+  endpoint?: string;
+  /** Följ navigering i ett SPA (pushState/popstate), t.ex. med <ClientRouter />. Default true. */
+  history?: boolean;
+}
+const { endpoint, history = true } = Astro.props;
+---
+<template data-sitecms-analytics data-endpoint={endpoint} data-history={String(history)}></template>
+<script>
+  import { boot } from "../dist/client.js";
+
+  const el = document.querySelector<HTMLElement>("template[data-sitecms-analytics]");
+  // preview: false — förhandsgranskningens klientdel startas av integrationen; här bara statistiken.
+  void boot({
+    analytics: { endpoint: el?.dataset.endpoint || undefined, history: el?.dataset.history !== "false" },
+    preview: false,
+  });
+</script>
