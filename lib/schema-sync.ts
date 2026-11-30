@@ -1,6 +1,6 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
-import { db, blocks, pages, sites } from "@/lib/db";
+import { db, runBatch, blocks, pages, sites } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
 import type { SiteSchema } from "@/lib/schema-validate";
 
@@ -289,7 +289,7 @@ export async function applySchema(
   writes.push(...queries);
   writes.push(db.update(sites).set({ lastSchemaSyncAt: now }).where(eq(sites.id, siteId)));
 
-  await db.batch(writes as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
+  await runBatch(writes as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
 
   await logActivity({
     userId: actor.userId,
