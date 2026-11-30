@@ -1,5 +1,5 @@
 import type Stripe from "stripe";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { billingAccounts, stripeEvents, users } from "@/lib/db/schema";
 import { logActivity } from "@/lib/audit";
@@ -11,6 +11,7 @@ import { getStripe } from "./stripe";
 import { countPayerSites, ensureBillingAccount } from "./access";
 import {
   billingTransitions,
+  exemptSnapshotUpdate,
   pickDuplicateSubscriptions,
   shouldApplySnapshot,
   snapshotFromSubscription,
@@ -118,12 +119,14 @@ export async function syncSubscription(subscriptionId: string, hintUserId: strin
     return { ...base, applied: false };
   }
   if (prev.status === "exempt") {
-    // Ett undantaget konto (admin) som ändå köper något: spegla Stripe-id:n
-    // men behåll exempt — ingenting får låsas för det kontot.
+    // Gratis åtkomst (admin eller beviljad av admin) överlever ALLTID synken:
+    // plan, period och prenumerations-id sparas, men aldrig status
+    // (exemptSnapshotUpdate). Ingenting får låsas för det kontot.
+    const update = exemptSnapshotUpdate(prev, snap);
     await db
       .update(billingAccounts)
-      .set({ stripeCustomerId: prev.stripeCustomerId ?? snap.customerId, updatedAt: new Date() })
-      .where(eq(billingAccounts.userId, userId));
+      .set({ stripeCustomerId: prev.stripeCustomerId ?? snap.customerId, ...(update ?? {}), updatedAt: new Date() })
+      .where(and(eq(billingAccounts.userId, userId), eq(billingAccounts.status, "exempt")));
     return { ...base, applied: false };
   }
 
@@ -144,7 +147,8 @@ export async function syncSubscription(subscriptionId: string, hintUserId: strin
       ...(snap.status === "active" ? { paymentFailedMailSentAt: null } : {}),
       updatedAt: new Date(),
     })
-    .where(eq(billingAccounts.userId, userId));
+    // Villkoret skyddar mot att admin gjort kontot gratis mellan läsning och skrivning.
+    .where(and(eq(billingAccounts.userId, userId), ne(billingAccounts.status, "exempt")));
 
   // "Startade abonnemanget" loggas högst en gång per prenumeration: markören
   // tas atomiskt i databasen, oavsett hur många event eller samtidiga leveranser.

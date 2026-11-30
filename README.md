@@ -31,6 +31,7 @@ Kontrakt: `docs/BILLING.md`. Planer och priser: `lib/billing/plans.ts` (enda kä
 provperiod utan kort; därefter krävs Solo/Studio/Byrå. Efter provperioden utan betalning låses panelen för sajter
 kontot betalar för — kundsajternas API (content, posts, health, events, quote-requests) fungerar alltid. Låst blir också ett konto med fler sajter än planen rymmer (tills det uppgraderar eller tar bort sajter). Att ta bort medlemmar, inbjudningar, API-nycklar och sajter går alltid.
 
+- Gratis åtkomst: admin kan på `/admin/anvandare` ge ett konto gratis åtkomst (status `exempt`, upp till `TRIAL_MAX_SITES` sajter, aldrig låst, webhook-synken rör inte statusen), ta bort den igen (ny provperiod på 30 dagar eller synk från Stripe) och ändra ett kontos provperiod (framtida datum, högst 365 dagar). Kräver migration `drizzle-manual/0012_billing_exempt.sql`.
 - Panelen: `/admin/abonnemang` (Stripe Checkout för köp, Stripes kundportal för planbyte, kort, fakturor, uppsägning).
 - Webhook: `POST /api/stripe/webhook` — events `checkout.session.completed`, `customer.subscription.created`,
   `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.payment_failed`, `invoice.paid`.

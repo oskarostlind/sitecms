@@ -483,6 +483,10 @@ export const billingAccounts = pgTable("billing_accounts", {
   // "Betalningen misslyckades"-mejlet. Nollställs när betalningen gått igenom,
   // så nästa misslyckade period får ett nytt mejl — men aldrig två per period.
   paymentFailedMailSentAt: timestamp("payment_failed_mail_sent_at", { withTimezone: true }),
+  // Gratis åtkomst från admin (status exempt), /admin/anvandare. Migration 0012.
+  exemptNote: text("exempt_note"),
+  exemptGrantedBy: uuid("exempt_granted_by"),
+  exemptGrantedAt: timestamp("exempt_granted_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [

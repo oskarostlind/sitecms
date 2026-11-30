@@ -275,11 +275,11 @@ export async function lockedSites(siteIds: string[], now: Date = new Date()): Pr
   return out;
 }
 
-/** Används av /api/stats: alla rader utom exempt, med users.created_at. */
+/** Används av /api/stats: alla rader utom admins, med users.created_at (exempt räknas separat). */
 export async function billingRowsForStats() {
   return db
     .select({ account: billingAccounts, userCreatedAt: users.createdAt })
     .from(billingAccounts)
     .innerJoin(users, eq(users.id, billingAccounts.userId))
-    .where(sql`${billingAccounts.status} <> 'exempt' AND ${users.role} <> 'admin'`);
+    .where(sql`${users.role} <> 'admin'`);
 }
