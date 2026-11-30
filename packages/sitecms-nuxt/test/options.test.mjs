@@ -44,7 +44,17 @@ test("normalizeOptions: statiskt bygge stänger av förhandsgranskning och trafi
 
 test("buildRuntimeConfig: nyckel och hemligheter är tomma platshållare, aldrig värden från bygget", () => {
   const cfg = buildRuntimeConfig(normalizeOptions({ apiUrl: "http://cms.test" }, PROD));
-  assert.deepEqual(cfg, { apiKey: "", apiUrl: "http://cms.test", revalidateSecret: "", deployHookUrl: "", cacheSeconds: 60 });
+  assert.deepEqual(cfg, {
+    apiKey: "",
+    apiUrl: "http://cms.test",
+    revalidateSecret: "",
+    deployHookUrl: "",
+    cacheSeconds: 60,
+    frameHeaders: true,
+    panelOrigins: [],
+  });
+  assert.deepEqual(buildRuntimeConfig(normalizeOptions({ panelOrigins: ["https://p.example"], preview: false }, PROD)).panelOrigins, ["https://p.example"]);
+  assert.equal(buildRuntimeConfig(normalizeOptions({ preview: false }, PROD)).frameHeaders, false);
 });
 
 test("buildRuntimeConfig: värden som redan står i nuxt.config behålls", () => {

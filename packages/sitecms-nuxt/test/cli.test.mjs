@@ -106,7 +106,7 @@ const nuxtPackage = (extra = {}) =>
     2,
   ) + "\n";
 
-test("init: Nuxt-projekt — .env, modulen i nuxt.config, sitecms.config, prebuild och sync; är idempotent", async () => {
+test("init: Nuxt-projekt — .env, modulen i nuxt.config, sitecms.config, prebuild, pregenerate och sync; är idempotent", async () => {
   reset();
   const dir = project({
     "package.json": nuxtPackage(),
@@ -119,14 +119,17 @@ test("init: Nuxt-projekt — .env, modulen i nuxt.config, sitecms.config, prebui
   assert.equal(first.code, 0, first.stdout + first.stderr);
   assert.match(first.stdout, /Nyckeln gäller sajten "Testsajt"/);
   assert.equal(read(dir, ".env"), `CMS_API_KEY=${GOOD_KEY}\n`, "Nuxt läser .env, inte .env.local");
-  assert.equal(read(dir, ".env.local"), `CMS_API_KEY=${GOOD_KEY}\n`);
-  assert.equal(read(dir, ".gitignore"), "node_modules\n.nuxt\n.env.local\n.env\n");
+  assert.equal(existsSync(join(dir, ".env.local")), false, "ingen .env.local som Nuxt ändå inte läser");
+  assert.equal(read(dir, ".gitignore"), "node_modules\n.nuxt\n.env\n");
   assert.equal(
     read(dir, "nuxt.config.ts"),
     "export default defineNuxtConfig({\n  modules: ['sitecms-nuxt', '@nuxt/image'],\n  devtools: { enabled: true },\n});\n",
   );
   assert.match(read(dir, "sitecms.config.ts"), /^import \{ defineConfig \} from "sitecms-nuxt";/);
-  assert.equal(JSON.parse(read(dir, "package.json")).scripts.prebuild, "sitecms-nuxt sync");
+  const scripts = JSON.parse(read(dir, "package.json")).scripts;
+  assert.equal(scripts.prebuild, "sitecms-nuxt sync");
+  assert.equal(scripts.pregenerate, "sitecms-nuxt sync", "nuxt generate kör pregenerate, inte prebuild");
+  assert.deepEqual(Object.keys(scripts), ["dev", "prebuild", "build", "pregenerate", "generate"]);
   const sync = state.requests.find((r) => r.method === "POST" && r.url.endsWith("/schema"));
   assert.ok(sync, "init synkar direkt");
   assert.equal(sync.key, GOOD_KEY);
@@ -144,7 +147,7 @@ test("init: Nuxt-projekt — .env, modulen i nuxt.config, sitecms.config, prebui
   assert.match(second.stdout, /CMS_API_KEY i \.env \(fanns redan\)/);
 });
 
-test("init: en annan nyckel i .env ersätts inte utan --force (då kommenteras den gamla ut)", async () => {
+test("init: en annan nyckel i .env ersätts inte utan --force (inget skrivs; med --force kommenteras den gamla ut)", async () => {
   reset();
   const dir = project({
     "package.json": nuxtPackage(),
@@ -152,10 +155,13 @@ test("init: en annan nyckel i .env ersätts inte utan --force (då kommenteras d
     ".gitignore": ".env\n",
     ".env": "CMS_API_KEY=sk_gammal_nyckel_1234\nANNAT=1\n",
   });
+  const before = snapshot(dir, FILES);
   const safe = await run(dir, ["init", GOOD_KEY, "--no-install"]);
-  assert.equal(safe.code, 0, safe.stdout + safe.stderr);
-  assert.equal(read(dir, ".env"), "CMS_API_KEY=sk_gammal_nyckel_1234\nANNAT=1\n", ".env är orörd utan --force");
-  assert.match(safe.stdout, /\.env har redan en annan CMS_API_KEY \(sk_gamma…1234\) och lämnades orörd/);
+  // Som för .env.local i sitecms-js/cli: utan terminal och utan --force stoppar init innan något skrivs.
+  assert.equal(safe.code, 1, safe.stdout + safe.stderr);
+  assert.deepEqual(snapshot(dir, FILES), before, "inget ändrat utan --force");
+  assert.match(safe.stderr, /\.env har redan en annan CMS_API_KEY \(sk_gamma…1234\)/);
+  assert.match(safe.stderr, /--force/);
 
   const forced = await run(dir, ["init", GOOD_KEY, "--no-install", "--force"]);
   assert.equal(forced.code, 0, forced.stdout + forced.stderr);

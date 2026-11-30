@@ -9,6 +9,8 @@ import {
   createEventsHandler,
   createPreviewHandler,
   createRevalidateHandler,
+  createPreviewMiddleware,
+  frameAncestors,
   previewMiddleware,
   triggerDeployHook,
 } from "../dist/runtime/server/handlers.js";
@@ -73,7 +75,12 @@ test("config: runtimeConfig går före miljön, miljön är reserv, ingen nyckel
     revalidateSecret: "env-secret",
     deployHookUrl: "http://hook.test/x",
     cacheSeconds: 30,
+    frameHeaders: false,
+    panelOrigins: undefined,
   });
+  const framed = resolveSitecmsConfig({ frameHeaders: true, panelOrigins: ["https://p.example"] }, env);
+  assert.deepEqual([framed.frameHeaders, framed.panelOrigins], [true, ["https://p.example"]]);
+  assert.equal(resolveSitecmsConfig({ panelOrigins: [] }, env).panelOrigins, undefined);
   assert.equal(resolveSitecmsConfig({}, env).apiKey, "env-key");
   const none = resolveSitecmsConfig(undefined, {});
   assert.equal(none.apiKey, "");
@@ -359,12 +366,14 @@ test("data/posts och data/posts/:slug: lista, ett inlägg och null för okänt i
 });
 
 test("data/entries: limit, offset och locale skickas vidare; okänd samling ger 404; en post eller null", async () => {
-  const entry = { id: "1", slug: "anna", publishedAt: null, data: { namn: "Anna" } };
+  // Serverns exakta form (Fas 2): { collection, entries, total, limit, offset } och { collection, entry }.
+  const collection = { key: "medarbetare", label: "Medarbetare", singular: "Medarbetare", description: null, titleField: "namn", slug: true, sortable: false, fields: [] };
+  const entry = { id: "1", slug: "anna", title: "Anna", sortOrder: 0, publishedAt: null, data: { namn: "Anna" } };
   const { deps, calls } = makeDeps({
     fetch: async (url) => {
-      if (url.includes("/collections/medarbetare/anna")) return json({ entry });
+      if (url.includes("/collections/medarbetare/anna")) return json({ collection, entry });
       if (url.includes("/collections/medarbetare/okand")) return json({ error: "nej" }, 404);
-      if (url.includes("/collections/medarbetare")) return json({ entries: [entry], total: 1 });
+      if (url.includes("/collections/medarbetare")) return json({ collection, entries: [entry], total: 1, limit: 5, offset: 10 });
       return json({ error: "Samlingen finns inte." }, 404);
     },
   });
@@ -400,4 +409,45 @@ test("data: fel från sitecms blir 502 (401/5xx) eller 404; nyckeln saknas → 5
   assert.equal(res3.status, 500);
   assert.match(thrown.at(-1).message, /CMS_API_KEY saknas/);
   assert.equal(none.calls.fetch.length, 0);
+});
+
+test("data/content: samtidiga anrop med olika preview-cookies delar klient men blandar aldrig ihop token", async () => {
+  const { deps, calls } = makeDeps({
+    fetch: async (_url, init) => {
+      await new Promise((r) => setTimeout(r, Math.random() * 10));
+      return json({ ...CONTENT, preview: Boolean(init.headers["x-sitecms-preview"]), token: init.headers["x-sitecms-preview"] ?? null });
+    },
+  });
+  const base = await dataApp(deps);
+  const tokens = ["tok-a", null, "tok-b", "tok-c", null];
+  const bodies = await Promise.all(
+    tokens.map(async (t) => (await fetch(`${base}/api/sitecms/data/content`, { headers: t ? { cookie: `sitecms_preview=${t}` } : {} })).json()),
+  );
+  assert.deepEqual(bodies.map((b) => b.token), tokens);
+  assert.deepEqual(calls.cached.map((c) => c.bypass).sort(), [false, false, true, true, true]);
+});
+
+test("preview-middleware: frame-ancestors vid körning ur runtimeConfig/CMS_API_URL, bara när frameHeaders är på", async () => {
+  let cfg = { frameHeaders: true, apiUrl: "https://panel.example", panelOrigins: undefined };
+  const deps = { config: () => cfg };
+  const base = await serve((_router, app) => {
+    app.use(createPreviewMiddleware(deps));
+    app.use(defineEventHandler(() => "ok"));
+  });
+  const a = await fetch(`${base}/`);
+  assert.equal(a.headers.get("content-security-policy"), "frame-ancestors 'self' https://panel.example https://www.sitecms.se");
+  // Samma server, ny adress i runtimeConfig (t.ex. NUXT_SITECMS_API_URL) → ny header utan nytt bygge.
+  cfg = { frameHeaders: true, apiUrl: undefined, panelOrigins: ["https://egen.example"] };
+  const b = await fetch(`${base}/`, { headers: { cookie: "sitecms_preview=tok" } });
+  assert.equal(b.headers.get("content-security-policy"), "frame-ancestors 'self' https://egen.example");
+  assert.match(b.headers.get("cache-control"), /private, no-store/);
+  cfg = { frameHeaders: false, apiUrl: "https://panel.example" };
+  assert.equal((await fetch(`${base}/`)).headers.get("content-security-policy"), null);
+
+  process.env.CMS_API_URL = "https://process.example";
+  try {
+    assert.equal(frameAncestors({ apiUrl: undefined, panelOrigins: undefined }).value, "frame-ancestors 'self' https://process.example https://www.sitecms.se");
+  } finally {
+    delete process.env.CMS_API_URL;
+  }
 });

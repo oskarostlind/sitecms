@@ -11,16 +11,23 @@
  * Alla tar `{ request, clientAddress }` (Astros APIContext) och returnerar `Response`.
  */
 import { handleEvents, handlePreview, handleRevalidateWebhook } from "sitecms-js/server";
-import type { HandleEventsOptions, PreviewHandlerOptions, RevalidateWebhookOptions } from "sitecms-js/server";
+import type { EnvSource, HandleEventsOptions, PreviewHandlerOptions, RevalidateWebhookOptions } from "sitecms-js/server";
 import { PREVIEW_ORIGIN_COOKIE, isLocalHttp, previewCookieAttributes, serializeCookie, PREVIEW_MAX_AGE } from "sitecms-js/preview";
 import { clearCache } from "./cache.js";
-import { readEnv } from "./env.js";
+import { readEnv, runtimeEnv } from "./env.js";
 
 /** Det endpoints behöver av Astros `APIContext`. */
 export type EndpointContext = {
   request: Request;
   readonly clientAddress?: string;
+  /** `locals.runtime.env` (Cloudflare-adaptern i Astro 5) används som env när den finns. */
+  locals?: unknown;
 };
+
+/** Env för anropet: endpointens `env`-option, annars plattformens (`locals.runtime.env`), annars bara `process.env`. */
+function envFor(context: EndpointContext, explicit: EnvSource | undefined): EnvSource | undefined {
+  return explicit ?? runtimeEnv(context.locals);
+}
 
 /** Cookien som klientskriptet läser för att veta panelens origin (den riktiga cookien är HttpOnly). */
 export const PREVIEW_PANEL_COOKIE = "sitecms_preview_panel";
@@ -90,6 +97,11 @@ export type RevalidateEndpointOptions = Pick<RevalidateWebhookOptions, "apiKey" 
   fetch?: typeof fetch;
   /** Extra steg när anropet är verifierat, efter att cachen tömts. */
   onRevalidate?: RevalidateWebhookOptions["onRevalidate"];
+  /**
+   * Läs variablerna (CMS_API_KEY, CMS_REVALIDATE_SECRET, SITECMS_DEPLOY_HOOK_URL) härifrån före
+   * `process.env`, vid varje anrop. Default: `locals.runtime.env` när adaptern har den.
+   */
+  env?: EnvSource;
 };
 
 class Refusal extends Error {
@@ -116,15 +128,17 @@ export const STATIC_WITHOUT_HOOK_MESSAGE =
 export function createRevalidateEndpoint(options: RevalidateEndpointOptions = {}) {
   return async function POST(context: EndpointContext): Promise<Response> {
     const outcome = { cacheCleared: 0, deployHook: "not-configured" as "not-configured" | "triggered" };
+    const env = envFor(context, options.env);
     let response: Response;
     try {
       response = await handleRevalidateWebhook(context.request, {
         apiKey: options.apiKey,
         legacySecret: options.legacySecret,
         toleranceSeconds: options.toleranceSeconds,
+        env,
         async onRevalidate(payload, verification) {
           outcome.cacheCleared = clearCache();
-          const hook = (options.deployHookUrl ?? readEnv("SITECMS_DEPLOY_HOOK_URL")).trim();
+          const hook = (options.deployHookUrl ?? readEnv("SITECMS_DEPLOY_HOOK_URL", env)).trim();
           if (hook) {
             const result = await triggerDeployHook(hook, { fetch: options.fetch });
             if (!result.ok) throw new Refusal(result.message, 502, "failed");
@@ -197,7 +211,11 @@ export type EventsEndpointOptions = Omit<HandleEventsOptions, "ip">;
  */
 export function createEventsEndpoint(options: EventsEndpointOptions = {}) {
   return function POST(context: EndpointContext): Promise<Response> {
-    return handleEvents(context.request, { ...options, ip: pickClientIp(context.request.headers, safeClientAddress(context)) });
+    return handleEvents(context.request, {
+      ...options,
+      env: envFor(context, options.env),
+      ip: pickClientIp(context.request.headers, safeClientAddress(context)),
+    });
   };
 }
 
@@ -219,7 +237,7 @@ function setCookies(res: Response): string {
  */
 export function createPreviewEndpoint(options: PreviewEndpointOptions = {}) {
   return async function GET(context: EndpointContext): Promise<Response> {
-    const res = await handlePreview(context.request, options);
+    const res = await handlePreview(context.request, { ...options, env: envFor(context, options.env) });
     const url = new URL(context.request.url);
     // Samma attribut som preview-cookiesen, men läsbar för skriptet.
     const attrs = { ...previewCookieAttributes(isLocalHttp(url, context.request.headers)), httpOnly: false };

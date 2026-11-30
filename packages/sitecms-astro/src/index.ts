@@ -11,22 +11,24 @@
  * CMS_API_URL är valfri (default https://sitecms.se). Bygger på sitecms-js
  * (den ramverksoberoende kärnan); det här paketet lägger till det
  * Astro-specifika: förhandsgranskningens token ur requesten (cookien som
- * `/api/sitecms/preview` sätter), valfri minnescache som revalidate tömmer,
- * och integrationen `sitecms-astro/integration`.
+ * `/api/sitecms/preview` sätter), kärnans valfria minnescache (som revalidate
+ * tömmer) med `cacheSeconds`/`SITECMS_CACHE_SECONDS`, och integrationen
+ * `sitecms-astro/integration`.
  *
  * Alla anrop gäller serversidan: API-nyckeln får aldrig nå webbläsaren.
  * Anropa dem i frontmatter (`---`) i en .astro-fil, i en endpoint eller i
  * middleware — aldrig i ett <script> eller i en klientkomponent.
  */
 import { createSitecms as createCoreClient, getPreviewTokenFrom } from "./core.js";
-import { cachedFetch, clearCache } from "./cache.js";
+import { clearCache } from "./cache.js";
 import { currentRequest } from "./context.js";
 import { readEnvNumber } from "./env.js";
 import type {
-  Collection,
+  CollectionSummary,
   Content,
   EntriesOptions,
   Entry,
+  EntryList,
   EntryValue,
   Health,
   LocaleOptions,
@@ -66,17 +68,23 @@ export {
 export type {
   Block,
   BlockType,
+  CacheOptions,
   Collection,
   CollectionField,
+  CollectionSummary,
   Content,
   EntriesOptions,
   Entry,
   EntryFieldType,
   EntryImage,
   EntryList,
+  EntryResponse,
   EntryRichtext,
   EntryValue,
+  EnvSource,
   Health,
+  LocaleFallback,
+  LocaleInfo,
   LocaleOptions,
   Page,
   Post,
@@ -117,7 +125,7 @@ export type RequestLike =
   | null
   | undefined;
 
-export type SitecmsOptions = Omit<CoreOptions, "apiKey" | "clientName" | "requestInit"> & {
+export type SitecmsOptions = Omit<CoreOptions, "apiKey" | "clientName" | "requestInit" | "cache"> & {
   /** API-nyckel (skickas som x-api-key). Default CMS_API_KEY. Håll den på serversidan. */
   apiKey: string;
   /**
@@ -175,14 +183,15 @@ export function isPreview(request?: RequestLike): boolean {
  * och middlewaren); en funktion ersätter det; `false` stänger av förhandsgranskning.
  */
 export function createSitecms(input: Partial<SitecmsOptions> = {}) {
-  const { cacheSeconds, previewToken, fetch: customFetch, ...rest } = input;
+  const { cacheSeconds, previewToken, ...rest } = input;
   const ttl = cacheSeconds ?? readEnvNumber("SITECMS_CACHE_SECONDS");
-  const options: Partial<CoreOptions> = {
+  const core = createCoreClient({
     ...rest,
     clientName: "sitecms-astro",
-    fetch: ttl > 0 || customFetch ? cachedFetch(customFetch, ttl) : undefined,
-  };
-  const core = createCoreClient({ ...options, previewToken: previewToken === undefined ? contextToken : previewToken });
+    // Kärnans läscache (sitecms-js): aldrig förhandsgranskning, health eller fel.
+    cache: ttl > 0 ? { ttlSeconds: ttl } : false,
+    previewToken: previewToken === undefined ? contextToken : previewToken,
+  });
 
   return {
     ...core,
@@ -193,9 +202,8 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
     async getContent(opts: ContentOptions = {}): Promise<Content> {
       const { request, ...localeOpts } = opts;
       if (request === undefined || previewToken !== undefined) return core.getContent(localeOpts);
-      const token = previewTokenFrom(request);
-      // En klient per anrop med fast token: inget delat tillstånd mellan samtidiga förfrågningar.
-      return createCoreClient({ ...options, previewToken: () => token }).getContent(localeOpts);
+      // Token per anrop (kärnans `previewToken`-option): en delad klient, inget delat tillstånd.
+      return core.getContent({ ...localeOpts, previewToken: previewTokenFrom(request) });
     },
   };
 }
@@ -222,7 +230,7 @@ export function getPost(slug: string, options?: LocaleOptions): Promise<Post | n
   return client().getPost(slug, options);
 }
 /** Sajtens samlingar (standardklienten, läser env). Kräver en sitecms-server med samlingar. */
-export function getCollections(options?: LocaleOptions): Promise<Collection[]> {
+export function getCollections(options?: LocaleOptions): Promise<CollectionSummary[]> {
   return client().getCollections(options);
 }
 /** Publicerade poster i en samling (standardklienten, läser env). */
@@ -231,6 +239,13 @@ export function getEntries<T extends Record<string, unknown> = Record<string, En
   options?: EntriesOptions,
 ): Promise<Entry<T>[]> {
   return client().getEntries<T>(collection, options);
+}
+/** Hela svaret med `total`, `limit` och `offset` för sidindelning (standardklienten, läser env). */
+export function getEntriesPage<T extends Record<string, unknown> = Record<string, EntryValue>>(
+  collection: string,
+  options?: EntriesOptions,
+): Promise<EntryList<T>> {
+  return client().getEntriesPage<T>(collection, options);
 }
 /** En publicerad post (slug eller id) eller null (standardklienten, läser env). */
 export function getEntry<T extends Record<string, unknown> = Record<string, EntryValue>>(

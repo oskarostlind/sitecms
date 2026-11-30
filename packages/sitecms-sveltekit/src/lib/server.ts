@@ -22,17 +22,10 @@
  * läses bara här, på servern, och skickas aldrig till webbläsaren.
  */
 import { createSitecms } from "sitecms-js";
-import type { Sitecms, SitecmsOptions as CoreOptions } from "sitecms-js";
+import type { EnvSource as CoreEnvSource, Sitecms, SitecmsOptions as CoreOptions } from "sitecms-js";
 import { handleEvents, handlePreview, handleRevalidateWebhook, readPreviewState } from "sitecms-js/server";
 import type { RevalidatePayload } from "sitecms-js/server";
-import {
-  PREVIEW_MAX_AGE,
-  isLocalHttp,
-  normalizeOrigin,
-  previewCookieAttributes,
-  previewFrameHeaders,
-  serializeCookie,
-} from "sitecms-js/preview";
+import { PREVIEW_MAX_AGE, isLocalHttp, previewCookieAttributes, previewFrameHeaders, serializeCookie } from "sitecms-js/preview";
 import { configureSitecms, resolveEnv } from "./env.js";
 import type { EnvSource, ResolvedEnv } from "./env.js";
 
@@ -193,12 +186,14 @@ export type SitecmsHandleOptions = {
 const HTML = /text\/html/i;
 const FRAME_ANCESTORS = /(^|;)\s*frame-ancestors\b/i;
 
-function frameHeaderValue(origins: string[]): { key: string; value: string } {
-  return previewFrameHeaders(origins)[0];
-}
-
-function defaultPanelOrigins(env: ResolvedEnv): string[] {
-  return [normalizeOrigin(env.CMS_API_URL.replace(/\/+$/, "")) ?? "https://sitecms.se", "https://www.sitecms.se"];
+/**
+ * Kärnans env-källa (sitecms-js `env`-option) för ett anrop: `options.env`,
+ * `configureSitecms({ env })` och `process.env` i den ordningen, per variabel.
+ * Kärnan räknar sedan ut nyckel, adress, CMS_SITE och panelens origin vid
+ * anropet på samma sätt som i alla andra ramverk.
+ */
+function coreEnv(explicit?: EnvSource | null, resolved: ResolvedEnv = resolveEnv(explicit)): CoreEnvSource {
+  return (name: string) => (resolved as Record<string, string | undefined>)[name];
 }
 
 /** Lägger frame-ancestors på svaret (utan att skriva över en egen) och tar bort X-Frame-Options. */
@@ -229,22 +224,20 @@ function withFrameHeaders(response: Response, header: { key: string; value: stri
  */
 export function createSitecmsHandle(options: SitecmsHandleOptions = {}): SitecmsHandle {
   const mode = options.frameHeaders ?? "always";
+  // Per indata (egna origins eller CMS_API_URL vid anropet), så att en ogiltig origin varnar en gång.
   const cache = new Map<string, { key: string; value: string }>();
   return async ({ event, resolve }) => {
     const state = readPreviewState(event.request);
     (event.locals as { sitecmsPreview?: SitecmsPreviewState | null }).sitecmsPreview = state;
     const response = await (resolve as (event: unknown) => Response | Promise<Response>)(event);
     if (mode === false || (mode === "preview" && !state)) return response;
-
-    let origins = options.panelOrigins;
-    if (!origins) {
-      const env = resolveEnv(options.env);
-      origins = defaultPanelOrigins(env);
-    }
-    const cacheKey = origins.join(" ");
+    // Räknas vid anropet (CMS_API_URL kan finnas bara i produktionsmiljön), inte vid bygget.
+    const resolved = resolveEnv(options.env);
+    const cacheKey = options.panelOrigins ? `o:${options.panelOrigins.join(" ")}` : `u:${resolved.CMS_API_URL}`;
     let header = cache.get(cacheKey);
     if (!header) {
-      header = frameHeaderValue(origins);
+      header = previewFrameHeaders(options.panelOrigins, { env: coreEnv(options.env, resolved) })[0];
+      if (cache.size > 16) cache.clear();
       cache.set(cacheKey, header);
     }
     return withFrameHeaders(response, header);
@@ -373,8 +366,9 @@ export function createRevalidate(options: RevalidateOptions = {}): SitecmsEndpoi
     const env = resolveEnv(options.env);
     const doFetch = options.fetch ?? globalThis.fetch;
     return handleRevalidateWebhook(event.request, {
-      apiKey: options.apiKey ?? env.CMS_API_KEY,
-      legacySecret: options.secret ?? env.CMS_REVALIDATE_SECRET,
+      apiKey: options.apiKey,
+      legacySecret: options.secret,
+      env: coreEnv(options.env, env),
       async onRevalidate(payload) {
         const isr = options.isr;
         const bypassToken = isr === false ? "" : (isr?.bypassToken ?? env.SITECMS_ISR_BYPASS_TOKEN);
@@ -422,11 +416,8 @@ function clientAddress(event: SitecmsEvent): string | undefined {
  */
 export function createEvents(options: EventsOptions = {}): SitecmsEndpoint {
   return async (event) => {
-    const env = resolveEnv(options.env);
     return handleEvents(event.request, {
-      apiKey: env.CMS_API_KEY,
-      apiUrl: env.CMS_API_URL || undefined,
-      site: env.CMS_SITE || undefined,
+      env: coreEnv(options.env),
       ip: clientAddress(event),
       fetch: options.fetch,
       timeoutMs: options.timeoutMs,
@@ -463,12 +454,7 @@ export const ISR_BYPASS_COOKIE = "__prerender_bypass";
 export function createPreview(options: PreviewOptions = {}): SitecmsEndpoint {
   return async (event) => {
     const env = resolveEnv(options.env);
-    const response = await handlePreview(event.request, {
-      apiKey: env.CMS_API_KEY,
-      apiUrl: env.CMS_API_URL || undefined,
-      site: env.CMS_SITE || undefined,
-      fetch: options.fetch,
-    });
+    const response = await handlePreview(event.request, { env: coreEnv(options.env, env), fetch: options.fetch });
     const token = options.isrBypassToken ?? env.SITECMS_ISR_BYPASS_TOKEN;
     if (!token || response.status !== 307) return response;
 

@@ -1,11 +1,42 @@
 /** Interna hjälpare för miljövariabler. Ingår inte i det publika API:t. */
+import type { EnvSource } from "sitecms-js";
 
-/** Trimmat värde från `process.env`, eller tom sträng (även när `process` saknas, t.ex. i Workers). */
-export function readEnv(name: string): string {
+/** Trimmat värde ur `source` (objekt eller funktion), eller tom sträng. */
+function fromSource(source: EnvSource | null | undefined, name: string): string {
+  if (!source) return "";
+  try {
+    const value = typeof source === "function" ? source(name) : (source as Record<string, unknown>)[name];
+    return typeof value === "string" ? value.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Trimmat värde vid anropet: först ur `source` (t.ex. `locals.runtime.env` på Cloudflare), sedan
+ * ur `process.env`; tom sträng när det saknas (även när `process` saknas, t.ex. i Workers).
+ */
+export function readEnv(name: string, source?: EnvSource | null): string {
+  const value = fromSource(source, name);
+  if (value) return value;
   try {
     return (typeof process !== "undefined" && process.env?.[name]?.trim()) || "";
   } catch {
     return "";
+  }
+}
+
+/**
+ * Plattformens env för ett anrop, om adaptern lägger den i `locals`: `locals.runtime.env`
+ * (@astrojs/cloudflare med Astro 5). Annars undefined — då räcker `process.env` (Node, Vercel,
+ * Netlify och Cloudflare med `nodejs_compat`).
+ */
+export function runtimeEnv(locals: unknown): EnvSource | undefined {
+  try {
+    const env = (locals as { runtime?: { env?: unknown } } | null | undefined)?.runtime?.env;
+    return env && typeof env === "object" ? env : undefined;
+  } catch {
+    return undefined;
   }
 }
 

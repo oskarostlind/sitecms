@@ -447,3 +447,42 @@ test("sitecms: env från process.env när inget annat anges", async () => {
     delete process.env.CMS_API_URL;
   }
 });
+
+test("env vid körning: configureSitecms efter att hooken/handlern skapats gäller nästa anrop; CMS_SITE via kärnan", async () => {
+  // Hooken skapas före env finns (som vid import), env sätts sedan (hooks.server.ts) — origin följer med.
+  const handle = createSitecmsHandle();
+  const before = await handle({ event: hookEvent(), resolve: async () => html() });
+  assert.equal(before.headers.get("content-security-policy"), "frame-ancestors 'self' https://sitecms.se https://www.sitecms.se");
+  configureSitecms({ env: { CMS_API_URL: "https://panel.example", CMS_API_KEY: KEY, CMS_SITE: "kund" } });
+  const after = await handle({ event: hookEvent(), resolve: async () => html() });
+  assert.equal(after.headers.get("content-security-policy"), "frame-ancestors 'self' https://panel.example https://www.sitecms.se");
+
+  // events/preview: nyckel, adress och slug (CMS_SITE) räknas av sitecms-js ur samma env.
+  const fetchMock = mockFetch((url) =>
+    url.endsWith("/preview") ? json(200, { ok: true, panelOrigin: "https://panel.example", expiresAt: null }) : new Response(null, { status: 204 }),
+  );
+  await createEvents({ fetch: fetchMock })({ request: eventsRequest(), getClientAddress: () => "203.0.113.7" });
+  assert.equal(fetchMock.calls[0].url, "https://panel.example/api/v1/sites/kund/events");
+  assert.equal(fetchMock.calls[0].headers.get("x-api-key"), KEY);
+  const res = await createPreview({ fetch: fetchMock })({ request: new Request(`https://kund.se/api/sitecms/preview?token=${TOKEN}&path=/`), locals: {} });
+  assert.equal(res.status, 307);
+  assert.equal(fetchMock.calls[1].url, "https://panel.example/api/v1/sites/kund/preview");
+  // Uttrycklig apiKey på revalidate: signaturen kontrolleras mot den, inte mot env.
+  const rev = await createRevalidate({ apiKey: "annan" })(signedEvent("{}"));
+  assert.equal(rev.status, 401);
+  assert.equal((await createRevalidate()(signedEvent("{}"))).status, 200);
+});
+
+test("SitecmsPreview: refreshAll när den finns (Kit 3), annars invalidateAll (Kit 2), annars omladdning", async () => {
+  const { pickRefresh } = await import("../dist/refresh.js");
+  const calls = [];
+  const kit3 = { refreshAll: async () => calls.push("refreshAll"), invalidateAll: async () => calls.push("invalidateAll") };
+  const kit2 = { invalidateAll: async () => calls.push("invalidateAll") };
+  await pickRefresh(kit3)();
+  await pickRefresh(kit2)();
+  assert.deepEqual(calls, ["refreshAll", "invalidateAll"]);
+  // En modul som kastar vid läsning eller saknar båda: omladdning (no-op utan location).
+  const throwing = new Proxy({}, { get() { throw new Error("nej"); } });
+  await pickRefresh(throwing)();
+  await pickRefresh({})();
+});

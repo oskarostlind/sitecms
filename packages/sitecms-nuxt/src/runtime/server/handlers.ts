@@ -21,7 +21,7 @@ import {
 import type { H3Event } from "h3";
 import { createSitecms } from "sitecms-js";
 import type { Sitecms } from "sitecms-js";
-import { readPreviewState } from "sitecms-js/preview";
+import { previewFrameHeaders, readPreviewState } from "sitecms-js/preview";
 import { getPreviewToken, handleEvents, handlePreview, handleRevalidateWebhook } from "sitecms-js/server";
 import { MISSING_KEY_MESSAGE } from "./config.js";
 import type { ResolvedSitecmsConfig } from "./config.js";
@@ -111,12 +111,37 @@ export function createPreviewHandler(deps: ServerDeps) {
 }
 
 /**
- * Servermiddleware: ser anropet ut som förhandsgranskning (cookien från
- * preview-routen) får svaret `Cache-Control: private, no-store`, och Nitros
- * route rule-cache (`swr`/`cache`) hoppas över så att den som förhandsgranskar
- * varken får en cachad publik sida eller fyller cachen med osparat innehåll.
+ * `Content-Security-Policy: frame-ancestors …` för ett anrop: egna
+ * `panelOrigins`, annars sitecms-panelen ur `apiUrl` (runtimeConfig/CMS_API_URL)
+ * — räknat vid körning, så att en adress som bara finns i produktionsmiljön gäller.
  */
-export const previewMiddleware = defineEventHandler((event) => {
+export function frameAncestors(cfg: ResolvedSitecmsConfig): { key: string; value: string } {
+  return previewFrameHeaders(cfg.panelOrigins, { env: { CMS_API_URL: cfg.apiUrl } })[0];
+}
+
+/**
+ * Servermiddleware: sätter `frame-ancestors` (när `frameHeaders` är på) så att
+ * panelen får bädda in sajten. Ser anropet ut som förhandsgranskning (cookien
+ * från preview-routen) får svaret `Cache-Control: private, no-store`, och
+ * Nitros route rule-cache (`swr`/`cache`) hoppas över så att den som
+ * förhandsgranskar varken får en cachad publik sida eller fyller cachen med
+ * osparat innehåll.
+ */
+export function createPreviewMiddleware(deps?: Pick<ServerDeps, "config">) {
+  return defineEventHandler((event) => {
+    const cfg = deps?.config(event);
+    if (cfg?.frameHeaders) {
+      const { key, value } = frameAncestors(cfg);
+      setResponseHeader(event, key, value);
+    }
+    markPreview(event);
+  });
+}
+
+/** Förhandsgranskningens del av middlewaren, utan `frame-ancestors`. */
+export const previewMiddleware = defineEventHandler((event) => markPreview(event));
+
+function markPreview(event: H3Event): void {
   const cookie = getRequestHeader(event, "cookie");
   if (!cookie || !readPreviewState(cookie)) return;
   setResponseHeader(event, "cache-control", "private, no-store");
@@ -125,7 +150,7 @@ export const previewMiddleware = defineEventHandler((event) => {
   // ändå `private`, så det hamnar aldrig i cachen).
   const nitro = (event.context as { _nitro?: { routeRules?: Record<string, unknown> } })._nitro;
   if (nitro?.routeRules && nitro.routeRules.cache) nitro.routeRules = { ...nitro.routeRules, cache: undefined };
-});
+}
 
 // ---------------------------------------------------------------------------
 // Datarouterna (composables → server, så att nyckeln stannar här)
@@ -163,25 +188,33 @@ const cacheKeyOf = (...parts: (string | number | undefined)[]) => JSON.stringify
  * (preview-cookien) gäller bara `content` och går förbi cachen.
  */
 export function createDataHandlers(deps: ServerDeps) {
+  // En klient per nyckel och adress, delad mellan anrop: förhandsgranskningens
+  // token skickas per anrop (`getContent({ previewToken })`), inte per klient.
+  const clients = new Map<string, Sitecms>();
+  function clientFor(cfg: ResolvedSitecmsConfig): Sitecms {
+    const key = `${cfg.apiKey}\n${cfg.apiUrl ?? ""}`;
+    let cms = clients.get(key);
+    if (!cms) {
+      if (clients.size >= 8) clients.clear();
+      cms = createSitecms({ apiKey: cfg.apiKey, apiUrl: cfg.apiUrl, fetch: deps.fetch, clientName: "sitecms-nuxt", previewToken: false });
+      clients.set(key, cms);
+    }
+    return cms;
+  }
+
   async function serve<T>(
     event: H3Event,
     kind: "content" | "posts" | "post" | "entries" | "entry",
     parts: (string | number | undefined)[],
-    run: (cms: Sitecms) => Promise<T>,
+    run: (cms: Sitecms, previewToken: string | null) => Promise<T>,
   ): Promise<T> {
     const cfg = deps.config(event);
     if (!cfg.apiKey) throw createError({ statusCode: 500, message: MISSING_KEY_MESSAGE });
     const token = kind === "content" ? getPreviewToken(getRequestHeader(event, "cookie")) : null;
-    const cms = createSitecms({
-      apiKey: cfg.apiKey,
-      apiUrl: cfg.apiUrl,
-      fetch: deps.fetch,
-      clientName: "sitecms-nuxt",
-      previewToken: token ? () => token : false,
-    });
+    const cms = clientFor(cfg);
     if (token) setResponseHeader(event, "cache-control", "private, no-store");
     try {
-      return await deps.cached(event, cacheKeyOf(kind, ...parts), () => run(cms), Boolean(token));
+      return await deps.cached(event, cacheKeyOf(kind, ...parts), () => run(cms, token), Boolean(token));
     } catch (err) {
       throw toHttpError(err);
     }
@@ -192,7 +225,7 @@ export function createDataHandlers(deps: ServerDeps) {
   return {
     content: defineEventHandler((event) => {
       const locale = queryText(event, "locale");
-      return serve(event, "content", [locale], (cms) => cms.getContent({ locale }));
+      return serve(event, "content", [locale], (cms, previewToken) => cms.getContent({ locale, previewToken }));
     }),
     posts: defineEventHandler(async (event) => {
       const locale = queryText(event, "locale");

@@ -73,20 +73,3 @@ export function addModuleToNuxtConfig(source: string): NuxtConfigEdit {
   // `defineNuxtConfig({})` eller allt på en rad.
   return { result: "added", text: `${source.slice(0, at)} modules: ['${MODULE_NAME}'],${source.slice(at)}` };
 }
-
-/** true om .gitignore redan täcker en fil som heter exakt `.env`. */
-export function gitignoreCoversEnv(text: string): boolean {
-  return text
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith("#") && !l.startsWith("!"))
-    .some((p) => /^\/?(\*\*\/)?(\.env|\.env\*|\*\.env|\*\.env\*|\*)$/.test(p));
-}
-
-/** Lägger `.env` sist i .gitignore (bevarar radslut). null om den redan täcks. */
-export function addEnvToGitignore(text: string): string | null {
-  if (gitignoreCoversEnv(text)) return null;
-  const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const sep = text === "" || text.endsWith("\n") ? "" : eol;
-  return `${text}${sep}.env${eol}`;
-}

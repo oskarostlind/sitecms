@@ -20,11 +20,16 @@ export type SitecmsModuleOptions = {
    * `frame-ancestors`-headern. Default true. Kräver en server (SSR/hybrid).
    */
   preview?: boolean;
-  /** Extra origins som får bädda in sajten i förhandsgranskningen (utöver sitecms.se). */
+  /**
+   * Origins som får bädda in sajten i förhandsgranskningen. Default: origin för
+   * CMS_API_URL (annars https://sitecms.se) plus https://www.sitecms.se, räknat
+   * vid körning. En egen lista ersätter defaulten.
+   */
   panelOrigins?: string[];
   /**
-   * Sätt `Content-Security-Policy: frame-ancestors …` på alla sidor så att
-   * panelen kan visa sajten i en iframe. Default true när `preview` är på.
+   * Sätt `Content-Security-Policy: frame-ancestors …` på alla svar så att
+   * panelen kan visa sajten i en iframe (servermiddleware, origin räknas vid
+   * körning — inte vid bygget). Default true när `preview` är på.
    * Sätt false om du hanterar CSP själv (t.ex. med nuxt-security) och lägg då
    * till origins från `previewFrameHeaders()` där.
    */
@@ -77,6 +82,10 @@ export type PrivateRuntimeConfig = {
   revalidateSecret: string;
   deployHookUrl: string;
   cacheSeconds: number;
+  /** Sätt `frame-ancestors` vid körning (servermiddlewaren), räknat från CMS_API_URL då. */
+  frameHeaders: boolean;
+  /** Egna origins för `frame-ancestors` (tom = sitecms-panelen ur CMS_API_URL). */
+  panelOrigins: string[];
 };
 
 /**
@@ -92,6 +101,8 @@ export function buildRuntimeConfig(options: NormalizedOptions, existing?: Partia
     revalidateSecret: "",
     deployHookUrl: "",
     cacheSeconds: options.cacheSeconds,
+    frameHeaders: options.frameHeaders,
+    panelOrigins: options.panelOrigins ?? [],
     ...(existing ?? {}),
   };
 }

@@ -12,6 +12,7 @@ import {
   getCollections,
   getContent,
   getEntries,
+  getEntriesPage,
   getEntry,
   getPost,
   getPosts,
@@ -46,6 +47,18 @@ const CONTENT = {
   seo: [{ pageSlug: "home", title: "SEO", description: null, ogImage: null }],
 };
 
+const TEAM = {
+  key: "team",
+  label: "Team",
+  singular: "Medarbetare",
+  description: null,
+  titleField: "namn",
+  slug: true,
+  sortable: true,
+  fields: [{ key: "namn", type: "text", label: "Namn", help: null, required: true }],
+};
+const ANNA = { id: "1", slug: "anna", title: "Anna", sortOrder: 0, publishedAt: "2026-11-30T10:00:00.000Z", data: { namn: "Anna" } };
+
 /** fetch som loggar och svarar efter route. */
 function mockFetch(handler = () => undefined) {
   const calls = [];
@@ -61,9 +74,10 @@ function mockFetch(handler = () => undefined) {
     if (path === "/posts/saknas") return Response.json({ error: "Finns inte" }, { status: 404 });
     if (path === "/posts/a") return Response.json({ post: { slug: "a", title: "A", bodyHtml: "<p>x</p>" } });
     if (path === "/health") return Response.json({ ok: true, site: { name: "Kund", slug: "kund" }, pages: 1, lastSchemaSyncAt: null });
-    if (path === "/collections") return Response.json({ collections: [{ key: "team" }] });
-    if (path === "/collections/team") return Response.json({ entries: [{ id: "1", slug: "anna", data: {} }], total: 1 });
-    if (path === "/collections/team/anna") return Response.json({ entry: { id: "1", slug: "anna", data: {} } });
+    // Samlingarna i serverns exakta form (Fas 2, lib/collections/serialize.ts).
+    if (path === "/collections") return Response.json({ collections: [{ ...TEAM, entryCount: 1 }] });
+    if (path === "/collections/team") return Response.json({ collection: TEAM, entries: [ANNA], total: 1, limit: 5, offset: 10 });
+    if (path === "/collections/team/anna") return Response.json({ collection: TEAM, entry: ANNA });
     if (path === "/collections/team/saknas") return Response.json({ error: "Nej" }, { status: 404 });
     if (path === "/quote-requests") return Response.json({ id: "q1", emailStatus: "sent" });
     if (path === "/quote-requests/attachments") return Response.json({ url: "https://x/f.pdf", name: "f.pdf", contentType: "application/pdf", size: 3 });
@@ -119,7 +133,10 @@ test("standardfunktionerna: getContent, getPosts, getPost, health, samlingar", a
     assert.equal((await getPost("a"))?.bodyHtml, "<p>x</p>");
     assert.equal(await getPost("saknas"), null);
     assert.equal((await health()).site.slug, "kund");
-    assert.equal((await getCollections())[0].key, "team");
+    const [team] = await getCollections();
+    assert.deepEqual([team.key, team.entryCount, team.titleField], ["team", 1, "namn"]);
+    const page = await getEntriesPage("team", { limit: 5, offset: 10 });
+    assert.deepEqual([page.collection.key, page.total, page.limit, page.offset, page.entries[0].title], ["team", 1, 5, 10, "Anna"]);
     assert.equal((await getEntries("team", { limit: 5, offset: 10 }))[0].slug, "anna");
     assert.match(calls.at(-1).url, /\/collections\/team\?limit=5&offset=10$/);
     assert.equal((await getEntry("team", "anna"))?.slug, "anna");
@@ -304,4 +321,21 @@ test("offertförfrågan: fältfel (400) blir SitecmsError med fields", async () 
     () => cms.submitQuoteRequest({ name: "A", phone: "1", email: "x", jobType: "y", description: "z", consent: true }),
     (err) => err instanceof SitecmsError && err.status === 400 && err.fields.phone === "Ange ett svenskt telefonnummer",
   );
+});
+
+test("förhandsgranskning per anrop går genom kärnans previewToken — en klient, ingen ny per request", async () => {
+  const { fn, calls } = mockFetch();
+  const cms = createSitecms({ apiKey: KEY, fetch: fn, cacheSeconds: 60 });
+  // Samtidiga anrop med olika requests på samma klient.
+  const results = await Promise.all(
+    ["pv_a", "pv_b", null, "pv_c"].map((token) => cms.getContent({ request: token ? cookieRequest(token) : new Request("https://kund.se/") })),
+  );
+  const sent = calls.map((c) => c.headers["x-sitecms-preview"] ?? null).sort();
+  assert.deepEqual(sent, [null, "pv_a", "pv_b", "pv_c"]);
+  assert.equal(results.filter((r) => r.preview).length, 3);
+  // Det publicerade svaret hamnade i cachen; förhandsgranskningarna gjorde det inte.
+  assert.equal(cacheSize(), 1);
+  await cms.getContent({ request: new Request("https://kund.se/") });
+  assert.equal(calls.length, 4, "publicerat innehåll ur cachen");
+  clearCache();
 });

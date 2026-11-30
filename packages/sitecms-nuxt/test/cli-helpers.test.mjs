@@ -1,7 +1,7 @@
-// Rena CLI-hjälpare: nuxt.config-ändringen och .gitignore.
+// Rena CLI-hjälpare: nuxt.config-ändringen (.env och .gitignore sköter sitecms-js/cli via envFile).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addEnvToGitignore, addModuleToNuxtConfig, gitignoreCoversEnv } from "../dist/cli-helpers.js";
+import { addModuleToNuxtConfig } from "../dist/cli-helpers.js";
 
 test("nuxt.config: tom modules-lista", () => {
   const r = addModuleToNuxtConfig("export default defineNuxtConfig({\n  modules: [],\n});\n");
@@ -67,22 +67,4 @@ test("nuxt.config: ovanliga former lämnas för manuell ändring och rörs inte"
 test("nuxt.config: är idempotent", () => {
   const first = addModuleToNuxtConfig("export default defineNuxtConfig({\n  modules: [],\n});\n");
   assert.equal(addModuleToNuxtConfig(first.text).result, "present");
-});
-
-test(".gitignore: täcks .env?", () => {
-  assert.equal(gitignoreCoversEnv("node_modules\n.env\n.env.*\n"), true);
-  assert.equal(gitignoreCoversEnv(".env*\n"), true);
-  assert.equal(gitignoreCoversEnv("/.env\n"), true);
-  assert.equal(gitignoreCoversEnv("# .env\n.env.local\n"), false, "bara .env.local täcker inte .env");
-  assert.equal(gitignoreCoversEnv(".env.*\n"), false, ".env.* matchar inte .env");
-  assert.equal(gitignoreCoversEnv("!.env\n"), false);
-  assert.equal(gitignoreCoversEnv(""), false);
-});
-
-test(".gitignore: .env läggs sist, radslut bevaras, redan täckt ger null", () => {
-  assert.equal(addEnvToGitignore("node_modules\n"), "node_modules\n.env\n");
-  assert.equal(addEnvToGitignore("node_modules"), "node_modules\n.env\n");
-  assert.equal(addEnvToGitignore("a\r\nb\r\n"), "a\r\nb\r\n.env\r\n");
-  assert.equal(addEnvToGitignore(""), ".env\n");
-  assert.equal(addEnvToGitignore(".env\n"), null);
 });

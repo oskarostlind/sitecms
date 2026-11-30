@@ -1,4 +1,5 @@
-import { previewMiddleware } from "../handlers.js";
+import { createPreviewMiddleware } from "../handlers.js";
+import { nitroDeps } from "../nitro.js";
 
-/** Servermiddleware: förhandsgranskning cachas aldrig. */
-export default previewMiddleware;
+/** Servermiddleware: `frame-ancestors` vid körning, och förhandsgranskning cachas aldrig. */
+export default createPreviewMiddleware(nitroDeps);

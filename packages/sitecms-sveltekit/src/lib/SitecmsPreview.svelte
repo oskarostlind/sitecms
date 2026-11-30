@@ -11,8 +11,9 @@
 
   Klientskriptet (sitecms-js/preview-client) laddas bara när servern säger att
   förhandsgranskning är aktiv (`preview` är inte null), så vanliga besökare får
-  ingen extra JavaScript. Innehållet hämtas om med invalidateAll() när panelen
-  sparat. Renderar ingenting själv.
+  ingen extra JavaScript. Innehållet hämtas om när panelen sparat: med
+  refreshAll() i SvelteKit 3 (och Kit 2-versioner som har den), annars
+  invalidateAll(). Renderar ingenting själv.
 -->
 <script lang="ts" module>
   export type SitecmsPreviewProps = {
@@ -24,7 +25,9 @@
 </script>
 
 <script lang="ts">
-  import { afterNavigate, invalidateAll } from "$app/navigation";
+  import * as navigation from "$app/navigation";
+  import { afterNavigate } from "$app/navigation";
+  import { pickRefresh } from "./refresh.js";
 
   let { preview = null, routePath = "/api/sitecms/preview" }: SitecmsPreviewProps = $props();
 
@@ -41,7 +44,7 @@
     import("sitecms-js/preview-client")
       .then(({ startPreview }) => {
         if (cancelled) return;
-        started = startPreview({ panelOrigin, exitHref, onRefresh: () => invalidateAll() });
+        started = startPreview({ panelOrigin, exitHref, onRefresh: pickRefresh(navigation) });
         controller = started;
         started.ready();
       })

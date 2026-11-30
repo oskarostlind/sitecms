@@ -12,8 +12,7 @@
  * composables (`useSitecmsContent` m.fl.) och `editable` auto-importeras;
  * `text`, `image`, `block` och `seo` importeras från `sitecms-nuxt/helpers`.
  */
-import { addImports, addPlugin, addServerHandler, addServerImports, createResolver, defineNuxtModule, extendRouteRules, useLogger } from "@nuxt/kit";
-import { previewFrameHeaders } from "sitecms-js/preview";
+import { addImports, addPlugin, addServerHandler, addServerImports, createResolver, defineNuxtModule, useLogger } from "@nuxt/kit";
 import { DEFAULT_OPTIONS, buildRuntimeConfig, normalizeOptions } from "./options.js";
 import type { PrivateRuntimeConfig, SitecmsModuleOptions } from "./options.js";
 
@@ -94,14 +93,11 @@ export default defineNuxtModule<SitecmsModuleOptions>({
 
     if (options.preview) {
       addServerHandler({ route: "/api/sitecms/preview", method: "get", handler: resolve("./runtime/server/api/preview.js") });
+      // Middlewaren sätter också CSP frame-ancestors (om frameHeaders), räknat vid körning ur
+      // runtimeConfig/CMS_API_URL — inte vid bygget. Ta bort X-Frame-Options om sajten sätter den.
       addServerHandler({ middleware: true, handler: resolve("./runtime/server/middleware/preview.js") });
       addPlugin({ src: resolve("./runtime/plugins/preview.server.js"), mode: "server" });
       addPlugin({ src: resolve("./runtime/plugins/preview.client.js"), mode: "client" });
-      if (options.frameHeaders) {
-        // Panelen får bädda in sajten (CSP frame-ancestors). Ta bort X-Frame-Options om sajten sätter den.
-        const [{ key, value }] = previewFrameHeaders(options.panelOrigins);
-        extendRouteRules("/**", { headers: { [key]: value } });
-      }
     }
   },
 });

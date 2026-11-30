@@ -15,6 +15,8 @@ export type RuntimeSitecmsConfig = {
   revalidateSecret?: string;
   deployHookUrl?: string;
   cacheSeconds?: number;
+  frameHeaders?: boolean;
+  panelOrigins?: string[];
 };
 
 /** Färdiga värden: `runtimeConfig` först, sedan miljövariabeln. */
@@ -29,6 +31,10 @@ export type ResolvedSitecmsConfig = {
   deployHookUrl: string;
   /** Sekunder som innehållet cachas i Nitro (0 = ingen cache). */
   cacheSeconds: number;
+  /** Sätt `frame-ancestors` på svaren (förhandsgranskningen är på). */
+  frameHeaders: boolean;
+  /** Egna origins för `frame-ancestors`, annars undefined (sitecms-panelen ur `apiUrl`). */
+  panelOrigins: string[] | undefined;
 };
 
 export type EnvLike = Record<string, string | undefined>;
@@ -53,6 +59,8 @@ export function resolveSitecmsConfig(raw: RuntimeSitecmsConfig | undefined | nul
     revalidateSecret: clean(cfg.revalidateSecret) || clean(env.CMS_REVALIDATE_SECRET),
     deployHookUrl: clean(cfg.deployHookUrl) || clean(env.SITECMS_DEPLOY_HOOK_URL),
     cacheSeconds: Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0,
+    frameHeaders: cfg.frameHeaders === true,
+    panelOrigins: Array.isArray(cfg.panelOrigins) && cfg.panelOrigins.length ? cfg.panelOrigins.map(String) : undefined,
   };
 }
 

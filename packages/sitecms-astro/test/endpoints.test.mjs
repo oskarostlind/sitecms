@@ -13,7 +13,14 @@ import {
   triggerDeployHook,
   validDeployHook,
 } from "../dist/endpoints.js";
-import { cachedFetch, cacheSize, clearCache } from "../dist/cache.js";
+import { cacheSize, clearCache } from "../dist/cache.js";
+import { createSitecms } from "../dist/index.js";
+
+/** Lägger ett svar i kärnans läscache (som en sida med cacheSeconds gör). */
+async function fillCache() {
+  const cms = createSitecms({ apiKey: "k", apiUrl: "https://x.test", fetch: async () => Response.json({ posts: [] }), cacheSeconds: 60 });
+  await cms.getPosts();
+}
 
 const KEY = "sk_test_endpoints";
 
@@ -42,8 +49,7 @@ beforeEach(() => {
 
 test("revalidate: giltig signatur → 200 med cacheCleared och deployHook", async () => {
   // Fyll cachen så att något finns att tömma.
-  const f = cachedFetch(async () => Response.json({ ok: 1 }), 60);
-  await f("https://x.test/a", { headers: { "x-api-key": "k" } });
+  await fillCache();
   assert.equal(cacheSize(), 1);
 
   const POST = createRevalidateEndpoint({ apiKey: KEY });
@@ -64,8 +70,7 @@ test("revalidate: nyckeln läses ur CMS_API_KEY när den inte anges", async () =
 });
 
 test("revalidate: fel nyckel, saknad signatur och gammal tidsstämpel → 401 utan att röra cachen", async () => {
-  const f = cachedFetch(async () => Response.json({ ok: 1 }), 60);
-  await f("https://x.test/a", { headers: { "x-api-key": "k" } });
+  await fillCache();
   const POST = createRevalidateEndpoint({ apiKey: KEY });
 
   const wrong = await POST({ request: webhook("annan-nyckel") });
@@ -384,4 +389,42 @@ test("preview: path som pekar utanför sajten blir /", async () => {
     const res = await GET(previewRoute("pv_token", `&path=${encodeURIComponent(evil)}`));
     assert.equal(res.headers.get("location"), "/", evil);
   }
+});
+
+// --- env vid körning (Cloudflare och andra plattformar utan process.env) ----
+
+test("env: revalidate, events och preview läser locals.runtime.env (eller env-option) vid anropet", async () => {
+  const runtime = { CMS_API_KEY: KEY, CMS_API_URL: "https://cms.example.test" };
+  const locals = { runtime: { env: runtime } };
+
+  // revalidate: nyckel och deploy hook ur plattformens env.
+  const hookCalls = [];
+  const hookFetch = async (url) => (hookCalls.push(String(url)), new Response("{}", { status: 200 }));
+  runtime.SITECMS_DEPLOY_HOOK_URL = "https://api.netlify.com/build_hooks/cf";
+  const rev = await createRevalidateEndpoint({ fetch: hookFetch })({ request: webhook(), locals });
+  assert.equal(rev.status, 200);
+  assert.equal((await rev.json()).deployHook, "triggered");
+  assert.deepEqual(hookCalls, ["https://api.netlify.com/build_hooks/cf"]);
+  delete runtime.SITECMS_DEPLOY_HOOK_URL;
+  // Utan env → ingen nyckel → 500.
+  assert.equal((await createRevalidateEndpoint()({ request: webhook(), locals: {} })).status, 500);
+  // env-option vinner över locals.
+  assert.equal((await createRevalidateEndpoint({ env: { CMS_API_KEY: "annan" } })({ request: webhook(), locals })).status, 401);
+
+  // events: nyckel och adress ur env; body som application/json (kärnans klient) eller text/plain.
+  const { sent, fn } = recorder();
+  const POST = createEventsEndpoint({ fetch: fn });
+  for (const ct of ["application/json", "text/plain;charset=UTF-8"]) {
+    const res = await POST({ request: eventRequest({ p: "/" }, { "content-type": ct }), clientAddress: "198.51.100.7", locals });
+    assert.equal(res.status, 204);
+  }
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].url, "https://cms.example.test/api/v1/site/events");
+  assert.equal(sent[0].key, KEY);
+
+  // preview: nyckel och adress ur env.
+  const { calls, fn: pf } = panelFetch();
+  const res = await createPreviewEndpoint({ fetch: pf })({ ...previewRoute("pv_token"), locals });
+  assert.equal(res.status, 307);
+  assert.deepEqual(calls, [{ url: "https://cms.example.test/api/v1/site/preview", key: KEY, token: "pv_token" }]);
 });

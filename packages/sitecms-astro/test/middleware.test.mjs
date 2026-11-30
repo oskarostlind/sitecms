@@ -92,3 +92,21 @@ test("middleware: samtidiga förfrågningar får var sin kontext", async () => {
     }).then((r) => r.text());
   assert.deepEqual(await Promise.all(["pv_a", "pv_b", null, "pv_c"].map(run)), ["pv_a", "pv_b", "ingen", "pv_c"]);
 });
+
+test("middleware: panelens origin räknas vid anropet — env-option, locals.runtime.env (Cloudflare) eller process.env", async () => {
+  const html = async () => new Response("<html></html>", { headers: { "content-type": "text/html" } });
+  const fromOption = await createMiddleware({ env: { CMS_API_URL: "https://panel.example" } })({ request: withCookie("pv_1"), locals: {} }, html);
+  assert.equal(fromOption.headers.get("content-security-policy"), "frame-ancestors 'self' https://panel.example https://www.sitecms.se");
+
+  const onRequest = createMiddleware();
+  const fromRuntime = await onRequest({ request: withCookie("pv_1"), locals: { runtime: { env: { CMS_API_URL: "https://cf.example" } } } }, html);
+  assert.equal(fromRuntime.headers.get("content-security-policy"), "frame-ancestors 'self' https://cf.example https://www.sitecms.se");
+
+  process.env.CMS_API_URL = "https://process.example";
+  try {
+    const fromProcess = await onRequest({ request: withCookie("pv_1"), locals: {} }, html);
+    assert.equal(fromProcess.headers.get("content-security-policy"), "frame-ancestors 'self' https://process.example https://www.sitecms.se");
+  } finally {
+    delete process.env.CMS_API_URL;
+  }
+});

@@ -10,7 +10,9 @@
  *    svarar `Cache-Control: private, no-store`.
  */
 import { previewFrameHeaders, readPreviewState } from "sitecms-js/preview";
+import type { EnvSource } from "sitecms-js/preview";
 import { runWithRequest } from "./context.js";
+import { runtimeEnv } from "./env.js";
 
 /** Det middlewaren behöver av Astros `APIContext`. */
 export type MiddlewareContext = {
@@ -20,8 +22,10 @@ export type MiddlewareContext = {
 };
 
 export type MiddlewareOptions = {
-  /** Origins som får bädda in sajten (default: sitecms-panelen). */
+  /** Origins som får bädda in sajten (default: sitecms-panelen, ur CMS_API_URL vid anropet). */
   panelOrigins?: string[];
+  /** Läs CMS_API_URL härifrån före `process.env`. Default: `locals.runtime.env` när adaptern har den. */
+  env?: EnvSource;
 };
 
 /** Ersätter `frame-ancestors` i en befintlig CSP (andra direktiv behålls). */
@@ -33,9 +37,12 @@ export function mergeFrameAncestors(existing: string | null, ours: string): stri
   return [...kept, ours].join("; ");
 }
 
-/** Sätter förhandsgranskningens svarsheaders. Oföränderliga svar byggs om. */
-export function applyPreviewHeaders(response: Response, panelOrigins?: string[]): Response {
-  const csp = previewFrameHeaders(panelOrigins).find((h) => h.key === "Content-Security-Policy")?.value;
+/**
+ * Sätter förhandsgranskningens svarsheaders. Oföränderliga svar byggs om. Panelens origin räknas
+ * vid anropet (CMS_API_URL ur `env`, annars `process.env`), inte vid bygget.
+ */
+export function applyPreviewHeaders(response: Response, panelOrigins?: string[], env?: EnvSource): Response {
+  const csp = previewFrameHeaders(panelOrigins, { env }).find((h) => h.key === "Content-Security-Policy")?.value;
   const apply = (headers: Headers) => {
     if (csp) headers.set("Content-Security-Policy", mergeFrameAncestors(headers.get("Content-Security-Policy"), csp));
     headers.delete("X-Frame-Options");
@@ -59,6 +66,6 @@ export function createMiddleware(options: MiddlewareOptions = {}) {
     const token = state?.token ?? null;
     context.locals.sitecms = { preview: token !== null, previewToken: token };
     const response = await runWithRequest({ request: context.request, token }, next);
-    return token ? applyPreviewHeaders(response, options.panelOrigins) : response;
+    return token ? applyPreviewHeaders(response, options.panelOrigins, options.env ?? runtimeEnv(context.locals)) : response;
   };
 }

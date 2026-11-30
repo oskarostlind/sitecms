@@ -9,15 +9,17 @@
  *   sitecms-nuxt doctor                                       Gå igenom hela kopplingen
  *
  * Det enda som krävs är CMS_API_KEY. Motorn (sync, pull, check, doctor och det
- * generiska i init) finns i sitecms-js/cli; här finns det Nuxt-specifika:
- * `.env` (Nuxt läser inte .env.local), modulen i nuxt.config och instruktionerna.
+ * generiska i init) finns i sitecms-js/cli — även `.env` (Nuxt läser inte
+ * .env.local; `envFile`) och `pregenerate` (`nuxt generate` kör inte prebuild;
+ * `syncScripts`). Här finns det Nuxt-specifika: modulen i nuxt.config och
+ * instruktionerna.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DOCS_URL, envFileValues, maskRevalidateUrl, runCli, shortKey, upsertEnvText } from "sitecms-js/cli";
+import { DOCS_URL, maskRevalidateUrl, runCli } from "sitecms-js/cli";
 import type { InitContext } from "sitecms-js/cli";
-import { addEnvToGitignore, addModuleToNuxtConfig } from "./cli-helpers.js";
+import { addModuleToNuxtConfig } from "./cli-helpers.js";
 
 const CLI_FILE = fileURLToPath(import.meta.url);
 const NUXT_CONFIGS = ["nuxt.config.ts", "nuxt.config.mts", "nuxt.config.js", "nuxt.config.mjs"];
@@ -29,12 +31,6 @@ function ownVersion(): string {
   } catch {
     return "0.1.0";
   }
-}
-
-function today(): string {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 type NuxtState = { configFile: string | null; moduleResult: "added" | "present" | "manual" | "no-config"; isNuxt: boolean };
@@ -50,40 +46,10 @@ function nuxtState(ctx: InitContext): NuxtState {
   return ctx.state.nuxt as NuxtState;
 }
 
-/** `.env` (Nuxt läser den, inte .env.local) och modulen i nuxt.config. Skrivs aldrig över utan --force. */
+/** Modulen i nuxt.config. Skrivs aldrig över (`.env` och .gitignore sköter sitecms-js/cli via `envFile`). */
 function writeFiles(ctx: InitContext) {
   const state = nuxtState(ctx);
 
-  // 1. .env med CMS_API_KEY (init har redan satt process.env.CMS_API_KEY till den verifierade nyckeln).
-  const key = (process.env.CMS_API_KEY ?? "").trim();
-  const envPath = resolve(ctx.cwd, ".env");
-  const envText = existsSync(envPath) ? readFileSync(envPath, "utf8") : null;
-  const others = envText === null ? [] : envFileValues(envText, "CMS_API_KEY").filter((v) => v !== key);
-  if (!key) {
-    ctx.notes.push("Ingen nyckel att skriva till .env — lägg in CMS_API_KEY i .env själv.");
-  } else if (others.length && !ctx.flag("force")) {
-    ctx.notes.push(
-      `.env har redan en annan CMS_API_KEY (${shortKey(others[0])}) och lämnades orörd. Kör med --force för att ersätta den (den gamla raden kommenteras ut).`,
-    );
-  } else {
-    const edit = upsertEnvText(envText, "CMS_API_KEY", key, today(), "sitecms-nuxt init");
-    if (edit.result !== "unchanged") writeFileSync(envPath, edit.text);
-    if (edit.result === "created") ctx.done.push(".env (CMS_API_KEY — Nuxt läser .env, inte .env.local)");
-    else if (edit.result === "appended") ctx.done.push("CMS_API_KEY i .env");
-    else if (edit.result === "replaced") ctx.done.push("CMS_API_KEY i .env (ny nyckel; den gamla raden är utkommenterad)");
-    else ctx.skipped.push("CMS_API_KEY i .env (fanns redan)");
-  }
-
-  // 2. .env i .gitignore (Nuxts egen mall har den, men inte alla projekt).
-  const gitignorePath = resolve(ctx.cwd, ".gitignore");
-  const gitignore = existsSync(gitignorePath) ? readFileSync(gitignorePath, "utf8") : "";
-  const gitEdit = addEnvToGitignore(gitignore);
-  if (gitEdit !== null) {
-    writeFileSync(gitignorePath, gitEdit);
-    ctx.done.push(".env i .gitignore");
-  }
-
-  // 3. Modulen i nuxt.config.
   if (!state.configFile) {
     state.moduleResult = "no-config";
     return;
@@ -151,17 +117,21 @@ await runCli({
   cliFile: CLI_FILE,
   title: "sitecms-nuxt — koppla en Nuxt-sajt till sitecms",
   buildCommand: "nuxt build",
+  // Nuxt läser .env (inte .env.local) i dev och vid bygget.
+  envFile: ".env",
+  // `nuxt generate` kör pregenerate, inte prebuild.
+  syncScripts: ["pregenerate"],
   initHelp: [
     "Kopplar projektet: verifierar API-nyckeln, sparar CMS_API_KEY i .env",
-    "(och .env.local), lägger 'sitecms-nuxt' i modules i nuxt.config,",
-    'skapar sitecms.config.ts, lägger till "prebuild": "sitecms-nuxt sync" och',
-    "synkar. Rutterna (revalidate, events, preview) och pluginen läggs till av",
-    "modulen själv — inga filer att skapa. Skriver ut nästa steg.",
-    "Körs i katalogen med package.json (--force: spara ändå bara nyckeln).",
-    "Kan köras flera gånger. sitecms.config skrivs aldrig över; .env,",
-    ".env.local, .gitignore och nuxt.config kompletteras med en rad var utan",
-    "att annat ändras. En annan CMS_API_KEY ersätts bara efter bekräftelse",
-    "(.env.local) eller med --force, och den gamla raden kommenteras ut.",
+    "(Nuxt läser inte .env.local), lägger 'sitecms-nuxt' i modules i nuxt.config,",
+    'skapar sitecms.config.ts, lägger till "prebuild" och "pregenerate":',
+    '"sitecms-nuxt sync" och synkar. Rutterna (revalidate, events, preview) och',
+    "pluginen läggs till av modulen själv — inga filer att skapa. Skriver ut",
+    "nästa steg. Körs i katalogen med package.json (--force: spara ändå bara",
+    "nyckeln). Kan köras flera gånger. sitecms.config skrivs aldrig över; .env,",
+    ".gitignore, package.json och nuxt.config kompletteras med en rad var utan",
+    "att annat ändras. En annan CMS_API_KEY i .env ersätts bara efter bekräftelse",
+    "eller med --force, och den gamla raden kommenteras ut.",
   ],
   writeFiles,
   printSummary,
