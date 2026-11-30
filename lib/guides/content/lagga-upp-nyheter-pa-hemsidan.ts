@@ -217,6 +217,10 @@ const guide: Guide = {
     },
   ],
   related: ["byta-bild-pa-hemsidan", "lagga-till-tjanst-pa-hemsidan", "andra-text-pa-hemsidan"],
+  seeAlso: [
+    { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+    { href: "/ordlista", label: "Ordlista" },
+  ],
   cta: "kund",
 };
 

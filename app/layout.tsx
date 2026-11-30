@@ -2,6 +2,7 @@ import "@fontsource-variable/inter";
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SITE_LOCALE, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { ENTITY_DESCRIPTION } from "@/lib/site-facts";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,8 +11,7 @@ export const metadata: Metadata = {
     default: "sitecms – låt kunden redigera hemsidan själv",
     template: "%s | sitecms",
   },
-  description:
-    "Svenskt CMS för småföretag: ändra texter, bilder, nyheter, tjänster och priser på hemsidan själv. Utvecklaren kopplar sajten på tio minuter.",
+  description: ENTITY_DESCRIPTION,
   applicationName: SITE_NAME,
   openGraph: {
     type: "website",
@@ -19,6 +19,11 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
   },
   twitter: { card: "summary_large_image" },
+  // Verifiering av Search Console och Bing Webmaster. Inget skrivs ut utan env.
+  verification: {
+    google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
+    other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined,
+  },
   formatDetection: { telephone: false, email: false, address: false },
 };
 

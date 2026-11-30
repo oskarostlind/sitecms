@@ -224,6 +224,10 @@ const guide: Guide = {
     { title: "Cover Block (WordPress-dokumentation, arkiv)", url: "https://webcf.waybackmachine.org/web/20211021184733/https://wordpress.org/support/article/cover-block" },
   ],
   related: ["andra-text-pa-hemsidan", "lagga-till-tjanst-pa-hemsidan", "lagga-upp-nyheter-pa-hemsidan"],
+  seeAlso: [
+    { href: "/ordlista", label: "Ordlista (alt-text och mer)" },
+    { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+  ],
   cta: "kund",
 };
 

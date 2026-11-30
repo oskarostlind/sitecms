@@ -8,8 +8,8 @@ import { AuthLink, AuthShell, GoogleSignInButton, authInputClassName } from "@/c
 import { Alert, Field, Input, SubmitButton } from "@/components/ui";
 
 export const metadata: Metadata = {
-  title: "Skapa konto gratis",
-  description: "Skapa ett gratis sitecms-konto, koppla din sajt och bjud in kunden som redaktör. Inget kreditkort.",
+  title: "Prova sitecms: 30 dagar gratis, inget kort",
+  description: "Skapa ett sitecms-konto, koppla din sajt och bjud in kunden som redaktör. 30 dagar gratis, inget kort.",
   alternates: { canonical: "/signup" },
 };
 
@@ -78,7 +78,7 @@ export default async function SignupPage({
   return (
     <AuthShell
       title="Skapa konto"
-      description="Gratis att komma igång. Koppla din första sajt direkt efter att du bekräftat e-posten."
+      description="30 dagar gratis, inget kort. Koppla din första sajt direkt efter att du bekräftat e-posten."
       brandHeading="Koppla en sajt på tio minuter."
       footer={
         <>

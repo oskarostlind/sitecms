@@ -111,6 +111,8 @@ export function SpaceBreadcrumbs({ items }: { items: { label: string; href?: str
 }
 
 const NAV = [
+  { key: "priser", href: "/priser", label: "Priser" },
+  { key: "jamfor", href: "/jamfor", label: "Jämför" },
   { key: "guider", href: "/guider", label: "Guider" },
   { key: "docs", href: "/docs", label: "Dokumentation" },
 ] as const;
@@ -199,14 +201,22 @@ export function GuideShell({
             title="Produkt"
             links={[
               { href: "/", label: "Startsida" },
+              { href: "/priser", label: "Priser" },
+              { href: "/jamfor", label: "Jämför CMS" },
               { href: "/docs", label: "Dokumentation" },
               { href: "/signup", label: "Skapa konto" },
               { href: "/login", label: "Logga in" },
             ]}
           />
           <FooterCol
-            title="Övrigt"
+            title="Läs mer"
             links={[
+              { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+              { href: "/for-foretag", label: "För företag" },
+              { href: "/for-utvecklare", label: "För utvecklare" },
+              { href: "/ordlista", label: "Ordlista" },
+              { href: "/fakta", label: "Fakta" },
+              { href: "/om", label: "Om sitecms" },
               { href: "/integritet", label: "Integritet" },
               { href: "mailto:info@oskarostlind.se", label: "Kontakt" },
             ]}

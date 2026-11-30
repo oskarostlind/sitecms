@@ -8,20 +8,31 @@ import { pathToFileURL } from "node:url";
 import type { Guide } from "../lib/guides/types";
 import { wordCount } from "../lib/guides/text";
 
-const WAVE_SLUGS = [
-  "andra-text-pa-hemsidan",
-  "andra-hemsida-byggd-i-nextjs",
-  "uppdatera-priser-pa-hemsidan",
-  "byta-bild-pa-hemsidan",
-  "andra-oppettider-pa-hemsidan",
-  "lagga-upp-nyheter-pa-hemsidan",
-  "lagga-till-tjanst-pa-hemsidan",
-  "vad-kostar-en-textandring",
-  "lat-kunden-redigera-nextjs",
-  "overlamna-hemsida-till-kund",
-];
-
 const dir = join(process.cwd(), "lib/guides/content");
+/** Alla guider i content/ räknas som kända (våg 1 och 2). */
+const WAVE_SLUGS = readdirSync(dir)
+  .filter((f) => f.endsWith(".ts") && f !== "index.ts")
+  .map((f) => f.replace(/\.ts$/, ""));
+/** Interna sidor som guiderna får länka till. */
+const STATIC_PATHS = [
+  "/guider",
+  "/docs",
+  "/signup",
+  "/priser",
+  "/jamfor",
+  "/om",
+  "/fakta",
+  "/ordlista",
+  "/vad-ar-ett-cms",
+  "/for-foretag",
+  "/for-utvecklare",
+  "/basta-cms-for-nextjs",
+  "/basta-cms-for-smaforetag",
+];
+const COMPARE_SLUGS = readdirSync(join(process.cwd(), "lib/compare/content"))
+  .filter((f) => f.endsWith(".ts"))
+  .map((f) => f.replace(/\.ts$/, ""));
+
 const wanted = process.argv.slice(2);
 const files = readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "index.ts");
 let failed = 0;
@@ -56,10 +67,17 @@ for (const file of files) {
   if (words < 750) problems.push(`${words} ord (minst 750)`);
   if (words > 2200) warn.push(`${words} ord (lång – stäm av att allt behövs)`);
   const text = JSON.stringify(g);
-  const internal = (text.match(/\]\(\/(guider|docs|signup)[^)]*\)/g) ?? []).length;
+  const internal = (text.match(/\]\(\/[^)]*\)/g) ?? []).length + (g.seeAlso?.length ?? 0);
+  for (const m of text.matchAll(/\]\((\/[^)#?\s]*)/g)) {
+    const path = m[1];
+    const ok =
+      STATIC_PATHS.includes(path) ||
+      (path.startsWith("/guider/") && WAVE_SLUGS.includes(path.slice(8))) ||
+      (path.startsWith("/jamfor/") && COMPARE_SLUGS.some((c) => path === `/jamfor/${c === "bygga-eget" ? "bygga-eget-cms" : c}`));
+    if (!ok) problems.push(`länk till okänd sida ${path}`);
+  }
+  for (const l of g.seeAlso ?? []) if (!STATIC_PATHS.includes(l.href) && !l.href.startsWith("/jamfor/") && !l.href.startsWith("/guider/")) problems.push(`seeAlso till okänd sida ${l.href}`);
   if (internal < 3) problems.push(`bara ${internal} interna länkar i texten (minst 3)`);
-  for (const m of text.matchAll(/\]\(\/guider\/([a-z0-9-]+)/g))
-    if (!WAVE_SLUGS.includes(m[1])) problems.push(`länk till okänd guide /guider/${m[1]}`);
   const tables = g.sections.flatMap((s) => s.blocks).filter((b) => b.type === "table").length;
   if (tables < 1) problems.push("minst en tabell");
   if (/—/.test(text) && (text.match(/—/g) ?? []).length > 12) warn.push("många tankstreck (—) – variera");

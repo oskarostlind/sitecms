@@ -56,6 +56,8 @@ export type Guide = {
   sources?: GuideSource[];
   /** Slugs för relaterade guider (2–4). */
   related: string[];
+  /** Övriga interna länkar (jämförelser, priser, ordlista) som visas under "Läs också". */
+  seeAlso?: { href: string; label: string }[];
   /** Vilken uppmaning som visas efter innehållet. */
   cta: "kund" | "utvecklare";
 };

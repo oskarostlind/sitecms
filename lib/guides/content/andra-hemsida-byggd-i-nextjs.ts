@@ -117,7 +117,7 @@ const guide: Guide = {
           type: "ul",
           items: [
             "**[Sanity](https://www.sanity.io/pricing)**, **[Storyblok](https://storyblok.com/pricing)** och **[Contentful](https://contentful.com/plans)** är etablerade, internationella headless CMS med färdiga kopplingar till Next.js. Alla tre har en gratisnivå med begränsningar, till exempel i antal användare. Kolla deras prissidor för aktuella villkor.",
-            "**sitecms** är ett svenskt alternativ byggt för Next.js-sajter. Utvecklaren kopplar sajten med ett npm-paket och bjuder in dig som redaktör. Du ändrar texter, bilder och priser i fasta fält, kan inte råka ha sönder layouten och kan ångra senaste ändringen. Det är gratis att börja, och tekniken beskrivs i [dokumentationen](/docs).",
+            "**sitecms** är ett svenskt alternativ byggt för Next.js-sajter. Utvecklaren kopplar sajten med ett npm-paket och bjuder in dig som redaktör. Du ändrar texter, bilder och priser i fasta fält, kan inte råka ha sönder layouten och kan ångra senaste ändringen. Det går att prova i 30 dagar utan kort, och tekniken beskrivs i [dokumentationen](/docs). Priser finns på [prissidan](/priser).",
           ],
         },
       ],
@@ -209,6 +209,12 @@ Tack!
     { title: "Contentful: How to Integrate Contentful and Next.js App Router", url: "https://www.contentful.com/blog/integrate-contentful-next-js-app-router/" },
   ],
   related: ["andra-text-pa-hemsidan", "lat-kunden-redigera-nextjs", "vad-kostar-en-textandring"],
+  seeAlso: [
+    { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+    { href: "/for-foretag", label: "sitecms för företag" },
+    { href: "/priser", label: "Priser" },
+    { href: "/guider/cms-eller-hemsidebyggare", label: "CMS eller hemsidebyggare" },
+  ],
   cta: "kund",
 };
 
