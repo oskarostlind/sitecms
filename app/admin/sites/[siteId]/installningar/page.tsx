@@ -18,6 +18,9 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import { AdminRevealSecret } from "@/components/admin/AdminRevealSecret";
+import { LocaleSettingsCard, isLocaleError } from "@/components/admin/LocaleSettingsCard";
+import { siteLocaleSettings } from "@/lib/i18n/locales";
+import { countTranslationsByLocale } from "@/lib/i18n/store";
 import {
   Alert,
   Card,
@@ -55,11 +58,12 @@ export default async function SiteSettingsPage({
     error?: string;
     success?: string;
     deleted?: string;
+    locale?: string;
   }>;
 }) {
   const { siteId } = await params;
   await requireSiteOwner(siteId);
-  const { error, success, deleted } = await searchParams;
+  const { error, success, deleted, locale: localeFlash } = await searchParams;
   // Nya hemligheter kommer från den krypterade engångscookien — aldrig från URL:en.
   const reveal = await readReveal(`site:${siteId}`);
   const newSecret = reveal?.revalidateSecret;
@@ -69,6 +73,8 @@ export default async function SiteSettingsPage({
   const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
   if (!site) notFound();
 
+  const translationCounts = await countTranslationsByLocale(siteId);
+
   const keys = await db
     .select()
     .from(apiKeys)
@@ -76,8 +82,11 @@ export default async function SiteSettingsPage({
     .orderBy(desc(apiKeys.createdAt));
 
   // Fel i förhandsgranskningsadressen visas vid fältet i stället för överst.
+  // Språkfel (locale-*) visas i avsnittet Språk.
   const errorMessage =
-    error && error !== "preview-url-invalid" ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.") : null;
+    error && error !== "preview-url-invalid" && !isLocaleError(error)
+      ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.")
+      : null;
   // Det förhandsgranskningen faller tillbaka på när fältet är tomt (domän → revalidate-URL).
   const previewFallback = previewBaseUrl({ domain: site.domain, revalidateUrl: site.revalidateUrl });
 
@@ -175,6 +184,14 @@ export default async function SiteSettingsPage({
             </form>
           </CardContent>
         </Card>
+
+        <LocaleSettingsCard
+          siteId={siteId}
+          settings={siteLocaleSettings(site)}
+          translationCounts={translationCounts}
+          error={error}
+          flash={localeFlash}
+        />
 
         <Card>
           <CardHeader>
