@@ -160,7 +160,7 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: `Hos sitecms är priset per konto och räknas efter antal sajter: ${planSummary()}. Alla priser är exklusive moms, och ${TRIAL_PHRASE} under provperioden. Alla funktioner ingår i alla planer. Mer finns på [prissidan](/priser), och i guiden [vad kostar ett CMS för en företagssajt](/guider/vad-kostar-ett-cms-for-en-foretagssajt).`,
+          text: `Hos sitecms är priset per konto och räknas efter antal sajter: ${planSummary()}. Ingen moms tillkommer, och ${TRIAL_PHRASE} under provperioden. Alla funktioner ingår i alla planer. Mer finns på [prissidan](/priser), och i guiden [vad kostar ett CMS för en företagssajt](/guider/vad-kostar-ett-cms-for-en-foretagssajt).`,
         },
       ],
     },
@@ -222,7 +222,7 @@ const page: ContentPage = {
   ],
   cta: {
     title: "Har din sajt byggts i Next.js?",
-    text: `Då kan sitecms ge dig en enkel panel för texter, bilder, nyheter och priser. ${TRIAL_PHRASE}, och priserna börjar på ${formatKr(PLANS[0].monthly)} i månaden exklusive moms.`,
+    text: `Då kan sitecms ge dig en enkel panel för texter, bilder, nyheter och priser. ${TRIAL_PHRASE}, och priserna börjar på ${formatKr(PLANS[0].monthly)} i månaden.`,
     primary: { href: "/signup", label: `Prova ${TRIAL_DAYS} dagar gratis` },
     secondary: { href: "/priser", label: "Se priser" },
   },

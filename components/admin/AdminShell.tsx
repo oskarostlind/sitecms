@@ -96,9 +96,12 @@ export type AdminShellBilling = {
     | { kind: "trial"; daysLeft: number }
     | { kind: "past_due" }
     | { kind: "locked"; reason: "trial_ended" | "canceled" }
+    | { kind: "over_limit"; siteCount: number; maxSites: number; planName: string }
     | null;
   /** Användarens sajter som är låsta (betalansvarig saknar abonnemang). */
   lockedSiteIds: string[];
+  /** Av dem: sajter där den inloggade själv är betalansvarig. */
+  ownLockedSiteIds: string[];
 };
 
 export type AdminShellProps = {
@@ -364,12 +367,39 @@ function BillingBanner({
   if (!billing) return null;
   const onBillingPage = isPathActive(pathname, "/admin/abonnemang");
   const siteLocked = Boolean(activeSiteId && billing.lockedSiteIds.includes(activeSiteId));
+  const siteLockedMine = Boolean(activeSiteId && billing.ownLockedSiteIds.includes(activeSiteId));
   const own = billing.own;
 
   let tone: "warning" | "danger" = "warning";
   let content: React.ReactNode = null;
 
-  if (siteLocked && own?.kind !== "locked") {
+  if (own?.kind === "over_limit") {
+    tone = "danger";
+    content = (
+      <>
+        Du har {own.siteCount} sajter men planen {own.planName} rymmer {own.maxSites}. Uppgradera eller ta bort sajter.
+        Hemsidorna fungerar som vanligt.{" "}
+        {onBillingPage ? null : (
+          <Link href="/admin/abonnemang" className={bannerLink}>
+            Hantera abonnemang
+          </Link>
+        )}
+      </>
+    );
+  } else if (siteLocked && siteLockedMine && own?.kind !== "locked") {
+    // Kontot har provperiod kvar, men sajtens egen provperiod (från tidigare ägare) är slut.
+    tone = "danger";
+    content = (
+      <>
+        Provperioden för den här sajten är slut och den är låst. Hemsidan fungerar som vanligt.{" "}
+        {onBillingPage ? null : (
+          <Link href="/admin/abonnemang" className={bannerLink}>
+            Välj plan
+          </Link>
+        )}
+      </>
+    );
+  } else if (siteLocked && !siteLockedMine) {
     // Sajten ägs (betalas) av någon annan vars konto saknar abonnemang.
     tone = "danger";
     content = isAdmin ? (

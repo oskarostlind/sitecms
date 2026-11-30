@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/admin-guard";
+import { cancelSubscriptionsForDeletion } from "@/lib/billing/cancel";
 import { logActivity } from "@/lib/audit";
 import {
   inviteToSite,
@@ -99,6 +100,12 @@ export async function deleteUserAction(userId: string): Promise<void> {
     if (admins.length <= 1) {
       redirect("/admin/anvandare?error=last-admin");
     }
+  }
+
+  // Ett levande abonnemang avslutas först; går det inte raderas ingenting.
+  const canceled = await cancelSubscriptionsForDeletion(userId);
+  if (!canceled.ok) {
+    redirect("/admin/anvandare?error=billing-cancel");
   }
 
   await db.delete(users).where(eq(users.id, userId));

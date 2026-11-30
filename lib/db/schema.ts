@@ -53,6 +53,10 @@ export const sites = pgTable("sites", {
   // fall back to https://{domain}, then the revalidate URL's origin
   // (lib/preview.ts → previewBaseUrl). See docs/LIVE-PREVIEW.md.
   previewUrl: text("preview_url"),
+  // Betalning (docs/BILLING.md): sajtens egen provperiodsgräns. Sätts första
+  // gången sajten får en betalansvarig (dennes trial_ends_at) och ändras
+  // aldrig — en provperiod kan inte förlängas genom att byta ägare.
+  billingTrialEndsAt: timestamp("billing_trial_ends_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [

@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/guard";
 import { logActivity } from "@/lib/audit";
 import { appUrl } from "@/lib/app-url";
 import { BILLING_INTERVALS, getPlan, type BillingInterval } from "@/lib/billing/plans";
-import { countPayerSites, ensureBillingAccount, getBillingState } from "@/lib/billing/access";
+import { countPayerSites, ensureBillingAccount, getBillingState, hasLiveSubscription } from "@/lib/billing/access";
 import {
   automaticTaxEnabled,
   getStripe,
@@ -58,6 +58,22 @@ async function ensureStripeCustomer(user: { id: string; email: string; name: str
 }
 
 /**
+ * Expirerar kundens öppna Checkout-sessioner, så att en gammal flik inte kan
+ * slutföras efter den nya och ge två prenumerationer.
+ */
+async function expireOpenCheckoutSessions(customerId: string): Promise<void> {
+  const stripe = getStripe();
+  for await (const session of stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 100 })) {
+    try {
+      await stripe.checkout.sessions.expire(session.id);
+    } catch (err) {
+      // Kan redan ha slutförts eller gått ut under tiden — då finns inget att stänga.
+      console.warn(`startCheckout: kunde inte expirera en öppen kassa: ${errorForLog(err)}`);
+    }
+  }
+}
+
+/**
  * "Välj plan" på abonnemangssidan → Stripe Checkout (mode subscription).
  * Ingen Stripe-trial: provperioden sköts i appen. Har kontot redan ett
  * levande abonnemang skickas det till portalen i stället (planbyte görs där),
@@ -75,15 +91,17 @@ export async function startCheckout(formData: FormData): Promise<void> {
     : null;
   if (!plan || !interval) redirect(`${PAGE}?error=invalid-plan`);
 
-  const [state, owned] = await Promise.all([getBillingState(user.id), countPayerSites(user.id)]);
+  const owned = await countPayerSites(user.id);
+  const state = await getBillingState(user.id, new Date(), owned);
   if (state.kind === "exempt") redirect(`${PAGE}?error=exempt`);
-  if (state.kind === "active" || state.kind === "past_due") redirect(`${PAGE}?error=already-subscribed`);
+  if (hasLiveSubscription(state)) redirect(`${PAGE}?error=already-subscribed`);
   // Nedgradering under antalet ägda sajter blockeras i kassan.
   if (plan.maxSites < owned) redirect(`${PAGE}?error=plan-too-small`);
 
   let url: string | null = null;
   try {
     const customerId = await ensureStripeCustomer(user);
+    await expireOpenCheckoutSessions(customerId);
     const priceId = await priceIdForLookupKey(plan.lookupKeys[interval]);
     if (!priceId) {
       console.error(`startCheckout: inget aktivt pris med lookup_key ${plan.lookupKeys[interval]} — kör npm run stripe:setup`);
@@ -92,15 +110,17 @@ export async function startCheckout(formData: FormData): Promise<void> {
       const session = await getStripe().checkout.sessions.create({
         mode: "subscription",
         customer: customerId,
-        // Krävs för tax_id_collection med befintlig kund (namnet sparas från kassan)
-        // och för att adressen ska sparas på kunden (moms/faktura).
+        // Namn och adress från kassan sparas på kunden (kvitto/faktura). name=auto
+        // krävs dessutom för tax_id_collection med befintlig kund.
         customer_update: { name: "auto", address: "auto" },
         line_items: [{ price: priceId, quantity: 1 }],
         client_reference_id: user.id,
         metadata: { userId: user.id, plan: plan.id, interval },
         subscription_data: { metadata: { userId: user.id } },
         locale: "sv",
-        tax_id_collection: { enabled: true },
+        // Företaget är inte momsregistrerat: ingen moms och inga momsnummer.
+        // STRIPE_AUTOMATIC_TAX=1 slår på båda den dag det ändras (docs/BILLING.md "Moms").
+        tax_id_collection: { enabled: automaticTaxEnabled() },
         billing_address_collection: "required",
         automatic_tax: { enabled: automaticTaxEnabled() },
         allow_promotion_codes: true,

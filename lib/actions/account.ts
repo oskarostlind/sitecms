@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { db, memberships, users } from "@/lib/db";
 import { requireUser } from "@/lib/guard";
+import { cancelSubscriptionsForDeletion } from "@/lib/billing/cancel";
 import { logActivity } from "@/lib/audit";
 import { signOut } from "@/lib/auth";
 
@@ -111,6 +112,12 @@ export async function closeAccountAction(formData: FormData): Promise<void> {
     if (owners.length <= 1) {
       redirect("/admin/konto?error=last-owner");
     }
+  }
+
+  // Ett levande abonnemang avslutas först; går det inte raderas ingenting.
+  const canceled = await cancelSubscriptionsForDeletion(user.id);
+  if (!canceled.ok) {
+    redirect("/admin/konto?error=billing-cancel");
   }
 
   await logActivity({

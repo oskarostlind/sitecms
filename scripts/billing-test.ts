@@ -11,7 +11,10 @@ import {
   defaultTrialEnd,
   mapStripeStatus,
   maxSitesFor,
+  hasLiveSubscription,
+  pickDuplicateSubscriptions,
   resolveBillingState,
+  siteBillingState,
   shouldApplySnapshot,
   snapshotFromSubscription,
   trialMailDue,
@@ -20,6 +23,8 @@ import {
 } from "../lib/billing/rules";
 import { PLANS, TRIAL_MAX_SITES, planByLookupKey } from "../lib/billing/plans";
 import Stripe from "stripe";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date("2026-12-01T12:00:00Z");
@@ -102,6 +107,75 @@ test("daysLeft aldrig negativ", () => {
   assert.equal(daysLeft(new Date(now.getTime() - DAY), now), 0);
 });
 
+console.log("over_limit (nedgradering förbi sajtgränsen)");
+test("aktivt Solo med 3 sajter → låst over_limit med plan och max kvar", () => {
+  const s = resolveBillingState(row({ status: "active", plan: "solo", trialEndsAt: new Date(0) }), created, now, 3);
+  assert.deepEqual(s, { kind: "locked", reason: "over_limit", plan: "solo", maxSites: 1, siteCount: 3 });
+  assert.equal(hasLiveSubscription(s), true);
+  assert.equal(maxSitesFor(s), 1);
+  assert.deepEqual(canCreateSite(s, 3), { ok: false, reason: "limit" });
+});
+test("exakt på gränsen → aktivt; ta bort sajter → upplåst igen", () => {
+  const r = row({ status: "active", plan: "studio", trialEndsAt: new Date(0) });
+  assert.equal(resolveBillingState(r, created, now, 6).kind, "locked");
+  assert.equal(resolveBillingState(r, created, now, 5).kind, "active");
+});
+test("past_due över gränsen → också låst over_limit", () => {
+  const s = resolveBillingState(row({ status: "past_due", plan: "solo" }), created, now, 2);
+  assert.equal(s.kind === "locked" && s.reason, "over_limit");
+});
+test("provperiod och exempt påverkas inte av antal (inom 20)", () => {
+  assert.equal(resolveBillingState(row({}), created, now, 20).kind, "trial");
+  assert.equal(resolveBillingState(row({ status: "exempt" }), created, now, 99).kind, "exempt");
+});
+
+console.log("provperiod per sajt (ägarbyte förlänger inte)");
+test("ny ägare med längre provperiod: sajtens datum gäller", () => {
+  const payer = resolveBillingState(row({ trialEndsAt: new Date(now.getTime() + 25 * DAY) }), created, now);
+  const siteDate = new Date(now.getTime() + 3 * DAY);
+  const s = siteBillingState(payer, siteDate, now);
+  assert.equal(s.kind, "trial");
+  if (s.kind === "trial") {
+    assert.equal(s.endsAt.toISOString(), siteDate.toISOString());
+    assert.equal(s.daysLeft, 3);
+  }
+});
+test("sajtens datum passerat men ägaren har provperiod kvar → låst", () => {
+  const payer = resolveBillingState(row({ trialEndsAt: new Date(now.getTime() + 25 * DAY) }), created, now);
+  assert.deepEqual(siteBillingState(payer, new Date(now.getTime() - DAY), now), { kind: "locked", reason: "trial_ended" });
+});
+test("betalande ägare: sajtens datum spelar ingen roll", () => {
+  const payer = resolveBillingState(row({ status: "active", plan: "byra" }), created, now, 1);
+  assert.equal(siteBillingState(payer, new Date(0), now).kind, "active");
+});
+test("utan datum på sajten: ägarens tillstånd", () => {
+  const payer = resolveBillingState(row({}), created, now);
+  assert.deepEqual(siteBillingState(payer, null, now), payer);
+});
+
+console.log("dubbla prenumerationer");
+test("äldst skapad behålls, oavsett ordning; avslutade räknas inte", () => {
+  const subs = [
+    { id: "sub_b", status: "active", created: 200 },
+    { id: "sub_a", status: "active", created: 100 },
+    { id: "sub_old", status: "canceled", created: 50 },
+    { id: "sub_c", status: "past_due", created: 300 },
+  ];
+  assert.deepEqual(pickDuplicateSubscriptions(subs), { keep: "sub_a", cancel: ["sub_b", "sub_c"] });
+  assert.deepEqual(pickDuplicateSubscriptions([...subs].reverse()), { keep: "sub_a", cancel: ["sub_b", "sub_c"] });
+});
+test("samma created → id avgör; en enda → inget avslutas", () => {
+  assert.deepEqual(
+    pickDuplicateSubscriptions([
+      { id: "sub_2", status: "active", created: 1 },
+      { id: "sub_1", status: "active", created: 1 },
+    ]),
+    { keep: "sub_1", cancel: ["sub_2"] },
+  );
+  assert.deepEqual(pickDuplicateSubscriptions([{ id: "sub_1", status: "active", created: 1 }]), { keep: "sub_1", cancel: [] });
+  assert.deepEqual(pickDuplicateSubscriptions([]), { keep: null, cancel: [] });
+});
+
 console.log("canCreateSite");
 test("låst → locked", () => {
   assert.deepEqual(canCreateSite({ kind: "locked", reason: "canceled" }, 0), { ok: false, reason: "locked" });
@@ -116,7 +190,6 @@ test("Solo: en sajt", () => {
   const solo = { kind: "active" as const, plan: "solo" as const, maxSites: 1, periodEnd: null, cancelAtPeriodEnd: false };
   assert.deepEqual(canCreateSite(solo, 0), { ok: true });
   assert.deepEqual(canCreateSite(solo, 1), { ok: false, reason: "limit" });
-  assert.deepEqual(canCreateSite(solo, 3), { ok: false, reason: "limit" }); // fler än planen: inget låst, men inga nya
 });
 test("past_due får skapa inom planen", () => {
   assert.deepEqual(canCreateSite({ kind: "past_due", plan: "studio", maxSites: 5 }, 4), { ok: true });
@@ -166,11 +239,11 @@ test("statusmappning enligt kontraktet", () => {
   assert.equal(mapStripeStatus("active"), "active");
   assert.equal(mapStripeStatus("trialing"), "active");
   assert.equal(mapStripeStatus("past_due"), "past_due");
-  assert.equal(mapStripeStatus("unpaid"), "past_due");
+  assert.equal(mapStripeStatus("unpaid"), "canceled");
   assert.equal(mapStripeStatus("incomplete"), "past_due");
   assert.equal(mapStripeStatus("canceled"), "canceled");
   assert.equal(mapStripeStatus("incomplete_expired"), "canceled");
-  assert.equal(mapStripeStatus("paused"), "past_due");
+  assert.equal(mapStripeStatus("paused"), "canceled");
   assert.equal(mapStripeStatus("something_new"), "past_due");
 });
 
@@ -257,6 +330,8 @@ test("räknar per status och MRR i öre", () => {
       { ...row({ status: "active", plan: "byra", interval: "year" }), userCreatedAt: created },
       { ...row({ status: "past_due", plan: "solo", interval: "month" }), userCreatedAt: created },
       { ...row({ status: "canceled", trialEndsAt: new Date(0) }), userCreatedAt: created },
+      // over_limit: låst men betalar fortfarande → räknas i MRR
+      { ...row({ status: "active", plan: "solo", interval: "month" }), userCreatedAt: created, siteCount: 2 },
     ],
     now,
   );
@@ -264,9 +339,31 @@ test("räknar per status och MRR i öre", () => {
     trialing: 1,
     active: 2,
     pastDue: 1,
-    locked: 1,
-    mrr: 49900 + Math.round((14900 * 100) / 12) + 14900,
+    locked: 2,
+    mrr: 49900 + Math.round((14900 * 100) / 12) + 14900 + 14900,
   });
+});
+
+console.log("säkerhetsventil: att ta bort åtkomst/sajt blockeras aldrig av låsning");
+function guardOf(file: string, fn: string): string {
+  const src = readFileSync(join(process.cwd(), "lib/actions", file), "utf8");
+  const start = src.indexOf(`export async function ${fn}(`);
+  assert.ok(start >= 0, `${fn} saknas i ${file}`);
+  const match = src.slice(start, start + 800).match(/await (require[A-Za-z]+)\(/);
+  assert.ok(match, `ingen guard i ${fn}`);
+  return match[1];
+}
+test("removeSite, removeMember, revokeInvite, deleteApiKey använder läs-guarden", () => {
+  assert.equal(guardOf("sites.ts", "removeSite"), "requireSiteOwner");
+  assert.equal(guardOf("sites.ts", "deleteApiKey"), "requireSiteOwner");
+  assert.equal(guardOf("members.ts", "removeMember"), "requireSiteOwner");
+  assert.equal(guardOf("members.ts", "revokeInvite"), "requireSiteOwner");
+});
+test("att lägga till/ändra är fortsatt stängt", () => {
+  assert.equal(guardOf("sites.ts", "createApiKey"), "requireSiteOwnerWrite");
+  assert.equal(guardOf("members.ts", "inviteMember"), "requireSiteOwnerWrite");
+  assert.equal(guardOf("members.ts", "changeMemberRole"), "requireSiteOwnerWrite");
+  assert.equal(guardOf("members.ts", "resendInvite"), "requireSiteOwnerWrite");
 });
 
 console.log("webhook-signatur (SDK, ingen nätverkstrafik)");

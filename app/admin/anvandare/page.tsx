@@ -2,7 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { KeyRound, Trash2, Users as UsersIcon } from "lucide-react";
 import { db } from "@/lib/db";
 import { billingAccounts, memberships, sites, users } from "@/lib/db/schema";
-import { allSitePayers, resolveBillingState, toBillingRow, type BillingState } from "@/lib/billing/access";
+import { allSitePayers, countByPayer, resolveBillingState, toBillingRow, type BillingState } from "@/lib/billing/access";
 import { getPlan } from "@/lib/billing/plans";
 import { requireAdmin } from "@/lib/admin-guard";
 import { deleteUserAction, inviteUserAction, resetPasswordAction } from "@/lib/actions/users";
@@ -41,6 +41,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "self-delete": "Du kan inte ta bort ditt eget konto.",
   "last-admin": "Det måste finnas minst en administratör kvar — kan inte ta bort den sista.",
   "not-found": "Hittade ingen sådan användare.",
+  "billing-cancel": "Användarens abonnemang i Stripe kunde inte avslutas, så kontot togs inte bort. Försök igen om en stund.",
 };
 
 /** Plan/status-badge i kolumnen "Abonnemang" (docs/BILLING.md). */
@@ -70,8 +71,8 @@ function billingBadge(state: BillingState | null): React.ReactNode {
       );
     case "locked":
       return (
-        <Badge tone="danger" dot>
-          Låst
+        <Badge tone="danger" dot title={state.reason === "over_limit" ? `${state.siteCount} sajter, planen rymmer ${state.maxSites}` : undefined}>
+          {state.reason === "over_limit" ? `${getPlan(state.plan)?.name ?? state.plan} · för många sajter` : "Låst"}
         </Badge>
       );
   }
@@ -154,6 +155,7 @@ export default async function UsersPage({
     const [accounts, payers] = await Promise.all([db.select().from(billingAccounts), allSitePayers()]);
     const accountByUser = new Map(accounts.map((a) => [a.userId, a]));
     const payerIds = new Set([...payers.values()].filter(Boolean));
+    const counts = countByPayer(payers);
     const now = new Date();
     for (const u of userRows) {
       if (u.role === "admin") {
@@ -162,7 +164,7 @@ export default async function UsersPage({
       }
       const account = accountByUser.get(u.id);
       if (!account && !payerIds.has(u.id)) continue;
-      billingByUser.set(u.id, resolveBillingState(account ? toBillingRow(account) : null, u.createdAt, now));
+      billingByUser.set(u.id, resolveBillingState(account ? toBillingRow(account) : null, u.createdAt, now, counts.get(u.id) ?? 0));
     }
   } catch (err) {
     console.error("anvandare: kunde inte läsa betalstatus", err instanceof Error ? err.message : err);

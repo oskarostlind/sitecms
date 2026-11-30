@@ -25,7 +25,7 @@ export const dynamic = "force-static";
 export const metadata: Metadata = {
   title: "Priser: 30 dagar gratis, inget kort",
   description:
-    "Priser för sitecms: tre planer efter antal sajter, alla funktioner i alla planer. 30 dagar gratis utan kort, ingen bindningstid och moms redovisad separat.",
+    "Priser för sitecms: tre planer efter antal sajter, alla funktioner i alla planer. 30 dagar gratis utan kort, ingen bindningstid och ingen moms ovanpå.",
   alternates: { canonical: "/priser" },
   openGraph: { type: "website", url: "/priser", title: "Priser för sitecms", description: "Tre planer efter antal sajter. 30 dagar gratis, inget kort." },
 };

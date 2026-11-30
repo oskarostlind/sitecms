@@ -156,7 +156,7 @@ const guide: Guide = {
     },
     {
       q: "Vad kostar sitecms?",
-      a: `${solo.name} ${formatKr(solo.monthly)} i månaden för ${solo.maxSites} sajt, ${studio.name} ${formatKr(studio.monthly)} för ${studio.maxSites} sajter och ${byra.name} ${formatKr(byra.monthly)} för ${byra.maxSites} sajter, exklusive moms. ${TRIAL_DAYS} dagar är gratis utan kort.`,
+      a: `${solo.name} ${formatKr(solo.monthly)} i månaden för ${solo.maxSites} sajt, ${studio.name} ${formatKr(studio.monthly)} för ${studio.maxSites} sajter och ${byra.name} ${formatKr(byra.monthly)} för ${byra.maxSites} sajter, ingen moms tillkommer. ${TRIAL_DAYS} dagar är gratis utan kort.`,
     },
     {
       q: "Måste jag betala per användare?",

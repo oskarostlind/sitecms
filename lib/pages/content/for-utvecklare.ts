@@ -87,7 +87,7 @@ export default async function Home() {
       blocks: [
         {
           type: "p",
-          text: `Provperioden är ${TRIAL_DAYS} dagar gratis utan kort, med upp till ${TRIAL_MAX_SITES} sajter. Därefter: ${planSummary()}. Alla priser är exklusive moms och årsbetalning kostar tio månader. Alla funktioner ingår i alla planer, och redaktörer kostar inget extra.`,
+          text: `Provperioden är ${TRIAL_DAYS} dagar gratis utan kort, med upp till ${TRIAL_MAX_SITES} sajter. Därefter: ${planSummary()}. Ingen moms tillkommer och årsbetalning kostar tio månader. Alla funktioner ingår i alla planer, och redaktörer kostar inget extra.`,
         },
         {
           type: "p",

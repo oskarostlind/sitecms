@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/billing/stripe";
-import { handleStripeEvent, isEventProcessed, markEventProcessed } from "@/lib/billing/sync";
+import { claimOnce, handleStripeEvent, releaseClaim } from "@/lib/billing/sync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,9 +17,9 @@ function json(body: unknown, status = 200) {
  *
  * Rå body (request.text(), aldrig parsad före verifieringen) + headern
  * Stripe-Signature verifieras mot STRIPE_WEBHOOK_SECRET med Stripes SDK
- * (standardtolerans 5 min). Idempotent: event-id:t sparas i stripe_events
- * först när eventet behandlats utan fel; ett fel ger 500 så att Stripe
- * försöker igen. Hanteringen hämtar alltid prenumerationen från Stripe och
+ * (standardtolerans 5 min). Idempotent: event-id:t tas atomiskt i
+ * stripe_events före behandlingen och släpps igen vid fel (500, Stripe
+ * försöker igen). Hanteringen hämtar alltid prenumerationen från Stripe och
  * speglar den, så en dubblett eller ett event i fel ordning gör ingen skada.
  */
 export async function POST(request: Request) {
@@ -43,17 +43,28 @@ export async function POST(request: Request) {
     return json({ error: "Ogiltig signatur." }, 400);
   }
 
+  // Atomisk idempotens: bara den leverans som skapar raden i stripe_events
+  // behandlar eventet. Misslyckas behandlingen tas raden bort igen så att
+  // Stripes nästa försök får göra om det.
+  let claimed = false;
   try {
-    if (await isEventProcessed(event.id)) {
-      return json({ received: true, duplicate: true });
-    }
+    claimed = await claimOnce(event.id, event.type);
+  } catch (err) {
+    console.error(`stripe webhook: kunde inte registrera ${event.id}:`, err instanceof Error ? err.message : String(err));
+    return json({ error: "Kunde inte behandla eventet." }, 500);
+  }
+  if (!claimed) {
+    return json({ received: true, duplicate: true });
+  }
+
+  try {
     await handleStripeEvent(event);
-    await markEventProcessed(event.id, event.type);
   } catch (err) {
     console.error(
       `stripe webhook: ${event.type} (${event.id}) misslyckades:`,
       err instanceof Error ? err.message : String(err),
     );
+    await releaseClaim(event.id).catch(() => undefined);
     return json({ error: "Kunde inte behandla eventet." }, 500);
   }
 

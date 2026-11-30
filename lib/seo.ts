@@ -61,7 +61,6 @@ function planOffer(plan: (typeof PLANS)[number]): JsonLd {
     price,
     priceCurrency: "SEK",
     billingDuration: duration,
-    valueAddedTaxIncluded: false,
   });
   return {
     "@type": "Offer",

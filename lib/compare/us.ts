@@ -5,7 +5,7 @@ import { INIT_CMD, NEXT_MIN_VERSION, NPM_PACKAGE, planSummary, PRICE_NOTE } from
 export const US = {
   type: "Hanterad tjänst (SaaS) med en panel för redaktören. Paketet sitecms-next är MIT-licensierat men själva tjänsten går inte att köra på egen server.",
   pricing: `Pris per konto efter antal sajter: ${planSummary()}. ${PRICE_NOTE} Provperiod: ${TRIAL_DAYS} dagar gratis utan kort. Alla funktioner ingår i alla planer, redaktörer kostar inget extra.`,
-  pricingShort: `${planSummary()}. Exklusive moms.`,
+  pricingShort: `${planSummary()}. Ingen moms tillkommer.`,
   edit: "Strukturerade fält per sida (text, formaterad text, bild med alt-text), inlägg, tjänster med priser och SEO per sida. Redaktören kan inte ändra layouten och kan ångra senaste ändringen.",
   nextjs: `Byggt för Next.js (${NEXT_MIN_VERSION} eller senare, App Router). \`${INIT_CMD}\` och en miljövariabel kopplar sajten. Andra ramverk hämtar innehållet via REST-API:t.`,
   preview: "Live-förhandsgranskning: den riktiga sajten visas bredvid fälten och uppdateras medan redaktören skriver. Klicka-för-att-redigera på markerade element.",

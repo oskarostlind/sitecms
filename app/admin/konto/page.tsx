@@ -34,6 +34,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "confirm-email": "Skriv din e-postadress exakt för att bekräfta att kontot ska avslutas.",
   "last-owner": "Du är ensam ägare till minst en sajt. Lägg till en annan ägare eller ta bort sajten först.",
   "last-admin": "Du är den sista administratören och kan inte avsluta kontot.",
+  "billing-cancel": "Ditt abonnemang kunde inte avslutas just nu, så kontot har inte tagits bort. Försök igen om en stund.",
 };
 
 export default async function AccountPage({

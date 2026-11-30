@@ -116,7 +116,7 @@ const guide: Guide = {
         },
         {
           type: "p",
-          text: `Behöver du kunna sälja in det till kunden är priset en avgörande detalj. sitecms kostar från ${formatKr(solo.monthly)} i månaden per sajt exklusive moms, och ${TRIAL_DAYS} dagar är gratis utan kort. Det finns [jämförelser](/jamfor) med varje alternativ ovan, en [översikt över CMS för Next.js](/basta-cms-for-nextjs), och [priser](/priser) om du vill räkna på det.`,
+          text: `Behöver du kunna sälja in det till kunden är priset en avgörande detalj. sitecms kostar från ${formatKr(solo.monthly)} i månaden per sajt, utan moms ovanpå, och ${TRIAL_DAYS} dagar är gratis utan kort. Det finns [jämförelser](/jamfor) med varje alternativ ovan, en [översikt över CMS för Next.js](/basta-cms-for-nextjs), och [priser](/priser) om du vill räkna på det.`,
         },
       ],
     },

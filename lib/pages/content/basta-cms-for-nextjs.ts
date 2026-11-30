@@ -49,7 +49,7 @@ const page: ContentPage = {
             [
               "[sitecms](/for-utvecklare)",
               "Svenskt headless CMS som tjänst, byggt för Next.js med App Router.",
-              `Pris per konto efter antal sajter. ${planSummary()}, exklusive moms. ${TRIAL_PHRASE}.`,
+              `Pris per konto efter antal sajter. ${planSummary()}, ingen moms tillkommer. ${TRIAL_PHRASE}.`,
               "Små Next.js-sajter där kunden ändrar texter, bilder, nyheter och priser.",
             ],
             [

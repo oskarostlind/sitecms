@@ -9,7 +9,14 @@ import { appUrl } from "@/lib/app-url";
 import { getPlan, formatKr } from "./plans";
 import { getStripe } from "./stripe";
 import { countPayerSites, ensureBillingAccount } from "./access";
-import { billingTransitions, shouldApplySnapshot, snapshotFromSubscription, type SubscriptionSnapshot } from "./rules";
+import {
+  billingTransitions,
+  pickDuplicateSubscriptions,
+  shouldApplySnapshot,
+  snapshotFromSubscription,
+  type BillingAuditAction,
+  type SubscriptionSnapshot,
+} from "./rules";
 
 /**
  * Speglar Stripe → billing_accounts. Sanningen är alltid prenumerationsobjektet
@@ -27,13 +34,23 @@ export const HANDLED_EVENT_TYPES = [
   "invoice.paid",
 ] as const;
 
-export async function isEventProcessed(eventId: string): Promise<boolean> {
-  const [row] = await db.select({ id: stripeEvents.id }).from(stripeEvents).where(eq(stripeEvents.id, eventId)).limit(1);
-  return Boolean(row);
+/**
+ * Tar ett id i stripe_events atomiskt (INSERT … ON CONFLICT DO NOTHING
+ * RETURNING). true = vi var först; false = redan taget. Används både för
+ * Stripe-event och för egna engångsmarkörer (t.ex. "audit:subscribed:<sub>").
+ */
+export async function claimOnce(id: string, type: string): Promise<boolean> {
+  const rows = await db
+    .insert(stripeEvents)
+    .values({ id, type })
+    .onConflictDoNothing({ target: stripeEvents.id })
+    .returning({ id: stripeEvents.id });
+  return rows.length > 0;
 }
 
-export async function markEventProcessed(eventId: string, type: string): Promise<void> {
-  await db.insert(stripeEvents).values({ id: eventId, type }).onConflictDoNothing({ target: stripeEvents.id });
+/** Släpper ett taget id (eventet misslyckades — Stripe ska kunna försöka igen). */
+export async function releaseClaim(id: string): Promise<void> {
+  await db.delete(stripeEvents).where(eq(stripeEvents.id, id));
 }
 
 /** Bara id:t ur eventets objekt — inga andra fält läses ur payloaden. */
@@ -81,7 +98,9 @@ function planLabel(plan: string | null, interval: string | null): string {
   return interval === "year" ? `${p.name} (årsvis, ${formatKr(p.yearly)}/år)` : `${p.name} (${formatKr(p.monthly)}/mån)`;
 }
 
-export type SyncResult = { ok: true; userId: string; applied: boolean } | { ok: false; reason: string };
+export type SyncResult =
+  | { ok: true; userId: string; applied: boolean; customerId: string; live: boolean }
+  | { ok: false; reason: string };
 
 /** Hämtar prenumerationen från Stripe och speglar den till kontots rad. */
 export async function syncSubscription(subscriptionId: string, hintUserId: string | null = null): Promise<SyncResult> {
@@ -92,10 +111,11 @@ export async function syncSubscription(subscriptionId: string, hintUserId: strin
   if (!userId) {
     return { ok: false, reason: `ingen användare för prenumeration ${snap.subscriptionId}` };
   }
+  const base = { ok: true as const, userId, customerId: snap.customerId, live: snap.status !== "canceled" };
 
   const prev = await ensureBillingAccount(userId);
   if (!shouldApplySnapshot(prev, snap)) {
-    return { ok: true, userId, applied: false };
+    return { ...base, applied: false };
   }
   if (prev.status === "exempt") {
     // Ett undantaget konto (admin) som ändå köper något: spegla Stripe-id:n
@@ -104,7 +124,7 @@ export async function syncSubscription(subscriptionId: string, hintUserId: strin
       .update(billingAccounts)
       .set({ stripeCustomerId: prev.stripeCustomerId ?? snap.customerId, updatedAt: new Date() })
       .where(eq(billingAccounts.userId, userId));
-    return { ok: true, userId, applied: false };
+    return { ...base, applied: false };
   }
 
   // Okänt pris (lookup_key saknas): behåll tidigare plan i stället för att tappa den.
@@ -126,12 +146,17 @@ export async function syncSubscription(subscriptionId: string, hintUserId: strin
     })
     .where(eq(billingAccounts.userId, userId));
 
-  const transitions = billingTransitions(prev, {
+  // "Startade abonnemanget" loggas högst en gång per prenumeration: markören
+  // tas atomiskt i databasen, oavsett hur många event eller samtidiga leveranser.
+  const transitions: BillingAuditAction[] = billingTransitions(prev, {
     status: snap.status,
     plan,
     interval,
     cancelAtPeriodEnd: snap.cancelAtPeriodEnd,
-  });
+  }).filter((a) => a !== "billing.subscribed");
+  if (snap.status === "active" && (await claimOnce(`audit:subscribed:${snap.subscriptionId}`, "audit.billing.subscribed"))) {
+    transitions.unshift("billing.subscribed");
+  }
   if (transitions.length > 0) {
     const user = await userExists(userId);
     for (const action of transitions) {
@@ -148,7 +173,74 @@ export async function syncSubscription(subscriptionId: string, hintUserId: strin
     }
   }
 
-  return { ok: true, userId, applied: true };
+  return { ...base, applied: true };
+}
+
+/**
+ * Flera levande prenumerationer på samma kund (t.ex. två flikar i kassan):
+ * behåll den äldsta (pickDuplicateSubscriptions), avsluta resten direkt
+ * (utan proration) och återbetala deras senaste betalda faktura i sin helhet. Läser alltid
+ * kundens alla prenumerationer från Stripe, så resultatet blir detsamma
+ * oavsett i vilken ordning eventen kommer. Stripe-anropen har
+ * idempotensnycklar och audit-raden tas med en engångsmarkör.
+ */
+export async function reconcileDuplicates(customerId: string, userId: string): Promise<void> {
+  const stripe = getStripe();
+  const subs: { id: string; status: string; created: number }[] = [];
+  for await (const sub of stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 })) {
+    subs.push({ id: sub.id, status: sub.status, created: sub.created });
+  }
+  const { keep, cancel } = pickDuplicateSubscriptions(subs);
+  if (!keep || cancel.length === 0) return;
+
+  const user = await userExists(userId);
+  for (const subId of cancel) {
+    const canceled = await stripe.subscriptions.cancel(
+      subId,
+      // Ingen proration: hela senaste fakturan återbetalas i stället (annars
+      // skulle kunden både få kredit på saldot och pengarna tillbaka).
+      { prorate: false, invoice_now: false },
+      { idempotencyKey: `sitecms-dup-cancel-${subId}` },
+    );
+    const refunded = await refundLatestInvoice(canceled.latest_invoice, subId);
+    if (await claimOnce(`audit:duplicate_canceled:${subId}`, "audit.billing.duplicate_canceled")) {
+      await logActivity({
+        userId,
+        userEmail: user?.email ?? "stripe",
+        siteId: null,
+        action: "billing.duplicate_canceled",
+        detail: `Avslutade ett dubblettabonnemang direkt${refunded ? " och återbetalade det" : ""} (det äldsta behålls)`,
+      });
+    }
+  }
+
+  // Se till att kontots rad pekar på den som behålls.
+  await syncSubscription(keep, userId);
+}
+
+/** Återbetalar en dubbletts senaste betalda faktura. Returnerar true om något återbetalades. */
+async function refundLatestInvoice(latestInvoice: string | Stripe.Invoice | null, subId: string): Promise<boolean> {
+  const invoiceId = idOf(latestInvoice);
+  if (!invoiceId) return false;
+  const stripe = getStripe();
+  let refunded = false;
+  for await (const payment of stripe.invoicePayments.list({ invoice: invoiceId, status: "paid", limit: 10 })) {
+    const paymentIntent = idOf(payment.payment.payment_intent ?? null);
+    if (!paymentIntent) continue;
+    try {
+      await stripe.refunds.create(
+        { payment_intent: paymentIntent, reason: "duplicate", metadata: { app: "sitecms", subscription: subId } },
+        { idempotencyKey: `sitecms-dup-refund-${paymentIntent}` },
+      );
+      refunded = true;
+    } catch (err) {
+      // Redan återbetald (t.ex. av en samtidig leverans) räknas inte som fel.
+      const code = (err as { code?: string }).code;
+      if (code !== "charge_already_refunded") throw err;
+      refunded = true;
+    }
+  }
+  return refunded;
 }
 
 /** Prenumerationen ett invoice-objekt hör till (API 2025-03-31.basil och senare: invoice.parent). */
@@ -224,6 +316,7 @@ async function handleCheckoutCompleted(sessionId: string | undefined): Promise<v
 
   const result = await syncSubscription(subscriptionId, hintUserId);
   if (!result.ok) console.warn(`stripe webhook: checkout.session.completed — ${result.reason}`);
+  else if (result.live) await reconcileDuplicates(result.customerId, result.userId);
 }
 
 /**
@@ -246,6 +339,7 @@ export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
       if (!objectId) return;
       const result = await syncSubscription(objectId);
       if (!result.ok) console.warn(`stripe webhook: ${event.type} — ${result.reason}`);
+      else if (result.live) await reconcileDuplicates(result.customerId, result.userId);
       return;
     }
     case "invoice.payment_failed":

@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { apiKeys, memberships, pages, sites } from "@/lib/db/schema";
 import { requireUser, requireSiteOwner } from "@/lib/guard";
 import { requireSiteOwnerWrite } from "@/lib/billing/guard";
-import { canCreateSite, countPayerSites, getBillingState } from "@/lib/billing/access";
+import { accountTrialEnd, canCreateSite, countPayerSites, getBillingState } from "@/lib/billing/access";
 import { billingEnforced } from "@/lib/billing/stripe";
 import { logActivity } from "@/lib/audit";
 import { slugify } from "@/components/content/slugify";
@@ -115,9 +115,21 @@ export async function createSite(formData: FormData): Promise<void> {
 
   const revalidateUrl = revalidateUrlForDomain(domain);
 
+  // Sajtens egen provperiodsgräns = skaparens (betalansvariges). Admin-sajter
+  // har ingen betalansvarig. Se lib/billing/rules.ts siteBillingState.
+  let billingTrialEndsAt: Date | null = null;
+  if (user.role !== "admin") {
+    try {
+      billingTrialEndsAt = await accountTrialEnd(user.id);
+    } catch (err) {
+      // Fylls i lat av lib/billing/access.ts om det misslyckas här.
+      console.error("createSite: kunde inte läsa provperioden", err instanceof Error ? err.message : err);
+    }
+  }
+
   const [site] = await db
     .insert(sites)
-    .values({ name, slug, domain, revalidateUrl, createdByUserId: user.id })
+    .values({ name, slug, domain, revalidateUrl, createdByUserId: user.id, billingTrialEndsAt })
     .returning();
 
   // The creator owns the site. Admins already see every site; the membership
@@ -318,7 +330,8 @@ export async function createApiKey(siteId: string, formData: FormData): Promise<
  * the confirm dialog fires.
  */
 export async function deleteApiKey(siteId: string, keyId: string, formData?: FormData): Promise<void> {
-  const user = await requireSiteOwnerWrite(siteId);
+  // Att ta bort åtkomst (t.ex. en läckt nyckel) är tillåtet även på en låst sajt (docs/BILLING.md).
+  const user = await requireSiteOwner(siteId);
 
   const [existing] = await db
     .select({ name: apiKeys.name })

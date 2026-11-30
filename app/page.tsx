@@ -278,7 +278,7 @@ const LANDING_FAQ = [
   },
   {
     q: "Vad kostar sitecms?",
-    a: `${PLANS.map((p) => `${p.name} ${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}, exklusive moms. Provperioden är ${TRIAL_DAYS} dagar gratis utan kort. Alla funktioner ingår i alla planer.`,
+    a: `${PLANS.map((p) => `${p.name} ${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}, ingen moms tillkommer. Provperioden är ${TRIAL_DAYS} dagar gratis utan kort. Alla funktioner ingår i alla planer.`,
   },
   {
     q: "Vad händer när gratisperioden är slut?",
@@ -602,7 +602,7 @@ export default function Home() {
                   <strong>{formatKr(p.monthly)}</strong> <span>i månaden</span>
                 </p>
                 <p className="plan-sub">
-                  {p.maxSites} {p.maxSites === 1 ? "sajt" : "sajter"} · eller {formatKr(p.yearly)} per år · exklusive moms
+                  {p.maxSites} {p.maxSites === 1 ? "sajt" : "sajter"} · eller {formatKr(p.yearly)} per år
                 </p>
               </article>
             ))}

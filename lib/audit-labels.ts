@@ -59,6 +59,7 @@ const ACTION_LABELS: Record<string, string> = {
   "billing.plan_changed": "Bytte abonnemang",
   "billing.canceled": "Sade upp abonnemanget",
   "billing.payment_failed": "Betalningen för abonnemanget misslyckades",
+  "billing.duplicate_canceled": "Avslutade ett dubblettabonnemang",
 };
 
 /** Etikett för en action-nyckel, t.ex. "posts.create" → "Skapade ett inlägg". */

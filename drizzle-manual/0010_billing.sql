@@ -1,8 +1,8 @@
 -- Betalning (docs/BILLING.md).
 -- billing_accounts: en rad per betalande konto (1:1 med users, skapas lat).
 -- stripe_events: behandlade Stripe-event, så att webhooken är idempotent.
--- Befintliga konton: admin → exempt; övriga som äger minst en sajt (owner-
--- medlemskap) → trialing med 30 dagar räknat från lanseringen. Idempotent.
+-- Befintliga konton: admin → exempt; alla övriga (ägare som redaktörer) →
+-- trialing med 30 dagar räknat från lanseringen. Idempotent.
 
 CREATE TABLE IF NOT EXISTS "billing_accounts" (
   "user_id" uuid PRIMARY KEY NOT NULL,
@@ -44,7 +44,4 @@ INSERT INTO "billing_accounts" ("user_id", "status", "trial_ends_at")
 SELECT u."id", 'trialing', now() + interval '30 days'
 FROM "users" u
 WHERE u."role" <> 'admin'
-  AND EXISTS (
-    SELECT 1 FROM "memberships" m WHERE m."user_id" = u."id" AND m."role" = 'owner'
-  )
 ON CONFLICT ("user_id") DO NOTHING;

@@ -7,7 +7,7 @@ import bcrypt from "bcryptjs";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { authTokens, memberships, sites, users, type MembershipRole } from "@/lib/db/schema";
-import { requireUser } from "@/lib/guard";
+import { requireSiteOwner, requireUser } from "@/lib/guard";
 import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { auth, signIn, signOut } from "@/lib/auth";
 import { consumeToken, peekToken, type TokenRow } from "@/lib/tokens";
@@ -130,7 +130,8 @@ export async function resendInvite(siteId: string, tokenId: string): Promise<voi
 
 /** Återkalla en väntande inbjudan (usedAt = now — länken slutar fungera). */
 export async function revokeInvite(siteId: string, tokenId: string): Promise<void> {
-  const user = await requireSiteOwnerWrite(siteId);
+  // Att ta bort åtkomst är tillåtet även på en låst sajt (docs/BILLING.md).
+  const user = await requireSiteOwner(siteId);
   const invite = await findPendingInvite(siteId, tokenId);
   if (!invite) redirect(membersUrl(siteId, { error: "invite-not-found" }));
 
@@ -192,7 +193,8 @@ export async function changeMemberRole(siteId: string, membershipId: string, for
 
 /** Ta bort en medlem från sajten (kontot finns kvar). */
 export async function removeMember(siteId: string, membershipId: string): Promise<void> {
-  const user = await requireSiteOwnerWrite(siteId);
+  // Att ta bort åtkomst är tillåtet även på en låst sajt (docs/BILLING.md).
+  const user = await requireSiteOwner(siteId);
 
   const [member] = await db
     .select({ id: memberships.id, role: memberships.role, userId: memberships.userId, email: users.email, name: users.name })

@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays, seriesDays, startOfStockholmDay, STATS_VERSION, type Kpi, type SiteStats, type StatsResponse } from "./contract";
 import { buildSeries, buildSiteStats, sumFrom, STATS_SITE_SLUGS, type DayCount } from "./build";
-import { billingRowsForStats, toBillingRow } from "@/lib/billing/access";
+import { allSitePayers, billingRowsForStats, countByPayer, toBillingRow } from "@/lib/billing/access";
 import { billingStats, type BillingStats } from "@/lib/billing/rules";
 
 /**
@@ -82,9 +82,10 @@ export async function collectStats(now: Date = new Date()): Promise<StatsRespons
 
   let billing: BillingStats | null = null;
   try {
-    const rows = await billingRowsForStats();
+    const [rows, payers] = await Promise.all([billingRowsForStats(), allSitePayers()]);
+    const counts = countByPayer(payers);
     billing = billingStats(
-      rows.map((r) => ({ ...toBillingRow(r.account), userCreatedAt: r.userCreatedAt })),
+      rows.map((r) => ({ ...toBillingRow(r.account), userCreatedAt: r.userCreatedAt, siteCount: counts.get(r.account.userId) ?? 0 })),
       now,
     );
   } catch {

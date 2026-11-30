@@ -3,7 +3,8 @@
  * abonnemangssida, Stripe-uppsättningen (scripts/stripe-setup.ts) och låsningen.
  * Ingen "server-only"-kod här: filen importeras även av publika sidor.
  *
- * Priser i hela kronor, exklusive moms. Årspris = 10 × månadspris.
+ * Priser i hela kronor — det kunden betalar. Ingen moms tas ut (företaget är
+ * inte momsregistrerat, docs/BILLING.md "Moms"). Årspris = 10 × månadspris.
  * Kontrakt: docs/BILLING.md.
  */
 export const TRIAL_DAYS = 30;
@@ -21,9 +22,9 @@ export type Plan = {
   tagline: string;
   /** Högsta antal sajter kontot får äga. */
   maxSites: number;
-  /** kr/mån exkl. moms vid månadsbetalning. */
+  /** kr/mån vid månadsbetalning. */
   monthly: number;
-  /** kr/år exkl. moms vid årsbetalning. */
+  /** kr/år vid årsbetalning. */
   yearly: number;
   /** Stripe lookup_key per intervall — priset slås upp med den, inga pris-id:n i env. */
   lookupKeys: Record<BillingInterval, string>;

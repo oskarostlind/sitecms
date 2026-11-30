@@ -10,7 +10,7 @@ const page: ContentPage = {
     "Nyckelfakta om sitecms i en tabell: vad det är, för vem, pris per plan, teknik, vad som ingår, vad det inte gör och hur du når oss.",
   eyebrow: "Nyckelfakta",
   schema: "WebPage",
-  answer: `sitecms är ett svenskt headless CMS för småföretagssajter byggda i Next.js. Priset är ${PLANS.map((p) => `${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}, exklusive moms. De första ${TRIAL_DAYS} dagarna är gratis utan kort, med upp till ${TRIAL_MAX_SITES} sajter.`,
+  answer: `sitecms är ett svenskt headless CMS för småföretagssajter byggda i Next.js. Priset är ${PLANS.map((p) => `${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}, ingen moms tillkommer. De första ${TRIAL_DAYS} dagarna är gratis utan kort, med upp till ${TRIAL_MAX_SITES} sajter.`,
   published: "2026-11-30",
   modified: "2026-11-30",
   sections: [
@@ -50,7 +50,7 @@ const page: ContentPage = {
     },
     {
       q: "Vad kostar sitecms?",
-      a: `${PLANS.map((p) => `${p.name} ${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}, exklusive moms. Årsbetalning kostar tio månader.`,
+      a: `${PLANS.map((p) => `${p.name} ${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}. Ingen moms tillkommer. Årsbetalning kostar tio månader.`,
     },
     {
       q: "Finns det en gratisperiod?",

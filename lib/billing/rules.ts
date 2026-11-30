@@ -39,7 +39,14 @@ export type BillingState =
     }
   /** Betalningen misslyckades — INTE låst, bara banner. */
   | { kind: "past_due"; plan: PlanId; maxSites: number }
-  | { kind: "locked"; reason: "trial_ended" | "canceled" };
+  | { kind: "locked"; reason: "trial_ended" | "canceled" }
+  /**
+   * Levande abonnemang men fler sajter än planen rymmer (t.ex. nedgradering i
+   * portalen). Låst tills kontot uppgraderar eller tar bort sajter.
+   */
+  | { kind: "locked"; reason: "over_limit"; plan: PlanId; maxSites: number; siteCount: number };
+
+export type LockReason = "trial_ended" | "canceled" | "over_limit";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -71,14 +78,20 @@ function planOrLargest(id: PlanId | null): Plan {
 
 /**
  * Kontots tillstånd vid `now`. `row` = billing_accounts-raden eller null
- * (då gäller provperiod från users.created_at).
+ * (då gäller provperiod från users.created_at). `siteCount` = antal sajter
+ * kontot är betalansvarigt för; fler än planen rymmer → låst `over_limit`.
  *
  * - `active` gäller även med cancel_at_period_end tills Stripe säger `canceled`.
  * - `past_due` låser inte (Stripe försöker dra kortet igen i ~3 veckor).
  * - `canceled` låser — utom om provperioden fortfarande pågår (prenumererade
  *   under provperioden och avslutade direkt): då får kontot resten av den.
  */
-export function resolveBillingState(row: BillingRow | null, userCreatedAt: Date, now: Date): BillingState {
+export function resolveBillingState(
+  row: BillingRow | null,
+  userCreatedAt: Date,
+  now: Date,
+  siteCount = 0,
+): BillingState {
   if (!row) {
     return trialOrLocked(defaultTrialEnd(userCreatedAt), now, "trial_ended");
   }
@@ -88,6 +101,9 @@ export function resolveBillingState(row: BillingRow | null, userCreatedAt: Date,
       return { kind: "exempt" };
     case "active": {
       const plan = planOrLargest(row.plan);
+      if (siteCount > plan.maxSites) {
+        return { kind: "locked", reason: "over_limit", plan: plan.id, maxSites: plan.maxSites, siteCount };
+      }
       return {
         kind: "active",
         plan: plan.id,
@@ -98,6 +114,9 @@ export function resolveBillingState(row: BillingRow | null, userCreatedAt: Date,
     }
     case "past_due": {
       const plan = planOrLargest(row.plan);
+      if (siteCount > plan.maxSites) {
+        return { kind: "locked", reason: "over_limit", plan: plan.id, maxSites: plan.maxSites, siteCount };
+      }
       return { kind: "past_due", plan: plan.id, maxSites: plan.maxSites };
     }
     case "canceled":
@@ -119,8 +138,13 @@ export function maxSitesFor(state: BillingState): number | null {
     case "past_due":
       return state.maxSites;
     case "locked":
-      return 0;
+      return state.reason === "over_limit" ? state.maxSites : 0;
   }
+}
+
+/** Har kontot ett levande abonnemang (även om det är låst för att för många sajter)? */
+export function hasLiveSubscription(state: BillingState): boolean {
+  return state.kind === "active" || state.kind === "past_due" || (state.kind === "locked" && state.reason === "over_limit");
 }
 
 /** Får kontot skapa en sajt till, givet hur många det redan är betalansvarigt för? */
@@ -128,7 +152,7 @@ export function canCreateSite(
   state: BillingState,
   ownedSiteCount: number,
 ): { ok: true } | { ok: false; reason: "locked" | "limit" } {
-  if (state.kind === "locked") return { ok: false, reason: "locked" };
+  if (state.kind === "locked") return { ok: false, reason: state.reason === "over_limit" ? "limit" : "locked" };
   const max = maxSitesFor(state);
   if (max !== null && ownedSiteCount >= max) return { ok: false, reason: "limit" };
   return { ok: true };
@@ -164,14 +188,45 @@ export function choosePayer(createdByUserId: string | null, owners: readonly Own
   return payer.role === "admin" ? null : payer.userId;
 }
 
+/**
+ * Sajtens tillstånd: betalansvariges tillstånd, men en provperiod räknas
+ * aldrig längre än sajtens eget datum (`sites.billing_trial_ends_at`, satt
+ * första gången sajten fick en betalansvarig och aldrig ändrat). Så kan
+ * provperioden inte förlängas genom att flytta sajten till ett nyare konto.
+ */
+export function siteBillingState(payerState: BillingState, siteTrialEndsAt: Date | null, now: Date): BillingState {
+  if (payerState.kind !== "trial" || !siteTrialEndsAt) return payerState;
+  if (now.getTime() >= siteTrialEndsAt.getTime()) return { kind: "locked", reason: "trial_ended" };
+  if (siteTrialEndsAt.getTime() < payerState.endsAt.getTime()) {
+    return { kind: "trial", endsAt: siteTrialEndsAt, daysLeft: daysLeft(siteTrialEndsAt, now) };
+  }
+  return payerState;
+}
+
+/** Stripe-statusar som räknas som en levande prenumeration vid dubblettkontroll. */
+const LIVE_STRIPE_STATUSES = new Set(["active", "trialing", "past_due", "unpaid", "paused"]);
+
+/**
+ * Vid flera levande prenumerationer på samma kund: behåll den äldsta
+ * (created, sedan id), avsluta resten. Deterministiskt oavsett eventordning.
+ */
+export function pickDuplicateSubscriptions(
+  subs: readonly { id: string; status: string; created: number }[],
+): { keep: string | null; cancel: string[] } {
+  const live = subs
+    .filter((s) => LIVE_STRIPE_STATUSES.has(s.status))
+    .sort((a, b) => a.created - b.created || a.id.localeCompare(b.id));
+  return { keep: live[0]?.id ?? null, cancel: live.slice(1).map((s) => s.id) };
+}
+
 // ---------------------------------------------------------------------------
 // Stripe → vår modell
 // ---------------------------------------------------------------------------
 
 /**
  * Stripe-prenumerationens status → vår.
- * `paused` (finns bara för Stripe-trials utan kort, som vi inte använder)
- * behandlas som past_due: banner men ingen låsning.
+ * `unpaid` (Stripe har gett upp men prenumerationen finns kvar) och `paused`
+ * betalas inte → låst (`canceled`). `past_due`/`incomplete` → banner.
  */
 export function mapStripeStatus(status: string): "active" | "past_due" | "canceled" {
   switch (status) {
@@ -179,12 +234,12 @@ export function mapStripeStatus(status: string): "active" | "past_due" | "cancel
     case "trialing":
       return "active";
     case "past_due":
-    case "unpaid":
     case "incomplete":
-    case "paused":
       return "past_due";
     case "canceled":
     case "incomplete_expired":
+    case "unpaid":
+    case "paused":
       return "canceled";
     default:
       // Okänd framtida status: lås inte kunden.
@@ -320,22 +375,24 @@ export type BillingStats = {
   active: number;
   pastDue: number;
   locked: number;
-  /** Månatligt återkommande intäkt i öre exkl. moms (årsplaner / 12), aktiva + past_due. */
+  /** Månatligt återkommande intäkt i öre (årsplaner / 12), aktiva + past_due. */
   mrr: number;
 };
 
 export function billingStats(
-  rows: readonly (BillingRow & { userCreatedAt: Date })[],
+  rows: readonly (BillingRow & { userCreatedAt: Date; siteCount?: number })[],
   now: Date,
 ): BillingStats {
   const stats: BillingStats = { trialing: 0, active: 0, pastDue: 0, locked: 0, mrr: 0 };
   for (const row of rows) {
-    const state = resolveBillingState(row, row.userCreatedAt, now);
+    const state = resolveBillingState(row, row.userCreatedAt, now, row.siteCount ?? 0);
     if (state.kind === "trial") stats.trialing += 1;
-    else if (state.kind === "locked") stats.locked += 1;
-    else if (state.kind === "active" || state.kind === "past_due") {
+    else if (state.kind === "locked" && state.reason !== "over_limit") stats.locked += 1;
+    else if (state.kind === "active" || state.kind === "past_due" || state.kind === "locked") {
+      // over_limit betalar fortfarande: räknas i MRR och som låst.
       if (state.kind === "active") stats.active += 1;
-      else stats.pastDue += 1;
+      else if (state.kind === "past_due") stats.pastDue += 1;
+      else stats.locked += 1;
       const plan = getPlan(state.plan);
       if (plan) {
         const monthlyKr = row.interval === "year" ? plan.yearly / 12 : plan.monthly;

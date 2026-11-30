@@ -39,7 +39,8 @@ export function planSummary(): string {
   return PLANS.map(planPriceLine).join(", ");
 }
 
-export const PRICE_NOTE = "Alla priser är exklusive moms. Årsbetalning kostar tio månader i stället för tolv.";
+export const PRICE_NOTE =
+  "Priset är hela beloppet: ingen moms tillkommer, eftersom företaget bakom sitecms inte är momsregistrerat. Årsbetalning kostar tio månader i stället för tolv.";
 
 export const AFTER_TRIAL =
   "Betalar du inte när provperioden är slut låses panelen, så att ingen kan redigera. Sajten fortsätter visa det innehåll som sparades senast.";

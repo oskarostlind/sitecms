@@ -65,7 +65,7 @@ export function PricingCards({ compact = false }: { compact?: boolean }) {
                 eller {formatKr(p.monthly)} i månaden. Tio månader i stället för tolv
               </span>
             </p>
-            <p className="mt-0.5 text-xs text-ink-subtle">Exklusive moms</p>
+            <p className="mt-0.5 text-xs text-ink-subtle">Ingen moms tillkommer</p>
             <ul className="mt-5 space-y-2 text-sm text-ink">
               <li className="flex gap-2">
                 <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-400" />

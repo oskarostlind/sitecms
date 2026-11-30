@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { memberships } from "@/lib/db/schema";
 import { requireUser } from "@/lib/guard";
 import { startCheckout, openBillingPortal } from "@/lib/actions/billing";
-import { countPayerSites, getBillingRow, getBillingState, maxSitesFor, type BillingState } from "@/lib/billing/access";
+import { countPayerSites, getBillingRow, getBillingState, hasLiveSubscription, maxSitesFor, type BillingState } from "@/lib/billing/access";
 import { billingEnforced } from "@/lib/billing/stripe";
 import { INCLUDED_FEATURES, PLANS, TRIAL_DAYS, formatKr, getPlan, type BillingInterval } from "@/lib/billing/plans";
 import { formatDate } from "@/lib/format";
@@ -105,6 +105,15 @@ export default async function SubscriptionPage({
   const errorMessage = error ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.") : null;
 
   if (editorOnly) {
+    // Redaktörer har också ett konto med provperiod (räknas från att kontot
+    // skapades; konton som fanns vid lanseringen fick 30 dagar från den).
+    const ownState = enforced ? await getBillingState(user.id) : null;
+    const trialText =
+      ownState?.kind === "trial"
+        ? `Ditt kontos kostnadsfria provperiod har ${ownState.daysLeft === 1 ? "1 dag" : `${ownState.daysLeft} dagar`} kvar (till ${formatDate(ownState.endsAt)}) — den räknas från att kontot skapades, inte från att du skapar sajten.`
+        : ownState?.kind === "locked"
+          ? "Ditt kontos provperiod (som räknas från att kontot skapades) är slut, så en egen sajt kräver att du väljer en plan."
+          : `Nya konton har ${TRIAL_DAYS} dagars kostnadsfri provperiod, räknat från att kontot skapades.`;
     return (
       <div className="max-w-3xl space-y-6">
         <PageHeader title="Abonnemang" description="Vem som betalar för sitecms." />
@@ -119,7 +128,7 @@ export default async function SubscriptionPage({
               <Link href="/admin/sites/new" className="text-brand-600 underline-offset-2 hover:text-brand-700 hover:underline">
                 Ny sajt
               </Link>
-              . Då får du {TRIAL_DAYS} dagars kostnadsfri provperiod.
+              . {trialText}
             </p>
           </CardContent>
         </Card>
@@ -133,8 +142,11 @@ export default async function SubscriptionPage({
     user.role === "admin" ? Promise.resolve(null) : getBillingRow(user.id),
   ]);
   const max = maxSitesFor(state);
-  const live = state.kind === "active" || state.kind === "past_due";
-  const currentPlan = live ? getPlan(state.plan) : null;
+  const live = hasLiveSubscription(state);
+  const currentPlan =
+    state.kind === "active" || state.kind === "past_due" || (state.kind === "locked" && state.reason === "over_limit")
+      ? getPlan(state.plan)
+      : null;
   const canManage = enforced && Boolean(row?.stripeCustomerId);
 
   return (
@@ -167,7 +179,24 @@ export default async function SubscriptionPage({
           under tiden.
         </Alert>
       ) : null}
-      {state.kind === "locked" && enforced ? (
+      {state.kind === "locked" && state.reason === "over_limit" && enforced ? (
+        <Alert
+          tone="danger"
+          title="Panelen är låst"
+          actions={
+            canManage ? (
+              <form action={openBillingPortal}>
+                <SubmitButton size="sm" pendingText="Öppnar…">
+                  Uppgradera
+                </SubmitButton>
+              </form>
+            ) : null
+          }
+        >
+          Du har {state.siteCount} sajter men planen {getPlan(state.plan)?.name ?? state.plan} rymmer {state.maxSites}.
+          Uppgradera eller ta bort sajter (under sajtens Inställningar). Hemsidorna fungerar som vanligt under tiden.
+        </Alert>
+      ) : state.kind === "locked" && enforced ? (
         <Alert tone="danger" title="Panelen är låst">
           {state.reason === "canceled" ? "Ditt abonnemang har avslutats." : "Din provperiod är slut."} Hemsidorna
           fungerar som vanligt och visar senast sparat innehåll, men ingen kan redigera förrän du väljer en plan.
@@ -193,25 +222,19 @@ export default async function SubscriptionPage({
             ) : null}
             {currentPlan ? (
               <Row label="Plan">
-                {currentPlan.name} · {row?.interval === "year" ? `${formatKr(currentPlan.yearly)}/år` : `${formatKr(currentPlan.monthly)}/mån`}{" "}
-                <span className="text-neutral-500">exkl. moms</span>
+                {currentPlan.name} · {row?.interval === "year" ? `${formatKr(currentPlan.yearly)}/år` : `${formatKr(currentPlan.monthly)}/mån`}
               </Row>
             ) : null}
             {state.kind !== "exempt" ? (
               <Row label="Sajter">
-                {max === null || state.kind === "locked" ? ownedCount : `${ownedCount} av ${max}`}
+                {max === null || (state.kind === "locked" && state.reason !== "over_limit") ? ownedCount : `${ownedCount} av ${max}`}
               </Row>
             ) : null}
             {state.kind === "active" && state.periodEnd ? (
               <Row label={state.cancelAtPeriodEnd ? "Abonnemanget upphör" : "Nästa dragning"}>{formatDate(state.periodEnd)}</Row>
             ) : null}
           </dl>
-          {state.kind === "active" && max !== null && ownedCount > max ? (
-            <Alert tone="warning" className="mt-4">
-              Du äger fler sajter än planen tillåter. Inget är låst, men du kan inte skapa nya sajter förrän du byter
-              till en större plan.
-            </Alert>
-          ) : null}
+
         </CardContent>
       </Card>
 
@@ -223,7 +246,7 @@ export default async function SubscriptionPage({
                 {live ? "Planer" : "Välj plan"}
               </h2>
               <p className="text-sm text-neutral-500">
-                Priser exkl. moms. Årsbetalning = 10 månader, två månader gratis.
+                Priset är hela beloppet — ingen moms tillkommer. Årsbetalning = 10 månader, två månader gratis.
                 {live ? " Byt plan under Hantera abonnemang." : ""}
               </p>
             </div>

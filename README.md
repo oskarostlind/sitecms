@@ -29,7 +29,7 @@ Utvecklardokumentation: `/docs` (källa `app/docs/page.tsx`, snuttar i `lib/inte
 
 Kontrakt: `docs/BILLING.md`. Planer och priser: `lib/billing/plans.ts` (enda källan). Nya konton får 30 dagars
 provperiod utan kort; därefter krävs Solo/Studio/Byrå. Efter provperioden utan betalning låses panelen för sajter
-kontot betalar för — kundsajternas API (content, posts, health, events, quote-requests) fungerar alltid.
+kontot betalar för — kundsajternas API (content, posts, health, events, quote-requests) fungerar alltid. Låst blir också ett konto med fler sajter än planen rymmer (tills det uppgraderar eller tar bort sajter). Att ta bort medlemmar, inbjudningar, API-nycklar och sajter går alltid.
 
 - Panelen: `/admin/abonnemang` (Stripe Checkout för köp, Stripes kundportal för planbyte, kort, fakturor, uppsägning).
 - Webhook: `POST /api/stripe/webhook` — events `checkout.session.completed`, `customer.subscription.created`,
@@ -44,7 +44,7 @@ Env (sitecms):
 |---|---|
 | `STRIPE_SECRET_KEY` | Hemlig nyckel (`sk_test_…`/`sk_live_…`, eller begränsad `rk_…`). |
 | `STRIPE_WEBHOOK_SECRET` | Webhook-destinationens signeringshemlighet (`whsec_…`). |
-| `STRIPE_AUTOMATIC_TAX` | Valfri. `1` slår på Stripe Tax i kassan. |
+| `STRIPE_AUTOMATIC_TAX` | Valfri, av. Ingen moms tas ut (företaget är inte momsregistrerat). `1` slår på Stripe Tax och momsnummer i kassan — se docs/BILLING.md "Moms" för texterna som då måste ändras. |
 | `STRIPE_PORTAL_CONFIGURATION` | Valfri. `bpc_…`; utan den används portalens standardkonfiguration. |
 
 Utan `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` låses ingenting, inga betalmejl skickas och abonnemangssidan visar

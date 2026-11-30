@@ -75,7 +75,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: `Det första ${TRIAL_DAYS} dagarna är gratis och du behöver inte ange något kort. Därefter kostar det ${planSummary()}. Alla priser är exklusive moms, och årsbetalning kostar tio månader.`,
+          text: `Det första ${TRIAL_DAYS} dagarna är gratis och du behöver inte ange något kort. Därefter kostar det ${planSummary()}. Ingen moms tillkommer, och årsbetalning kostar tio månader.`,
         },
         {
           type: "p",
@@ -108,7 +108,7 @@ const page: ContentPage = {
     },
     {
       q: "Vad händer när gratisperioden är slut?",
-      a: `Panelen låses om ni inte börjar betala, men sajten fortsätter visa det innehåll som sparades sist. Därefter kostar det från ${planSummary().split(",")[0]}, exklusive moms.`,
+      a: `Panelen låses om ni inte börjar betala, men sajten fortsätter visa det innehåll som sparades sist. Därefter kostar det från ${planSummary().split(",")[0]}.`,
     },
     {
       q: "Kan jag redigera på mobilen?",

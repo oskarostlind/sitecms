@@ -78,7 +78,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: `Jämför totalkostnaden, inte bara månadsavgiften: licens, webbhotell, uppdateringar och utvecklarens tid. Hos sitecms är priset ${planSummary()}, exklusive moms, och ${TRIAL_PHRASE}. Det är den som äger kontot som betalar, ofta utvecklaren. Läs [vad kostar ett CMS för en företagssajt](/guider/vad-kostar-ett-cms-for-en-foretagssajt).`,
+          text: `Jämför totalkostnaden, inte bara månadsavgiften: licens, webbhotell, uppdateringar och utvecklarens tid. Hos sitecms är priset ${planSummary()}, utan moms ovanpå, och ${TRIAL_PHRASE}. Det är den som äger kontot som betalar, ofta utvecklaren. Läs [vad kostar ett CMS för en företagssajt](/guider/vad-kostar-ett-cms-for-en-foretagssajt).`,
         },
       ],
     },

@@ -66,7 +66,7 @@ export type StatsResponse = {
   warnings?: string[];
   /**
    * SiteCMS-specifikt, additivt (docs/BILLING.md): antal konton per
-   * betalstatus och MRR i öre exkl. moms (årsplaner / 12). Null om
+   * betalstatus och MRR i öre (årsplaner / 12). Null om
    * betaltabellerna inte kunde läsas.
    */
   billing?: {

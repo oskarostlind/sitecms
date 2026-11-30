@@ -6,7 +6,7 @@ const [solo, studio, byra] = PLANS;
 
 /** Direkt svar på /priser. Allt från plans.ts. */
 export function pricingAnswer(): string {
-  return `sitecms kostar ${solo.name} ${formatKr(solo.monthly)} i månaden för ${solo.maxSites} sajt, ${studio.name} ${formatKr(studio.monthly)} för ${studio.maxSites} sajter och ${byra.name} ${formatKr(byra.monthly)} för ${byra.maxSites} sajter, exklusive moms. Årsbetalning kostar tio månader. Alla funktioner ingår i alla planer. De första ${TRIAL_DAYS} dagarna är gratis och kräver inget kort.`;
+  return `sitecms kostar ${solo.name} ${formatKr(solo.monthly)} i månaden för ${solo.maxSites} sajt, ${studio.name} ${formatKr(studio.monthly)} för ${studio.maxSites} sajter och ${byra.name} ${formatKr(byra.monthly)} för ${byra.maxSites} sajter. Ingen moms tillkommer. Årsbetalning kostar tio månader. Alla funktioner ingår i alla planer. De första ${TRIAL_DAYS} dagarna är gratis och kräver inget kort.`;
 }
 
 export const PRICING_FAQ: GuideFaq[] = [
@@ -16,7 +16,7 @@ export const PRICING_FAQ: GuideFaq[] = [
   },
   {
     q: "Ingår moms i priserna?",
-    a: "Nej, alla priser på sidan är exklusive moms. Moms läggs till vid betalning enligt gällande regler. Företag kan ange sitt momsregistreringsnummer i kassan.",
+    a: "Det tillkommer ingen moms. Företaget bakom sitecms är inte momsregistrerat, så priset på sidan är hela beloppet du betalar, och kvittot från Stripe visar därför ingen moms.",
   },
   {
     q: "Hur fungerar de 30 gratisdagarna?",
@@ -32,7 +32,7 @@ export const PRICING_FAQ: GuideFaq[] = [
   },
   {
     q: "Kan jag byta plan?",
-    a: "Ja, när som helst under abonnemanget i abonnemangsvyn i panelen. Du kan inte byta till en plan med färre sajter än du har i dag.",
+    a: "Ja, när som helst under Hantera abonnemang i panelen. Byter du till en plan som rymmer färre sajter än du har låses panelen tills du uppgraderar igen eller tar bort sajter, men hemsidorna fungerar som vanligt under tiden. Att ta bort en sajt eller en medlem går alltid.",
   },
   {
     q: "Hur avslutar jag?",
