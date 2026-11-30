@@ -370,14 +370,21 @@ async function main() {
     });
     assert.equal(parseSiteMessage({ source: "sitecms", v: 1, type: "focus", page: "home", key: "x" }), null);
     assert.equal(parseSiteMessage({ source: "sitecms-preview", v: 2, type: "ready" }), null);
-    assert.equal(parseSiteMessage({ source: "sitecms-preview", v: 1, type: "focus", page: "Home", key: "x" }), null);
+    // Versaler är tillåtna sedan b40ec72 (befintliga sajter har camelCase-nycklar, PREVIEW_ID_PATTERN).
+    assert.deepEqual(parseSiteMessage({ source: "sitecms-preview", v: 1, type: "focus", page: "Home", key: "heroTitle" }), {
+      type: "focus",
+      page: "Home",
+      key: "heroTitle",
+    });
+    assert.equal(parseSiteMessage({ source: "sitecms-preview", v: 1, type: "focus", page: "om oss", key: "x" }), null);
+    assert.equal(parseSiteMessage({ source: "sitecms-preview", v: 1, type: "focus", page: "home", key: "a/b" }), null);
     const ready = parseSiteMessage({
       source: "sitecms-preview",
       v: 1,
       type: "ready",
       path: "/om",
       title: "Om",
-      fields: [{ page: "om", key: "a.b" }, { page: "BAD", key: "x" }],
+      fields: [{ page: "om", key: "a.b" }, { page: "BAD SIDA", key: "x" }, { page: "om", key: "<x>" }],
     });
     assert.deepEqual(ready, { type: "ready", path: "/om", title: "Om", fields: [{ page: "om", key: "a.b" }] });
   });
