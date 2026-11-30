@@ -337,7 +337,8 @@ test("init: befintlig preview-route skrivs inte över; sitecms-next 0.3 och 0.5 
   assert.equal(res2.code, 0, res2.stderr + res2.stdout);
   assert.equal(read(dir2, "app/api/sitecms/events/route.ts"), customEvents);
   assert.match(res2.stdout, /app\/api\/sitecms\/events\/route\.ts \(fanns redan\)/);
-  assert.match(res2.stdout, /Installera paketet: npm install sitecms-next@\^0\.6/);
+  // (Var /…@\^0\.6/ fram till 0.6.x; följer nu paketets version som raden ovan.)
+  assert.match(res2.stdout, new RegExp(`Installera paketet: npm install sitecms-next@\\^${ownVersion.replace(/\./g, "\\.")}`));
 });
 
 test("init: fel nyckel → snyggt 401-fel, inget skrivs", async () => {

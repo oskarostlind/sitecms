@@ -12,7 +12,9 @@ sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, 
 Koppla en sajt till [sitecms](https://sitecms.se) med **en miljövariabel och
 ett kommando**: typad klient, signerad revalidate-route för Next.js App Router,
 live-förhandsgranskning i panelen, offertförfrågningar med bilagor, cookiefri
-trafikmätning och CLI för schema-sync. Inga beroenden. MIT-licens.
+trafikmätning och CLI för schema-sync. Bygger på den ramverksoberoende kärnan
+[`sitecms-js`](https://www.npmjs.com/package/sitecms-js) (som installeras
+automatiskt); inga tredjepartsberoenden. MIT-licens.
 
 - Dokumentation: <https://sitecms.se/docs>
 - Priser: <https://sitecms.se/priser>
@@ -131,6 +133,23 @@ export default async function Home() {
 ```
 
 Även `getPosts()`, `getPost(slug)`, `seo(content, pageSlug)` och `health()`.
+
+### Språk och samlingar (0.7)
+
+```ts
+import { createSitecms, getContent, getEntries, getEntry } from "sitecms-next";
+
+const en = await getContent({ locale: "en" });               // ?locale=en
+const cms = createSitecms({ locale: "en" });                  // eller för alla anrop
+
+const team = await getEntries("medarbetare", { limit: 20 });  // publicerade poster i en samling
+const anna = await getEntry("medarbetare", "anna");           // slug eller id, eller null
+```
+
+`locale` skickas bara när det är satt — utan det är svaren exakt som tidigare.
+Samlingar deklareras under `collections` i `sitecms.config` (se
+[sitecms-js](https://www.npmjs.com/package/sitecms-js)). Båda kräver en
+sitecms-server med stöd för språk respektive samlingar.
 
 ### Flera sajter i samma projekt
 
@@ -460,6 +479,17 @@ sajt (serverloggen visar `sitecms: trafikpixeln fick 401 …`; kör
 | `SITE_URL` / `CMS_SITE_URL` | Valfri. Sajtens adress, skickas vid sync (se ovan). |
 | `CMS_IP_SALT` | Valfri (ditt eget namn). Salt till `hashIp()` för offertförfrågningar — läses inte av paketet. |
 
+## Uppgradera från 0.6
+
+```bash
+npm install sitecms-next@^0.7.0
+```
+
+Inget behöver ändras. 0.7 är byggt ovanpå `sitecms-js` (installeras som
+beroende) med samma publika API, och lägger till `locale`, `getEntries`,
+`getEntry`, `getCollections`, `collections`/`locales` i configen och
+`sitecms-next doctor`.
+
 ## Uppgradera från 0.5
 
 ```bash
@@ -521,8 +551,11 @@ så länge `CMS_SITE` finns kvar. Init tar inte bort variabeln åt dig.
 
 ## Inte Next.js? Använd en deploy hook
 
-Klienten (`createSitecms`, `getContent` …) fungerar i alla JavaScript-miljöer med
-`fetch`, och `sitecms-next sync` i alla Node-projekt. För att sajten ska uppdateras
+Använd hellre [`sitecms-js`](https://www.npmjs.com/package/sitecms-js) direkt
+(`npx sitecms-js init`): samma klient och CLI, plus färdiga route-handlers med
+Web `Request`/`Response` och klientskript för förhandsgranskning och trafik.
+Klienten här (`createSitecms`, `getContent` …) fungerar också i alla
+JavaScript-miljöer med `fetch`, och `sitecms-next sync` i alla Node-projekt. För att sajten ska uppdateras
 när kunden sparar i ett statiskt bygge (Astro, Eleventy, Nuxt, Vite …):
 
 1. Skapa en deploy hook (build hook) hos webbhotellet — Netlify, Vercel,
@@ -584,6 +617,7 @@ klockfel är `error` "Signaturen stämmer, men tidsstämpeln ligger utanför ±5
 | `sitecms-next sync [--prune] [--strict] [--config <fil>]` | Synkar configen till sitecms |
 | `sitecms-next check` | Verifierar nyckeln och visar webhook-status |
 | `sitecms-next pull` | Skriver ut strukturen i sitecms som JSON |
+| `sitecms-next doctor` | Går igenom Node, paketet, nyckeln, configen, anslutningen och webhooken (0.7) |
 
 Dokumentation: https://sitecms.se/docs
 
