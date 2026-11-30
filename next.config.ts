@@ -26,6 +26,18 @@ const SENSITIVE_HEADERS = [
 const SENSITIVE_PATHS = ["/admin/:path*", "/verify", "/reset", "/invite", "/login", "/signup", "/forgot"];
 
 const nextConfig: NextConfig = {
+  /** Markdown-varianter för AI-läsare: /guider/<slug>.md och /jamfor/<slug>.md. */
+  async rewrites() {
+    return {
+      beforeFiles: [
+        { source: "/guider/:slug.md", destination: "/md/guider/:slug" },
+        { source: "/jamfor/:slug.md", destination: "/md/jamfor/:slug" },
+      ],
+      // IndexNow-nyckelfilen /<nyckel>.txt. afterFiles: llms.txt och andra riktiga filer går först.
+      afterFiles: [{ source: "/:key([A-Za-z0-9-]{8,128}).txt", destination: "/api/indexnow-key/:key" }],
+      fallback: [],
+    };
+  },
   async headers() {
     return [
       { source: "/:path*", headers: BASE_HEADERS },

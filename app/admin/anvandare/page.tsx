@@ -1,7 +1,9 @@
 import { asc, eq } from "drizzle-orm";
 import { KeyRound, Trash2, Users as UsersIcon } from "lucide-react";
 import { db } from "@/lib/db";
-import { memberships, sites, users } from "@/lib/db/schema";
+import { billingAccounts, memberships, sites, users } from "@/lib/db/schema";
+import { allSitePayers, countByPayer, resolveBillingState, toBillingRow, type BillingState } from "@/lib/billing/access";
+import { getPlan } from "@/lib/billing/plans";
 import { requireAdmin } from "@/lib/admin-guard";
 import { deleteUserAction, inviteUserAction, resetPasswordAction } from "@/lib/actions/users";
 import { MEMBERSHIP_ROLE_LABELS } from "@/lib/emails";
@@ -39,7 +41,42 @@ const ERROR_MESSAGES: Record<string, string> = {
   "self-delete": "Du kan inte ta bort ditt eget konto.",
   "last-admin": "Det måste finnas minst en administratör kvar — kan inte ta bort den sista.",
   "not-found": "Hittade ingen sådan användare.",
+  "billing-cancel": "Användarens abonnemang i Stripe kunde inte avslutas, så kontot togs inte bort. Försök igen om en stund.",
 };
+
+/** Plan/status-badge i kolumnen "Abonnemang" (docs/BILLING.md). */
+function billingBadge(state: BillingState | null): React.ReactNode {
+  if (!state) return <span className="text-neutral-400">—</span>;
+  switch (state.kind) {
+    case "exempt":
+      return <Badge tone="brand">Undantagen</Badge>;
+    case "trial":
+      return (
+        <Badge tone={state.daysLeft <= 7 ? "warning" : "neutral"} dot title={`Provperiod till ${state.endsAt.toLocaleDateString("sv-SE")}`}>
+          Prov · {state.daysLeft} d
+        </Badge>
+      );
+    case "active":
+      return (
+        <Badge tone={state.cancelAtPeriodEnd ? "warning" : "success"} dot title={state.cancelAtPeriodEnd ? "Uppsagt" : "Aktivt"}>
+          {getPlan(state.plan)?.name ?? state.plan}
+          {state.cancelAtPeriodEnd ? " · uppsagt" : ""}
+        </Badge>
+      );
+    case "past_due":
+      return (
+        <Badge tone="warning" dot title="Betalningen misslyckades">
+          {getPlan(state.plan)?.name ?? state.plan} · obetald
+        </Badge>
+      );
+    case "locked":
+      return (
+        <Badge tone="danger" dot title={state.reason === "over_limit" ? `${state.siteCount} sajter, planen rymmer ${state.maxSites}` : undefined}>
+          {state.reason === "over_limit" ? `${getPlan(state.plan)?.name ?? state.plan} · för många sajter` : "Låst"}
+        </Badge>
+      );
+  }
+}
 
 type UserRow = {
   id: string;
@@ -49,6 +86,7 @@ type UserRow = {
   emailVerified: boolean;
   hasPassword: boolean;
   sites: { id: string; name: string; role: MembershipRole }[];
+  createdAt: Date;
 };
 
 export default async function UsersPage({
@@ -75,6 +113,7 @@ export default async function UsersPage({
       role: users.role,
       emailVerifiedAt: users.emailVerifiedAt,
       passwordHash: users.passwordHash,
+      createdAt: users.createdAt,
       siteId: sites.id,
       siteName: sites.name,
       membershipRole: memberships.role,
@@ -96,6 +135,7 @@ export default async function UsersPage({
         emailVerified: Boolean(row.emailVerifiedAt),
         hasPassword: Boolean(row.passwordHash),
         sites: [],
+        createdAt: row.createdAt,
       };
       userMap.set(row.userId, entry);
     }
@@ -107,6 +147,28 @@ export default async function UsersPage({
   const adminCount = userRows.filter((u) => u.role === "admin").length;
 
   const allSites = await db.select().from(sites).orderBy(asc(sites.name));
+
+  // Plan/status per konto: bara för admin och betalansvariga (andra betalar inget).
+  // Tål att betaltabellerna saknas (migrationen ej körd) — då visas "—".
+  const billingByUser = new Map<string, BillingState>();
+  try {
+    const [accounts, payers] = await Promise.all([db.select().from(billingAccounts), allSitePayers()]);
+    const accountByUser = new Map(accounts.map((a) => [a.userId, a]));
+    const payerIds = new Set([...payers.values()].filter(Boolean));
+    const counts = countByPayer(payers);
+    const now = new Date();
+    for (const u of userRows) {
+      if (u.role === "admin") {
+        billingByUser.set(u.id, { kind: "exempt" });
+        continue;
+      }
+      const account = accountByUser.get(u.id);
+      if (!account && !payerIds.has(u.id)) continue;
+      billingByUser.set(u.id, resolveBillingState(account ? toBillingRow(account) : null, u.createdAt, now, counts.get(u.id) ?? 0));
+    }
+  } catch (err) {
+    console.error("anvandare: kunde inte läsa betalstatus", err instanceof Error ? err.message : err);
+  }
 
   const errorMessage = error ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.") : null;
   const invitedSites = Number(invitedCount ?? "0");
@@ -148,6 +210,7 @@ export default async function UsersPage({
               <Th>E-post</Th>
               <Th>Roll</Th>
               <Th>Sajter och roller</Th>
+              <Th>Abonnemang</Th>
               <Th>Åtgärder</Th>
             </Tr>
           </Thead>
@@ -197,6 +260,7 @@ export default async function UsersPage({
                       </div>
                     )}
                   </Td>
+                  <Td className="whitespace-nowrap">{billingBadge(billingByUser.get(row.id) ?? null)}</Td>
                   <Td>
                     <div className="flex flex-nowrap justify-end gap-1.5 whitespace-nowrap">
                       <form action={resetPasswordAction.bind(null, row.id)}>

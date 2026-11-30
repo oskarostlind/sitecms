@@ -198,6 +198,11 @@ const guide: Guide = {
     },
   ],
   related: ["andra-text-pa-hemsidan", "andra-hemsida-byggd-i-nextjs", "uppdatera-priser-pa-hemsidan"],
+  seeAlso: [
+    { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+    { href: "/guider/vad-kostar-ett-cms-for-en-foretagssajt", label: "Vad kostar ett CMS för en företagssajt?" },
+    { href: "/priser", label: "Priser för sitecms" },
+  ],
   cta: "kund",
 };
 

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { auditLogs, blocks, posts } from "@/lib/db/schema";
 import { requireSiteAccess } from "@/lib/guard";
+import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { isUndoData, type PostSnapshot, type UndoData } from "@/lib/undo-data";
@@ -123,6 +124,9 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
   }
 
   const user = await requireSiteAccess(entry.siteId);
+  if (await isSiteLocked(entry.siteId)) {
+    return { ok: false, error: SITE_LOCKED_MESSAGE };
+  }
 
   if (entry.undoneAt) {
     return { ok: false, error: "Ändringen är redan ångrad." };

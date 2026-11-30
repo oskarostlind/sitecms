@@ -4,7 +4,7 @@ import { and, count, eq, max, ne } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, blocks, pages, seoMeta } from "@/lib/db";
-import { requireSiteOwner } from "@/lib/guard";
+import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { slugify } from "@/components/content/slugify";
@@ -89,7 +89,7 @@ function isUniqueViolation(err: unknown): boolean {
  * Redirectar till sideditorn för den nya sidan.
  */
 export async function createPage(siteId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
 
   const title = readString(formData, "title").slice(0, SCHEMA_LIMITS.titleLength);
   const slugInput = readString(formData, "slug");
@@ -144,7 +144,7 @@ export async function createPage(siteId: string, formData: FormData): Promise<vo
  * SEO-inställningar med.
  */
 export async function renamePage(siteId: string, pageId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
 
   const [page] = await db
     .select()
@@ -216,7 +216,7 @@ export async function renamePage(siteId: string, pageId: string, formData: FormD
 
 /** Tar bort en sida och alla dess fält (blocks via ON DELETE CASCADE). */
 export async function deletePage(siteId: string, pageId: string): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
 
   const [page] = await db
     .select({ id: pages.id, title: pages.title, slug: pages.slug })
@@ -251,7 +251,7 @@ export async function deletePage(siteId: string, pageId: string): Promise<void> 
  * och `help` (valfria). Nyckeln måste vara unik på sidan.
  */
 export async function createBlock(siteId: string, pageId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
   const back = editorPath(siteId, pageId);
 
   const [page] = await db
@@ -321,7 +321,7 @@ export async function createBlock(siteId: string, pageId: string, formData: Form
 
 /** Tar bort ett fält (och dess innehåll) från en sida. */
 export async function deleteBlock(siteId: string, pageId: string, blockId: string): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
   const back = editorPath(siteId, pageId);
 
   const [block] = await db

@@ -202,6 +202,10 @@ const guide: Guide = {
     { title: "URL Inspection tool – Google Search Console", url: "https://support.google.com/webmasters/answer/9012289?" },
   ],
   related: ["lagga-till-tjanst-pa-hemsidan", "andra-text-pa-hemsidan", "andra-oppettider-pa-hemsidan"],
+  seeAlso: [
+    { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+    { href: "/ordlista", label: "Ordlista" },
+  ],
   cta: "kund",
 };
 

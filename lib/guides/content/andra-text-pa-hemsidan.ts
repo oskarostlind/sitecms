@@ -209,6 +209,11 @@ const guide: Guide = {
     { title: "Next.js docs: assetPrefix (/_next/static)", url: "https://nextjs.org/docs/app/api-reference/config/next-config-js/assetPrefix" },
   ],
   related: ["andra-hemsida-byggd-i-nextjs", "byta-bild-pa-hemsidan", "vad-kostar-en-textandring", "uppdatera-priser-pa-hemsidan"],
+  seeAlso: [
+    { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+    { href: "/guider/maste-jag-kunna-koda-for-att-andra-min-hemsida", label: "Måste jag kunna koda för att ändra min hemsida?" },
+    { href: "/ordlista", label: "Ordlista" },
+  ],
   cta: "kund",
 };
 

@@ -64,6 +64,18 @@ export type StatsResponse = {
   sites?: Record<string, SiteStats>;
   /** Ickefatala fel per källa. Bara fasta texter, aldrig data ur användartabeller. */
   warnings?: string[];
+  /**
+   * SiteCMS-specifikt, additivt (docs/BILLING.md): antal konton per
+   * betalstatus och MRR i öre (årsplaner / 12). Null om
+   * betaltabellerna inte kunde läsas.
+   */
+  billing?: {
+    trialing: number;
+    active: number;
+    pastDue: number;
+    locked: number;
+    mrr: number;
+  } | null;
 };
 
 export const STATS_TZ = "Europe/Stockholm" as const;

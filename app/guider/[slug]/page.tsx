@@ -4,7 +4,7 @@ import { GuideArticle } from "@/components/guides/GuideArticle";
 import { JsonLd } from "@/components/JsonLd";
 import { GUIDES, getGuide, relatedGuides } from "@/lib/guides";
 import { plainText } from "@/lib/guides/text";
-import { absoluteUrl, breadcrumbJsonLd, SITE_URL } from "@/lib/seo";
+import { absoluteUrl, breadcrumbJsonLd, PERSON_ID, personJsonLd, SITE_URL } from "@/lib/seo";
 
 export const dynamic = "force-static";
 export const dynamicParams = false;
@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: guide.title,
     description: guide.description,
-    alternates: { canonical: path },
+    alternates: { canonical: path, types: { "text/markdown": `${path}.md` } },
+    authors: [{ name: "Oskar Östlind", url: "/om" }],
     openGraph: {
       type: "article",
       url: path,
@@ -41,6 +42,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
     <>
       <JsonLd
         nodes={[
+          personJsonLd,
           {
             "@type": "Article",
             "@id": `${url}#article`,
@@ -51,7 +53,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
             dateModified: guide.modified,
             url,
             mainEntityOfPage: url,
-            author: { "@id": `${SITE_URL}/#organization` },
+            author: { "@id": PERSON_ID },
             publisher: { "@id": `${SITE_URL}/#organization` },
             image: absoluteUrl("/opengraph-image"),
           },

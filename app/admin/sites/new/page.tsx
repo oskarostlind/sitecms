@@ -20,7 +20,12 @@ import { Alert, ButtonLink, Card, CardContent, CardDescription, CardHeader, Card
 const ERROR_MESSAGES: Record<string, string> = {
   missing: "Fyll i ett namn för sajten.",
   "invalid-slug": "Kunde inte generera en giltig slug från namnet. Ange en slug manuellt.",
+  locked: "Ditt konto saknar ett aktivt abonnemang, så du kan inte skapa nya sajter just nu.",
+  "site-limit": "Du har nått antalet sajter som ingår i din plan. Byt till en större plan för att skapa fler.",
 };
+
+/** Fel som löses på abonnemangssidan (docs/BILLING.md). */
+const BILLING_ERRORS = new Set(["locked", "site-limit"]);
 
 export default async function NewSitePage({
   searchParams,
@@ -138,7 +143,17 @@ export default async function NewSitePage({
         <Card>
           <CardContent>
             {errorMessage ? (
-              <Alert tone="danger" className="mb-4">
+              <Alert
+                tone="danger"
+                className="mb-4"
+                actions={
+                  error && BILLING_ERRORS.has(error) ? (
+                    <ButtonLink href="/admin/abonnemang" size="sm">
+                      {error === "locked" ? "Välj plan" : "Byt plan"}
+                    </ButtonLink>
+                  ) : null
+                }
+              >
                 {errorMessage}
               </Alert>
             ) : null}

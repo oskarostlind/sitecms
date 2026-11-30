@@ -101,7 +101,7 @@ const guide: Guide = {
               "Strukturerade fält, SaaS",
               "sitecms",
               "Formulär per sida, nyheter, tjänster, SEO",
-              "Gratis att börja",
+              "30 dagar gratis utan kort, därefter betalplan",
               "Next.js App Router och kunden ska ändra text, bild och priser",
             ],
           ],
@@ -301,6 +301,12 @@ export default async function Home() {
     { title: "Next.js – fetch", url: "https://nextjs.org/docs/app/api-reference/functions/fetch" },
   ],
   related: ["overlamna-hemsida-till-kund", "andra-hemsida-byggd-i-nextjs", "vad-kostar-en-textandring"],
+  seeAlso: [
+    { href: "/jamfor", label: "sitecms jämfört med andra CMS" },
+    { href: "/basta-cms-for-nextjs", label: "Bästa CMS för Next.js: översikt" },
+    { href: "/guider/cms-for-nextjs-sa-valjer-du", label: "CMS för Next.js: så väljer du" },
+    { href: "/priser", label: "Priser för sitecms" },
+  ],
   cta: "utvecklare",
 };
 

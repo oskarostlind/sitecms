@@ -8,6 +8,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { authTokens, memberships, sites, users, type MembershipRole } from "@/lib/db/schema";
 import { requireSiteOwner, requireUser } from "@/lib/guard";
+import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { auth, signIn, signOut } from "@/lib/auth";
 import { consumeToken, peekToken, type TokenRow } from "@/lib/tokens";
 import { logActivity } from "@/lib/audit";
@@ -87,7 +88,7 @@ async function findPendingInvite(siteId: string, tokenId: string) {
 
 /** Bjud in (e-post + roll). formData: email, role ("owner" | "editor"). */
 export async function inviteMember(siteId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
   const email = normalizeEmail(formData.get("email"));
   const role = formData.get("role");
 
@@ -105,7 +106,7 @@ export async function inviteMember(siteId: string, formData: FormData): Promise<
 
 /** Skicka om en väntande inbjudan (ny länk, den gamla slutar gälla, ny giltighetstid). */
 export async function resendInvite(siteId: string, tokenId: string): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
   const invite = await findPendingInvite(siteId, tokenId);
   if (!invite) redirect(membersUrl(siteId, { error: "invite-not-found" }));
 
@@ -129,6 +130,7 @@ export async function resendInvite(siteId: string, tokenId: string): Promise<voi
 
 /** Återkalla en väntande inbjudan (usedAt = now — länken slutar fungera). */
 export async function revokeInvite(siteId: string, tokenId: string): Promise<void> {
+  // Att ta bort åtkomst är tillåtet även på en låst sajt (docs/BILLING.md).
   const user = await requireSiteOwner(siteId);
   const invite = await findPendingInvite(siteId, tokenId);
   if (!invite) redirect(membersUrl(siteId, { error: "invite-not-found" }));
@@ -149,7 +151,7 @@ export async function revokeInvite(siteId: string, tokenId: string): Promise<voi
 
 /** Ändra en medlems roll. formData: role ("owner" | "editor"). */
 export async function changeMemberRole(siteId: string, membershipId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
   const role = formData.get("role");
   if (!isMembershipRole(role)) redirect(membersUrl(siteId, { error: "invalid-role" }));
 
@@ -191,6 +193,7 @@ export async function changeMemberRole(siteId: string, membershipId: string, for
 
 /** Ta bort en medlem från sajten (kontot finns kvar). */
 export async function removeMember(siteId: string, membershipId: string): Promise<void> {
+  // Att ta bort åtkomst är tillåtet även på en låst sajt (docs/BILLING.md).
   const user = await requireSiteOwner(siteId);
 
   const [member] = await db

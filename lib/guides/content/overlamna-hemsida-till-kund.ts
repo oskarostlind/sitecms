@@ -259,6 +259,11 @@ Hälsningar,
     { title: "Dataskyddsförordningen, artikel 28 (svensk text)", url: "https://gdpr-text.com/sv/read/article-28" },
   ],
   related: ["lat-kunden-redigera-nextjs", "vad-kostar-en-textandring", "andra-text-pa-hemsidan"],
+  seeAlso: [
+    { href: "/for-utvecklare", label: "sitecms för utvecklare och byråer" },
+    { href: "/priser", label: "Priser för sitecms" },
+    { href: "/jamfor", label: "Jämförelser mellan CMS" },
+  ],
   cta: "utvecklare",
 };
 

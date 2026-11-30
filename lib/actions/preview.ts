@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { sites } from "@/lib/db/schema";
 import { requireSiteAccess } from "@/lib/guard";
+import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
 import {
   createPreviewSession,
   deletePreviewSession,
@@ -36,6 +37,8 @@ export type SetPreviewOverridesResult =
  */
 export async function startPreviewSession(siteId: string): Promise<StartPreviewResult> {
   const user = await requireSiteAccess(siteId);
+  // Låst sajt (docs/BILLING.md): inga nya förhandsgranskningar.
+  if (await isSiteLocked(siteId)) return { ok: false, error: SITE_LOCKED_MESSAGE };
 
   const panelOrigin = panelOriginFromHeaders(await headers());
   if (!panelOrigin) {
@@ -73,6 +76,7 @@ export async function setPreviewOverrides(
   updates: { blockId: string; value: string; alt?: string | null }[],
 ): Promise<SetPreviewOverridesResult> {
   const user = await requireSiteAccess(siteId);
+  if (await isSiteLocked(siteId)) return { ok: false, error: SITE_LOCKED_MESSAGE, code: "invalid" };
   try {
     const result = await replacePreviewOverrides({ siteId, userId: user.id, token, updates });
     if (!result.ok) return { ok: false, error: result.error, code: result.code };

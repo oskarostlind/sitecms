@@ -1,12 +1,37 @@
 import type { MetadataRoute } from "next";
+import { COMPARISONS, latestComparisonDate } from "@/lib/compare";
 import { GUIDES } from "@/lib/guides";
+import { PAGES } from "@/lib/pages";
 import { absoluteUrl } from "@/lib/seo";
+import { LAUNCH_DATE } from "@/lib/site-facts";
 
-/** Bara sidor med eget innehåll. Panelen och engångslänkar är utelämnade. */
+const latest = (...dates: string[]) => dates.sort().at(-1) as string;
+
+/**
+ * Bara sidor med eget innehåll och som får indexeras. Panelen, engångslänkar och
+ * inloggning/registrering (noindex via header) är utelämnade. lastModified
+ * kommer ur datat där det finns.
+ */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const latestGuide = GUIDES.map((g) => g.modified).sort().at(-1) ?? "2026-10-18";
+  const latestGuide = GUIDES.map((g) => g.modified).sort().at(-1) ?? LAUNCH_DATE;
+  const latestPage = PAGES.map((p) => p.modified).sort().at(-1) ?? LAUNCH_DATE;
   return [
-    { url: absoluteUrl("/"), lastModified: "2026-10-18", changeFrequency: "monthly", priority: 1 },
+    { url: absoluteUrl("/"), lastModified: latest(LAUNCH_DATE, latestPage), changeFrequency: "monthly", priority: 1 },
+    { url: absoluteUrl("/priser"), lastModified: LAUNCH_DATE, changeFrequency: "monthly", priority: 0.9 },
+    ...PAGES.filter((p) => p.slug !== "om" && p.slug !== "fakta").map((p) => ({
+      url: absoluteUrl(`/${p.slug}`),
+      lastModified: p.modified,
+      changeFrequency: "monthly" as const,
+      priority: p.slug === "vad-ar-ett-cms" ? 0.9 : 0.8,
+    })),
+    { url: absoluteUrl("/ordlista"), lastModified: LAUNCH_DATE, changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl("/jamfor"), lastModified: latestComparisonDate(), changeFrequency: "monthly", priority: 0.9 },
+    ...COMPARISONS.map((c) => ({
+      url: absoluteUrl(`/jamfor/${c.slug}`),
+      lastModified: c.modified,
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
     { url: absoluteUrl("/guider"), lastModified: latestGuide, changeFrequency: "weekly", priority: 0.9 },
     ...GUIDES.map((g) => ({
       url: absoluteUrl(`/guider/${g.slug}`),
@@ -15,7 +40,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.8,
     })),
     { url: absoluteUrl("/docs"), lastModified: "2026-10-21", changeFrequency: "monthly", priority: 0.7 },
-    { url: absoluteUrl("/signup"), lastModified: "2026-10-18", changeFrequency: "yearly", priority: 0.5 },
+    { url: absoluteUrl("/fakta"), lastModified: LAUNCH_DATE, changeFrequency: "monthly", priority: 0.6 },
+    { url: absoluteUrl("/om"), lastModified: LAUNCH_DATE, changeFrequency: "yearly", priority: 0.5 },
     { url: absoluteUrl("/integritet"), lastModified: "2026-10-18", changeFrequency: "yearly", priority: 0.2 },
   ];
 }

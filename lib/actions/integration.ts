@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { sites } from "@/lib/db/schema";
-import { requireSiteOwner } from "@/lib/guard";
+import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { logActivity } from "@/lib/audit";
 import { deliverSiteWebhook } from "@/lib/webhook-send";
 import { maskRevalidateUrl, redactUrls } from "@/lib/webhook-url";
@@ -25,7 +25,7 @@ type CheckResult = { ok: boolean; detail: string };
  * `?check=ok|failed&detail=…`.
  */
 export async function checkConnection(siteId: string): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
   const target = `/admin/sites/${siteId}/integration`;
 
   const [site] = await db

@@ -195,6 +195,10 @@ const guide: Guide = {
     { title: "Prisinformationslagen – Konsumentverket", url: "https://www.konsumentverket.se/lagar/prisinformationslagen-konsument/" },
   ],
   related: ["uppdatera-priser-pa-hemsidan", "lagga-upp-nyheter-pa-hemsidan", "andra-text-pa-hemsidan"],
+  seeAlso: [
+    { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+    { href: "/ordlista", label: "Ordlista (SEO och mer)" },
+  ],
   cta: "kund",
 };
 

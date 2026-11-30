@@ -2,6 +2,8 @@ import { sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { addDays, seriesDays, startOfStockholmDay, STATS_VERSION, type Kpi, type SiteStats, type StatsResponse } from "./contract";
 import { buildSeries, buildSiteStats, sumFrom, STATS_SITE_SLUGS, type DayCount } from "./build";
+import { allSitePayers, billingRowsForStats, countByPayer, toBillingRow } from "@/lib/billing/access";
+import { billingStats, type BillingStats } from "@/lib/billing/rules";
 
 /**
  * Mission Control-statistik för SiteCMS (ARCHITECTURE.md §4.5). Bara
@@ -77,6 +79,18 @@ export async function collectStats(now: Date = new Date()): Promise<StatsRespons
       SELECT site_id, to_char(day, 'YYYY-MM-DD') AS day, visitors::int AS n
       FROM traffic_daily WHERE day >= ${trafficFrom}::date`),
   ]);
+
+  let billing: BillingStats | null = null;
+  try {
+    const [rows, payers] = await Promise.all([billingRowsForStats(), allSitePayers()]);
+    const counts = countByPayer(payers);
+    billing = billingStats(
+      rows.map((r) => ({ ...toBillingRow(r.account), userCreatedAt: r.userCreatedAt, siteCount: counts.get(r.account.userId) ?? 0 })),
+      now,
+    );
+  } catch {
+    warnings.push("billing: billing_accounts kunde inte läsas");
+  }
 
   const u = userRows[0];
   const active = activeRows?.[0];
@@ -156,6 +170,7 @@ export async function collectStats(now: Date = new Date()): Promise<StatsRespons
     ],
     revenue: null,
     sites,
+    billing,
     ...(warnings.length ? { warnings } : {}),
   };
 }

@@ -7,6 +7,9 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { apiKeys, memberships, pages, sites } from "@/lib/db/schema";
 import { requireUser, requireSiteOwner } from "@/lib/guard";
+import { requireSiteOwnerWrite } from "@/lib/billing/guard";
+import { accountTrialEnd, canCreateSite, countPayerSites, getBillingState } from "@/lib/billing/access";
+import { billingEnforced } from "@/lib/billing/stripe";
 import { logActivity } from "@/lib/audit";
 import { slugify } from "@/components/content/slugify";
 import { apiKeyColumns, generateApiKey } from "@/lib/api-keys";
@@ -80,6 +83,22 @@ function buildQuery(params: Record<string, string | undefined>): string {
 export async function createSite(formData: FormData): Promise<void> {
   const user = await requireUser();
 
+  // Betalning (docs/BILLING.md): låst konto eller full plan → ingen ny sajt.
+  // Admin är alltid undantagen; utan Stripe-nycklar gäller ingen gräns.
+  if (billingEnforced() && user.role !== "admin") {
+    let verdict: ReturnType<typeof canCreateSite> = { ok: true };
+    try {
+      const [state, owned] = await Promise.all([getBillingState(user.id), countPayerSites(user.id)]);
+      verdict = canCreateSite(state, owned);
+    } catch (err) {
+      // Fail-open: en trasig betalningsdel ska inte hindra någon från att skapa en sajt.
+      console.error("createSite: kunde inte läsa betalstatus", err instanceof Error ? err.message : err);
+    }
+    if (!verdict.ok) {
+      redirect(`/admin/sites/new?error=${verdict.reason === "locked" ? "locked" : "site-limit"}`);
+    }
+  }
+
   const name = readString(formData, "name");
   const slugInput = readString(formData, "slug");
   const domain = readString(formData, "domain") || null;
@@ -96,9 +115,21 @@ export async function createSite(formData: FormData): Promise<void> {
 
   const revalidateUrl = revalidateUrlForDomain(domain);
 
+  // Sajtens egen provperiodsgräns = skaparens (betalansvariges). Admin-sajter
+  // har ingen betalansvarig. Se lib/billing/rules.ts siteBillingState.
+  let billingTrialEndsAt: Date | null = null;
+  if (user.role !== "admin") {
+    try {
+      billingTrialEndsAt = await accountTrialEnd(user.id);
+    } catch (err) {
+      // Fylls i lat av lib/billing/access.ts om det misslyckas här.
+      console.error("createSite: kunde inte läsa provperioden", err instanceof Error ? err.message : err);
+    }
+  }
+
   const [site] = await db
     .insert(sites)
-    .values({ name, slug, domain, revalidateUrl, createdByUserId: user.id })
+    .values({ name, slug, domain, revalidateUrl, createdByUserId: user.id, billingTrialEndsAt })
     .returning();
 
   // The creator owns the site. Admins already see every site; the membership
@@ -161,7 +192,7 @@ export async function createSite(formData: FormData): Promise<void> {
  * Errors redirect back with `?error=preview-url-invalid`.
  */
 export async function updateSiteSettings(siteId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
 
   const name = readString(formData, "name");
   const domain = readString(formData, "domain") || null;
@@ -248,7 +279,7 @@ export async function updateSiteSettings(siteId: string, formData: FormData): Pr
  * shown once via the encrypted reveal cookie (never in the URL).
  */
 export async function regenerateRevalidateSecret(siteId: string, formData?: FormData): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
 
   const newSecret = generateRevalidateSecret();
 
@@ -271,7 +302,7 @@ export async function regenerateRevalidateSecret(siteId: string, formData?: Form
 
 /** Creates a new API key for a site. Shown once via the reveal cookie; only the hash is stored. */
 export async function createApiKey(siteId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
 
   const name = readString(formData, "name") || "Namnlös nyckel";
   const keyValue = generateApiKey();
@@ -299,6 +330,7 @@ export async function createApiKey(siteId: string, formData: FormData): Promise<
  * the confirm dialog fires.
  */
 export async function deleteApiKey(siteId: string, keyId: string, formData?: FormData): Promise<void> {
+  // Att ta bort åtkomst (t.ex. en läckt nyckel) är tillåtet även på en låst sajt (docs/BILLING.md).
   const user = await requireSiteOwner(siteId);
 
   const [existing] = await db

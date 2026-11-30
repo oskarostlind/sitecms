@@ -242,6 +242,10 @@ const guide: Guide = {
     },
   ],
   related: ["uppdatera-priser-pa-hemsidan", "andra-text-pa-hemsidan", "lagga-upp-nyheter-pa-hemsidan"],
+  seeAlso: [
+    { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+    { href: "/ordlista", label: "Ordlista" },
+  ],
   cta: "kund",
 };
 

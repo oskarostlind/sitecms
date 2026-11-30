@@ -14,6 +14,7 @@ import {
 import { relations } from "drizzle-orm";
 import type { UndoData } from "@/lib/undo-data";
 import type { Finding, LighthouseResult } from "@/lib/seo-score/types";
+import { BILLING_INTERVALS, PLAN_IDS } from "../billing/plans";
 
 /**
  * Multi-tenant CMS schema.
@@ -52,6 +53,10 @@ export const sites = pgTable("sites", {
   // fall back to https://{domain}, then the revalidate URL's origin
   // (lib/preview.ts → previewBaseUrl). See docs/LIVE-PREVIEW.md.
   previewUrl: text("preview_url"),
+  // Betalning (docs/BILLING.md): sajtens egen provperiodsgräns. Sätts första
+  // gången sajten får en betalansvarig (dennes trial_ends_at) och ändras
+  // aldrig — en provperiod kan inte förlängas genom att byta ägare.
+  billingTrialEndsAt: timestamp("billing_trial_ends_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -451,6 +456,46 @@ export const seoScores = pgTable("seo_scores", {
 }, (table) => [
   uniqueIndex("seo_scores_site_day_idx").on(table.siteId, table.day),
 ]);
+
+// ---------------------------------------------------------------------------
+// billing_accounts + stripe_events (docs/BILLING.md)
+// ---------------------------------------------------------------------------
+export const billingStatusValues = ["trialing", "active", "past_due", "canceled", "exempt"] as const;
+export type BillingStatus = (typeof billingStatusValues)[number];
+
+/**
+ * Betalande part = en users-rad (1:1, skapas lat — lib/billing/access.ts).
+ * status/plan/period speglas från Stripe-prenumerationen av webhooken
+ * (lib/billing/sync.ts); provperioden sköts helt i appen.
+ */
+export const billingAccounts = pgTable("billing_accounts", {
+  userId: uuid("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  status: text("status", { enum: billingStatusValues }).notNull().default("trialing"),
+  plan: text("plan", { enum: PLAN_IDS }),
+  interval: text("interval", { enum: BILLING_INTERVALS }),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }).notNull(),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+  trialReminderSentAt: timestamp("trial_reminder_sent_at", { withTimezone: true }),
+  trialEndedMailSentAt: timestamp("trial_ended_mail_sent_at", { withTimezone: true }),
+  // "Betalningen misslyckades"-mejlet. Nollställs när betalningen gått igenom,
+  // så nästa misslyckade period får ett nytt mejl — men aldrig två per period.
+  paymentFailedMailSentAt: timestamp("payment_failed_mail_sent_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("billing_accounts_stripe_customer_idx").on(table.stripeCustomerId),
+  uniqueIndex("billing_accounts_stripe_subscription_idx").on(table.stripeSubscriptionId),
+]);
+
+/** Behandlade Stripe-event (idempotenta webhooks). */
+export const stripeEvents = pgTable("stripe_events", {
+  id: text("id").primaryKey(),
+  type: text("type").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 // ---------------------------------------------------------------------------
 // relations

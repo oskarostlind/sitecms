@@ -68,6 +68,18 @@ export default function GuidesIndex() {
           Konkreta, svenska guider för de ändringar som faktiskt behöver göras: texter, bilder, priser, öppettider och
           nyheter. Och för utvecklare som vill lämna över redigeringen till kunden.
         </p>
+        <p className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium">
+          {[
+            { href: "/vad-ar-ett-cms", label: "Ny på CMS? Börja här" },
+            { href: "/ordlista", label: "Ordlista" },
+            { href: "/jamfor", label: "Jämför CMS" },
+            { href: "/priser", label: "Priser" },
+          ].map((l) => (
+            <Link key={l.href} href={l.href} className="text-brand-300 underline decoration-brand-400/50 underline-offset-2 hover:text-brand-200">
+              {l.label}
+            </Link>
+          ))}
+        </p>
       </SpaceHero>
 
       <div className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">

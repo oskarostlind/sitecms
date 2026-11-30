@@ -5,18 +5,21 @@ import PlanetScene from "@/components/landing/PlanetScene";
 import SmoothScroll from "@/components/landing/SmoothScroll";
 import "./landing.css";
 import { JsonLd } from "@/components/JsonLd";
-import { organizationJsonLd, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
+import { faqJsonLd, organizationJsonLd, personJsonLd, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
 import { LogoMark } from "@/components/ui/Logo";
+import { formatKr, INCLUDED_FEATURES, PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
+import { AFTER_TRIAL, ENTITY_DESCRIPTION, TRIAL_PHRASE } from "@/lib/site-facts";
+import { plainText } from "@/lib/guides/text";
 
 export const metadata: Metadata = {
   title: { absolute: "sitecms – låt kunden redigera hemsidan själv" },
   description:
-    "Svenskt CMS för småföretag: ändra texter, bilder, nyheter och priser på hemsidan själv. Utvecklaren kopplar Next.js-sajten på tio minuter.",
+    "Svenskt CMS för småföretag: ändra texter, bilder, nyheter och priser på hemsidan själv. Utvecklaren kopplar Next.js-sajten på tio minuter. 30 dagar gratis, inget kort.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "sitecms – låt kunden redigera hemsidan själv",
     description:
-      "Kunden ändrar texter, bilder, nyheter och priser själv. Utvecklaren kopplar sajten på tio minuter. Gratis att börja.",
+      "Kunden ändrar texter, bilder, nyheter och priser själv. Utvecklaren kopplar sajten på tio minuter. 30 dagar gratis, inget kort.",
     url: "/",
   },
 };
@@ -94,6 +97,8 @@ const rd = (ms: number) => ({ "--rd": `${ms}ms` }) as CSSProperties;
 const NAV_LINKS = [
   { label: "Funktioner", href: "#features" },
   { label: "För utvecklare", href: "#solutions" },
+  { label: "Priser", href: "/priser" },
+  { label: "Jämför", href: "/jamfor" },
   { label: "Guider", href: "/guider" },
   { label: "Dokumentation", href: "/docs" },
   { label: "Logga in", href: "/login" },
@@ -239,7 +244,8 @@ const FOOTER_COLS = [
     title: "Produkt",
     links: [
       { label: "Funktioner", href: "#features" },
-      { label: "För utvecklare", href: "#solutions" },
+      { label: "Priser", href: "/priser" },
+      { label: "Jämför CMS", href: "/jamfor" },
       { label: "Dokumentation", href: "/docs" },
     ],
   },
@@ -255,9 +261,40 @@ const FOOTER_COLS = [
     title: "Övrigt",
     links: [
       { label: "Guider", href: "/guider" },
+      { label: "Vad är ett CMS?", href: "/vad-ar-ett-cms" },
+      { label: "Fakta", href: "/fakta" },
+      { label: "Om sitecms", href: "/om" },
       { label: "Integritet", href: "/integritet" },
       { label: "Kontakt", href: "mailto:info@oskarostlind.se" },
     ],
+  },
+];
+
+/** Samma fakta som /priser och /fakta; belopp från plans.ts. */
+const LANDING_FAQ = [
+  {
+    q: "Vad är sitecms?",
+    a: ENTITY_DESCRIPTION,
+  },
+  {
+    q: "Vad kostar sitecms?",
+    a: `${PLANS.map((p) => `${p.name} ${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}, ingen moms tillkommer. Provperioden är ${TRIAL_DAYS} dagar gratis utan kort. Alla funktioner ingår i alla planer.`,
+  },
+  {
+    q: "Vad händer när gratisperioden är slut?",
+    a: AFTER_TRIAL,
+  },
+  {
+    q: "Fungerar sitecms för WordPress, Wix eller Squarespace?",
+    a: "Nej. sitecms är byggt för sajter i Next.js (App Router). Har du en sajt i WordPress, Wix eller Squarespace redigerar du redan i det systemets egen panel.",
+  },
+  {
+    q: "Måste jag kunna koda för att använda sitecms?",
+    a: "Nej. Du som redaktör fyller i färdiga fält i en panel. Det är utvecklaren som kopplar sajten, ett kommando som tar ungefär tio minuter.",
+  },
+  {
+    q: "Vem betalar, utvecklaren eller kunden?",
+    a: "Den som äger kontot betalar. Det är oftast utvecklaren eller byrån. Redaktörer kostar inget extra.",
   },
 ];
 
@@ -295,7 +332,7 @@ export default function Home() {
 
   return (
     <div className="landing">
-      <JsonLd nodes={[organizationJsonLd, websiteJsonLd, softwareJsonLd]} />
+      <JsonLd nodes={[organizationJsonLd, personJsonLd, websiteJsonLd, softwareJsonLd, faqJsonLd("/", LANDING_FAQ, plainText)]} />
       <PlanetScene />
       <SmoothScroll />
 
@@ -328,7 +365,7 @@ export default function Home() {
             </p>
             <div className="hero-actions" data-reveal style={rd(300)}>
               <Link href="/signup" className="btn btn-primary">
-                Skapa konto gratis
+                Prova 30 dagar gratis
                 {Icons.arrow}
               </Link>
               <Link href="/docs" className="btn btn-outline">
@@ -348,6 +385,37 @@ export default function Home() {
             ))}
           </div>
         </div>
+
+        {/* SECTION · NY PÅ CMS? */}
+        <section className="section intro" id="ny-pa-cms">
+          <div className="section-head">
+            <span className="eyebrow" data-reveal>
+              Ny på CMS?
+            </span>
+            <h2 data-reveal style={rd(80)}>
+              Vad är sitecms, och vad är ett CMS?
+            </h2>
+            <p data-reveal style={rd(160)}>
+              {ENTITY_DESCRIPTION} Ett CMS är verktyget där du ändrar innehållet på hemsidan utan att röra koden.{" "}
+              <Link href="/vad-ar-ett-cms" className="text-link">
+                Läs vad ett CMS är
+              </Link>
+              .
+            </p>
+          </div>
+          <div className="entry-grid">
+            <Link href="/for-foretag" className="card entry-card" data-reveal style={rd(0)}>
+              <h3>Jag har ett företag</h3>
+              <p>Se hur du ändrar texter, bilder, nyheter och priser på din hemsida själv, och om det passar din sajt.</p>
+              <span className="entry-more">Så fungerar det för dig {Icons.arrow}</span>
+            </Link>
+            <Link href="/for-utvecklare" className="card entry-card" data-reveal style={rd(90)}>
+              <h3>Jag bygger sajter åt kunder</h3>
+              <p>Koppla en Next.js-sajt med ett kommando och låt kunden redigera själv. Pris per sajt, inget per redaktör.</p>
+              <span className="entry-more">Så kopplar du en sajt {Icons.arrow}</span>
+            </Link>
+          </div>
+        </section>
 
         {/* SECTION · KUNDCASE */}
         <section className="section cases" id="kundcase">
@@ -512,6 +580,61 @@ export default function Home() {
           </div>
         </section>
 
+        {/* SECTION · PRISER */}
+        <section className="section pricing" id="priser">
+          <div className="section-head">
+            <span className="eyebrow" data-reveal>
+              Priser
+            </span>
+            <h2 data-reveal style={rd(80)}>
+              {TRIAL_DAYS} dagar gratis, inget kort
+            </h2>
+            <p data-reveal style={rd(160)}>
+              Tre planer efter antal sajter. Alla funktioner ingår i alla planer, och redaktörer kostar inget extra.
+            </p>
+          </div>
+          <div className="price-grid">
+            {PLANS.map((p, i) => (
+              <article key={p.id} className={`card plan${p.highlighted ? " plan-hl" : ""}`} data-reveal style={rd(i * 90)}>
+                <h3>{p.name}</h3>
+                <p className="plan-tag">{p.tagline}</p>
+                <p className="plan-price">
+                  <strong>{formatKr(p.monthly)}</strong> <span>i månaden</span>
+                </p>
+                <p className="plan-sub">
+                  {p.maxSites} {p.maxSites === 1 ? "sajt" : "sajter"} · eller {formatKr(p.yearly)} per år
+                </p>
+              </article>
+            ))}
+          </div>
+          <p className="price-note" data-reveal>
+            Allt ingår: {INCLUDED_FEATURES.join(", ").toLowerCase()}.{" "}
+            <Link href="/priser" className="text-link">
+              Se alla priser och vanliga frågor
+            </Link>
+          </p>
+        </section>
+
+        {/* SECTION · FAQ */}
+        <section className="section faq-section" id="vanliga-fragor">
+          <div className="section-head">
+            <span className="eyebrow" data-reveal>
+              Vanliga frågor
+            </span>
+            <h2 data-reveal style={rd(80)}>
+              Frågor och svar
+            </h2>
+          </div>
+          <div className="faq-list">
+            {LANDING_FAQ.map((f) => (
+              <details key={f.q} className="faq-item">
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
         {/* SECTION 4 · CTA + FOOTER */}
         <section className="section cta" id="cta">
           <div className="cta-card">
@@ -522,11 +645,11 @@ export default function Home() {
               Ge kunden nycklarna till sin egen hemsida
             </h2>
             <p data-reveal style={rd(220)}>
-              Skapa ett konto, bjud in kunden och sluta vara flaskhalsen. Gratis att börja.
+              Skapa ett konto, bjud in kunden och sluta vara flaskhalsen. 30 dagar gratis, inget kort.
             </p>
             <div className="hero-actions" data-reveal style={rd(300)}>
               <Link href="/signup" className="btn btn-primary">
-                Skapa konto gratis
+                Prova 30 dagar gratis
                 {Icons.arrow}
               </Link>
               <Link href="/login" className="btn btn-outline">

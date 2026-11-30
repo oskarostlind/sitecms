@@ -8,6 +8,7 @@ import {
   BriefcaseBusiness,
   Check,
   ChevronsUpDown,
+  CreditCard,
   ChevronUp,
   ExternalLink,
   FileText,
@@ -72,6 +73,7 @@ const ADMIN_NAV: AdminNavItem[] = [
 const GENERAL_NAV: AdminNavItem[] = [
   { label: "Alla sajter", href: "/admin?list=1", icon: LayoutDashboard },
   { label: "Ny sajt", href: "/admin/sites/new", icon: Plus },
+  { label: "Abonnemang", href: "/admin/abonnemang", icon: CreditCard },
 ];
 
 /** Segment under /admin/sites/ som inte är ett sajt-id. */
@@ -84,11 +86,30 @@ export type AdminShellUser = {
   role: "admin" | "customer";
 };
 
+/**
+ * Betalstatus för bannrarna (docs/BILLING.md "Panel"). Null/utelämnad när
+ * betalning inte är påslagen — då visas inga bannrar alls.
+ */
+export type AdminShellBilling = {
+  /** Det inloggade kontots egen status, bara när kontot är betalansvarigt för minst en sajt. */
+  own:
+    | { kind: "trial"; daysLeft: number }
+    | { kind: "past_due" }
+    | { kind: "locked"; reason: "trial_ended" | "canceled" }
+    | { kind: "over_limit"; siteCount: number; maxSites: number; planName: string }
+    | null;
+  /** Användarens sajter som är låsta (betalansvarig saknar abonnemang). */
+  lockedSiteIds: string[];
+  /** Av dem: sajter där den inloggade själv är betalansvarig. */
+  ownLockedSiteIds: string[];
+};
+
 export type AdminShellProps = {
   user: AdminShellUser;
   sites: Site[];
   /** Sajter där användaren är ägare (alla sajter för admin). */
   ownedSiteIds: string[];
+  billing?: AdminShellBilling | null;
   logoutAction: () => Promise<void>;
   children: React.ReactNode;
 };
@@ -113,7 +134,7 @@ function siteHref(siteId: string, segment: string) {
 // Shell
 // ---------------------------------------------------------------------------
 
-export default function AdminShell({ user, sites, ownedSiteIds, logoutAction, children }: AdminShellProps) {
+export default function AdminShell({ user, sites, ownedSiteIds, billing, logoutAction, children }: AdminShellProps) {
   const pathname = usePathname() ?? "/admin";
   const isAdmin = user.role === "admin";
 
@@ -134,6 +155,7 @@ export default function AdminShell({ user, sites, ownedSiteIds, logoutAction, ch
     const adminItem = [...ADMIN_NAV, ...GENERAL_NAV].find((i) => isPathActive(pathname, i.href.replace(/\?.*$/, ""), i.href.startsWith("/admin?")));
     if (adminItem) return adminItem.label;
     if (isPathActive(pathname, "/admin/konto")) return "Mitt konto";
+    if (isPathActive(pathname, "/admin/abonnemang")) return "Abonnemang";
     if (pathname === "/admin") return "Dina sajter";
     return null;
   })();
@@ -314,11 +336,128 @@ export default function AdminShell({ user, sites, ownedSiteIds, logoutAction, ch
           </div>
 
           <main className="min-w-0 flex-1">
-            <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 md:px-8 md:py-8">{children}</div>
+            <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 md:px-8 md:py-8">
+              <BillingBanner billing={billing ?? null} activeSiteId={activeSiteId} isAdmin={isAdmin} pathname={pathname} />
+              {children}
+            </div>
           </main>
         </div>
       </div>
     </ToastProvider>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Betalbanner (provperiod snart slut, betalning misslyckad, låst)
+// ---------------------------------------------------------------------------
+
+const bannerLink = "font-medium underline underline-offset-2 hover:no-underline";
+
+function BillingBanner({
+  billing,
+  activeSiteId,
+  isAdmin,
+  pathname,
+}: {
+  billing: AdminShellBilling | null;
+  activeSiteId: string | null;
+  isAdmin: boolean;
+  pathname: string;
+}) {
+  if (!billing) return null;
+  const onBillingPage = isPathActive(pathname, "/admin/abonnemang");
+  const siteLocked = Boolean(activeSiteId && billing.lockedSiteIds.includes(activeSiteId));
+  const siteLockedMine = Boolean(activeSiteId && billing.ownLockedSiteIds.includes(activeSiteId));
+  const own = billing.own;
+
+  let tone: "warning" | "danger" = "warning";
+  let content: React.ReactNode = null;
+
+  if (own?.kind === "over_limit") {
+    tone = "danger";
+    content = (
+      <>
+        Du har {own.siteCount} sajter men planen {own.planName} rymmer {own.maxSites}. Uppgradera eller ta bort sajter.
+        Hemsidorna fungerar som vanligt.{" "}
+        {onBillingPage ? null : (
+          <Link href="/admin/abonnemang" className={bannerLink}>
+            Hantera abonnemang
+          </Link>
+        )}
+      </>
+    );
+  } else if (siteLocked && siteLockedMine && own?.kind !== "locked") {
+    // Kontot har provperiod kvar, men sajtens egen provperiod (från tidigare ägare) är slut.
+    tone = "danger";
+    content = (
+      <>
+        Provperioden för den här sajten är slut och den är låst. Hemsidan fungerar som vanligt.{" "}
+        {onBillingPage ? null : (
+          <Link href="/admin/abonnemang" className={bannerLink}>
+            Välj plan
+          </Link>
+        )}
+      </>
+    );
+  } else if (siteLocked && !siteLockedMine) {
+    // Sajten ägs (betalas) av någon annan vars konto saknar abonnemang.
+    tone = "danger";
+    content = isAdmin ? (
+      <>Sajten är låst – kontot som äger den har inget aktivt abonnemang. Hemsidan fungerar som vanligt.</>
+    ) : (
+      <>
+        Kontot som äger sajten har inget aktivt abonnemang – hör av dig till den som byggt sajten. Hemsidan fungerar som
+        vanligt, men ingen kan redigera just nu.
+      </>
+    );
+  } else if (own?.kind === "locked") {
+    tone = "danger";
+    content = (
+      <>
+        {own.reason === "canceled" ? "Ditt abonnemang har avslutats" : "Din provperiod är slut"} och panelen är låst.
+        Hemsidorna fungerar som vanligt.{" "}
+        {onBillingPage ? null : (
+          <Link href="/admin/abonnemang" className={bannerLink}>
+            Välj plan
+          </Link>
+        )}
+      </>
+    );
+  } else if (own?.kind === "past_due") {
+    content = (
+      <>
+        Betalningen för ditt abonnemang gick inte igenom.{" "}
+        {onBillingPage ? null : (
+          <Link href="/admin/abonnemang" className={bannerLink}>
+            Uppdatera kortet
+          </Link>
+        )}
+      </>
+    );
+  } else if (own?.kind === "trial") {
+    content = (
+      <>
+        {own.daysLeft <= 1 ? "Din provperiod tar slut i dag." : `Din provperiod tar slut om ${own.daysLeft} dagar.`}{" "}
+        {onBillingPage ? null : (
+          <Link href="/admin/abonnemang" className={bannerLink}>
+            Välj plan
+          </Link>
+        )}
+      </>
+    );
+  }
+
+  if (!content) return null;
+  return (
+    <div
+      role={tone === "danger" ? "alert" : "status"}
+      className={cn(
+        "mb-6 rounded-lg border px-4 py-3 text-sm",
+        tone === "danger" ? "border-red-200 bg-red-50 text-red-800" : "border-amber-200 bg-amber-50 text-amber-800",
+      )}
+    >
+      {content}
+    </div>
   );
 }
 
@@ -728,6 +867,7 @@ function UserMenu({
 
   const displayName = user.name || user.email;
   const accountActive = isPathActive(pathname, "/admin/konto");
+  const billingActive = isPathActive(pathname, "/admin/abonnemang");
 
   const itemClass = cn(
     "flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm text-ink-muted transition-colors duration-150 hover:bg-white/5 hover:text-ink",
@@ -764,6 +904,18 @@ function UserMenu({
           >
             <UserRound aria-hidden className={cn("size-4", accountActive ? "text-brand-400" : "text-ink-subtle")} />
             Mitt konto
+          </Link>
+          <Link
+            href="/admin/abonnemang"
+            aria-current={billingActive ? "page" : undefined}
+            onClick={() => {
+              setOpen(false);
+              onNavigate?.();
+            }}
+            className={cn(itemClass, billingActive && "bg-brand-400/10 text-brand-300")}
+          >
+            <CreditCard aria-hidden className={cn("size-4", billingActive ? "text-brand-400" : "text-ink-subtle")} />
+            Abonnemang
           </Link>
           <form action={logoutAction}>
             <button type="submit" className={itemClass}>

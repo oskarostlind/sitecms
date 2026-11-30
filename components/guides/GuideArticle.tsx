@@ -12,14 +12,14 @@ import { AUDIENCE_LABELS, type Guide, type GuideBlock } from "@/lib/guides/types
 import { formatGuideDate, readingMinutes } from "@/lib/guides/text";
 
 /** Brödtext på ljus läsyta. Länkar brand-700 (AA på vitt), aldrig ren mint. */
-const prose =
+export const prose =
   "text-[16.5px] leading-[1.75] text-neutral-700 [&_a]:font-medium [&_a]:text-brand-700 [&_a]:underline [&_a]:decoration-brand-700/40 [&_a]:underline-offset-2 hover:[&_a]:text-brand-800 hover:[&_a]:decoration-brand-800 [&_code]:rounded [&_code]:bg-neutral-100 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.88em] [&_code]:text-neutral-900 [&_strong]:font-semibold [&_strong]:text-neutral-900";
 
 /** Ingressen i det mörka hero-bandet: ljus text, mint-länkar. */
-const proseDark =
+export const proseDark =
   "text-[17.5px] leading-[1.7] text-ink-muted [&_a]:font-medium [&_a]:text-brand-300 [&_a]:underline [&_a]:decoration-brand-400/50 [&_a]:underline-offset-2 hover:[&_a]:text-brand-200 hover:[&_a]:decoration-brand-300 [&_code]:rounded [&_code]:bg-white/10 [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.88em] [&_code]:text-ink [&_strong]:font-semibold [&_strong]:text-ink";
 
-function Block({ block }: { block: GuideBlock }) {
+export function Block({ block }: { block: GuideBlock }) {
   switch (block.type) {
     case "p":
       return (
@@ -126,6 +126,7 @@ function Block({ block }: { block: GuideBlock }) {
 }
 
 export function GuideArticle({ guide, related }: { guide: Guide; related: Guide[] }) {
+  const seeAlso = guide.seeAlso ?? [];
   return (
     <main>
       <article>
@@ -148,6 +149,12 @@ export function GuideArticle({ guide, related }: { guide: Guide; related: Guide[
               ))}
             </div>
             <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
+              <span>
+                Av{" "}
+                <Link href="/om" rel="author" className="font-medium text-ink underline decoration-white/30 underline-offset-2 hover:decoration-white">
+                  Oskar Östlind
+                </Link>
+              </span>
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays aria-hidden className="size-4 text-brand-400" />
                 Uppdaterad <time dateTime={guide.modified}>{formatGuideDate(guide.modified)}</time>
@@ -257,6 +264,25 @@ export function GuideArticle({ guide, related }: { guide: Guide; related: Guide[
         </div>
       </article>
 
+      {seeAlso.length ? (
+        <div className="mx-auto max-w-6xl px-4 pt-12 sm:px-6">
+          <section aria-labelledby="lasocksa-h" className="border-t border-neutral-200 pt-8">
+            <h2 id="lasocksa-h" className="text-xl font-semibold tracking-tight text-neutral-900">
+              Läs också
+            </h2>
+            <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[15px]">
+              {seeAlso.map((l) => (
+                <li key={l.href}>
+                  <Link href={l.href} className="font-medium text-brand-700 underline decoration-brand-700/40 underline-offset-2 hover:text-brand-800">
+                    {l.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      ) : null}
+
       {related.length ? (
         <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
           <section aria-labelledby="relaterat-h" className="mt-16 border-t border-neutral-200 pt-10">
@@ -292,13 +318,13 @@ function Cta({ kind }: { kind: Guide["cta"] }) {
       ? {
           title: "Låt kunden sköta texterna – du sköter koden",
           text: "Med sitecms deklarerar du sajtens fält i en config-fil och bjuder in kunden som redaktör. Kunden ändrar texter, bilder, nyheter och priser själv; sajten uppdateras inom sekunder.",
-          primary: { href: "/signup", label: "Skapa konto gratis" },
+          primary: { href: "/signup", label: "Prova 30 dagar gratis" },
           secondary: { href: "/docs", label: "Läs dokumentationen" },
         }
       : {
           title: "Ändra hemsidan själv – utan att kunna förstöra den",
           text: "sitecms ger dig en enkel panel för texter, bilder, nyheter, tjänster och priser på hemsidan. Allt du ändrar kan ångras. Har någon annan byggt sajten skickar du dem länken nedan — kopplingen tar ungefär tio minuter.",
-          primary: { href: "/signup", label: "Skapa konto gratis" },
+          primary: { href: "/signup", label: "Prova 30 dagar gratis" },
           secondary: { href: "/docs", label: "Länk till din utvecklare" },
         };
   return (
