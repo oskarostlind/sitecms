@@ -10,8 +10,10 @@ import {
   uniqueIndex,
   index,
   primaryKey,
+  foreignKey,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
+import type { PermissionSet } from "../permissions";
 import type { UndoData } from "@/lib/undo-data";
 import type { Finding, LighthouseResult } from "@/lib/seo-score/types";
 import { BILLING_INTERVALS, PLAN_IDS } from "../billing/plans";
@@ -92,6 +94,27 @@ export const users = pgTable("users", {
 ]);
 
 // ---------------------------------------------------------------------------
+// site_roles (fas 4 — sajtens egna roller, docs/RELEASE-1.0.md)
+// ---------------------------------------------------------------------------
+/** Högst så här många egna roller per sajt. */
+export const MAX_SITE_ROLES = 20;
+
+export const siteRoles = pgTable("site_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description"),
+  // Normaliserat behörighetsobjekt (lib/permissions). Läs alltid via
+  // parsePermissions — okända nycklar och ägarsaker ignoreras.
+  permissions: jsonb("permissions").$type<PermissionSet>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("site_roles_site_name_idx").on(table.siteId, sql`lower(${table.name})`),
+  uniqueIndex("site_roles_id_site_idx").on(table.id, table.siteId),
+]);
+
+// ---------------------------------------------------------------------------
 // memberships (links a user to a site they may manage)
 // ---------------------------------------------------------------------------
 export const membershipRoleEnumValues = ["owner", "editor"] as const;
@@ -103,10 +126,44 @@ export const memberships = pgTable("memberships", {
   siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
   // 'owner' manages settings, integration, members and structure; 'editor' edits content.
   role: text("role", { enum: membershipRoleEnumValues }).notNull().default("editor"),
+  // Fas 4: egen roll (bara när role = 'editor'). Null = fasta rollen gäller.
+  // Sammansatt FK (custom_role_id, site_id) → site_roles(id, site_id) i
+  // migration 0016: rollen måste tillhöra samma sajt, och en roll som
+  // används går inte att radera.
+  customRoleId: uuid("custom_role_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("memberships_user_site_idx").on(table.userId, table.siteId),
+  foreignKey({
+    name: "memberships_custom_role_site_fk",
+    columns: [table.customRoleId, table.siteId],
+    foreignColumns: [siteRoles.id, siteRoles.siteId],
+  }),
+  index("memberships_custom_role_idx").on(table.customRoleId),
+]);
+
+// ---------------------------------------------------------------------------
+// publish_requests (fas 4 — "Begär publicering")
+// ---------------------------------------------------------------------------
+/**
+ * En medlem utan content.publish har bett om publicering av ett utkast.
+ * Samma nyckel som content_drafts (fas 1); locale '' = standardspråket.
+ * Raden tas bort när utkastet publiceras eller förkastas (integrationen).
+ */
+export const publishRequests = pgTable("publish_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id").notNull(),
+  locale: text("locale").notNull().default(""),
+  requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
+  requestedByEmail: text("requested_by_email").notNull(),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  // Senaste mejlet till publicerare — högst ett per enhet och timme.
+  lastNotifiedAt: timestamp("last_notified_at", { withTimezone: true }),
+}, (table) => [
+  uniqueIndex("publish_requests_entity_idx").on(table.siteId, table.entityType, table.entityId, table.locale),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -254,12 +311,21 @@ export const authTokens = pgTable("auth_tokens", {
   // For invites: which site and which membership role is granted on accept.
   siteId: uuid("site_id").references(() => sites.id, { onDelete: "cascade" }),
   membershipRole: text("membership_role", { enum: membershipRoleEnumValues }),
+  // Fas 4: egen roll som följer med vid accept (membershipRole är då 'editor').
+  // Sammansatt FK mot site_roles(id, site_id) i migration 0016.
+  customRoleId: uuid("custom_role_id"),
   invitedByUserId: uuid("invited_by_user_id"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("auth_tokens_hash_idx").on(table.tokenHash),
+  index("auth_tokens_custom_role_idx").on(table.customRoleId),
+  foreignKey({
+    name: "auth_tokens_custom_role_site_fk",
+    columns: [table.customRoleId, table.siteId],
+    foreignColumns: [siteRoles.id, siteRoles.siteId],
+  }),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -516,6 +582,7 @@ export const sitesRelations = relations(sites, ({ many }) => ({
   auditLogs: many(auditLogs),
   quoteRequests: many(quoteRequests),
   previewSessions: many(previewSessions),
+  siteRoles: many(siteRoles),
 }));
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -537,6 +604,12 @@ export const authTokensRelations = relations(authTokens, ({ one }) => ({
 export const membershipsRelations = relations(memberships, ({ one }) => ({
   user: one(users, { fields: [memberships.userId], references: [users.id] }),
   site: one(sites, { fields: [memberships.siteId], references: [sites.id] }),
+  customRole: one(siteRoles, { fields: [memberships.customRoleId], references: [siteRoles.id] }),
+}));
+
+export const siteRolesRelations = relations(siteRoles, ({ one, many }) => ({
+  site: one(sites, { fields: [siteRoles.siteId], references: [sites.id] }),
+  memberships: many(memberships),
 }));
 
 export const pagesRelations = relations(pages, ({ one, many }) => ({
