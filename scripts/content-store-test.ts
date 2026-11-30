@@ -1,0 +1,327 @@
+/**
+ * Tester för lib/content/store.ts (utkast, publicering, historik,
+ * schemaläggning) mot en riktig Postgres:
+ *
+ *   DATABASE_DRIVER=pg DATABASE_URL=postgres://… npm run test:content:db
+ *
+ * Kräver att drizzle-manual/0013_content_drafts.sql är körd. Skapar två egna
+ * testsajter och en testanvändare och tar bort dem efteråt. Täcker:
+ * direktläge (live + revision + baslinje), utkastläge (live orört),
+ * publicering (atomisk, utkastet borta), konflikt + Publicera ändå,
+ * förkasta, schemaläggning + publishDue + lat publicering, låst sajt
+ * (via billingEnforced = av → aldrig låst, så bara vägen testas), återställ i
+ * båda lägena, tjänstelistan, SEO, tenant-isolering, content-API:ts lata
+ * publicering och förhandsgranskningens utkast, rensning av revisioner.
+ */
+import { config } from "dotenv";
+config({ path: ".env.local" });
+
+import assert from "node:assert/strict";
+import { and, eq, inArray } from "drizzle-orm";
+import { db } from "../lib/db";
+import { apiKeys, auditLogs, blocks, contentDrafts, contentRevisions, pages, posts, seoMeta, services, sites, users } from "../lib/db/schema";
+import { apiKeyColumns, generateApiKey } from "../lib/api-keys";
+import {
+  cancelSchedule,
+  discardDraft,
+  getDraft,
+  getEditorState,
+  hasDueDrafts,
+  listRevisions,
+  loadLive,
+  publishDraft,
+  publishDue,
+  publishDueLazily,
+  pruneRevisions,
+  restoreRevision,
+  saveEntity,
+  scheduleDraft,
+  type Actor,
+} from "../lib/content/store";
+import { applyPagePatch, type PageData, type PostData, type ServicesData } from "../lib/content/model";
+import { GET as keyContentGET } from "../app/api/v1/site/content/route";
+import { GET as keyPostsGET } from "../app/api/v1/site/posts/route";
+
+const SLUG_A = "content-test-a";
+const SLUG_B = "content-test-b";
+const EMAIL = "content-test@sitecms.local";
+
+let passed = 0;
+async function test(name: string, fn: () => Promise<void> | void) {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}`);
+    throw err;
+  }
+}
+
+async function cleanup() {
+  const old = await db.select({ id: sites.id }).from(sites).where(inArray(sites.slug, [SLUG_A, SLUG_B]));
+  if (old.length) await db.delete(sites).where(inArray(sites.id, old.map((s) => s.id)));
+  await db.delete(users).where(eq(users.email, EMAIL));
+}
+
+async function main() {
+  if (process.env.DATABASE_DRIVER !== "pg") {
+    console.log("Hoppar över: kräver DATABASE_DRIVER=pg och en lokal Postgres.");
+    return;
+  }
+  await cleanup();
+
+  const [user] = await db.insert(users).values({ email: EMAIL, name: "Testare" }).returning();
+  const actor: Actor = { userId: user.id, email: user.email };
+  const [siteA] = await db.insert(sites).values({ name: "Innehållstest A", slug: SLUG_A }).returning();
+  const [siteB] = await db.insert(sites).values({ name: "Innehållstest B", slug: SLUG_B }).returning();
+  const key = generateApiKey();
+  await db.insert(apiKeys).values({ siteId: siteA.id, name: "t", ...apiKeyColumns(key) });
+
+  const [pageA] = await db.insert(pages).values({ siteId: siteA.id, slug: "home", title: "Startsida" }).returning();
+  await db.insert(blocks).values([
+    { siteId: siteA.id, pageId: pageA.id, key: "hero.title", type: "text", value: "Välkommen", sortOrder: 0 },
+    { siteId: siteA.id, pageId: pageA.id, key: "hero.image", type: "image", value: "https://x.se/a.jpg", alt: "Grävmaskin", sortOrder: 1 },
+  ]);
+  const pageRef = { siteId: siteA.id, type: "page" as const, entityId: pageA.id };
+
+  const blockValue = async (k: string) =>
+    (await db.select({ value: blocks.value }).from(blocks).where(and(eq(blocks.pageId, pageA.id), eq(blocks.key, k))))[0]?.value;
+
+  console.log("direktläge (draft_mode av)");
+  await test("Spara skriver live + baslinje (import) + revision direct", async () => {
+    const live = (await loadLive(pageRef))!;
+    const next = applyPagePatch(live.data, [{ key: "hero.title", value: "Hej direkt" }]);
+    const result = await saveEntity(pageRef, next, { draftMode: false, actor });
+    assert.ok(result.ok && result.mode === "direct");
+    assert.equal(await blockValue("hero.title"), "Hej direkt");
+    const revs = await listRevisions(pageRef);
+    assert.deepEqual(revs.map((r) => r.kind), ["direct", "import"]);
+    assert.equal(await getDraft(pageRef), null);
+  });
+
+  console.log("utkastläge (draft_mode på)");
+  let firstDraftBase: string | null = null;
+  await test("Spara skriver bara utkastet, live orört", async () => {
+    const { state } = await getEditorState(pageRef);
+    const live = (await loadLive(pageRef))!;
+    const next = applyPagePatch(live.data, [{ key: "hero.title", value: "Utkastrubrik" }]);
+    const result = await saveEntity(pageRef, next, { draftMode: true, actor, baseRevisionId: state.baseRevisionId });
+    assert.ok(result.ok && result.mode === "draft");
+    assert.equal(await blockValue("hero.title"), "Hej direkt");
+    const draft = await getDraft(pageRef);
+    assert.equal((draft?.data as PageData).blocks["hero.title"].value, "Utkastrubrik");
+    firstDraftBase = draft!.baseRevisionId;
+    assert.equal(firstDraftBase, state.baseRevisionId);
+  });
+  await test("content.draft_saved loggas högst en gång per 10 min", async () => {
+    const live = (await loadLive(pageRef))!;
+    await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Utkastrubrik 2" }]), { draftMode: true, actor });
+    const logs = await db.select().from(auditLogs).where(and(eq(auditLogs.siteId, siteA.id), eq(auditLogs.action, "content.draft_saved")));
+    assert.equal(logs.length, 1);
+  });
+  await test("tillbaka till live-läget tar bort utkastet", async () => {
+    const live = (await loadLive(pageRef))!;
+    const result = await saveEntity(pageRef, live.data, { draftMode: true, actor });
+    assert.ok(result.ok && result.mode === "draft" && result.draft === null);
+    assert.equal(await getDraft(pageRef), null);
+  });
+  await test("Publicera: live uppdateras, revision publish, utkastet borta", async () => {
+    const live = (await loadLive(pageRef))!;
+    await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Publicerad rubrik" }]), { draftMode: true, actor });
+    const result = await publishDraft(pageRef, { actor, skipRevalidate: true });
+    assert.ok(result.ok, JSON.stringify(result));
+    assert.equal(await blockValue("hero.title"), "Publicerad rubrik");
+    assert.equal(await getDraft(pageRef), null);
+    assert.equal((await listRevisions(pageRef))[0].kind, "publish");
+  });
+  await test("konflikt när någon annan publicerat emellan; Publicera ändå vinner", async () => {
+    const stale = (await listRevisions(pageRef))[1].id; // en äldre revision som bas
+    const live = (await loadLive(pageRef))!;
+    await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Min version" }]), {
+      draftMode: true,
+      actor,
+      baseRevisionId: stale,
+    });
+    const conflict = await publishDraft(pageRef, { actor, skipRevalidate: true });
+    assert.ok(!conflict.ok && conflict.code === "conflict");
+    assert.ok(!conflict.ok && conflict.changes?.some((c) => c.field === "hero.title" && c.after === "Min version"));
+    assert.equal(await blockValue("hero.title"), "Publicerad rubrik", "inget skrivet vid konflikt");
+    const forced = await publishDraft(pageRef, { actor, force: true, skipRevalidate: true });
+    assert.ok(forced.ok);
+    assert.equal(await blockValue("hero.title"), "Min version");
+  });
+  await test("Förkasta tar bort utkastet utan att röra live", async () => {
+    const live = (await loadLive(pageRef))!;
+    await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Förkastas" }]), { draftMode: true, actor });
+    const result = await discardDraft(pageRef, actor);
+    assert.ok(result.discarded);
+    assert.equal(await blockValue("hero.title"), "Min version");
+  });
+  await test("två samtidiga publiceringar: bara en går igenom (unikt index på föregångaren)", async () => {
+    const live = (await loadLive(pageRef))!;
+    await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Samtidig" }]), { draftMode: true, actor });
+    const results = await Promise.all([
+      publishDraft(pageRef, { actor, force: true, skipRevalidate: true }),
+      publishDraft(pageRef, { actor, force: true, skipRevalidate: true }),
+    ]);
+    assert.equal(results.filter((r) => r.ok).length, 1, JSON.stringify(results));
+    const revs = await listRevisions(pageRef);
+    const parents = await db.select({ parent: contentRevisions.parentRevisionId }).from(contentRevisions).where(eq(contentRevisions.entityId, pageA.id));
+    assert.equal(new Set(parents.map((p) => p.parent ?? "null")).size, revs.length, "kedjan har inga grenar");
+  });
+
+  console.log("schemaläggning");
+  await test("schemalägg kräver utkast och minst 2 min fram", async () => {
+    const noDraft = await scheduleDraft(pageRef, new Date(Date.now() + 60 * 60 * 1000), { actor });
+    assert.ok(!noDraft.ok && noDraft.code === "no-draft");
+    const live = (await loadLive(pageRef))!;
+    await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Schemalagd" }]), { draftMode: true, actor });
+    const tooSoon = await scheduleDraft(pageRef, new Date(Date.now() + 30 * 1000), { actor });
+    assert.ok(!tooSoon.ok && tooSoon.code === "invalid");
+    const ok = await scheduleDraft(pageRef, new Date(Date.now() + 60 * 60 * 1000), { actor });
+    assert.ok(ok.ok);
+    assert.equal(await hasDueDrafts(siteA.id), false);
+  });
+  await test("avbryt schemaläggning behåller utkastet", async () => {
+    const result = await cancelSchedule(pageRef, actor);
+    assert.ok(result.canceled);
+    const draft = await getDraft(pageRef);
+    assert.ok(draft && draft.scheduledAt === null);
+  });
+  await test("förfallet utkast publiceras av publishDue (kind scheduled)", async () => {
+    await scheduleDraft(pageRef, new Date(Date.now() + 5 * 60 * 1000), { actor });
+    // Flytta tiden: låtsas att det är 10 minuter senare.
+    const later = new Date(Date.now() + 10 * 60 * 1000);
+    assert.equal(await hasDueDrafts(siteA.id, later), true);
+    const summary = await publishDue({ siteId: siteA.id, now: later });
+    assert.equal(summary.published, 1);
+    assert.equal(await blockValue("hero.title"), "Schemalagd");
+    assert.equal((await listRevisions(pageRef))[0].kind, "scheduled");
+    assert.equal(await getDraft(pageRef), null);
+  });
+  await test("lat publicering via content-API:t", async () => {
+    const live = (await loadLive(pageRef))!;
+    await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Lat" }]), { draftMode: true, actor });
+    await scheduleDraft(pageRef, new Date(Date.now() + 5 * 60 * 1000), { actor });
+    await db.update(contentDrafts).set({ scheduledAt: new Date(Date.now() - 1000) }).where(eq(contentDrafts.siteId, siteA.id));
+    const res = await keyContentGET(new Request("http://localhost/api/v1/site/content", { headers: { "x-api-key": key } }));
+    const body = (await res.json()) as { pages: { blocks: { key: string; value: string }[] }[] };
+    assert.equal(body.pages[0].blocks.find((b) => b.key === "hero.title")?.value, "Lat");
+    assert.equal(await publishDueLazily(siteA.id), 0, "inget kvar");
+  });
+
+  console.log("inlägg");
+  const [postA] = await db.insert(posts).values({ siteId: siteA.id, slug: "nyhet", title: "Nyhet", published: false }).returning();
+  const postRef = { siteId: siteA.id, type: "post" as const, entityId: postA.id };
+  await test("opublicerat inlägg kan schemaläggas utan ändring och publiceras med published_at", async () => {
+    const r = await scheduleDraft(postRef, new Date(Date.now() + 5 * 60 * 1000), { actor });
+    assert.ok(r.ok, JSON.stringify(r));
+    await db.update(contentDrafts).set({ scheduledAt: new Date(Date.now() - 1000) }).where(eq(contentDrafts.entityId, postA.id));
+    const res = await keyPostsGET(new Request("http://localhost/api/v1/site/posts", { headers: { "x-api-key": key } }));
+    const body = (await res.json()) as { posts: { slug: string; publishedAt: string | null }[] };
+    assert.equal(body.posts.length, 1);
+    assert.ok(body.posts[0].publishedAt);
+  });
+  await test("utkast för publicerat inlägg ändrar inte det publicerade förrän Publicera", async () => {
+    const live = (await loadLive(postRef))!;
+    await saveEntity(postRef, { ...(live.data as PostData), title: "Ny titel" }, { draftMode: true, actor });
+    assert.equal((await db.select().from(posts).where(eq(posts.id, postA.id)))[0].title, "Nyhet");
+    assert.ok((await publishDraft(postRef, { actor, skipRevalidate: true })).ok);
+    assert.equal((await db.select().from(posts).where(eq(posts.id, postA.id)))[0].title, "Ny titel");
+  });
+
+  console.log("tjänster och SEO");
+  await db.insert(services).values([
+    { siteId: siteA.id, title: "Grävning", sortOrder: 0 },
+    { siteId: siteA.id, title: "Snö", sortOrder: 1 },
+  ]);
+  const svcRef = { siteId: siteA.id, type: "services" as const, entityId: "all" };
+  await test("tjänstelistan: ta bort, lägg till, byt ordning i ett utkast → publicera", async () => {
+    const live = (await loadLive(svcRef))!.data as ServicesData;
+    const next: ServicesData = {
+      items: [
+        { id: crypto.randomUUID(), title: "Schakt", description: null, price: "1 kr", visible: true },
+        { ...live.items[0], price: "500 kr" },
+      ],
+    };
+    await saveEntity(svcRef, next, { draftMode: true, actor });
+    assert.equal((await db.select().from(services).where(eq(services.siteId, siteA.id))).length, 2);
+    assert.ok((await publishDraft(svcRef, { actor, skipRevalidate: true })).ok);
+    const rows = await db.select().from(services).where(eq(services.siteId, siteA.id)).orderBy(services.sortOrder);
+    assert.deepEqual(rows.map((r) => [r.title, r.price, r.sortOrder]), [["Schakt", "1 kr", 0], ["Grävning", "500 kr", 1]]);
+  });
+  await db.insert(seoMeta).values({ siteId: siteA.id, pageSlug: "home", title: "Gammal" });
+  const seoRef = { siteId: siteA.id, type: "seo" as const, entityId: "home" };
+  await test("SEO i utkast syns i förhandsgranskningens underlag men inte live", async () => {
+    await saveEntity(seoRef, { title: "Ny SEO", description: null, ogImage: null }, { draftMode: true, actor });
+    assert.equal((await db.select().from(seoMeta).where(eq(seoMeta.siteId, siteA.id)))[0].title, "Gammal");
+    const { previewDrafts } = await import("../lib/content/store");
+    assert.equal((await previewDrafts(siteA.id)).seo.get("home")?.title, "Ny SEO");
+    await discardDraft(seoRef, actor);
+  });
+
+  console.log("historik");
+  await test("Återställ i direktläge skriver live + revision restore", async () => {
+    const revs = await listRevisions(pageRef);
+    const importRev = revs[revs.length - 1];
+    const result = await restoreRevision(siteA.id, importRev.id, { actor, draftMode: false });
+    assert.ok(result.ok && result.mode === "direct");
+    assert.equal(await blockValue("hero.title"), "Välkommen");
+    assert.equal((await listRevisions(pageRef))[0].kind, "restore");
+  });
+  await test("Återställ i utkastläge skapar ett utkast", async () => {
+    const revs = await listRevisions(pageRef);
+    const result = await restoreRevision(siteA.id, revs[1].id, { actor, draftMode: true });
+    assert.ok(result.ok && result.mode === "draft");
+    assert.equal(await blockValue("hero.title"), "Välkommen");
+    assert.ok(await getDraft(pageRef));
+    await discardDraft(pageRef, actor);
+  });
+
+  console.log("tenant-isolering");
+  await test("sajt B kommer inte åt sajt A:s enheter eller revisioner", async () => {
+    assert.equal(await loadLive({ siteId: siteB.id, type: "page", entityId: pageA.id }), null);
+    assert.equal(await loadLive({ siteId: siteB.id, type: "post", entityId: postA.id }), null);
+    const save = await saveEntity({ siteId: siteB.id, type: "page", entityId: pageA.id }, { blocks: {} }, { draftMode: true, actor });
+    assert.ok(!save.ok && save.code === "not-found");
+    const rev = (await listRevisions(pageRef))[0];
+    const restore = await restoreRevision(siteB.id, rev.id, { actor, draftMode: false });
+    assert.ok(!restore.ok && restore.code === "not-found");
+    const publish = await publishDraft({ siteId: siteB.id, type: "page", entityId: pageA.id }, { actor });
+    assert.ok(!publish.ok);
+  });
+
+  console.log("rensning");
+  await test("pruneRevisions behåller 50 senaste + allt yngre än 90 dagar", async () => {
+    const old = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000);
+    const extra = Array.from({ length: 60 }, (_, i) => ({
+      siteId: siteA.id,
+      entityType: "seo" as const,
+      entityId: "gammal",
+      data: { title: `v${i}`, description: null, ogImage: null },
+      kind: "direct" as const,
+      parentRevisionId: crypto.randomUUID(),
+      createdAt: new Date(old.getTime() + i * 1000),
+    }));
+    await db.insert(contentRevisions).values(extra);
+    const pruned = await pruneRevisions({ siteId: siteA.id });
+    assert.equal(pruned, 10);
+    const left = await db.select().from(contentRevisions).where(and(eq(contentRevisions.siteId, siteA.id), eq(contentRevisions.entityId, "gammal")));
+    assert.equal(left.length, 50);
+  });
+
+  await cleanup();
+  console.log(`\n${passed} tester gick igenom.`);
+  process.exit(0);
+}
+
+main().catch(async (err) => {
+  console.error(err);
+  try {
+    await cleanup();
+  } catch {
+    // ignorera
+  }
+  process.exit(1);
+});

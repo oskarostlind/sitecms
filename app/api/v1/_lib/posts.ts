@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { db, posts } from "@/lib/db";
 import { CONTENT_CACHE_HEADERS, type ApiSite } from "@/app/api/v1/_lib/auth";
 import { markdownToHtml } from "@/lib/markdown";
+import { publishDueLazily } from "@/lib/content/store";
 
 /**
  * Shared body of GET /api/v1/sites/[slug]/posts and GET /api/v1/site/posts.
@@ -11,6 +12,8 @@ import { markdownToHtml } from "@/lib/markdown";
  * meant for listing pages. Fetch the single-post endpoint for the body.
  */
 export async function postsResponse(site: ApiSite): Promise<Response> {
+  // Förfallna schemalagda utkast publiceras först (docs/RELEASE-1.0.md fas 1).
+  await publishDueLazily(site.id);
   const rows = await db
     .select({
       slug: posts.slug,
@@ -39,6 +42,7 @@ export async function postsResponse(site: ApiSite): Promise<Response> {
  * holds the markdown for consumers that render it themselves.
  */
 export async function postResponse(site: ApiSite, postSlug: string): Promise<Response> {
+  await publishDueLazily(site.id);
   const [post] = await db
     .select()
     .from(posts)
