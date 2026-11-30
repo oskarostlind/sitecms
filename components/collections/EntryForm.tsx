@@ -65,6 +65,13 @@ type EntryFormProps = {
   drafts?: EntryFormDrafts;
 };
 
+/**
+ * Senaste ångringsbara sparningen per post. Formuläret monteras om efter
+ * Spara (ny `key` när posten uppdaterats på servern), så Ångra-knappen i
+ * sparraden måste överleva det — samma upplevelse som blockredigeraren.
+ */
+const lastUndoByEntry = new Map<string, string>();
+
 function sameValue(a: EditorValue | undefined, b: EditorValue | undefined): boolean {
   if (typeof a === "object" && a !== null && typeof b === "object" && b !== null) {
     return a.value === b.value && a.alt === b.alt;
@@ -85,7 +92,14 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
   const draftMode = Boolean(drafts?.draftMode);
   const [draftInfo, setDraftInfo] = useState<DraftInfo>(drafts?.draft ?? null);
   /** Senaste sparningen i direktläge som går att ångra (aktivitetsloggens id). */
-  const [undoId, setUndoId] = useState<string | null>(null);
+  const [undoId, setUndoIdState] = useState<string | null>(() => (entry ? (lastUndoByEntry.get(entry.id) ?? null) : null));
+  function setUndoId(next: string | null, entryId = entry?.id) {
+    if (entryId) {
+      if (next) lastUndoByEntry.set(entryId, next);
+      else lastUndoByEntry.delete(entryId);
+    }
+    setUndoIdState(next);
+  }
   const [undoing, setUndoing] = useState(false);
   const serverDraftKey = drafts?.draft ? `${drafts.draft.updatedAt}|${drafts.draft.scheduledAt ?? ""}` : "none";
   useEffect(() => {
