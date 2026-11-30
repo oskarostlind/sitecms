@@ -1,0 +1,22 @@
+{
+  "name": "sitecms-fixture-nuxt",
+  "private": true,
+  "type": "module",
+  "description": "Minimal Nuxt-app (SSR, node-preset) som använder sitecms-nuxt från arbetskatalogen. Byggs och körs av smoke.mjs.",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "start": "node .output/server/index.mjs",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "nuxt": "4.7.1",
+    "sitecms-js": "file:../../../packages/sitecms-js",
+    "sitecms-nuxt": "file:../../../packages/sitecms-nuxt",
+    "vue": "^3.5.0",
+    "vue-router": "^5.0.0"
+  },
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  }
+}
