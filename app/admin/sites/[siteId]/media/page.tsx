@@ -1,6 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { db, media } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { requirePermission } from "@/lib/permissions/guard";
 import MediaGrid, { type MediaItemDTO } from "@/components/admin/MediaGrid";
 
 export default async function MediaPage({
@@ -9,7 +9,7 @@ export default async function MediaPage({
   params: Promise<{ siteId: string }>;
 }) {
   const { siteId } = await params;
-  await requireSiteAccess(siteId);
+  await requirePermission(siteId, "media.manage");
 
   const rows = await db
     .select()

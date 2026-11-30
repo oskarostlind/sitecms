@@ -25,6 +25,7 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
   TrendingUp,
   UserRound,
   Users,
@@ -35,6 +36,7 @@ import { Avatar, Logo, ToastProvider, buttonClassName } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { displayDomain, siteUrl } from "@/lib/site-url";
 import { hasMultipleLocales } from "@/lib/i18n/locales";
+import type { PermissionKey } from "@/lib/permissions";
 import type { Site } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -50,19 +52,32 @@ type SiteNavItem = {
   ownerOnly?: boolean;
   /** Visas bara när sajten har fler än ett språk (docs/RELEASE-1.0.md Fas 3). */
   multiLocaleOnly?: boolean;
+  /**
+   * Fas 4: för medlemmar med egen roll visas raden bara om rollen har minst en
+   * av behörigheterna. Utelämnad = alla medlemmar (Översikt, Aktivitet).
+   * Menyn är bara bekvämlighet — varje sida och action kontrollerar själv.
+   */
+  permissions?: PermissionKey[];
 };
 
 const SITE_NAV: SiteNavItem[] = [
   { label: "Översikt", segment: "", icon: LayoutDashboard, exact: true },
-  { label: "Sidor", segment: "pages", icon: FileText },
-  { label: "Inlägg", segment: "posts", icon: Newspaper },
-  { label: "Tjänster & priser", segment: "services", icon: BriefcaseBusiness },
-  { label: "Förfrågningar", segment: "forfragningar", icon: Inbox },
-  { label: "SEO & Trafik", segment: "seo", icon: Search },
-  { label: "Översättningar", segment: "oversattningar", icon: Languages, multiLocaleOnly: true },
-  { label: "Media", segment: "media", icon: ImageIcon },
+  { label: "Sidor", segment: "pages", icon: FileText, permissions: ["pages.edit"] },
+  { label: "Inlägg", segment: "posts", icon: Newspaper, permissions: ["posts.edit"] },
+  { label: "Tjänster & priser", segment: "services", icon: BriefcaseBusiness, permissions: ["services.edit"] },
+  { label: "Förfrågningar", segment: "forfragningar", icon: Inbox, permissions: ["quotes.view"] },
+  { label: "SEO & Trafik", segment: "seo", icon: Search, permissions: ["seo.edit", "traffic.view"] },
+  {
+    label: "Översättningar",
+    segment: "oversattningar",
+    icon: Languages,
+    multiLocaleOnly: true,
+    permissions: ["pages.edit", "posts.edit", "services.edit", "seo.edit", "collections.edit"],
+  },
+  { label: "Media", segment: "media", icon: ImageIcon, permissions: ["media.manage"] },
   { label: "Aktivitet", segment: "aktivitet", icon: History },
   { label: "Medlemmar", segment: "medlemmar", icon: Users, ownerOnly: true },
+  { label: "Roller", segment: "roller", icon: ShieldCheck, ownerOnly: true },
   { label: "Integration", segment: "integration", icon: Plug, ownerOnly: true },
   { label: "Inställningar", segment: "installningar", icon: Settings, ownerOnly: true },
 ];
@@ -117,6 +132,11 @@ export type AdminShellProps = {
   ownedSiteIds: string[];
   /** Fas 2: samlingar per sajt-id (menyrader under Innehåll). Utelämnad = inga. */
   collectionNav?: Record<string, { key: string; label: string }[]>;
+  /**
+   * Fas 4: sajter där användaren har en egen roll → behörigheter som ger något.
+   * Sajter som saknas här visar menyn som för ägare/redaktör.
+   */
+  customRoleNav?: Record<string, PermissionKey[]>;
   billing?: AdminShellBilling | null;
   logoutAction: () => Promise<void>;
   children: React.ReactNode;
@@ -168,6 +188,7 @@ export default function AdminShell({
   sites,
   ownedSiteIds,
   collectionNav,
+  customRoleNav,
   billing,
   logoutAction,
   children,
@@ -182,9 +203,17 @@ export default function AdminShell({
 
   const isOwnerOfActive = isAdmin || (activeSiteId ? ownedSiteIds.includes(activeSiteId) : false);
   const activeMultiLocale = activeSite ? hasMultipleLocales(activeSite) : false;
+  const granted = !isOwnerOfActive && activeSiteId ? customRoleNav?.[activeSiteId] : undefined;
   const siteNav = withCollectionNav(
-    SITE_NAV.filter((item) => (!item.ownerOnly || isOwnerOfActive) && (!item.multiLocaleOnly || activeMultiLocale)),
-    activeSiteId ? (collectionNav?.[activeSiteId] ?? []) : [],
+    SITE_NAV.filter((item) => {
+      if (item.ownerOnly) return isOwnerOfActive;
+      if (item.multiLocaleOnly && !activeMultiLocale) return false;
+      if (granted && item.permissions) return item.permissions.some((p) => granted.includes(p));
+      return true;
+    }),
+    // Fas 4: en egen roll utan collections.edit ser inga samlingsrader. Filtrering
+    // per samlingsnyckel (rollens mållista) görs i integrationens kopplingssteg.
+    activeSiteId && (!granted || granted.includes("collections.edit")) ? (collectionNav?.[activeSiteId] ?? []) : [],
     isOwnerOfActive,
   );
 

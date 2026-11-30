@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Building2, MapPin, Paperclip, User } from "lucide-react";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, quoteRequests, quoteStatusValues, type QuoteStatus } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { requirePermission } from "@/lib/permissions/guard";
 import {
   QUOTE_CUSTOMER_TYPE_LABEL,
   QUOTE_STATUS_CLASS,
@@ -26,7 +26,7 @@ export default async function QuotesPage({
   searchParams: Promise<{ status?: string; deleted?: string }>;
 }) {
   const { siteId } = await params;
-  await requireSiteAccess(siteId);
+  await requirePermission(siteId, "quotes.view");
   const { status: statusParam, deleted } = await searchParams;
 
   const filter: QuoteStatus | "alla" =

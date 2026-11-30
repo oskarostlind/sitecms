@@ -10,7 +10,8 @@ import {
   acceptInviteWithPasswordAction,
   switchAccountForInviteAction,
 } from "@/lib/actions/members";
-import { MEMBERSHIP_ROLE_LABELS } from "@/lib/emails";
+import { findSiteRole } from "@/lib/account-flows";
+import { roleDisplayName } from "@/lib/permissions";
 import { AuthLink, AuthShell, authInputClassName } from "@/components/auth/AuthShell";
 import { Alert, Badge, ButtonLink, Field, Input, SubmitButton } from "@/components/ui";
 
@@ -79,6 +80,8 @@ export default async function InvitePage({
     : [];
   const inviterName = inviter?.name || "Sajtens ägare";
   const role = invite.membershipRole ?? "editor";
+  // Fas 4: egen roll — slås upp med villkoret att den tillhör inbjudans sajt.
+  const customRole = role === "editor" && invite.customRoleId ? await findSiteRole(site.id, invite.customRoleId) : null;
   const errorMessage = error && error !== "wrong-account" ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.") : null;
   const invitePath = `/invite?token=${encodeURIComponent(token)}`;
 
@@ -95,8 +98,9 @@ export default async function InvitePage({
       </p>
       <p className="mt-1 text-base font-semibold text-neutral-900">{site.name}</p>
       <p className="mt-2 flex items-center gap-2 text-neutral-600">
-        Roll: <Badge tone={role === "owner" ? "brand" : "neutral"}>{MEMBERSHIP_ROLE_LABELS[role]}</Badge>
+        Roll: <Badge tone={role === "owner" ? "brand" : "neutral"}>{roleDisplayName(role, customRole?.name)}</Badge>
       </p>
+      {customRole?.description ? <p className="mt-1.5 text-xs text-neutral-500">{customRole.description}</p> : null}
     </div>
   );
 

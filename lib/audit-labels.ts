@@ -82,6 +82,10 @@ const ACTION_LABELS: Record<string, string> = {
   "entries.delete": "Tog bort en post ur en samling",
   "entries.reorder": "Ändrade ordningen i en samling",
   "collections.sync": "Synkade samlingar från kundsajten",
+  "roles.create": "Skapade en roll",
+  "roles.update": "Ändrade en roll",
+  "roles.delete": "Tog bort en roll",
+  "content.publish_requested": "Bad om publicering",
 };
 
 /** Etikett för en action-nyckel, t.ex. "posts.create" → "Skapade ett inlägg". */

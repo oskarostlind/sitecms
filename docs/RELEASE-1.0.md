@@ -319,6 +319,101 @@ Byggt fristående från Fas 1:s redigeringsvyer; resten kopplas in vid integrati
 - "Begär publicering": en medlem utan `content.publish` markerar utkastet; ägare/redaktörer med
   publiceringsrätt ser det i översikten och får mejl (Resend, ett per enhet och timme).
 
+### Så blev det (fas 4, grunden — branch `fas4`)
+
+Byggt i den här grenen; det som kräver fas 1:s nya spar-actions kopplas in vid integrationen
+(tabellen "Integration med fas 1/2" nedan).
+
+- **Migration `drizzle-manual/0016_site_roles.sql`** (idempotent, additiv): `site_roles`
+  (unik `(site_id, lower(name))`, CHECK att `permissions` är ett objekt), `memberships.custom_role_id`
+  och `auth_tokens.custom_role_id`. Båda har en **sammansatt** främmande nyckel
+  `(custom_role_id, site_id) → site_roles(id, site_id)` med `ON DELETE NO ACTION`: en roll från sajt A
+  kan inte ens lagras på ett medlemskap/en inbjudan i sajt B, och en roll som används går inte att
+  radera. CHECK `custom_role_id IS NULL OR role = 'editor'` (en ägare har alltid allt). Att radera en
+  hel sajt fungerar som förut (NO ACTION kontrolleras i slutet av satsen). `publish_requests`
+  (samma nyckel som `content_drafts` + `last_notified_at`) för "Begär publicering".
+- **`lib/permissions` (ren, inga importer)**: `PERMISSION_KEYS` exakt enligt listan ovan,
+  `validatePermissions` (strikt, för skrivningar: okända nycklar och ägarsaker kastar, max 200 mål,
+  max 16 kB), `parsePermissions` (tolerant, för läsning: slänger allt okänt), `resolveAccess`
+  (admin → ägare överallt; ägare → allt; redaktör utan egen roll → alla 11 behörigheter, dvs. precis
+  vad redaktörer kan idag; egen roll → rollens), `can(access, permission, target?)`,
+  `OWNER_CAPABILITIES` (settings, members, roles, integration, structure, billing — aldrig via egen
+  roll), svenska etiketter/förklaringar, regler för spara/publicera/återställa/begär publicering och
+  rollformulärets varning. `quotes.manage` kräver `quotes.view`.
+  **`can` utan target för `pages.edit`/`collections.edit` betyder "minst något mål"** — bara för meny
+  och listvyer; actions skickar alltid target.
+- **`lib/permissions/guard.ts`**: `getSiteAccess(user, siteId)` → `{ user, siteRole, isOwner, isAdmin,
+  customRole, permissions }` (rollen joinas med `site_roles.site_id = memberships.site_id`;
+  `custom_role_id` utan hittad roll ger inga behörigheter, aldrig redaktörens),
+  `requirePermission` / `requireAnyPermission` (redirect `?error=forbidden-permission`),
+  `requireWritePermission` (behörighet + `isSiteLocked` i samma anrop), `checkWritePermission` /
+  `checkUploadPermission` (utan redirect, för actions som returnerar resultat och API-routes),
+  färdiga hjälpare för integrationen (`requirePageEdit`, `requirePageEditById`, `requirePageViewById`,
+  `requirePostEdit`, `requireServicesEdit`, `requireSeoEdit`, `requireMediaManage`,
+  `requireCollectionEdit`, `requireEntityWrite(siteId, entity, "save"|"publish"|"restore"|"discard",
+  draftMode)`), `getCustomRoleNav` (menyn), `readDraftMode` / `readCollections` (rå SQL i try/catch
+  tills fas 1/2 är sammanslagna — byt mot `sites.draftMode` / tabellen `collections`).
+  `lib/guard.ts` är orörd.
+- **Roller-UI** `/admin/sites/[siteId]/roller` (+ `/ny`, `/[roleId]`), bara ägare/admin: lista,
+  skapa, redigera (namn, beskrivning, kryssrutor med förklaring, alla/valda sidor och samlingar),
+  varning när rollen får redigera men inte publicera på en sajt utan utkastläge, radera (blockerat
+  när rollen används — visar medlemmar och väntande inbjudningar). Högst 20. Menyrad "Roller".
+  Actions i `lib/actions/roles.ts` via `requireSiteOwnerWrite`; formuläret läses av
+  `permissionsFromForm` (`lib/permissions/form.ts`) som bara känner till `perm.*`, `scope.*`,
+  `target.*` och filtrerar mål mot sajtens sidor/samlingar. Audit `roles.create|update|delete`.
+- **Medlemmar**: inbjudan och rollbyte väljer bland Ägare, Redaktör och egna roller
+  (`owner | editor | custom:<uuid>`, `parseRoleChoice`). Rollen slås alltid upp med `site_id`
+  (`findSiteRole`). Inbjudningstoken bär `custom_role_id` och accept skapar medlemskapet med den;
+  "Skicka om" behåller rollen och faller aldrig tillbaka på redaktör. Medlemslistan, väntande
+  inbjudningar, `/invite` och mejlet visar rollnamnet. Säkerhetsventilen (ta bort medlem,
+  återkalla inbjudan på låst sajt) oförändrad.
+- **Tillämpat nu**: Media (`media.manage`; `deleteMedia` med billing), `POST /api/upload`
+  (`media.manage` eller någon innehållsbehörighet — bildfälten laddar upp där), Förfrågningar
+  (`quotes.view`; status/radera `quotes.manage`, ingen billing som förut), SEO & Trafik (sidan:
+  `seo.edit` eller `traffic.view`; trafikdelen laddas bara med `traffic.view`, poäng/lista med
+  `seo.edit`), översikten (statistik, förslag, genvägar och trafikdata efter behörighet, meddelande
+  för `forbidden-permission`), menyn (döljer rader för egna roller; ägarsaker som förut).
+- **Begär publicering** (grund): `canRequestPublish`, `publishRequestRecipients`,
+  `publishRequestMailDue`, mejlmallen `publishRequestEmail` (lib/emails.ts) och
+  `notifyPublishRequest` / `clearPublishRequest` / `listPublishRequests`
+  (`lib/permissions/publish-request.ts`, atomisk spärr: ett mejl per enhet och timme).
+- Tester: `npm run test:permissions` (64).
+
+**Beslut värda att känna till**
+- Redaktör = alla 11 behörigheter (inklusive förfrågningar, trafik och återställ) — så märker
+  befintliga redaktörer ingenting.
+- Utan utkastläge kräver Spara även `content.publish` (`canSaveEntity`) — annars vore
+  "får inte publicera" verkningslöst. Rollformuläret varnar.
+- Aktivitetsloggen (sidan och översiktens "Senaste aktivitet") visas för alla medlemmar som förut;
+  `detail` kan nämna namn från förfrågningar.
+
+**Integration med fas 1/2 — action/sida → behörighet** (lägg in vid sammanslagningen; varje
+skrivande rad ska gå via `requireWritePermission`/`requireEntityWrite` så billing följer med):
+
+| Action / sida | Behörighet + target |
+|---|---|
+| `pages/page.tsx` (lista) | `requirePermission(siteId, "pages.edit")`; filtrera listan med `hasPermission(a, "pages.edit", page.slug)` |
+| `pages/[pageId]/page.tsx` | `requirePageViewById(siteId, pageId)` |
+| `updateBlocks` / spara sida (utkast eller live) | `requireEntityWrite(siteId, {type:"page", pageSlug}, "save", draftMode)` (slug via `requirePageEditById` eller uppslag med site_id) |
+| `startPreviewSession` / `setPreviewOverrides` | `requirePageEditById` (eller `checkPermission` med `canEditAnyContent` om sessionen inte är sidbunden) |
+| `posts/page.tsx`, `posts/new`, `posts/[postId]` | `requirePermission(siteId, "posts.edit")` |
+| `savePost`, `deletePost` | `requireEntityWrite(siteId, {type:"post"}, "save", draftMode)` (radera: `requirePostEdit`) |
+| `services/page.tsx` | `requirePermission(siteId, "services.edit")` |
+| `createService`, `updateService`, `deleteService`, `moveService` | `requireEntityWrite(siteId, {type:"services"}, "save", draftMode)` |
+| `seo/[seoId]/page.tsx` | `requirePermission(siteId, "seo.edit")` |
+| `createSeoMeta`, `updateSeoMeta`, `deleteSeoMeta` | `requireEntityWrite(siteId, {type:"seo"}, "save", draftMode)` |
+| `runSeoScoreNow` | oförändrad (`requireSiteOwnerWrite`) |
+| Publicera / Schemalägg / Avbryt schemaläggning (alla enheter) | `requireEntityWrite(…, "publish", draftMode)`; efter publicering `clearPublishRequest(...)` |
+| Förkasta utkast | `requireEntityWrite(…, "discard", draftMode)`; sedan `clearPublishRequest(...)` |
+| Historik: lista/jämför | `requirePermission(siteId, <entityPermission(entity)>)` |
+| Historik: återställ | `requireEntityWrite(…, "restore", draftMode)` |
+| `undoActivity` (Ångra) | behörigheten för enheten som undo_data gäller + `history.restore`, via `requireEntityWrite(…, "restore", draftMode)` |
+| "Begär publicering"-knappen (sparraden i draft_mode) | visas när `canRequestPublish(access, entity, draftMode)`; action: `requireEntityWrite(…, "save", true)` + kontroll `canRequestPublish` → `notifyPublishRequest({...})` |
+| Översiktens lista "Väntar på publicering" | `listPublishRequests(siteId)`, visas för den som `can(access, "content.publish")`, filtrera per enhet med `canPublishEntity` |
+| Samlingar: meny/lista/poster (fas 2) | `requirePermission(siteId, "collections.edit", key)`; skriv: `requireEntityWrite(siteId, {type:"entry", collectionKey}, …)`; menyraden per samling döljs med `can(access, "collections.edit", key)` |
+| Språkväljaren (fas 3) | samma behörighet som enheten; inget eget |
+| Inställningar → utkastläge (fas 1) | ägarsak, `requireSiteOwnerWrite` (oförändrat) |
+
 ## Fas 5 — fler ramverk
 
 - `packages/sitecms-js` (ny, noll beroenden): klient (`createSitecms`, getContent/getPosts/

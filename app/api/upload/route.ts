@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { db } from "@/lib/db";
 import { media } from "@/lib/db/schema";
-import { requireSiteAccess } from "@/lib/guard";
-import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { requireUser, type AuthUser } from "@/lib/guard";
+import { checkUploadPermission } from "@/lib/permissions/guard";
 import {
   MAX_UPLOAD_BYTES,
   formatMaxUploadSize,
@@ -16,8 +16,9 @@ export const runtime = "nodejs";
  * POST /api/upload
  * multipart/form-data: { file: File, siteId: string }
  *
- * Kräver inloggning + åtkomst till siteId (requireSiteAccess) och att sajten
- * inte är låst (docs/BILLING.md). Sparar
+ * Kräver inloggning + åtkomst till siteId med behörighet att ladda upp
+ * (checkUploadPermission, fas 4) och att sajten inte är låst
+ * (docs/BILLING.md). Sparar
  * filen i Vercel Blob med slumpad suffix, registrerar den i media-tabellen
  * och returnerar { url }.
  */
@@ -52,18 +53,28 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let user: AuthUser | null = null;
   try {
-    await requireSiteAccess(siteId);
+    user = await requireUser();
   } catch {
+    user = null;
+  }
+
+  // Åtkomst + behörighet (fas 4: media.manage eller någon innehållsbehörighet,
+  // eftersom bildfälten i redigeringsvyerna laddar upp här) + låst sajt
+  // (docs/BILLING.md: inga nya uppladdningar) i en kontroll.
+  const check = await checkUploadPermission(user, siteId);
+  if (!check.ok) {
+    if (check.code === "locked") {
+      return NextResponse.json({ error: check.error, code: "locked" }, { status: 403 });
+    }
+    if (check.code === "forbidden") {
+      return NextResponse.json({ error: check.error, code: "forbidden" }, { status: 403 });
+    }
     return NextResponse.json(
       { error: "Du har inte åtkomst till den här sajten." },
       { status: 403 }
     );
-  }
-
-  // Låst sajt (docs/BILLING.md): inga nya uppladdningar.
-  if (await isSiteLocked(siteId)) {
-    return NextResponse.json({ error: SITE_LOCKED_MESSAGE, code: "locked" }, { status: 403 });
   }
 
   if (!isAllowedImageType(file.type)) {

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { asc, eq } from "drizzle-orm";
 import { ArrowRight, BarChart3, CircleCheck, Plus, RefreshCw, Search } from "lucide-react";
 import { db, seoMeta, sites } from "@/lib/db";
-import { requireSiteAccessWithRole } from "@/lib/guard";
+import { hasPermission, requireAnyPermission } from "@/lib/permissions/guard";
 import { createSeoMeta, runSeoScoreNow } from "@/lib/actions/seo";
 import { displayDomain } from "@/lib/site-url";
 import { cn } from "@/lib/cn";
@@ -110,16 +110,20 @@ export default async function SeoListPage({
   searchParams: Promise<{ period?: string; score?: string }>;
 }) {
   const { siteId } = await params;
-  const { isOwner } = await requireSiteAccessWithRole(siteId);
+  // Fas 4: sidan kräver seo.edit eller traffic.view; varje del visas bara med sin behörighet.
+  const access = await requireAnyPermission(siteId, ["seo.edit", "traffic.view"]);
+  const isOwner = access.isOwner;
+  const canSeo = hasPermission(access, "seo.edit");
+  const canTraffic = hasPermission(access, "traffic.view");
   const { period: periodParam, score: scoreParam } = await searchParams;
   const period: Period = periodParam === "30" ? 30 : 7;
 
   const badges = await getDraftBadges(siteId);
   const [rows, [site], scoreView, traffic] = await Promise.all([
-    db.select().from(seoMeta).where(eq(seoMeta.siteId, siteId)).orderBy(asc(seoMeta.pageSlug)),
+    canSeo ? db.select().from(seoMeta).where(eq(seoMeta.siteId, siteId)).orderBy(asc(seoMeta.pageSlug)) : Promise.resolve([]),
     db.select({ name: sites.name, domain: sites.domain }).from(sites).where(eq(sites.id, siteId)).limit(1),
-    loadScore(siteId),
-    loadTraffic(siteId, period),
+    canSeo ? loadScore(siteId) : Promise.resolve<ScoreView>({ kind: "unavailable" }),
+    canTraffic ? loadTraffic(siteId, period) : Promise.resolve<TrafficView>(null),
   ]);
 
   const base = `/admin/sites/${siteId}`;
@@ -136,277 +140,292 @@ export default async function SeoListPage({
     <div className="space-y-6">
       <PageHeader
         className="mb-0"
-        title="SEO & Trafik"
-        description="Hur sajten mår i Google, vilka som besöker den och vad du kan förbättra."
+        title={canSeo && canTraffic ? "SEO & Trafik" : canSeo ? "SEO" : "Trafik"}
+        description={
+          canSeo && canTraffic
+            ? "Hur sajten mår i Google, vilka som besöker den och vad du kan förbättra."
+            : canSeo
+              ? "Hur sajten mår i Google och vad du kan förbättra."
+              : "Vilka som besöker sajten."
+        }
       />
 
       {flash ? <Alert tone={flash.tone}>{flash.text}</Alert> : null}
 
-      {/* 1. Poängkort */}
-      <Card>
-        <CardHeader
-          actions={
-            isOwner ? (
-              <form action={runSeoScoreNow.bind(null, siteId)}>
-                <SubmitButton variant="secondary" size="sm" icon={<RefreshCw />} pendingText="Räknar…">
-                  Räkna om
-                </SubmitButton>
-              </form>
-            ) : null
-          }
-        >
-          <CardTitle>SEO-poäng</CardTitle>
-          <CardDescription>Innehållet i panelen väger 60 %, Googles mätning av sajten 40 %.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {scoreView.kind === "unavailable" ? (
-            <p className="text-sm text-neutral-500">Poängen kunde inte beräknas just nu. Försök igen om en stund.</p>
-          ) : (
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
-              <ScoreRing score={scoreView.kind === "stored" ? scoreView.score.score : scoreView.score} />
-              <div className="min-w-0 flex-1 space-y-3">
-                <p className="text-sm font-medium text-neutral-900">
-                  {scoreLabel(scoreView.kind === "stored" ? scoreView.score.score : scoreView.score)}
-                  <span className="font-normal text-neutral-500"> · av 100 möjliga</span>
-                </p>
-                <dl className="grid grid-cols-2 gap-3 sm:max-w-sm">
-                  <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
-                    <dt className="text-xs text-neutral-500">Innehåll</dt>
-                    <dd className="text-lg font-semibold tabular-nums text-neutral-900">
-                      {scoreView.kind === "stored" ? scoreView.score.contentScore : scoreView.score}
-                    </dd>
-                  </div>
-                  <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
-                    <dt className="text-xs text-neutral-500">Google (Lighthouse)</dt>
-                    <dd className="text-lg font-semibold tabular-nums text-neutral-900">
-                      {scoreView.kind === "stored" && scoreView.score.lighthouseScore !== null ? (
-                        scoreView.score.lighthouseScore
-                      ) : (
-                        <span className="text-neutral-400">–</span>
-                      )}
-                    </dd>
-                  </div>
-                </dl>
-                <p className="text-xs text-neutral-500">
-                  {scoreView.kind === "stored" ? (
-                    <>
-                      Beräknad{" "}
-                      <time
-                        dateTime={scoreView.score.createdAt.toISOString()}
-                        title={formatDateTime(scoreView.score.createdAt)}
-                      >
-                        {relativeTime(scoreView.score.createdAt)}
-                      </time>
-                      {scoreView.score.lighthouseScore === null ? " · Google-mätning saknas för den här körningen" : null}
-                    </>
-                  ) : (
-                    "Google-mätning körs varje natt"
-                  )}
-                </p>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 2. Att fixa */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Att fixa</CardTitle>
-          <CardDescription>Det som drar ned poängen mest, i ordning.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {topFindings.length === 0 ? (
-            <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
-              <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-600" />
-              Allt ser bra ut – inget att åtgärda just nu.
-            </p>
-          ) : (
-            <ul className="divide-y divide-neutral-100">
-              {topFindings.map((finding) => (
-                <li key={finding.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold tabular-nums",
-                      finding.severity === "high"
-                        ? "bg-red-50 text-red-700"
-                        : finding.severity === "medium"
-                          ? "bg-amber-50 text-amber-700"
-                          : "bg-neutral-100 text-neutral-600",
-                    )}
-                  >
-                    −{finding.points}
-                  </span>
-                  <span className="min-w-0 flex-1 basis-48">
-                    <span className="block text-sm text-neutral-900">{finding.title}</span>
-                    {finding.detail ? <span className="mt-0.5 block text-xs text-neutral-500">{finding.detail}</span> : null}
-                  </span>
-                  {finding.href ? (
-                    <ButtonLink href={`${base}${finding.href}`} variant="secondary" size="sm">
-                      Åtgärda
-                    </ButtonLink>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 3. Trafik */}
-      <section aria-labelledby="trafik-rubrik" className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="trafik-rubrik" className="text-base font-semibold text-neutral-900">
-              Trafik
-            </h2>
-            <p className="text-sm text-neutral-500">Egen mätning utan cookies – inga besökare spåras.</p>
-          </div>
-          {traffic?.summary.hasData ? (
-            <nav aria-label="Period" className="flex gap-1 rounded-lg border border-neutral-200 bg-white p-0.5">
-              {([7, 30] as Period[]).map((days) => (
-                <Link
-                  key={days}
-                  href={`${base}/seo${days === 7 ? "" : "?period=30"}`}
-                  scroll={false}
-                  aria-current={period === days ? "page" : undefined}
-                  className={cn(
-                    "rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50",
-                    period === days ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100",
-                  )}
-                >
-                  {days} dagar
-                </Link>
-              ))}
-            </nav>
-          ) : null}
-        </div>
-
-        {traffic === null ? (
-          <Alert tone="warning">Trafiken kunde inte läsas just nu. Ladda om sidan om en stund.</Alert>
-        ) : !traffic.summary.hasData ? (
-          <EmptyState
-            icon={<BarChart3 />}
-            title="Ingen trafik ännu"
-            description="Lägg till två rader i sajtens kod så börjar besöken räknas – cookiefritt och utan samtyckesruta."
-            className="px-4 sm:px-6"
-            action={
-              <div className="w-full max-w-xl space-y-3 text-left">
-                <CodeBlock code={ANALYTICS_SNIPPET} language="tsx" maxHeight={null} />
-                <p className="text-center text-sm">
-                  <Link
-                    href="/docs#trafik"
-                    className="inline-flex items-center gap-1 rounded-md font-medium text-brand-700 underline-offset-2 hover:text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2"
-                  >
-                    Så fungerar trafikmätningen
-                    <ArrowRight aria-hidden className="size-4" />
-                  </Link>
-                </p>
-              </div>
-            }
-          />
-        ) : (
-          <TrafficSection traffic={traffic} period={period} />
-        )}
-      </section>
-
-      {/* 4. Befintlig SEO-lista */}
-      <section aria-labelledby="seo-lista-rubrik" className="space-y-4">
-        <div>
-          <h2 id="seo-lista-rubrik" className="text-base font-semibold text-neutral-900">
-            Så visas sidorna i Google
-          </h2>
-          <p className="text-sm text-neutral-500">Titel och beskrivning per sida.</p>
-        </div>
-
-        {rows.length === 0 ? (
-          <EmptyState
-            icon={<Search />}
-            title="Ingen SEO-information ännu"
-            description="Lägg till en sida nedan för att styra hur den visas i Google."
-          />
-        ) : (
-          <ul className="space-y-3">
-            {rows.map((entry) => {
-              const title = entry.title?.trim() ?? "";
-              const description = entry.description?.trim() ?? "";
-              const path = entry.pageSlug.replace(/^\/+/, "");
-
-              return (
-                <li key={entry.id}>
-                  <Link
-                    href={`${base}/seo/${entry.id}`}
-                    className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2"
-                  >
-                    <Card interactive className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-3">
-                          <SiteFavicon host={host} fallback={initial} />
-                          <p className="min-w-0 truncate text-xs text-neutral-500">
-                            https://{host}
-                            {path ? ` › ${path}` : ""}
-                          </p>
-                        </div>
-                        <p
-                          className={cn(
-                            "mt-2 truncate text-base",
-                            title ? "text-brand-700" : "italic text-neutral-400",
-                          )}
-                        >
-                          {title || "Ingen titel angiven ännu"}
-                        </p>
-                        <p
-                          className={cn(
-                            "mt-0.5 line-clamp-2 text-sm",
-                            description ? "text-neutral-600" : "italic text-neutral-400",
-                          )}
-                        >
-                          {description || "Ingen beskrivning angiven ännu"}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end">
-                        <DraftBadge status={badges.get(draftKey("seo", entry.pageSlug))} />
-                        <Badge tone={lengthTone(title.length, TITLE_LIMIT)}>
-                          Titel {title.length}/{TITLE_LIMIT}
-                        </Badge>
-                        <Badge tone={lengthTone(description.length, DESCRIPTION_LIMIT)}>
-                          Beskrivning {description.length}/{DESCRIPTION_LIMIT}
-                        </Badge>
-                      </div>
-                    </Card>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
+      {canSeo ? (
+        <>
+        {/* 1. Poängkort */}
         <Card>
-          <CardHeader>
-            <CardTitle>Lägg till SEO för fler sidor</CardTitle>
-            <CardDescription>
-              Ange sidans adress utan snedstreck och domän, t.ex. &quot;om-oss&quot; eller &quot;kontakt&quot;.
-            </CardDescription>
+          <CardHeader
+            actions={
+              isOwner ? (
+                <form action={runSeoScoreNow.bind(null, siteId)}>
+                  <SubmitButton variant="secondary" size="sm" icon={<RefreshCw />} pendingText="Räknar…">
+                    Räkna om
+                  </SubmitButton>
+                </form>
+              ) : null
+            }
+          >
+            <CardTitle>SEO-poäng</CardTitle>
+            <CardDescription>Innehållet i panelen väger 60 %, Googles mätning av sajten 40 %.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form action={createSeoMeta.bind(null, siteId)} className="flex flex-wrap items-end gap-3">
-              <Field htmlFor="pageSlug" label="Sidans adress" className="min-w-0 flex-1 basis-60">
-                <Input
-                  id="pageSlug"
-                  name="pageSlug"
-                  type="text"
-                  required
-                  placeholder="om-oss"
-                />
-              </Field>
-              <SubmitButton icon={<Plus />} pendingText="Lägger till…">
-                Lägg till
-              </SubmitButton>
-            </form>
+            {scoreView.kind === "unavailable" ? (
+              <p className="text-sm text-neutral-500">Poängen kunde inte beräknas just nu. Försök igen om en stund.</p>
+            ) : (
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
+                <ScoreRing score={scoreView.kind === "stored" ? scoreView.score.score : scoreView.score} />
+                <div className="min-w-0 flex-1 space-y-3">
+                  <p className="text-sm font-medium text-neutral-900">
+                    {scoreLabel(scoreView.kind === "stored" ? scoreView.score.score : scoreView.score)}
+                    <span className="font-normal text-neutral-500"> · av 100 möjliga</span>
+                  </p>
+                  <dl className="grid grid-cols-2 gap-3 sm:max-w-sm">
+                    <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
+                      <dt className="text-xs text-neutral-500">Innehåll</dt>
+                      <dd className="text-lg font-semibold tabular-nums text-neutral-900">
+                        {scoreView.kind === "stored" ? scoreView.score.contentScore : scoreView.score}
+                      </dd>
+                    </div>
+                    <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
+                      <dt className="text-xs text-neutral-500">Google (Lighthouse)</dt>
+                      <dd className="text-lg font-semibold tabular-nums text-neutral-900">
+                        {scoreView.kind === "stored" && scoreView.score.lighthouseScore !== null ? (
+                          scoreView.score.lighthouseScore
+                        ) : (
+                          <span className="text-neutral-400">–</span>
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  <p className="text-xs text-neutral-500">
+                    {scoreView.kind === "stored" ? (
+                      <>
+                        Beräknad{" "}
+                        <time
+                          dateTime={scoreView.score.createdAt.toISOString()}
+                          title={formatDateTime(scoreView.score.createdAt)}
+                        >
+                          {relativeTime(scoreView.score.createdAt)}
+                        </time>
+                        {scoreView.score.lighthouseScore === null ? " · Google-mätning saknas för den här körningen" : null}
+                      </>
+                    ) : (
+                      "Google-mätning körs varje natt"
+                    )}
+                  </p>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
-      </section>
+
+        {/* 2. Att fixa */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Att fixa</CardTitle>
+            <CardDescription>Det som drar ned poängen mest, i ordning.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {topFindings.length === 0 ? (
+              <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
+                <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-600" />
+                Allt ser bra ut – inget att åtgärda just nu.
+              </p>
+            ) : (
+              <ul className="divide-y divide-neutral-100">
+                {topFindings.map((finding) => (
+                  <li key={finding.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-semibold tabular-nums",
+                        finding.severity === "high"
+                          ? "bg-red-50 text-red-700"
+                          : finding.severity === "medium"
+                            ? "bg-amber-50 text-amber-700"
+                            : "bg-neutral-100 text-neutral-600",
+                      )}
+                    >
+                      −{finding.points}
+                    </span>
+                    <span className="min-w-0 flex-1 basis-48">
+                      <span className="block text-sm text-neutral-900">{finding.title}</span>
+                      {finding.detail ? <span className="mt-0.5 block text-xs text-neutral-500">{finding.detail}</span> : null}
+                    </span>
+                    {finding.href ? (
+                      <ButtonLink href={`${base}${finding.href}`} variant="secondary" size="sm">
+                        Åtgärda
+                      </ButtonLink>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        </>
+      ) : null}
+
+      {/* 3. Trafik */}
+      {canTraffic ? (
+        <section aria-labelledby="trafik-rubrik" className="space-y-4">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 id="trafik-rubrik" className="text-base font-semibold text-neutral-900">
+                Trafik
+              </h2>
+              <p className="text-sm text-neutral-500">Egen mätning utan cookies – inga besökare spåras.</p>
+            </div>
+            {traffic?.summary.hasData ? (
+              <nav aria-label="Period" className="flex gap-1 rounded-lg border border-neutral-200 bg-white p-0.5">
+                {([7, 30] as Period[]).map((days) => (
+                  <Link
+                    key={days}
+                    href={`${base}/seo${days === 7 ? "" : "?period=30"}`}
+                    scroll={false}
+                    aria-current={period === days ? "page" : undefined}
+                    className={cn(
+                      "rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50",
+                      period === days ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100",
+                    )}
+                  >
+                    {days} dagar
+                  </Link>
+                ))}
+              </nav>
+            ) : null}
+          </div>
+
+          {traffic === null ? (
+            <Alert tone="warning">Trafiken kunde inte läsas just nu. Ladda om sidan om en stund.</Alert>
+          ) : !traffic.summary.hasData ? (
+            <EmptyState
+              icon={<BarChart3 />}
+              title="Ingen trafik ännu"
+              description="Lägg till två rader i sajtens kod så börjar besöken räknas – cookiefritt och utan samtyckesruta."
+              className="px-4 sm:px-6"
+              action={
+                <div className="w-full max-w-xl space-y-3 text-left">
+                  <CodeBlock code={ANALYTICS_SNIPPET} language="tsx" maxHeight={null} />
+                  <p className="text-center text-sm">
+                    <Link
+                      href="/docs#trafik"
+                      className="inline-flex items-center gap-1 rounded-md font-medium text-brand-700 underline-offset-2 hover:text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2"
+                    >
+                      Så fungerar trafikmätningen
+                      <ArrowRight aria-hidden className="size-4" />
+                    </Link>
+                  </p>
+                </div>
+              }
+            />
+          ) : (
+            <TrafficSection traffic={traffic} period={period} />
+          )}
+        </section>
+      ) : null}
+
+      {/* 4. Befintlig SEO-lista */}
+      {canSeo ? (
+        <section aria-labelledby="seo-lista-rubrik" className="space-y-4">
+          <div>
+            <h2 id="seo-lista-rubrik" className="text-base font-semibold text-neutral-900">
+              Så visas sidorna i Google
+            </h2>
+            <p className="text-sm text-neutral-500">Titel och beskrivning per sida.</p>
+          </div>
+
+          {rows.length === 0 ? (
+            <EmptyState
+              icon={<Search />}
+              title="Ingen SEO-information ännu"
+              description="Lägg till en sida nedan för att styra hur den visas i Google."
+            />
+          ) : (
+            <ul className="space-y-3">
+              {rows.map((entry) => {
+                const title = entry.title?.trim() ?? "";
+                const description = entry.description?.trim() ?? "";
+                const path = entry.pageSlug.replace(/^\/+/, "");
+
+                return (
+                  <li key={entry.id}>
+                    <Link
+                      href={`${base}/seo/${entry.id}`}
+                      className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2"
+                    >
+                      <Card interactive className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-3">
+                            <SiteFavicon host={host} fallback={initial} />
+                            <p className="min-w-0 truncate text-xs text-neutral-500">
+                              https://{host}
+                              {path ? ` › ${path}` : ""}
+                            </p>
+                          </div>
+                          <p
+                            className={cn(
+                              "mt-2 truncate text-base",
+                              title ? "text-brand-700" : "italic text-neutral-400",
+                            )}
+                          >
+                            {title || "Ingen titel angiven ännu"}
+                          </p>
+                          <p
+                            className={cn(
+                              "mt-0.5 line-clamp-2 text-sm",
+                              description ? "text-neutral-600" : "italic text-neutral-400",
+                            )}
+                          >
+                            {description || "Ingen beskrivning angiven ännu"}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end">
+                          <DraftBadge status={badges.get(draftKey("seo", entry.pageSlug))} />
+                          <Badge tone={lengthTone(title.length, TITLE_LIMIT)}>
+                            Titel {title.length}/{TITLE_LIMIT}
+                          </Badge>
+                          <Badge tone={lengthTone(description.length, DESCRIPTION_LIMIT)}>
+                            Beskrivning {description.length}/{DESCRIPTION_LIMIT}
+                          </Badge>
+                        </div>
+                      </Card>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Lägg till SEO för fler sidor</CardTitle>
+              <CardDescription>
+                Ange sidans adress utan snedstreck och domän, t.ex. &quot;om-oss&quot; eller &quot;kontakt&quot;.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form action={createSeoMeta.bind(null, siteId)} className="flex flex-wrap items-end gap-3">
+                <Field htmlFor="pageSlug" label="Sidans adress" className="min-w-0 flex-1 basis-60">
+                  <Input
+                    id="pageSlug"
+                    name="pageSlug"
+                    type="text"
+                    required
+                    placeholder="om-oss"
+                  />
+                </Field>
+                <SubmitButton icon={<Plus />} pendingText="Lägger till…">
+                  Lägg till
+                </SubmitButton>
+              </form>
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
     </div>
   );
 }
