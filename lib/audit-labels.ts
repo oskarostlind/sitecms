@@ -60,6 +60,9 @@ const ACTION_LABELS: Record<string, string> = {
   "billing.canceled": "Sade upp abonnemanget",
   "billing.payment_failed": "Betalningen för abonnemanget misslyckades",
   "billing.duplicate_canceled": "Avslutade ett dubblettabonnemang",
+  "billing.exempt_granted": "Gav ett konto gratis åtkomst",
+  "billing.exempt_revoked": "Tog bort gratis åtkomst för ett konto",
+  "billing.trial_changed": "Ändrade provperioden för ett konto",
 };
 
 /** Etikett för en action-nyckel, t.ex. "posts.create" → "Skapade ett inlägg". */

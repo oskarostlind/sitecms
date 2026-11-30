@@ -75,6 +75,8 @@ export type StatsResponse = {
     pastDue: number;
     locked: number;
     mrr: number;
+    /** Konton med gratis åtkomst från admin (räknas inte i övriga eller mrr). */
+    exempt: number;
   } | null;
 };
 

@@ -17,6 +17,8 @@ const state = {
   revalidateUrl: null,
   /** Om satt: returneras som revalidateUrl från POST schema (oavsett siteUrl). */
   schemaRevalidateUrl: undefined,
+  /** Om satt: POST schema svarar som en låst sajt, med detta som extra fält (t.ex. { message }). */
+  schemaLocked: null,
   webhook: { configured: false, lastStatus: null, lastAt: null, lastError: null },
   requests: [],
 };
@@ -50,6 +52,17 @@ before(async () => {
         });
       }
       if (req.method === "GET") return send(200, { version: 1, pages: state.schemaPages, lastSchemaSyncAt: null });
+      if (state.schemaLocked) {
+        return send(200, {
+          ok: true,
+          locked: true,
+          ...state.schemaLocked,
+          created: { pages: 0, blocks: 0 },
+          updated: { pages: 0, blocks: 0 },
+          pruned: { pages: 0, blocks: 0 },
+          orphans: [],
+        });
+      }
       return send(200, {
         ok: true,
         created: { pages: body.pages.length, blocks: 2 },
@@ -77,6 +90,7 @@ function reset() {
   state.schemaPages = [];
   state.revalidateUrl = null;
   state.schemaRevalidateUrl = undefined;
+  state.schemaLocked = null;
   state.webhook = { configured: false, lastStatus: null, lastAt: null, lastError: null };
   state.requests = [];
 }
@@ -460,6 +474,54 @@ test("sync: revalidate-URL maskas i byggloggen", async () => {
     assert.ok(res.stdout.includes(`Revalidate-URL: ${shown}\n`), res.stdout);
     assert.doesNotMatch(res.stdout + res.stderr, /hemlig/);
   }
+});
+
+test("sync: låst sajt → varning (inte ✔-raden), exit 0 även med --strict", async () => {
+  const dir = project({ "sitecms.config.mjs": CONFIG });
+  for (const args of [["sync"], ["sync", "--strict"], ["sync", "--prune"]]) {
+    reset();
+    state.schemaLocked = { message: "Kontot saknar aktivt abonnemang — strukturen synkades inte. Sajten fungerar som vanligt." };
+    const res = await run(dir, args, { CMS_API_KEY: GOOD_KEY, CI: "true" });
+    assert.equal(res.code, 0, `${args.join(" ")}: ${res.stderr}`);
+    assert.match(res.stderr, /┌─+┐/);
+    assert.match(res.stderr, /panel är låst — inga fält synkades/);
+    assert.match(res.stderr, /Kontot saknar aktivt abonnemang — strukturen synkades inte/);
+    assert.match(res.stderr, /fortsätter visa det innehåll som sparades senast/);
+    assert.match(res.stderr, /https:\/\/sitecms\.se\/admin\/abonnemang/);
+    assert.doesNotMatch(res.stdout, /Skapade|✔/);
+    assert.doesNotMatch(res.stdout, /Ingen revalidate-URL/);
+  }
+});
+
+test("sync: låst sajt utan message → egen förklaring; äldre server utan locked fungerar som förut", async () => {
+  const dir = project({ "sitecms.config.mjs": CONFIG });
+  reset();
+  state.schemaLocked = {};
+  const locked = await run(dir, ["sync"], { CMS_API_KEY: GOOD_KEY });
+  assert.equal(locked.code, 0);
+  assert.match(locked.stderr, /saknar aktivt abonnemang, så panelen är låst/);
+  assert.match(locked.stderr, /inga fält synkades/);
+  assert.doesNotMatch(locked.stdout, /Skapade/);
+
+  reset();
+  const plain = await run(dir, ["sync"], { CMS_API_KEY: GOOD_KEY });
+  assert.equal(plain.code, 0);
+  assert.match(plain.stdout, /✔ Skapade 1 sidor och 2 fält/);
+  assert.doesNotMatch(plain.stderr, /låst|abonnemang/);
+});
+
+test("init: låst sajt → sync-varningen visas och init avslutas med exit 0", async () => {
+  reset();
+  state.schemaLocked = { message: "Kontot saknar aktivt abonnemang." };
+  const dir = project({
+    "package.json": JSON.stringify({ name: "kund", dependencies: { next: "15.0.0", "sitecms-next": "^0.6.0" } }, null, 2),
+    "app/layout.tsx": "export default function L({children}){return children}\n",
+  });
+  const res = await run(dir, ["init", GOOD_KEY]);
+  assert.equal(res.code, 0, res.stderr + res.stdout);
+  assert.match(res.stderr, /panel är låst — inga fält synkades/);
+  assert.match(res.stderr, /https:\/\/sitecms\.se\/admin\/abonnemang/);
+  assert.doesNotMatch(res.stdout, /Synken misslyckades/);
 });
 
 test("sync: saknad nyckel i CI → varningsruta, exit 0; --strict → exit 1", async () => {

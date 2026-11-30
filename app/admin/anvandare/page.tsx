@@ -3,13 +3,16 @@ import { KeyRound, Trash2, Users as UsersIcon } from "lucide-react";
 import { db } from "@/lib/db";
 import { billingAccounts, memberships, sites, users } from "@/lib/db/schema";
 import { allSitePayers, countByPayer, resolveBillingState, toBillingRow, type BillingState } from "@/lib/billing/access";
+import { canChangeTrial, hasLiveSubscriptionRow, MAX_TRIAL_DAYS_AHEAD } from "@/lib/billing/rules";
 import { getPlan } from "@/lib/billing/plans";
 import { requireAdmin } from "@/lib/admin-guard";
 import { deleteUserAction, inviteUserAction, resetPasswordAction } from "@/lib/actions/users";
+import { changeTrialAction, grantExemptAction, revokeExemptAction } from "@/lib/actions/billing-admin";
 import { MEMBERSHIP_ROLE_LABELS } from "@/lib/emails";
 import type { MembershipRole } from "@/lib/db/schema";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import { AdminUserForm } from "@/components/admin/AdminUserForm";
+import { UserBillingControls } from "@/components/admin/UserBillingControls";
 import {
   Alert,
   Avatar,
@@ -42,13 +45,50 @@ const ERROR_MESSAGES: Record<string, string> = {
   "last-admin": "Det måste finnas minst en administratör kvar — kan inte ta bort den sista.",
   "not-found": "Hittade ingen sådan användare.",
   "billing-cancel": "Användarens abonnemang i Stripe kunde inte avslutas, så kontot togs inte bort. Försök igen om en stund.",
+  "billing-cancel-grant": "Abonnemanget i Stripe kunde inte avslutas, så ingenting ändrades. Försök igen om en stund.",
+  "billing-admin": "Administratörer är alltid undantagna — här finns inget att ändra.",
+  "not-exempt": "Kontot har inte gratis åtkomst.",
+  "billing-stripe": "Kunde inte läsa kontots prenumerationer i Stripe, så ingenting ändrades. Försök igen om en stund.",
+  "billing-sync": "Gratis åtkomst togs bort, men prenumerationen kunde inte synkas från Stripe just nu. Kontot har en provperiod på 30 dagar tills nästa uppdatering från Stripe.",
+  "trial-date-invalid": "Ange ett giltigt datum.",
+  "trial-date-past": "Provperioden måste sluta i framtiden.",
+  "trial-date-too-far": `Provperioden kan högst sättas ${MAX_TRIAL_DAYS_AHEAD} dagar framåt.`,
+  "trial-not-changeable": "Provperioden kan bara ändras för konton i provperiod eller som låsts för att den tagit slut.",
+};
+
+const SUCCESS_MESSAGES: Record<string, (who: string) => string> = {
+  "exempt-granted": (who) => `${who} har nu gratis åtkomst.`,
+  "exempt-revoked": (who) => `Gratis åtkomst togs bort för ${who}.`,
+  "trial-changed": (who) => `Provperioden för ${who} ändrades.`,
+};
+
+const STOCKHOLM = "Europe/Stockholm";
+/** "YYYY-MM-DD" i svensk tid, `days` dagar från `from`. */
+function stockholmDay(from: Date, days: number): string {
+  return new Date(from.getTime() + days * 24 * 60 * 60 * 1000).toLocaleDateString("sv-SE", { timeZone: STOCKHOLM });
+}
+
+type BillingInfo = {
+  exempt: boolean;
+  exemptNote: string | null;
+  liveSubscription: boolean;
+  trialChangeable: boolean;
+  trialDate: string;
 };
 
 /** Plan/status-badge i kolumnen "Abonnemang" (docs/BILLING.md). */
-function billingBadge(state: BillingState | null): React.ReactNode {
+function billingBadge(state: BillingState | null, info?: BillingInfo): React.ReactNode {
   if (!state) return <span className="text-neutral-400">—</span>;
   switch (state.kind) {
     case "exempt":
+      // Admin är alltid undantagen; gratis åtkomst från admin visas med anteckningen.
+      if (info?.exempt) {
+        return (
+          <Badge tone="brand" title={info.exemptNote ?? "Gratis åtkomst"}>
+            Gratis{info.exemptNote ? ` · ${info.exemptNote.length > 40 ? `${info.exemptNote.slice(0, 40)}…` : info.exemptNote}` : ""}
+          </Badge>
+        );
+      }
       return <Badge tone="brand">Undantagen</Badge>;
     case "trial":
       return (
@@ -100,10 +140,12 @@ export default async function UsersPage({
     mailFailed?: string;
     resetSent?: string;
     deleted?: string;
+    success?: string;
+    who?: string;
   }>;
 }) {
   const admin = await requireAdmin();
-  const { error, invited, invitedCount, skipped, mailFailed, resetSent, deleted } = await searchParams;
+  const { error, invited, invitedCount, skipped, mailFailed, resetSent, deleted, success, who } = await searchParams;
 
   const rows = await db
     .select({
@@ -148,9 +190,10 @@ export default async function UsersPage({
 
   const allSites = await db.select().from(sites).orderBy(asc(sites.name));
 
-  // Plan/status per konto: bara för admin och betalansvariga (andra betalar inget).
+  // Plan/status-badge: bara för admin och betalansvariga (andra betalar inget); kontrollerna visas för alla icke-admin.
   // Tål att betaltabellerna saknas (migrationen ej körd) — då visas "—".
   const billingByUser = new Map<string, BillingState>();
+  const billingInfo = new Map<string, BillingInfo>();
   try {
     const [accounts, payers] = await Promise.all([db.select().from(billingAccounts), allSitePayers()]);
     const accountByUser = new Map(accounts.map((a) => [a.userId, a]));
@@ -163,13 +206,23 @@ export default async function UsersPage({
         continue;
       }
       const account = accountByUser.get(u.id);
-      if (!account && !payerIds.has(u.id)) continue;
-      billingByUser.set(u.id, resolveBillingState(account ? toBillingRow(account) : null, u.createdAt, now, counts.get(u.id) ?? 0));
+      const state = resolveBillingState(account ? toBillingRow(account) : null, u.createdAt, now, counts.get(u.id) ?? 0);
+      // Utan rad och utan sajter att betala för visas ingen badge, men admin kan ändå ge gratis åtkomst (raden skapas då).
+      if (account || payerIds.has(u.id)) billingByUser.set(u.id, state);
+      const row = account ? toBillingRow(account) : null;
+      billingInfo.set(u.id, {
+        exempt: account?.status === "exempt",
+        exemptNote: account?.exemptNote ?? null,
+        liveSubscription: row ? hasLiveSubscriptionRow(row) : false,
+        trialChangeable: canChangeTrial(row, state),
+        trialDate: stockholmDay(account?.trialEndsAt && account.trialEndsAt > now ? account.trialEndsAt : new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000), 0),
+      });
     }
   } catch (err) {
     console.error("anvandare: kunde inte läsa betalstatus", err instanceof Error ? err.message : err);
   }
 
+  const successMessage = success && SUCCESS_MESSAGES[success] ? SUCCESS_MESSAGES[success](who ?? "kontot") : null;
   const errorMessage = error ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.") : null;
   const invitedSites = Number(invitedCount ?? "0");
   const skippedSites = Number(skipped ?? "0");
@@ -179,6 +232,8 @@ export default async function UsersPage({
       <PageHeader title="Användare" description="Alla användare i CMS:et, vilka sajter de har åtkomst till och med vilken roll." />
 
       {errorMessage ? <Alert tone="danger">{errorMessage}</Alert> : null}
+
+      {successMessage ? <Alert tone="success">{successMessage}</Alert> : null}
 
       {deleted === "1" ? <Alert tone="success">Användaren togs bort.</Alert> : null}
 
@@ -260,7 +315,23 @@ export default async function UsersPage({
                       </div>
                     )}
                   </Td>
-                  <Td className="whitespace-nowrap">{billingBadge(billingByUser.get(row.id) ?? null)}</Td>
+                  <Td>
+                    <div className="whitespace-nowrap">{billingBadge(billingByUser.get(row.id) ?? null, billingInfo.get(row.id))}</div>
+                    {row.role !== "admin" && billingInfo.has(row.id) ? (
+                      <UserBillingControls
+                        email={row.email}
+                        exempt={billingInfo.get(row.id)!.exempt}
+                        liveSubscription={billingInfo.get(row.id)!.liveSubscription}
+                        trialChangeable={billingInfo.get(row.id)!.trialChangeable}
+                        trialDate={billingInfo.get(row.id)!.trialDate}
+                        minDate={stockholmDay(new Date(), 1)}
+                        maxDate={stockholmDay(new Date(), MAX_TRIAL_DAYS_AHEAD)}
+                        grantAction={grantExemptAction.bind(null, row.id)}
+                        revokeAction={revokeExemptAction.bind(null, row.id)}
+                        changeTrialAction={changeTrialAction.bind(null, row.id)}
+                      />
+                    ) : null}
+                  </Td>
                   <Td>
                     <div className="flex flex-nowrap justify-end gap-1.5 whitespace-nowrap">
                       <form action={resetPasswordAction.bind(null, row.id)}>

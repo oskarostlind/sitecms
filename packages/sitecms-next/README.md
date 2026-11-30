@@ -1,9 +1,37 @@
 # sitecms-next
 
+sitecms is a Swedish headless CMS for small businesses: the business owner edits
+texts, images, news, services and prices on their own website, and the developer
+connects a Next.js site (App Router, 14.2 or later) with this npm package, a typed
+client plus a one-command setup (`npx sitecms-next init`) with live preview. The
+admin panel and support are in Swedish, and prices are in SEK. There are 30 days
+free without a card. More at [sitecms.se](https://sitecms.se).
+
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+
 Koppla en sajt till [sitecms](https://sitecms.se) med **en miljövariabel och
 ett kommando**: typad klient, signerad revalidate-route för Next.js App Router,
 live-förhandsgranskning i panelen, offertförfrågningar med bilagor, cookiefri
-trafikmätning och CLI för schema-sync. Inga beroenden.
+trafikmätning och CLI för schema-sync. Inga beroenden. MIT-licens.
+
+- Dokumentation: <https://sitecms.se/docs>
+- Priser: <https://sitecms.se/priser>
+
+## Pris
+
+- **30 dagar gratis, inget kort.** Under provperioden ingår allt, upp till 20 sajter.
+- Därefter betalar kontot för en plan (priset gäller per konto, inte per sajt):
+  **Solo** 1 sajt, 149 kr/mån · **Studio** upp till 5 sajter, 499 kr/mån ·
+  **Byrå** upp till 20 sajter, 1 490 kr/mån. Allt ingår i alla planer, de skiljer
+  sig bara i antal sajter. Årsbetalning kostar tio månader i stället för tolv.
+- **Ingen moms tillkommer** — priset är hela beloppet.
+- Aktuella priser och planer: <https://sitecms.se/priser>
+
+**Utan abonnemang:** när provperioden är slut och kontot som äger sajten inte har
+ett aktivt abonnemang låses panelen så att ingen kan redigera. Innehålls-API:t
+fortsätter svara, så sajten visar det innehåll som sparades senast. `sitecms-next sync`
+hoppar då över synken med en varning i byggloggen och avslutas ändå med exit-kod 0,
+så bygget går igenom. Abonnemang hanteras på <https://sitecms.se/admin/abonnemang>.
 
 ## Kom igång
 
