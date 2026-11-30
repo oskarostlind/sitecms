@@ -58,8 +58,16 @@ export default async function HistoryPage({
   const selectedId = version && revisions.some((r) => r.id === version) ? version : revisions[0]?.id;
   const selected = selectedId ? await getRevision(siteId, selectedId) : null;
 
-  // Etiketter: sidblock visar fältets namn i stället för nyckeln.
+  // Etiketter: sidblock och postfält visar fältets namn i stället för nyckeln.
   let labelFor = (change: FieldChange) => change.label;
+  if (type === "entry" && live.collection) {
+    const labels = new Map(live.collection.fields.map((f) => [f.key, f.label?.trim() || f.key]));
+    labelFor = (change) => {
+      if (labels.has(change.field)) return labels.get(change.field)!;
+      if (change.field.endsWith(".alt") && labels.has(change.field.slice(0, -4))) return `${labels.get(change.field.slice(0, -4))} (alt-text)`;
+      return change.label;
+    };
+  }
   if (type === "page") {
     const rows = await db
       .select({ key: blocks.key, label: blocks.label })
@@ -90,7 +98,7 @@ export default async function HistoryPage({
       .limit(1);
     seoId = row?.id ?? null;
   }
-  const back = editorHref(siteId, type, id, seoId);
+  const back = editorHref(siteId, type, id, { seoId, collectionKey: live.collection?.key ?? null });
   const isLatest = selected?.id === revisions[0]?.id;
 
   return (

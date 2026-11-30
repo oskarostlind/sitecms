@@ -380,7 +380,7 @@ export default async function SiteOverviewPage({
           <CardContent>
             <ul className="divide-y divide-neutral-100">
               {unpublished.map((item) => (
-                <li key={`${item.type}:${item.entityId}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+                <li key={`${item.type}:${item.entityId}:${item.locale}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-800">{item.title}</span>
                   <DraftBadge status={item.status} />
                   <span className="text-xs text-neutral-500" title={formatDateTime(item.updatedAt)}>

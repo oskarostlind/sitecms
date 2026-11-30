@@ -6,6 +6,7 @@ import { logActivity } from "@/lib/audit";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { slugify } from "@/components/content/slugify";
 import { columnsFromDocument, documentFromRow, type EntryDocument } from "./serialize";
+import { deleteEntityContent, getDraft, getDraftMode, loadLive, publishDraft, recordRevision, saveEntity } from "@/lib/content/store";
 import { COLLECTION_LIMITS } from "./types";
 import { entryTitle, mergeEntryData, validateEntryData } from "./validate";
 import { applySubsetOrder, isCompleteOrder, moveInOrder } from "./rules";
@@ -25,10 +26,13 @@ import type { CollectionRow, EntryRow } from "./queries";
  * WHERE), aktivitetslogg och revalidate-webhook (bara när ändringen syns på
  * sajten, dvs. posten är/var publicerad).
  *
- * Fas 1 (utkast/revisioner, entity_type = "entry") kopplas in på ETT ställe:
- * `writeEntryContent()` nedan. Innehållet passerar där som ett
- * `EntryDocument` ({ slug, data }, lib/collections/serialize.ts) — samma form
- * som ska lagras i content_drafts.data / content_revisions.data.
+ * Fas 1 (utkast/revisioner, entity_type = "entry", entity_id = entries.id,
+ * data = `EntryDocument` { slug, data }) är inkopplad: en befintlig posts
+ * innehåll sparas via lib/content/store.ts `saveEntity` — live + revision
+ * `direct` utan utkastläge, annars bara utkastet. Själva skrivningen av
+ * live-raden är `writeEntryContent(q, …)` i ./write.ts och körs i samma
+ * `runAtomic` som revisionen. En NY post skapas alltid direkt (opublicerad)
+ * så att den har ett id att hänga utkast och historik på.
  */
 
 export type StoreActor = { userId: string; userEmail: string };
@@ -68,37 +72,15 @@ function quoteTitle(title: string): string {
   return title ? `"${title}"` : "en namnlös post";
 }
 
-/**
- * FAS 1-KOPPLINGEN. Skriver postens innehåll (slug + data) till live-tabellen.
- *
- * När Fas 1 finns: om sajten har draft_mode → skriv i stället
- * content_drafts (site_id, entity_type "entry", entity_id = entry.id,
- * locale, data = document) och returnera `{ live: false }`; publishEntry
- * applicerar sedan utkastets dokument med den här funktionen och skriver en
- * revision (kind "publish"). Utan draft_mode: skriv live som nu + en revision
- * (kind "direct") med `document`.
- *
- * För en NY post skapas raden alltid (opublicerad) så att den har ett id att
- * hänga utkastet på.
- */
-async function writeEntryContent(
+/** Skapar en ny (opublicerad) post. Sorteras sist när samlingen sorteras manuellt. */
+async function insertEntry(
   siteId: string,
   collection: CollectionRow,
-  existing: EntryRow | null,
   document: EntryDocument,
   actor: StoreActor,
   now: Date,
-): Promise<{ entry: EntryRow; live: boolean }> {
+): Promise<EntryRow> {
   const columns = columnsFromDocument(document);
-  if (existing) {
-    const [updated] = await db
-      .update(entries)
-      .set({ slug: columns.slug, data: columns.data, updatedBy: actor.userId, updatedAt: now })
-      .where(and(eq(entries.id, existing.id), eq(entries.siteId, siteId), eq(entries.collectionId, collection.id)))
-      .returning();
-    return { entry: updated, live: true };
-  }
-
   let sortOrder = 0;
   if (collection.sortable) {
     const [row] = await db
@@ -122,7 +104,7 @@ async function writeEntryContent(
       updatedAt: now,
     })
     .returning();
-  return { entry: created, live: true };
+  return created;
 }
 
 // ---------------------------------------------------------------------------
@@ -130,6 +112,8 @@ async function writeEntryContent(
 // ---------------------------------------------------------------------------
 
 export type SaveEntryInput = {
+  /** Revisionen redigeraren laddades mot (utkastets bas, konfliktkontroll vid publicering). */
+  baseRevisionId?: string | null;
   siteId: string;
   collection: CollectionRow;
   /** null = ny post. */
@@ -141,7 +125,21 @@ export type SaveEntryInput = {
   actor: StoreActor;
 };
 
-export type SaveEntryResult = { ok: true; entry: EntryRow; created: boolean } | StoreFailure;
+export type SaveEntryResult =
+  | {
+      ok: true;
+      entry: EntryRow;
+      created: boolean;
+      /** "draft" = sparades som utkast (sajten i utkastläge), "direct" = live + revision. */
+      mode: "draft" | "direct";
+      /** Utkastets läge efteråt (utkastläge); null när utkastet blev likt live och togs bort. */
+      draft: { updatedAt: string; scheduledAt: string | null } | null;
+      /** Aktivitetsloggens post som kan ångra sparningen (direktläge, befintlig post). */
+      undoId: string | null;
+      /** Sluggen som sparades (i utkastläge utkastets, som kan skilja sig från live). */
+      slug: string | null;
+    }
+  | StoreFailure;
 
 export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult> {
   const { siteId, collection, actor } = input;
@@ -168,7 +166,12 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
     return { ok: false, error: "Kontrollera de markerade fälten.", fieldErrors: validated.fieldErrors };
   }
 
-  const data = mergeEntryData(collection.fields, existing?.data, validated.data);
+  const draftMode = await getDraftMode(siteId);
+  const ref = existing ? { siteId, type: "entry" as const, entityId: existing.id } : null;
+  // I utkastläge är utkastet (om det finns) utgångsläget: dolda fält följer med därifrån.
+  const draft = ref && draftMode ? await getDraft(ref) : null;
+  const baseData = draft?.data?.data ?? existing?.data;
+  const data = mergeEntryData(collection.fields, baseData, validated.data);
   const title = entryTitle(collection.titleField, data);
 
   let slug: string | null = null;
@@ -176,31 +179,80 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
     const desired = slugify(input.slug?.trim() || title);
     slug = await uniqueEntrySlug(collection.id, desired, existing?.id ?? null);
   }
+  const document: EntryDocument = { slug, data };
+  const contentActor = { userId: actor.userId, email: actor.userEmail };
 
-  let result: { entry: EntryRow; live: boolean };
+  // Ny post: skapas direkt (opublicerad) så att den får ett id — även i utkastläge.
+  if (!existing) {
+    let created: EntryRow;
+    try {
+      created = await insertEntry(siteId, collection, document, actor, now);
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        return { ok: false, error: "Webbadressen används redan av en annan post. Välj en annan och spara igen.", fieldErrors: { slug: "Används redan." } };
+      }
+      throw err;
+    }
+    await recordRevision({ siteId, type: "entry", entityId: created.id }, "direct", contentActor);
+    await logActivity({
+      userId: actor.userId,
+      userEmail: actor.userEmail,
+      siteId,
+      action: "entries.create",
+      detail: `Skapade ${quoteTitle(title)} i ${collection.label}`,
+    });
+    return { ok: true, entry: created, created: true, mode: draftMode ? "draft" : "direct", draft: null, undoId: null, slug: created.slug };
+  }
+
+  const live = await loadLive(ref!);
+  if (!live) return { ok: false, error: NOT_FOUND };
+  let result: Awaited<ReturnType<typeof saveEntity<"entry">>>;
   try {
-    result = await writeEntryContent(siteId, collection, existing, { slug, data }, actor, now);
+    result = await saveEntity(ref!, document, { draftMode, actor: contentActor, baseRevisionId: input.baseRevisionId ?? null, live });
   } catch (err) {
     if (isUniqueViolation(err)) {
       return { ok: false, error: "Webbadressen används redan av en annan post. Välj en annan och spara igen.", fieldErrors: { slug: "Används redan." } };
     }
     throw err;
   }
+  if (!result.ok) return { ok: false, error: result.error };
 
-  await logActivity({
+  const [entry] = await db
+    .select()
+    .from(entries)
+    .where(and(eq(entries.id, existing.id), eq(entries.siteId, siteId)))
+    .limit(1);
+  if (!entry) return { ok: false, error: NOT_FOUND };
+
+  if (result.mode === "draft") {
+    // content.draft_saved loggas av lib/content/store.ts (högst en per post och 10 min).
+    return {
+      ok: true,
+      entry,
+      created: false,
+      mode: "draft",
+      draft: result.draft ? { updatedAt: result.draft.updatedAt.toISOString(), scheduledAt: result.draft.scheduledAt?.toISOString() ?? null } : null,
+      undoId: null,
+      slug,
+    };
+  }
+
+  // Direktläge: Ångra i aktivitetsloggen återställer revisionen från före sparningen.
+  const undoId = await logActivity({
     userId: actor.userId,
     userEmail: actor.userEmail,
     siteId,
-    action: existing ? "entries.update" : "entries.create",
-    detail: existing
-      ? `Uppdaterade ${quoteTitle(title)} i ${collection.label}`
-      : `Skapade ${quoteTitle(title)} i ${collection.label}`,
+    action: "entries.update",
+    detail: `Uppdaterade ${quoteTitle(title)} i ${collection.label}`,
+    undoData: result.previousRevisionId
+      ? { kind: "revision", entityType: "entry", entityId: existing.id, locale: "", revisionId: result.previousRevisionId }
+      : null,
   });
 
   // Bara ändringar som syns på sajten skickar webhooken.
-  if (result.live && result.entry.published) await triggerSiteRevalidation(siteId);
+  if (entry.published) await triggerSiteRevalidation(siteId);
 
-  return { ok: true, entry: result.entry, created: !existing };
+  return { ok: true, entry, created: false, mode: "direct", draft: null, undoId, slug: entry.slug };
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +265,20 @@ export async function publishEntry({ siteId, collection, entryId, actor }: Entry
   const existing = await loadEntry(siteId, collection.id, entryId);
   if (!existing) return { ok: false, error: NOT_FOUND };
 
+  // Utkastläge: Publicera = utkastet (om något) live + revision + published, i en transaktion.
+  if (await getDraftMode(siteId)) {
+    const result = await publishDraft(
+      { siteId, type: "entry", entityId: existing.id },
+      { actor: { userId: actor.userId, email: actor.userEmail } },
+    );
+    if (!result.ok) {
+      if (result.code === "no-draft") return { ok: true, entry: existing };
+      return { ok: false, error: result.error, fieldErrors: result.fieldErrors };
+    }
+    const fresh = await loadEntry(siteId, collection.id, entryId);
+    return fresh ? { ok: true, entry: fresh } : { ok: false, error: NOT_FOUND };
+  }
+
   // Kräv giltiga obligatoriska fält innan posten syns publikt (fält kan ha
   // blivit obligatoriska i configen efter att posten sparades).
   const check = validateEntryData(collection.fields, { ...(existing.data ?? {}) });
@@ -222,7 +288,8 @@ export async function publishEntry({ siteId, collection, entryId, actor }: Entry
 
   if (existing.published) return { ok: true, entry: existing };
 
-  // FAS 1: här appliceras ett ev. utkast (content_drafts) via writeEntryContent + revision "publish".
+  // Direktläge (sajten utan utkastläge): innehållet är redan live, bara synligheten ändras.
+  // I utkastläge publiceras via lib/content/store.ts publishDraft (utkastet + revision + published).
   const now = new Date();
   const [entry] = await db
     .update(entries)
@@ -271,7 +338,8 @@ export async function deleteEntry({ siteId, collection, entryId, actor }: EntryT
     .delete(entries)
     .where(and(eq(entries.id, existing.id), eq(entries.siteId, siteId), eq(entries.collectionId, collection.id)));
 
-  // FAS 1: ta även bort postens utkast (content_drafts entity_type "entry"); revisionerna får ligga kvar.
+  // Utkast (alla språk), översättningar och begäran om publicering; revisionerna ligger kvar.
+  await deleteEntityContent({ siteId, type: "entry", entityId: existing.id });
   await logActivity({
     userId: actor.userId,
     userEmail: actor.userEmail,

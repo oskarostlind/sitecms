@@ -23,7 +23,18 @@ import {
  */
 
 export type EntryActionResult =
-  | { ok: true; entryId: string; published: boolean; slug: string | null }
+  | {
+      ok: true;
+      entryId: string;
+      published: boolean;
+      slug: string | null;
+      /** Additivt (release 1.0): "draft" = sparades som utkast, "direct" = live + revision. */
+      mode?: "draft" | "direct";
+      /** Utkastets läge efter Spara i utkastläge (null = inget utkast kvar). */
+      draft?: { updatedAt: string; scheduledAt: string | null } | null;
+      /** Aktivitetsloggens post som kan ångra sparningen (direktläge). */
+      undoId?: string | null;
+    }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 function listPath(siteId: string, key: string) {
@@ -45,6 +56,8 @@ export type SaveEntryPayload = {
   /** Önskad slug (tom = från titeln). */
   slug?: string;
   values: Record<string, unknown>;
+  /** Revisionen redigeraren laddades mot (utkastläge). */
+  baseRevisionId?: string | null;
 };
 
 /** Skapar (entryId = null) eller uppdaterar en post. */
@@ -67,11 +80,21 @@ export async function saveEntryAction(
       entryId,
       slug: typeof payload?.slug === "string" ? payload.slug : null,
       values: payload?.values && typeof payload.values === "object" ? payload.values : {},
+      baseRevisionId: typeof payload?.baseRevisionId === "string" ? payload.baseRevisionId : null,
       actor,
     });
     if (!result.ok) return result;
     refresh(siteId);
-    return { ok: true, entryId: result.entry.id, published: result.entry.published, slug: result.entry.slug };
+    return {
+      ok: true,
+      entryId: result.entry.id,
+      published: result.entry.published,
+      // I utkastläge visar formuläret utkastets slug (live ändras först vid Publicera).
+      slug: result.slug,
+      mode: result.mode,
+      draft: result.draft,
+      undoId: result.undoId,
+    };
   } catch (err) {
     console.error("saveEntryAction: kunde inte spara posten", err);
     return { ok: false, error: "Kunde inte spara. Försök igen." };

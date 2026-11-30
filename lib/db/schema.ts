@@ -375,7 +375,7 @@ export const previewSessions = pgTable("preview_sessions", {
 // ---------------------------------------------------------------------------
 // content_drafts + content_revisions (docs/RELEASE-1.0.md fas 1, lib/content/)
 // ---------------------------------------------------------------------------
-export const contentEntityTypeValues = ["page", "post", "services", "seo"] as const;
+export const contentEntityTypeValues = ["page", "post", "services", "seo", "entry"] as const;
 export const contentRevisionKindValues = ["publish", "direct", "scheduled", "restore", "import"] as const;
 
 /**

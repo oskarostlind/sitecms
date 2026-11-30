@@ -1,3 +1,4 @@
+import { draftKey, getDraftBadges } from "@/lib/content/badges";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -48,6 +49,7 @@ export default async function CollectionEntriesPage({
     offset: (pageNumber - 1) * PAGE_SIZE,
   });
 
+  const badges = await getDraftBadges(siteId);
   const imageField = visibleFields(collection.fields).find((field) => field.type === "image");
   const listRows: EntryListRow[] = rows.map((row) => {
     const image = imageField ? (row.data?.[imageField.key] as EntryImageValue | null | undefined) : null;
@@ -63,6 +65,7 @@ export default async function CollectionEntriesPage({
         : `Utkast · uppdaterad ${relativeTime(row.updatedAt)}`,
       statusTitle: formatDateTime(row.published && row.publishedAt ? row.publishedAt : row.updatedAt),
       thumbnail: image && typeof image === "object" && typeof image.value === "string" && image.value ? image.value : null,
+      draftStatus: badges.get(draftKey("entry", row.id)) ?? null,
     };
   });
 

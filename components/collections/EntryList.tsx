@@ -7,6 +7,8 @@ import { ArrowDown, ArrowUp, ChevronRight, GripVertical, Image as ImageIcon } fr
 import { moveEntryAction, reorderVisibleEntriesAction } from "@/lib/actions/collections";
 import { cn } from "@/lib/cn";
 import { Badge, Card, useToast } from "@/components/ui";
+import { DraftBadge } from "@/components/admin/DraftBadge";
+import type { DraftStatus } from "@/lib/content/model";
 
 export type EntryListRow = {
   id: string;
@@ -17,6 +19,8 @@ export type EntryListRow = {
   statusLine: string;
   statusTitle: string;
   thumbnail: string | null;
+  /** Opublicerade ändringar (utkast/schemalagd, fas 1), eller null. */
+  draftStatus?: DraftStatus | null;
 };
 
 type EntryListProps = {
@@ -212,8 +216,9 @@ export function EntryList({
                     </p>
                   </div>
                   <Badge tone={row.published ? "success" : "neutral"} className="shrink-0">
-                    {row.published ? "Publicerad" : "Utkast"}
+                    {row.published ? "Publicerad" : row.draftStatus ? "Inte publicerad" : "Utkast"}
                   </Badge>
+                  <DraftBadge status={row.draftStatus} />
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-neutral-400" />
                 </Link>
                 {canReorder ? (

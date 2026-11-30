@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Save } from "lucide-react";
+import { Eye, EyeOff, Save, Undo2 } from "lucide-react";
 import { slugify } from "@/components/content/slugify";
 import { saveEntryAction, setEntryPublishedAction, type EntryActionResult } from "@/lib/actions/collections";
+import { undoActivity } from "@/lib/actions/undo";
+import { DraftBar, type DraftInfo } from "@/components/admin/DraftBar";
 import type { EditorValue, EditorValues } from "@/lib/collections/serialize";
 import type { CollectionField } from "@/lib/collections/types";
 import { formatDate } from "@/lib/format";
@@ -41,6 +43,18 @@ export type EntryFormEntry = {
   publishedAt: string | null;
 };
 
+/** Utkastläget (release 1.0, docs/RELEASE-1.0.md "Integration" B). */
+export type EntryFormDrafts = {
+  draftMode: boolean;
+  /** Revisionen formuläret laddades mot (skickas med vid Spara). */
+  baseRevisionId: string | null;
+  draft: DraftInfo;
+  locked: boolean;
+  historyHref?: string;
+  /** Det publicerade läget (formuläret visar utkastet när det finns). */
+  livePublished: boolean;
+};
+
 type EntryFormProps = {
   siteId: string;
   collection: EntryFormCollection;
@@ -48,6 +62,7 @@ type EntryFormProps = {
   initialValues: EditorValues;
   /** /admin/sites/[siteId]/samlingar/[key] */
   listHref: string;
+  drafts?: EntryFormDrafts;
 };
 
 function sameValue(a: EditorValue | undefined, b: EditorValue | undefined): boolean {
@@ -64,9 +79,28 @@ function sameValue(a: EditorValue | undefined, b: EditorValue | undefined): bool
  *
  * data-testid: entry-form, entry-save, entry-publish, entry-unpublish, entry-status.
  */
-export function EntryForm({ siteId, collection, entry, initialValues, listHref }: EntryFormProps) {
+export function EntryForm({ siteId, collection, entry, initialValues, listHref, drafts }: EntryFormProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const draftMode = Boolean(drafts?.draftMode);
+  const [draftInfo, setDraftInfo] = useState<DraftInfo>(drafts?.draft ?? null);
+  /** Senaste sparningen i direktläge som går att ångra (aktivitetsloggens id). */
+  const [undoId, setUndoId] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const serverDraftKey = drafts?.draft ? `${drafts.draft.updatedAt}|${drafts.draft.scheduledAt ?? ""}` : "none";
+  useEffect(() => {
+    setDraftInfo(drafts?.draft ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverDraftKey]);
+  const fieldLabelFor = useMemo(() => {
+    const labels = new Map(collection.fields.map((f) => [f.key, f.label?.trim() || f.key]));
+    return (field: string) => {
+      if (field === "slug") return "Webbadress";
+      if (labels.has(field)) return labels.get(field)!;
+      if (field.endsWith(".alt") && labels.has(field.slice(0, -4))) return `${labels.get(field.slice(0, -4))} (alt-text)`;
+      return field;
+    };
+  }, [collection.fields]);
 
   const [values, setValues] = useState<EditorValues>(initialValues);
   const [slug, setSlug] = useState(entry?.slug ?? "");
@@ -122,10 +156,11 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref }
   }
 
   /** Sparar; returnerar postens id eller null vid fel. */
-  async function save(): Promise<{ id: string; created: boolean } | null> {
+  async function save(): Promise<{ id: string; created: boolean; undoId: string | null } | null> {
     const result = await saveEntryAction(siteId, collection.key, entry?.id ?? null, {
       slug: collection.hasSlug ? slug : undefined,
       values,
+      baseRevisionId: drafts?.baseRevisionId ?? null,
     });
     if (!result.ok) {
       showFailure(result);
@@ -135,7 +170,24 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref }
     setFormError(null);
     if (result.slug !== null) setSlug(result.slug);
     baseline.current = { values, slug: result.slug ?? "" };
-    return { id: result.entryId, created: !entry };
+    if (result.mode === "draft" && entry) setDraftInfo(result.draft ?? null);
+    setUndoId(result.mode === "direct" ? (result.undoId ?? null) : null);
+    return { id: result.entryId, created: !entry, undoId: result.mode === "direct" ? (result.undoId ?? null) : null };
+  }
+
+  async function undoLastSave(id: string) {
+    if (undoing) return;
+    setUndoing(true);
+    const result = await undoActivity(id);
+    setUndoing(false);
+    if (!result.ok) {
+      toast({ title: "Kunde inte ångra", description: result.error, tone: "danger" });
+      return;
+    }
+    setUndoId(null);
+    toast({ title: "Ändringen ångrades", description: result.detail, tone: "success" });
+    navigating.current = true;
+    router.refresh();
   }
 
   async function onSave() {
@@ -143,10 +195,21 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref }
     try {
       const saved = await save();
       if (!saved) return;
-      toast({
-        title: "Sparat",
-        description: published ? "Ändringarna syns på sajten inom kort." : "Posten är inte publicerad ännu.",
-      });
+      if (draftMode) {
+        toast({
+          title: saved.created ? "Posten är skapad" : "Utkast sparat",
+          description: saved.created
+            ? "Den är inte publicerad ännu. Publicera eller schemalägg den här."
+            : "Ändringen syns inte på sajten förrän du klickar på Publicera.",
+        });
+      } else {
+        const undo = saved.undoId;
+        toast({
+          title: "Sparat",
+          description: published ? "Ändringarna syns på sajten inom kort." : "Posten är inte publicerad ännu.",
+          ...(undo ? { action: { label: "Ångra", onClick: () => void undoLastSave(undo) } } : {}),
+        });
+      }
       if (saved.created) {
         navigating.current = true;
         router.replace(`${listHref}/${saved.id}`);
@@ -160,6 +223,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref }
 
   async function onPublish(next: boolean) {
     setBusy(next ? "publish" : "unpublish");
+    setUndoId(null);
     try {
       let id = entry?.id ?? null;
       let created = false;
@@ -261,6 +325,63 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref }
           </CardContent>
         </Card>
 
+        {draftMode ? (
+          <Card>
+            <CardHeader
+              actions={
+                <Badge tone={published ? "success" : "neutral"} dot data-testid="entry-status">
+                  {published ? "Publicerad" : "Inte publicerad"}
+                </Badge>
+              }
+            >
+              <CardTitle>Publicering</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <p className="text-sm text-neutral-600">
+                {entry
+                  ? "Spara skriver ett utkast. Det syns på sajten först när du publicerar."
+                  : "Posten skapas opublicerad. Du publicerar den i nästa steg."}
+              </p>
+              {entry ? (
+                <DraftBar
+                  layout="card"
+                  siteId={siteId}
+                  type="entry"
+                  entityId={entry.id}
+                  draft={draftInfo}
+                  locked={drafts?.locked}
+                  dirty={dirty}
+                  publishableWithoutDraft={!published}
+                  fieldLabel={fieldLabelFor}
+                  onChanged={(event) => {
+                    setDraftInfo(event.draft);
+                    if (event.kind === "published") setPublished(true);
+                    navigating.current = true;
+                  }}
+                />
+              ) : null}
+              {entry?.publishedAt ? (
+                <p className="text-xs text-neutral-500">Först publicerad {formatDate(entry.publishedAt)}</p>
+              ) : null}
+              {entry && published ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  icon={<EyeOff />}
+                  loading={busy === "unpublish"}
+                  disabled={busy !== null}
+                  onClick={() => {
+                    if (window.confirm("Avpublicera posten? Den försvinner från sajten direkt. Du kan publicera den igen.")) void onPublish(false);
+                  }}
+                  data-testid="entry-unpublish"
+                >
+                  Avpublicera
+                </Button>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : (
         <Card>
           <CardHeader
             actions={
@@ -309,6 +430,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref }
             )}
           </CardContent>
         </Card>
+        )}
       </div>
 
       <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-neutral-200 bg-white/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
@@ -322,8 +444,24 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref }
               <span className="font-medium text-red-700" data-testid="entry-field-errors">
                 · {formError ?? "Kontrollera de markerade fälten."}
               </span>
+            ) : draftMode && entry ? (
+              <span className="hidden text-neutral-500 sm:inline">· sparas som utkast, publiceras separat</span>
             ) : null}
           </p>
+          {undoId && !dirty && !draftMode ? (
+            <Button
+              type="button"
+              variant="ghost"
+              icon={<Undo2 />}
+              loading={undoing}
+              disabled={busy !== null}
+              onClick={() => void undoLastSave(undoId)}
+              data-testid="entry-undo"
+              className="ml-auto"
+            >
+              {undoing ? "Ångrar…" : "Ångra"}
+            </Button>
+          ) : null}
           <Button
             type="submit"
             icon={<Save />}

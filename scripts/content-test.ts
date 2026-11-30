@@ -91,7 +91,7 @@ test("trasig data → null (aldrig ett kast)", () => {
 });
 test("isEntityType", () => {
   assert.ok(isEntityType("page") && isEntityType("seo"));
-  assert.ok(!isEntityType("entry") && !isEntityType(undefined));
+  assert.ok(isEntityType("entry") && !isEntityType("blog") && !isEntityType(undefined));
 });
 
 console.log("fältvis jämförelse");
@@ -309,6 +309,39 @@ test("Utkast / Schemalagd / väntar – sajten är låst", () => {
     kind: "waiting-locked",
     label: "Schemalagd 20 dec 08:00 · väntar – sajten är låst",
   });
+});
+
+console.log("poster (entry)");
+test("entry är en enhetstyp och EntryDocument tolkas", () => {
+  assert.equal(isEntityType("entry"), true);
+  const doc = parseEntityData("entry", { slug: "anna", data: { namn: "Anna", n: 3, bild: { value: "/a.jpg", alt: "A" } } });
+  assert.deepEqual(doc, { slug: "anna", data: { namn: "Anna", n: 3, bild: { value: "/a.jpg", alt: "A" } } });
+  assert.deepEqual(parseEntityData("entry", { slug: null, data: {} }), { slug: null, data: {} });
+  assert.equal(parseEntityData("entry", { slug: 3, data: {} }), null);
+  assert.equal(parseEntityData("entry", { slug: "x" }), null);
+  assert.equal(parseEntityData("entry", null), null);
+});
+test("fältvis skillnad för en post: slug, text, nummer, ja/nej och bild + alt", () => {
+  const before = { slug: "anna", data: { namn: "Anna", n: 3, aktiv: true, bild: { value: "/a.jpg", alt: "A" } } };
+  const after = { slug: "anna-b", data: { namn: "Anna B", n: 4, aktiv: false, bild: { value: "/a.jpg", alt: "B" } } };
+  const changes = diffEntityData("entry", before, after);
+  assert.deepEqual(
+    changes.map((c) => [c.field, c.before, c.after]),
+    [
+      ["slug", "anna", "anna-b"],
+      ["namn", "Anna", "Anna B"],
+      ["n", "3", "4"],
+      ["aktiv", "Ja", "Nej"],
+      ["bild.alt", "A", "B"],
+    ],
+  );
+  assert.equal(entityDataEqual("entry", before, JSON.parse(JSON.stringify(before))), true);
+});
+test("planSave för en post i utkastläge tar bort ett utkast som blivit likt live", () => {
+  const live = { slug: "a", data: { namn: "A" } };
+  assert.deepEqual(planSave({ type: "entry", draftMode: true, live, next: { slug: "a", data: { namn: "A" } }, draftScheduled: false }), { action: "remove-draft" });
+  assert.equal(planSave({ type: "entry", draftMode: true, live, next: { slug: "a", data: { namn: "B" } }, draftScheduled: false }).action, "draft");
+  assert.equal(planSave({ type: "entry", draftMode: false, live, next: { slug: "a", data: { namn: "B" } }, draftScheduled: false }).action, "direct");
 });
 
 console.log(`\n${passed} tester gick igenom.`);

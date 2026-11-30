@@ -19,7 +19,27 @@ config({ path: ".env.local" });
 import assert from "node:assert/strict";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../lib/db";
-import { apiKeys, auditLogs, blocks, contentDrafts, contentRevisions, pages, posts, seoMeta, services, sites, users } from "../lib/db/schema";
+import {
+  apiKeys,
+  auditLogs,
+  blocks,
+  collections,
+  contentDrafts,
+  contentRevisions,
+  contentTranslations,
+  entries,
+  pages,
+  posts,
+  publishRequests,
+  seoMeta,
+  services,
+  sites,
+  users,
+} from "../lib/db/schema";
+import { deleteEntry, publishEntry, saveEntry, unpublishEntry } from "../lib/collections/store";
+import { getCollectionByKey } from "../lib/collections/queries";
+import type { CollectionField } from "../lib/collections/types";
+import type { EntryDocumentData } from "../lib/content/model";
 import { apiKeyColumns, generateApiKey } from "../lib/api-keys";
 import {
   cancelSchedule,
@@ -335,6 +355,147 @@ async function main() {
     const publish = await publishDraft({ siteId: siteB.id, type: "page", entityId: pageA.id }, { actor });
     assert.ok(!publish.ok);
   });
+
+  console.log("poster i samlingar (entity_type entry)");
+  const fields: CollectionField[] = [
+    { key: "namn", type: "text", label: "Namn", help: null, required: true },
+    { key: "roll", type: "text", label: "Roll", help: null, required: false },
+    { key: "bild", type: "image", label: "Bild", help: null, required: false },
+  ];
+  await db.insert(collections).values({ siteId: siteA.id, key: "team", label: "Team", singular: "Medarbetare", titleField: "namn", hasSlug: true, sortable: true, fields });
+  const team = (await getCollectionByKey(siteA.id, "team"))!;
+  const storeActor = { userId: user.id, userEmail: user.email };
+  const setDraftMode = (on: boolean) => db.update(sites).set({ draftMode: on }).where(eq(sites.id, siteA.id));
+  const entryRow = async (id: string) => (await db.select().from(entries).where(eq(entries.id, id)))[0];
+
+  await setDraftMode(false);
+  let anna = "";
+  await test("direktläge: ny post skapas opublicerad med revision direct", async () => {
+    const r = await saveEntry({ siteId: siteA.id, collection: team, entryId: null, values: { namn: "Anna", roll: "Snickare" }, actor: storeActor });
+    assert.ok(r.ok && r.created && r.mode === "direct");
+    anna = r.entry.id;
+    assert.equal(r.entry.published, false);
+    assert.equal(r.entry.slug, "anna");
+    const revs = await listRevisions({ siteId: siteA.id, type: "entry", entityId: anna });
+    assert.deepEqual(revs.map((x) => x.kind), ["direct"]);
+  });
+  const annaRef = () => ({ siteId: siteA.id, type: "entry" as const, entityId: anna });
+  await test("direktläge: Spara skriver live + revision direct och kan ångras via revisionen", async () => {
+    const r = await saveEntry({ siteId: siteA.id, collection: team, entryId: anna, values: { namn: "Anna", roll: "Platschef" }, actor: storeActor });
+    assert.ok(r.ok && r.mode === "direct" && r.undoId);
+    assert.equal((await entryRow(anna)).data.roll, "Platschef");
+    const [log] = await db.select().from(auditLogs).where(eq(auditLogs.id, r.undoId!));
+    const undo = log.undoData as { kind: string; revisionId: string };
+    assert.equal(undo.kind, "revision");
+    const restored = await restoreRevision(siteA.id, undo.revisionId, { actor, draftMode: false });
+    assert.ok(restored.ok && restored.mode === "direct");
+    assert.equal((await entryRow(anna)).data.roll, "Snickare");
+    assert.equal((await listRevisions(annaRef()))[0].kind, "restore");
+  });
+  await test("direktläge: Publicera sätter published utan att röra innehållet", async () => {
+    const r = await publishEntry({ siteId: siteA.id, collection: team, entryId: anna, actor: storeActor });
+    assert.ok(r.ok && r.entry.published && r.entry.publishedAt);
+  });
+
+  await setDraftMode(true);
+  await test("utkastläge: Spara skriver bara utkastet (slug + data), live orört", async () => {
+    const { state } = await getEditorState(annaRef());
+    const r = await saveEntry({
+      siteId: siteA.id,
+      collection: team,
+      entryId: anna,
+      slug: "anna-a",
+      values: { namn: "Anna A", roll: "Platschef" },
+      baseRevisionId: state.baseRevisionId,
+      actor: storeActor,
+    });
+    assert.ok(r.ok && r.mode === "draft" && r.draft && r.slug === "anna-a");
+    const row = await entryRow(anna);
+    assert.equal(row.data.namn, "Anna");
+    assert.equal(row.slug, "anna");
+    const draft = await getDraft(annaRef());
+    assert.deepEqual((draft!.data as EntryDocumentData).slug, "anna-a");
+    assert.equal((draft!.data as EntryDocumentData).data.namn, "Anna A");
+  });
+  await test("utkastläge: Publicera applicerar utkastet atomiskt + revision publish", async () => {
+    const p = await publishDraft(annaRef(), { actor, skipRevalidate: true });
+    assert.ok(p.ok, JSON.stringify(p));
+    const row = await entryRow(anna);
+    assert.equal(row.data.namn, "Anna A");
+    assert.equal(row.slug, "anna-a");
+    assert.equal(row.published, true);
+    assert.equal(await getDraft(annaRef()), null);
+    assert.equal((await listRevisions(annaRef()))[0].kind, "publish");
+  });
+  let bo = "";
+  await test("utkastläge: ny post skapas opublicerad direkt och kan publiceras utan utkast", async () => {
+    const r = await saveEntry({ siteId: siteA.id, collection: team, entryId: null, values: { namn: "Bo" }, actor: storeActor });
+    assert.ok(r.ok && r.created && r.mode === "draft");
+    bo = r.entry.id;
+    assert.equal(r.entry.published, false);
+    assert.equal(await getDraft({ siteId: siteA.id, type: "entry", entityId: bo }), null);
+    const p = await publishDraft({ siteId: siteA.id, type: "entry", entityId: bo }, { actor, skipRevalidate: true });
+    assert.ok(p.ok);
+    assert.equal((await entryRow(bo)).published, true);
+  });
+  await test("utkastläge: obligatoriskt fält tomt i utkastet → kan inte publiceras", async () => {
+    const boRef = { siteId: siteA.id, type: "entry" as const, entityId: bo };
+    await saveEntity(boRef, { slug: "bo", data: { namn: "" } }, { draftMode: true, actor });
+    const p = await publishDraft(boRef, { actor, skipRevalidate: true });
+    assert.ok(!p.ok && p.code === "invalid" && p.fieldErrors?.namn);
+    assert.equal((await entryRow(bo)).data.namn, "Bo");
+    await discardDraft(boRef, actor);
+  });
+  await test("utkastläge: konflikt när någon annan publicerat emellan, Publicera ändå fungerar", async () => {
+    const { state } = await getEditorState(annaRef());
+    await saveEntry({ siteId: siteA.id, collection: team, entryId: anna, values: { namn: "Anna B" }, baseRevisionId: state.baseRevisionId, actor: storeActor });
+    // Någon annan publicerar direkt (t.ex. en återställning) → ny revision.
+    await saveEntity(annaRef(), { slug: "anna-a", data: { namn: "Anna C", roll: "Platschef" } }, { draftMode: false, actor });
+    const p = await publishDraft(annaRef(), { actor, skipRevalidate: true });
+    assert.ok(!p.ok && p.code === "conflict");
+    const forced = await publishDraft(annaRef(), { actor, force: true, skipRevalidate: true });
+    assert.ok(forced.ok);
+    assert.equal((await entryRow(anna)).data.namn, "Anna B");
+  });
+  await test("utkastläge: slug som hunnit tas av en annan post får suffix vid publicering", async () => {
+    await saveEntry({ siteId: siteA.id, collection: team, entryId: bo, slug: "delad", values: { namn: "Bo" }, actor: storeActor });
+    await db.update(entries).set({ slug: "delad" }).where(eq(entries.id, anna));
+    const p = await publishDraft({ siteId: siteA.id, type: "entry", entityId: bo }, { actor, skipRevalidate: true });
+    assert.ok(p.ok);
+    assert.equal((await entryRow(bo)).slug, "delad-2");
+  });
+  await test("utkastläge: schemalagd publicering av en post via publishDue", async () => {
+    await saveEntry({ siteId: siteA.id, collection: team, entryId: anna, values: { namn: "Anna Schemalagd" }, actor: storeActor });
+    const at = new Date(Date.now() + 5 * 60_000);
+    assert.ok((await scheduleDraft(annaRef(), at, { actor })).ok);
+    const due = await publishDue({ siteId: siteA.id, now: new Date(at.getTime() + 1000) });
+    assert.equal(due.published, 1);
+    assert.equal((await entryRow(anna)).data.namn, "Anna Schemalagd");
+    assert.equal((await listRevisions(annaRef()))[0].kind, "scheduled");
+  });
+  await test("Avpublicera i utkastläge är direkt och lämnar utkastet", async () => {
+    await saveEntry({ siteId: siteA.id, collection: team, entryId: anna, values: { namn: "Anna D" }, actor: storeActor });
+    const r = await unpublishEntry({ siteId: siteA.id, collection: team, entryId: anna, actor: storeActor });
+    assert.ok(r.ok && !r.entry.published);
+    assert.ok(await getDraft(annaRef()));
+  });
+  await test("tenant-isolering: sajt B ser inte sajt A:s post", async () => {
+    assert.equal(await loadLive({ siteId: siteB.id, type: "entry", entityId: anna }), null);
+    const p = await publishDraft({ siteId: siteB.id, type: "entry", entityId: anna }, { actor });
+    assert.ok(!p.ok);
+  });
+  await test("radering städar utkast (alla språk), översättningar och begäran om publicering", async () => {
+    await db.insert(contentDrafts).values({ siteId: siteA.id, entityType: "entry", entityId: anna, locale: "en", data: { data: { namn: "Anna EN" } } });
+    await db.insert(contentTranslations).values({ siteId: siteA.id, entityType: "entry", entityId: anna, locale: "en", data: { data: { namn: "Anna EN" } } });
+    await db.insert(publishRequests).values({ siteId: siteA.id, entityType: "entry", entityId: anna, locale: "", requestedByEmail: user.email });
+    const r = await deleteEntry({ siteId: siteA.id, collection: team, entryId: anna, actor: storeActor });
+    assert.ok(r.ok);
+    assert.equal((await db.select().from(contentDrafts).where(eq(contentDrafts.entityId, anna))).length, 0);
+    assert.equal((await db.select().from(contentTranslations).where(eq(contentTranslations.entityId, anna))).length, 0);
+    assert.equal((await db.select().from(publishRequests).where(eq(publishRequests.entityId, anna))).length, 0);
+    assert.ok((await db.select().from(contentRevisions).where(eq(contentRevisions.entityId, anna))).length > 0, "historiken ligger kvar");
+  });
+  await setDraftMode(false);
 
   console.log("rensning");
   await test("pruneRevisions behåller 50 senaste + allt yngre än 90 dagar", async () => {

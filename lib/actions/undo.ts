@@ -9,10 +9,12 @@ import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { isUndoData, type PostSnapshot, type UndoData } from "@/lib/undo-data";
-import { recordRevision, type EntityRef } from "@/lib/content/store";
+import { recordRevision, restoreRevision, type EntityRef } from "@/lib/content/store";
 
 /** Enheterna som en ångring skrev live — de får en revision (docs/RELEASE-1.0.md fas 1). */
 async function undoneEntities(siteId: string, data: UndoData): Promise<EntityRef[]> {
+  // Återställningen av en revision skriver själv en revision (`restore`).
+  if (data.kind === "revision") return [];
   if (data.kind === "blocks") {
     const ids = data.blocks.map((b) => b.blockId);
     if (ids.length === 0) return [];
@@ -91,8 +93,16 @@ async function restorePost(siteId: string, snapshot: PostSnapshot): Promise<stri
   return snapshot.title;
 }
 
-async function applyUndo(siteId: string, data: UndoData): Promise<string> {
+async function applyUndo(siteId: string, data: UndoData, actor: { userId: string; email: string }): Promise<string> {
   switch (data.kind) {
+    case "revision": {
+      // Samma upplevelse som för block: ändringen tas tillbaka direkt på sajten
+      // (revision `restore`), oavsett utkastläge.
+      const result = await restoreRevision(siteId, data.revisionId, { actor, draftMode: false });
+      if (!result.ok) throw new Error(result.error);
+      return `"${result.title}" återställdes`;
+    }
+
     case "blocks": {
       for (const snapshot of data.blocks) {
         await db
@@ -154,7 +164,7 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
   let detail: string;
 
   try {
-    detail = await applyUndo(entry.siteId, entry.undoData);
+    detail = await applyUndo(entry.siteId, entry.undoData, { userId: user.id, email: user.email });
   } catch (err) {
     console.error("undoActivity: kunde inte återställa", err);
     return { ok: false, error: "Kunde inte ångra ändringen. Försök igen." };

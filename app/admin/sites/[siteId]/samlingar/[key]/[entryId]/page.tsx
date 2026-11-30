@@ -7,7 +7,11 @@ import { entryTitle } from "@/lib/collections/validate";
 import { EntryForm } from "@/components/collections/EntryForm";
 import { DeleteEntryButton } from "@/components/collections/DeleteEntryButton";
 import { entryFormCollection } from "@/components/collections/entryFormProps";
-import { PageHeader } from "@/components/ui";
+import { ButtonLink, PageHeader } from "@/components/ui";
+import { History } from "lucide-react";
+import { getEditorState, publishDueLazily } from "@/lib/content/store";
+import { historyHref } from "@/lib/content/links";
+import { isSiteLocked } from "@/lib/billing/guard";
 
 export default async function EditEntryPage({
   params,
@@ -19,41 +23,64 @@ export default async function EditEntryPage({
 
   const collection = await getCollectionByKey(siteId, decodeURIComponent(rawKey));
   if (!collection) notFound();
+  // Förfallna schemalagda utkast publiceras innan sidan visas (fas 1).
+  await publishDueLazily(siteId);
   const entry = await getEntry(siteId, collection.id, entryId);
   if (!entry) notFound();
 
   const listHref = `/admin/sites/${siteId}/samlingar/${encodeURIComponent(collection.key)}`;
-  const title = entryTitle(collection.titleField, entry.data);
+  const { state, draftData } = await getEditorState({ siteId, type: "entry", entityId: entry.id });
+  const locked = state.draftMode || state.draft ? await isSiteLocked(siteId) : false;
+  // Formuläret utgår från utkastet när det finns; det publicerade ligger kvar på sajten.
+  const formData = draftData ? draftData.data : entry.data;
+  const formSlug = draftData ? draftData.slug : entry.slug;
+  const title = entryTitle(collection.titleField, formData);
+  const history = historyHref(siteId, "entry", entry.id);
 
   return (
     <div>
       <PageHeader
         title={title || "(Utan titel)"}
         description={
-          entry.published
-            ? "Posten är publicerad – sparade ändringar syns på sajten inom kort."
-            : "Posten är ett utkast och syns bara här i panelen."
+          state.draftMode
+            ? "Spara skriver ett utkast. Publicera eller schemalägg när du är klar – först då syns ändringen på sajten."
+            : entry.published
+              ? "Posten är publicerad – sparade ändringar syns på sajten inom kort."
+              : "Posten är ett utkast och syns bara här i panelen."
         }
         breadcrumbs={[{ label: collection.label, href: listHref }, { label: title || "(Utan titel)" }]}
         actions={
-          <form action={deleteEntryAction.bind(null, siteId, collection.key, entry.id)}>
-            <DeleteEntryButton title={title} />
-          </form>
+          <>
+            <ButtonLink href={history} variant="ghost" icon={<History />} data-testid="history-link">
+              Historik
+            </ButtonLink>
+            <form action={deleteEntryAction.bind(null, siteId, collection.key, entry.id)}>
+              <DeleteEntryButton title={title} />
+            </form>
+          </>
         }
       />
       <EntryForm
-        // Ny nyckel när posten sparats om på servern, så att formuläret startar från det sparade.
-        key={entry.updatedAt.toISOString()}
+        // Ny nyckel när posten eller utkastet sparats om på servern, så att formuläret startar från det sparade.
+        key={`${entry.updatedAt.toISOString()}|${state.draft?.updatedAt ?? "live"}`}
         siteId={siteId}
         collection={entryFormCollection(collection)}
         entry={{
           id: entry.id,
-          slug: entry.slug,
+          slug: formSlug,
           published: entry.published,
           publishedAt: entry.publishedAt ? entry.publishedAt.toISOString() : null,
         }}
-        initialValues={editorValuesFromData(collection.fields, entry.data)}
+        initialValues={editorValuesFromData(collection.fields, formData)}
         listHref={listHref}
+        drafts={{
+          draftMode: state.draftMode,
+          baseRevisionId: state.baseRevisionId,
+          draft: state.draft,
+          locked,
+          historyHref: history,
+          livePublished: entry.published,
+        }}
       />
     </div>
   );

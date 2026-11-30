@@ -8,7 +8,7 @@ import { requireSiteOwnerWrite, requireSiteWrite } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getTodaySeoScoreRow, runSeoScore } from "@/lib/seo-score";
-import { deleteDraftsFor, getDraftMode, recordRevision, saveEntity } from "@/lib/content/store";
+import { deleteEntityContent, getDraftMode, recordRevision, saveEntity } from "@/lib/content/store";
 
 /** Minsta tid mellan två manuella omräkningar per sajt (docs/SEO-TRAFIK.md §6). */
 const SCORE_RUN_COOLDOWN_MS = 10 * 60 * 1000;
@@ -122,7 +122,7 @@ export async function deleteSeoMeta(siteId: string, seoId: string): Promise<void
     .limit(1);
 
   await db.delete(seoMeta).where(and(eq(seoMeta.id, seoId), eq(seoMeta.siteId, siteId)));
-  if (existing) await deleteDraftsFor({ siteId, type: "seo", entityId: existing.pageSlug });
+  if (existing) await deleteEntityContent({ siteId, type: "seo", entityId: existing.pageSlug });
 
   await afterChange(siteId);
   if (existing) {

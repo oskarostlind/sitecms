@@ -5,6 +5,7 @@ import { editorValuesFromData } from "@/lib/collections/serialize";
 import { EntryForm } from "@/components/collections/EntryForm";
 import { entryFormCollection } from "@/components/collections/entryFormProps";
 import { PageHeader } from "@/components/ui";
+import { getDraftMode } from "@/lib/content/store";
 
 export default async function NewEntryPage({ params }: { params: Promise<{ siteId: string; key: string }> }) {
   const { siteId, key: rawKey } = await params;
@@ -15,6 +16,7 @@ export default async function NewEntryPage({ params }: { params: Promise<{ siteI
 
   const listHref = `/admin/sites/${siteId}/samlingar/${encodeURIComponent(collection.key)}`;
   const singular = collection.singular.toLowerCase();
+  const draftMode = await getDraftMode(siteId);
 
   return (
     <div>
@@ -29,6 +31,7 @@ export default async function NewEntryPage({ params }: { params: Promise<{ siteI
         entry={null}
         initialValues={editorValuesFromData(collection.fields, {})}
         listHref={listHref}
+        drafts={{ draftMode, baseRevisionId: null, draft: null, locked: false, livePublished: false }}
       />
     </div>
   );

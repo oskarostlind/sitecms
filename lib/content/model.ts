@@ -8,6 +8,8 @@
  *   post      ett inlägg (entity_id = posts.id)
  *   services  hela tjänstelistan för sajten (entity_id = sajtens id, uuid som text)
  *   seo       SEO för en sida (entity_id = seo_meta.page_slug)
+ *   entry     en post i en samling (entity_id = entries.id), data = EntryDocument
+ *             `{ slug, data }` (lib/collections/serialize.ts, fas 2)
  *
  * Språk: `locale` i content_drafts/content_revisions är '' för
  * standardspråket och språkkoden för en översättning (lib/i18n/locale-key.ts).
@@ -18,7 +20,9 @@
  * som fäller panelen.
  */
 
-export const ENTITY_TYPES = ["page", "post", "services", "seo"] as const;
+import type { EntryData } from "../collections/types";
+
+export const ENTITY_TYPES = ["page", "post", "services", "seo", "entry"] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
 
 export const REVISION_KINDS = ["publish", "direct", "scheduled", "restore", "import"] as const;
@@ -73,7 +77,13 @@ export type ServicesData = { items: ServiceItem[] };
 
 export type SeoData = { title: string | null; description: string | null; ogImage: string | null };
 
-export type EntityDataMap = { page: PageData; post: PostData; services: ServicesData; seo: SeoData };
+/**
+ * En post i en samling — samma form som lib/collections/serialize.ts
+ * `EntryDocument`. `published`/`published_at` ingår inte: Publicera sätter dem.
+ */
+export type EntryDocumentData = { slug: string | null; data: EntryData };
+
+export type EntityDataMap = { page: PageData; post: PostData; services: ServicesData; seo: SeoData; entry: EntryDocumentData };
 export type EntityData = EntityDataMap[EntityType];
 
 // ---------------------------------------------------------------------------
@@ -197,6 +207,13 @@ function parseSeo(raw: unknown): SeoData | null {
   };
 }
 
+function parseEntry(raw: unknown): EntryDocumentData | null {
+  if (!isRecord(raw) || !isRecord(raw.data)) return null;
+  if (!strOrNull(raw.slug ?? null)) return null;
+  // Djup kopia: datat kan lagras/ändras fritt utan att röra källan.
+  return { slug: (raw.slug as string | null) ?? null, data: JSON.parse(JSON.stringify(raw.data)) as EntryData };
+}
+
 /** Lagrad `data` → typad data, eller null om den inte går att tolka. */
 export function parseEntityData<T extends EntityType>(type: T, raw: unknown): EntityDataMap[T] | null {
   switch (type) {
@@ -208,6 +225,8 @@ export function parseEntityData<T extends EntityType>(type: T, raw: unknown): En
       return parseServices(raw) as EntityDataMap[T] | null;
     case "seo":
       return parseSeo(raw) as EntityDataMap[T] | null;
+    case "entry":
+      return parseEntry(raw) as EntityDataMap[T] | null;
     default:
       return null;
   }
@@ -259,7 +278,12 @@ function norm(value: string | null | undefined): string | null {
 function show(value: unknown): string | null {
   if (typeof value === "boolean") return value ? "Ja" : "Nej";
   if (typeof value === "string") return norm(value);
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return null;
+}
+
+function isImageValue(value: unknown): value is { value?: unknown; alt?: unknown } {
+  return isRecord(value) && ("value" in value || "alt" in value);
 }
 
 function changed(field: string, label: string, before: unknown, after: unknown, out: FieldChange[]) {
@@ -302,6 +326,28 @@ export function diffEntityData<T extends EntityType>(
       const b = before as SeoData | null;
       const a = after as SeoData | null;
       for (const { key, label } of SEO_FIELDS) changed(key, label, b?.[key] ?? null, a?.[key] ?? null, out);
+      return out;
+    }
+    case "entry": {
+      // Fältnyckeln som etikett — panelen byter till fältets namn (samlingens deklaration).
+      const b = before as EntryDocumentData | null;
+      const a = after as EntryDocumentData | null;
+      changed("slug", "Webbadress", b?.slug ?? null, a?.slug ?? null, out);
+      const bd = b?.data ?? {};
+      const ad = a?.data ?? {};
+      const keys = Array.from(new Set([...Object.keys(ad), ...Object.keys(bd)]));
+      for (const key of keys) {
+        const bv = bd[key];
+        const av = ad[key];
+        if (isImageValue(bv) || isImageValue(av)) {
+          const bi = isImageValue(bv) ? bv : null;
+          const ai = isImageValue(av) ? av : null;
+          changed(key, key, bi?.value ?? null, ai?.value ?? null, out);
+          changed(`${key}.alt`, `${key} (alt-text)`, bi?.alt ?? null, ai?.alt ?? null, out);
+        } else {
+          changed(key, key, bv ?? null, av ?? null, out);
+        }
+      }
       return out;
     }
     case "services": {
@@ -603,4 +649,5 @@ export const ENTITY_TYPE_LABELS: Record<EntityType, string> = {
   post: "Inlägg",
   services: "Tjänster & priser",
   seo: "SEO",
+  entry: "Post",
 };

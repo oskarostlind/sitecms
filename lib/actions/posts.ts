@@ -10,7 +10,7 @@ import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { slugify } from "@/components/content/slugify";
 import { logActivity } from "@/lib/audit";
 import type { PostSnapshot } from "@/lib/undo-data";
-import { deleteDraftsFor, getDraftMode, recordRevision, saveEntity } from "@/lib/content/store";
+import { deleteEntityContent, getDraftMode, recordRevision, saveEntity } from "@/lib/content/store";
 import { postDraftFromForm, serializePost, type PostData } from "@/lib/content/model";
 
 function readString(formData: FormData, key: string): string {
@@ -239,7 +239,7 @@ export async function deletePost(siteId: string, postId: string): Promise<void> 
     .limit(1);
 
   await db.delete(posts).where(and(eq(posts.id, postId), eq(posts.siteId, siteId)));
-  await deleteDraftsFor({ siteId, type: "post", entityId: postId });
+  await deleteEntityContent({ siteId, type: "post", entityId: postId });
 
   if (existing) {
     await logActivity({

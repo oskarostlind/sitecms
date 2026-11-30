@@ -20,16 +20,23 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { isUniqueViolation, runAtomic, type AtomicQ } from "@/lib/db/atomic";
 import {
   blocks,
+  collections,
   contentDrafts,
   contentRevisions,
+  contentTranslations,
   db,
+  entries,
   pages,
   posts,
+  publishRequests,
   seoMeta,
   services,
   sites,
   users,
 } from "@/lib/db";
+import { writeEntryContent } from "@/lib/collections/write";
+import { entryTitle, validateEntryData } from "@/lib/collections/validate";
+import type { CollectionField } from "@/lib/collections/types";
 import { logActivity } from "@/lib/audit";
 import { isSiteLocked } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
@@ -52,6 +59,7 @@ import {
   validateScheduledAt,
   type EntityDataMap,
   type EntityType,
+  type EntryDocumentData,
   type FieldChange,
   type PageData,
   type PostData,
@@ -78,6 +86,10 @@ export type LiveEntity<T extends EntityType = EntityType> = {
   data: EntityDataMap[T];
   /** Läsbart namn för aktivitetsloggen och historiken. */
   title: string;
+  /** Inlägg och poster: syns enheten på sajten? (ett opublicerat kan publiceras utan utkast) */
+  published?: boolean;
+  /** Poster: samlingen (för validering vid publicering, slug och länkar). */
+  collection?: { id: string; key: string; label: string; titleField: string; fields: CollectionField[] };
 };
 
 export type DraftRow<T extends EntityType = EntityType> = {
@@ -110,7 +122,14 @@ export type RevisionRow<T extends EntityType = EntityType> = {
   createdAt: Date;
 };
 
-export type StoreError = { ok: false; code: "not-found" | "no-draft" | "invalid" | "conflict" | "locked"; error: string; changes?: FieldChange[] };
+export type StoreError = {
+  ok: false;
+  code: "not-found" | "no-draft" | "invalid" | "conflict" | "locked";
+  error: string;
+  changes?: FieldChange[];
+  /** Poster: fält som måste fyllas i innan posten kan publiceras. */
+  fieldErrors?: Record<string, string>;
+};
 
 const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000000";
 const SYSTEM_EMAIL = "schemalagt@sitecms";
@@ -165,7 +184,7 @@ export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise
         .where(and(eq(posts.id, entityId), eq(posts.siteId, siteId)))
         .limit(1);
       if (!row) return null;
-      return { data: serializePost(row) as EntityDataMap[T], title: row.title || "(Utan titel)" };
+      return { data: serializePost(row) as EntityDataMap[T], title: row.title || "(Utan titel)", published: row.published };
     }
     case "services": {
       // entity_id = sajtens id; ett kvarlämnat "all" (före beslutet) finns inte.
@@ -185,6 +204,33 @@ export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise
         .limit(1);
       if (!row) return null;
       return { data: serializeSeo(row) as EntityDataMap[T], title: `SEO för /${row.pageSlug}` };
+    }
+    case "entry": {
+      if (!UUID_PATTERN.test(entityId)) return null;
+      const [row] = await db
+        .select({
+          slug: entries.slug,
+          data: entries.data,
+          published: entries.published,
+          collectionId: collections.id,
+          key: collections.key,
+          label: collections.label,
+          titleField: collections.titleField,
+          fields: collections.fields,
+        })
+        .from(entries)
+        .innerJoin(collections, and(eq(collections.id, entries.collectionId), eq(collections.siteId, siteId)))
+        .where(and(eq(entries.id, entityId), eq(entries.siteId, siteId)))
+        .limit(1);
+      if (!row) return null;
+      const data: EntryDocumentData = { slug: row.slug ?? null, data: JSON.parse(JSON.stringify(row.data ?? {})) };
+      const title = entryTitle(row.titleField, row.data) || "(Utan titel)";
+      return {
+        data: data as EntityDataMap[T],
+        title: `${row.label}: ${title}`,
+        published: row.published,
+        collection: { id: row.collectionId, key: row.key, label: row.label, titleField: row.titleField, fields: row.fields },
+      };
     }
     default:
       return null;
@@ -337,8 +383,31 @@ function revisionInsert(
   });
 }
 
-/** Frågorna som skriver `next` till live-tabellerna (bara det som skiljer mot `live`). */
-function applyQueries<T extends EntityType>(q: Q, ref: EntityRef<T>, live: EntityDataMap[T], next: EntityDataMap[T]): BatchItem<"pg">[] {
+/** Tar bort enhetens "Begär publicering"-markering (fas 4) på samma språk. */
+function publishRequestDelete(q: Q, ref: EntityRef): BatchItem<"pg"> {
+  return q
+    .delete(publishRequests)
+    .where(
+      and(
+        eq(publishRequests.siteId, ref.siteId),
+        eq(publishRequests.entityType, ref.type),
+        eq(publishRequests.entityId, ref.entityId),
+        eq(publishRequests.locale, localeOf(ref)),
+      ),
+    );
+}
+
+/**
+ * Frågorna som skriver `next` till live-tabellerna (bara det som skiljer mot
+ * `live`). `publish` gäller poster: Publicera sätter även published/published_at.
+ */
+function applyQueries<T extends EntityType>(
+  q: Q,
+  ref: EntityRef<T>,
+  live: EntityDataMap[T],
+  next: EntityDataMap[T],
+  options: { publish?: boolean; actorId?: string | null } = {},
+): BatchItem<"pg">[] {
   const now = new Date();
   const { siteId, entityId } = ref;
   const out: BatchItem<"pg">[] = [];
@@ -438,6 +507,19 @@ function applyQueries<T extends EntityType>(q: Q, ref: EntityRef<T>, live: Entit
       );
       return out;
     }
+    case "entry": {
+      out.push(
+        writeEntryContent(q, {
+          siteId,
+          entryId: entityId,
+          document: next as EntryDocumentData,
+          actorId: options.actorId ?? null,
+          now,
+          publish: options.publish,
+        }),
+      );
+      return out;
+    }
     default:
       return out;
   }
@@ -476,6 +558,35 @@ async function freePostSlug(siteId: string, base: string, postId: string): Promi
   }
 }
 
+/** Fri slug för en post i samlingen (`-2`, `-3` …), utan att räkna posten själv. */
+async function freeEntrySlug(siteId: string, collectionId: string, base: string | null, entryId: string): Promise<string | null> {
+  if (!base) return base;
+  let candidate = base;
+  for (let attempt = 2; attempt < 1000; attempt += 1) {
+    const [conflict] = await db
+      .select({ id: entries.id })
+      .from(entries)
+      .where(and(eq(entries.siteId, siteId), eq(entries.collectionId, collectionId), eq(entries.slug, candidate), ne(entries.id, entryId)))
+      .limit(1);
+    if (!conflict) return candidate;
+    candidate = `${base}-${attempt}`;
+  }
+  return `${base}-${randomUUID().slice(0, 6)}`;
+}
+
+/** Slug som inte krockar med något annat inlägg / någon annan post i samlingen. */
+async function withFreeSlug<T extends EntityType>(ref: EntityRef<T>, live: LiveEntity<T>, next: EntityDataMap[T]): Promise<EntityDataMap[T]> {
+  if (ref.type === "post") {
+    const post = next as PostData;
+    return { ...post, slug: await freePostSlug(ref.siteId, post.slug, ref.entityId) } as EntityDataMap[T];
+  }
+  if (ref.type === "entry" && live.collection) {
+    const doc = next as EntryDocumentData;
+    return { ...doc, slug: await freeEntrySlug(ref.siteId, live.collection.id, doc.slug, ref.entityId) } as EntityDataMap[T];
+  }
+  return next;
+}
+
 /**
  * Skriver `next` live + en revision, atomiskt. Byggs på senaste revisionen;
  * om någon annan hann skriva emellan (unique violation på föregångaren)
@@ -483,21 +594,34 @@ async function freePostSlug(siteId: string, base: string, postId: string): Promi
  */
 async function writeLive<T extends EntityType>(
   ref: EntityRef<T>,
-  input: { live: LiveEntity<T>; next: EntityDataMap[T]; kind: RevisionKind; actor: Actor; deleteDraftId?: string; retry: boolean },
-): Promise<{ ok: true; revisionId: string } | { ok: false; conflict: true }> {
+  input: {
+    live: LiveEntity<T>;
+    next: EntityDataMap[T];
+    kind: RevisionKind;
+    actor: Actor;
+    deleteDraftId?: string;
+    retry: boolean;
+    /** Poster: sätt published/published_at i samma transaktion. */
+    publish?: boolean;
+  },
+): Promise<{ ok: true; revisionId: string; previousRevisionId: string | null } | { ok: false; conflict: true }> {
   let live = input.live;
   for (let attempt = 0; attempt < (input.retry ? 2 : 1); attempt += 1) {
     const parent = await ensureBaseline(ref, live);
     const revisionId = randomUUID();
     try {
       await runAtomic((q) => [
-        ...applyQueries(q, ref, live.data, input.next),
+        ...applyQueries(q, ref, live.data, input.next, { publish: input.publish, actorId: input.actor?.userId ?? null }),
         revisionInsert(q, ref, { id: revisionId, data: input.next, kind: input.kind, parent, actor: input.actor }),
         ...(input.deleteDraftId
-          ? [q.delete(contentDrafts).where(and(eq(contentDrafts.id, input.deleteDraftId), eq(contentDrafts.siteId, ref.siteId)))]
+          ? [
+              q.delete(contentDrafts).where(and(eq(contentDrafts.id, input.deleteDraftId), eq(contentDrafts.siteId, ref.siteId))),
+              // "Begär publicering" (fas 4) är besvarad när utkastet publiceras.
+              publishRequestDelete(q, ref),
+            ]
           : []),
       ]);
-      return { ok: true, revisionId };
+      return { ok: true, revisionId, previousRevisionId: parent };
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
       const fresh = await loadLive(ref);
@@ -513,7 +637,8 @@ async function writeLive<T extends EntityType>(
 // ---------------------------------------------------------------------------
 
 export type SaveResult =
-  | { ok: true; mode: "direct"; revisionId: string }
+  /** previousRevisionId = läget före sparningen (för Ångra via revisioner). */
+  | { ok: true; mode: "direct"; revisionId: string; previousRevisionId: string | null }
   | { ok: true; mode: "draft"; draft: { updatedAt: Date; scheduledAt: Date | null } | null }
   | StoreError;
 
@@ -536,14 +661,10 @@ export async function saveEntity<T extends EntityType>(
   const plan = planSave({ type: ref.type, draftMode: options.draftMode, live: live.data, next, draftScheduled: Boolean(draft?.scheduledAt) });
 
   if (plan.action === "direct") {
-    let toWrite = next;
-    if (ref.type === "post") {
-      const post = next as PostData;
-      toWrite = { ...post, slug: await freePostSlug(ref.siteId, post.slug, ref.entityId) } as EntityDataMap[T];
-    }
+    const toWrite = await withFreeSlug(ref, live, next);
     const result = await writeLive(ref, { live, next: toWrite, kind: "direct", actor: options.actor, retry: true });
     if (!result.ok) return { ok: false, code: "conflict", error: "Någon annan sparade samtidigt. Ladda om sidan och försök igen." };
-    return { ok: true, mode: "direct", revisionId: result.revisionId };
+    return { ok: true, mode: "direct", revisionId: result.revisionId, previousRevisionId: result.previousRevisionId };
   }
 
   if (plan.action === "remove-draft") {
@@ -631,6 +752,11 @@ export async function recordRevision(ref: EntityRef, kind: RevisionKind, actor: 
 
 export type PublishResult = { ok: true; revisionId: string; title: string } | StoreError;
 
+/** Ett opublicerat inlägg eller en opublicerad post kan publiceras/schemaläggas som den är. */
+function publishableWithoutDraft(ref: EntityRef, live: LiveEntity): boolean {
+  return (ref.type === "post" || ref.type === "entry") && live.published === false;
+}
+
 function mergeForPublish<T extends EntityType>(type: T, live: EntityDataMap[T], draft: EntityDataMap[T], now: Date): EntityDataMap[T] {
   if (type === "page") return mergePageDraft(live as PageData, draft as PageData) as EntityDataMap[T];
   if (type === "post") return postForPublish(draft as PostData, live as PostData, now) as EntityDataMap[T];
@@ -660,16 +786,26 @@ export async function publishDraft<T extends EntityType>(
   if (draft) {
     if (!draft.data) return { ok: false, code: "invalid", error: "Utkastet går inte att läsa. Förkasta det och försök igen." };
     draftData = draft.data;
-  } else if (ref.type === "post" && !(live.data as PostData).published) {
+  } else if (publishableWithoutDraft(ref, live)) {
     draftData = live.data;
   } else {
     return { ok: false, code: "no-draft", error: "Det finns inget utkast att publicera." };
   }
 
-  let next = mergeForPublish(ref.type, live.data, draftData, now);
-  if (ref.type === "post") {
-    const post = next as PostData;
-    next = { ...post, slug: await freePostSlug(ref.siteId, post.slug, ref.entityId) } as EntityDataMap[T];
+  const next = await withFreeSlug(ref, live, mergeForPublish(ref.type, live.data, draftData, now));
+
+  // Poster: obligatoriska fält måste vara ifyllda innan posten syns publikt
+  // (fält kan ha blivit obligatoriska i configen efter att utkastet sparades).
+  if (ref.type === "entry" && live.collection) {
+    const check = validateEntryData(live.collection.fields, { ...(next as EntryDocumentData).data });
+    if (!check.ok) {
+      return {
+        ok: false,
+        code: "invalid",
+        error: "Posten kan inte publiceras förrän de markerade fälten är ifyllda.",
+        fieldErrors: check.fieldErrors,
+      };
+    }
   }
 
   if (draft && !options.force) {
@@ -685,7 +821,15 @@ export async function publishDraft<T extends EntityType>(
   }
 
   const kind = options.kind ?? "publish";
-  const result = await writeLive(ref, { live, next, kind, actor: options.actor, deleteDraftId: draft?.id, retry: false });
+  const result = await writeLive(ref, {
+    live,
+    next,
+    kind,
+    actor: options.actor,
+    deleteDraftId: draft?.id,
+    retry: false,
+    publish: ref.type === "entry",
+  });
   if (!result.ok) {
     return {
       ok: false,
@@ -710,7 +854,11 @@ export async function publishDraft<T extends EntityType>(
 export async function discardDraft(ref: EntityRef, actor: Actor): Promise<{ ok: true; discarded: boolean }> {
   const draft = await getDraft(ref);
   if (!draft) return { ok: true, discarded: false };
-  await db.delete(contentDrafts).where(and(eq(contentDrafts.id, draft.id), eq(contentDrafts.siteId, ref.siteId)));
+  await runAtomic((q) => [
+    q.delete(contentDrafts).where(and(eq(contentDrafts.id, draft.id), eq(contentDrafts.siteId, ref.siteId))),
+    // Ett förkastat utkast väntar inte längre på publicering (fas 4).
+    publishRequestDelete(q, ref),
+  ]);
   if (actor) {
     const live = await loadLive(ref);
     await logActivity({
@@ -724,12 +872,22 @@ export async function discardDraft(ref: EntityRef, actor: Actor): Promise<{ ok: 
   return { ok: true, discarded: true };
 }
 
-/** Tar bort utkast för en enhet som raderats (sida, inlägg, SEO-post). Ingen loggning. */
-export async function deleteDraftsFor(ref: EntityRef): Promise<void> {
+/**
+ * Städar efter en enhet som raderats (sida, inlägg, SEO-rad, post): utkast på
+ * ALLA språk, publicerade översättningar och "Begär publicering"-markeringar.
+ * Revisionerna ligger kvar (historiken). Ingen loggning; kastar aldrig.
+ */
+export async function deleteEntityContent(ref: Pick<EntityRef, "siteId" | "type" | "entityId">): Promise<void> {
   try {
-    await db.delete(contentDrafts).where(and(eq(contentDrafts.siteId, ref.siteId), eq(contentDrafts.entityType, ref.type), eq(contentDrafts.entityId, ref.entityId)));
+    await runAtomic((q) => [
+      q.delete(contentDrafts).where(and(eq(contentDrafts.siteId, ref.siteId), eq(contentDrafts.entityType, ref.type), eq(contentDrafts.entityId, ref.entityId))),
+      q
+        .delete(contentTranslations)
+        .where(and(eq(contentTranslations.siteId, ref.siteId), eq(contentTranslations.entityType, ref.type), eq(contentTranslations.entityId, ref.entityId))),
+      q.delete(publishRequests).where(and(eq(publishRequests.siteId, ref.siteId), eq(publishRequests.entityType, ref.type), eq(publishRequests.entityId, ref.entityId))),
+    ]);
   } catch (err) {
-    console.error("deleteDraftsFor misslyckades", err);
+    console.error(`deleteEntityContent misslyckades: ${ref.type} ${ref.entityId}`, err);
   }
 }
 
@@ -752,7 +910,7 @@ export async function scheduleDraft(
 
   if (!draft) {
     // Ett opublicerat inlägg kan schemaläggas som det är: utkastet blir en kopia av live.
-    if (ref.type === "post" && !(live.data as PostData).published) {
+    if (publishableWithoutDraft(ref, live)) {
       const base = await ensureBaseline(ref, live);
       await db
         .insert(contentDrafts)
@@ -932,11 +1090,8 @@ export async function restoreRevision(
   const live = await loadLive(ref);
   if (!live) return { ok: false, code: "not-found", error: "Innehållet finns inte längre." };
 
-  let next = revision.type === "page" ? mergePageDraft(live.data as PageData, revision.data as PageData) : revision.data;
-  if (revision.type === "post") {
-    const post = next as PostData;
-    next = { ...post, slug: await freePostSlug(siteId, post.slug, ref.entityId) };
-  }
+  const merged = revision.type === "page" ? mergePageDraft(live.data as PageData, revision.data as PageData) : revision.data;
+  const next = await withFreeSlug(ref, live, merged);
 
   if (options.draftMode) {
     const latest = await ensureBaseline(ref, live);
