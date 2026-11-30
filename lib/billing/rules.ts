@@ -28,7 +28,11 @@ export type BillingRow = {
 };
 
 export type BillingState =
-  | { kind: "exempt" }
+  /**
+   * Undantaget: låses aldrig. `maxSites` saknas för admin (obegränsat) och är
+   * TRIAL_MAX_SITES för konton som admin gett gratis åtkomst.
+   */
+  | { kind: "exempt"; maxSites?: number }
   | { kind: "trial"; endsAt: Date; daysLeft: number }
   | {
       kind: "active";
@@ -98,7 +102,7 @@ export function resolveBillingState(
 
   switch (row.status) {
     case "exempt":
-      return { kind: "exempt" };
+      return { kind: "exempt", maxSites: TRIAL_MAX_SITES };
     case "active": {
       const plan = planOrLargest(row.plan);
       if (siteCount > plan.maxSites) {
@@ -131,7 +135,7 @@ export function resolveBillingState(
 export function maxSitesFor(state: BillingState): number | null {
   switch (state.kind) {
     case "exempt":
-      return null;
+      return state.maxSites ?? null;
     case "trial":
       return TRIAL_MAX_SITES;
     case "active":
@@ -377,14 +381,21 @@ export type BillingStats = {
   locked: number;
   /** Månatligt återkommande intäkt i öre (årsplaner / 12), aktiva + past_due. */
   mrr: number;
+  /** Konton med gratis åtkomst (status exempt, ej admin). */
+  exempt: number;
 };
 
 export function billingStats(
   rows: readonly (BillingRow & { userCreatedAt: Date; siteCount?: number })[],
   now: Date,
 ): BillingStats {
-  const stats: BillingStats = { trialing: 0, active: 0, pastDue: 0, locked: 0, mrr: 0 };
+  const stats: BillingStats = { trialing: 0, active: 0, pastDue: 0, locked: 0, mrr: 0, exempt: 0 };
   for (const row of rows) {
+    // Gratis åtkomst räknas för sig — aldrig som provperiod, låst eller i MRR.
+    if (row.status === "exempt") {
+      stats.exempt += 1;
+      continue;
+    }
     const state = resolveBillingState(row, row.userCreatedAt, now, row.siteCount ?? 0);
     if (state.kind === "trial") stats.trialing += 1;
     else if (state.kind === "locked" && state.reason !== "over_limit") stats.locked += 1;
@@ -401,4 +412,111 @@ export function billingStats(
     }
   }
   return stats;
+}
+
+// ---------------------------------------------------------------------------
+// Gratis åtkomst och provperiod (admin, /admin/anvandare)
+// ---------------------------------------------------------------------------
+
+/** Har raden en levande Stripe-prenumeration? (exempt-rader sparar bara id:t för levande.) */
+export function hasLiveSubscriptionRow(row: Pick<BillingRow, "status" | "stripeSubscriptionId">): boolean {
+  if (!row.stripeSubscriptionId) return false;
+  return row.status === "active" || row.status === "past_due" || row.status === "exempt";
+}
+
+/**
+ * Vad synken skriver för ett exempt-konto: plan, period och prenumerations-id
+ * sparas, men ALDRIG status — gratis åtkomst överlever alltid synken. Ett
+ * avslutat abonnemang tar bara bort id:t om det är just det som är sparat.
+ */
+export function exemptSnapshotUpdate(
+  prev: Pick<BillingRow, "plan" | "interval" | "stripeSubscriptionId">,
+  snap: Pick<SubscriptionSnapshot, "subscriptionId" | "status" | "plan" | "interval" | "currentPeriodEnd" | "cancelAtPeriodEnd">,
+): {
+  plan: PlanId | null;
+  interval: BillingInterval | null;
+  stripeSubscriptionId: string | null;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+} | null {
+  const live = snap.status !== "canceled";
+  if (!live) {
+    if (prev.stripeSubscriptionId !== snap.subscriptionId) return null;
+    return { plan: prev.plan, interval: prev.interval ?? null, stripeSubscriptionId: null, currentPeriodEnd: null, cancelAtPeriodEnd: false };
+  }
+  return {
+    plan: snap.plan ?? prev.plan,
+    interval: snap.plan ? snap.interval : (prev.interval ?? null),
+    stripeSubscriptionId: snap.subscriptionId,
+    currentPeriodEnd: snap.currentPeriodEnd,
+    cancelAtPeriodEnd: snap.cancelAtPeriodEnd,
+  };
+}
+
+/** Ny provperiod när gratis åtkomst tas bort. */
+export const REVOKE_TRIAL_DAYS = TRIAL_DAYS;
+
+/**
+ * "Ta bort gratis åtkomst": har kontot en levande prenumeration i Stripe
+ * speglas den (synk), annars ny provperiod now + 30 d.
+ */
+export function revokeExemptPlan(
+  liveSubscriptionId: string | null,
+  now: Date,
+): { action: "sync"; subscriptionId: string } | { action: "trial"; trialEndsAt: Date } {
+  if (liveSubscriptionId) return { action: "sync", subscriptionId: liveSubscriptionId };
+  return { action: "trial", trialEndsAt: new Date(now.getTime() + REVOKE_TRIAL_DAYS * DAY_MS) };
+}
+
+/** Provperioden kan ändras av admin bara för konton i provperiod eller låsta för att den tagit slut. */
+export function canChangeTrial(row: Pick<BillingRow, "status"> | null, state: BillingState): boolean {
+  if (row && row.status !== "trialing") return false;
+  return state.kind === "trial" || (state.kind === "locked" && state.reason === "trial_ended");
+}
+
+/** Max hur långt fram admin får sätta en provperiod. */
+export const MAX_TRIAL_DAYS_AHEAD = 365;
+
+const STOCKHOLM_DATE = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Stockholm",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** UTC-tidpunkten då ett Stockholm-datum ("YYYY-MM-DD") tar slut (= nästa dags midnatt i Stockholm). */
+export function endOfStockholmDay(day: string): Date {
+  const [y, m, d] = day.split("-").map(Number);
+  // Nästa dag 00:00 i Stockholm: prova +1 och +2 timmars offset (CET/CEST).
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  const nextDay = next.toISOString().slice(0, 10);
+  for (const offset of [1, 2]) {
+    const candidate = new Date(next.getTime() - offset * 60 * 60 * 1000);
+    if (STOCKHOLM_DATE.format(candidate) === nextDay && STOCKHOLM_DATE.format(new Date(candidate.getTime() - 1)) !== nextDay) {
+      return candidate;
+    }
+  }
+  return new Date(next.getTime() - 60 * 60 * 1000);
+}
+
+/**
+ * Validerar adminens slutdatum för provperioden: "YYYY-MM-DD", provperioden
+ * gäller hela den dagen (svensk tid), måste ligga i framtiden och högst 365
+ * dagar fram.
+ */
+export function validateTrialEnd(
+  input: string,
+  now: Date,
+): { ok: true; trialEndsAt: Date } | { ok: false; error: "trial-date-invalid" | "trial-date-past" | "trial-date-too-far" } {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input)) return { ok: false, error: "trial-date-invalid" };
+  const [y, m, d] = input.split("-").map(Number);
+  const probe = new Date(Date.UTC(y, m - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== m - 1 || probe.getUTCDate() !== d) {
+    return { ok: false, error: "trial-date-invalid" };
+  }
+  const trialEndsAt = endOfStockholmDay(input);
+  if (trialEndsAt.getTime() <= now.getTime()) return { ok: false, error: "trial-date-past" };
+  const lastAllowedDay = STOCKHOLM_DATE.format(new Date(now.getTime() + MAX_TRIAL_DAYS_AHEAD * DAY_MS));
+  if (input > lastAllowedDay) return { ok: false, error: "trial-date-too-far" };
+  return { ok: true, trialEndsAt };
 }

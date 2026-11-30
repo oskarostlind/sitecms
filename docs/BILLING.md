@@ -57,11 +57,51 @@ owner-medlem, annars äldsta owner-medlemskapet. Finns ingen (seedade sajter, el
 
 `sites.billing_trial_ends_at` sätts första gången sajten får en betalansvarig
 (betalansvariges `trial_ends_at`; vid `createSite`, annars lat vid första läsning) och
-ändras aldrig. En sajt vars betalansvarige har `trial` men vars eget datum passerat är
+ändras aldrig — med ett enda undantag: admin kan uttryckligen ge kontot en ny provperiod
+(`/admin/anvandare`, se "Gratis åtkomst och provperiod"), och då skrivs datumet över på
+sajter där kontot är betalansvarigt. Det är det enda stället kolumnen får skrivas över
+(`setPayerSiteTrialDates` i `lib/actions/billing-admin.ts`). En sajt vars betalansvarige har `trial` men vars eget datum passerat är
 låst (`trial_ended`) — en provperiod kan alltså inte förlängas genom att flytta sajten
 till ett nyare konto. Migration 0011 sätter `now() + 30 d` på befintliga sajter med en
 betalansvarig som inte är admin/exempt. Ren regel: `siteBillingState(payerState,
 siteTrialEndsAt, now)`.
+
+## Gratis åtkomst och provperiod (admin)
+
+Bara admin (`requireAdmin`), på `/admin/anvandare`, kolumnen Abonnemang. Actions i
+`lib/actions/billing-admin.ts` (redirect `?success=…`/`?error=…`, `ConfirmButton`), rena regler i
+`lib/billing/rules.ts`, UI i `components/admin/UserBillingControls.tsx`. Migration
+`drizzle-manual/0012_billing_exempt.sql` (idempotent): `billing_accounts.exempt_note text`,
+`exempt_granted_by uuid`, `exempt_granted_at timestamptz`.
+
+- **Ge gratis åtkomst** (`grantExemptAction`): `status = 'exempt'` (raden skapas om den saknas),
+  valfri anteckning (max 200 tecken), vem/när sparas. Listan visar "Gratis · <anteckning>"
+  (admin visas fortsatt som "Undantagen"). Ett gratis konto låses aldrig men får skapa sajter
+  bara upp till `TRIAL_MAX_SITES` (`BillingState.exempt.maxSites`; admin har inget tak).
+  Provperiodsmejl skickas inte (`trialMailDue` kräver `trialing`).
+- **Levande prenumeration:** görs ett konto med levande Stripe-prenumeration gratis dras den
+  fortfarande. Bekräftelsen varnar för det och har kryssrutan "Avsluta prenumerationen i
+  Stripe också" som anropar `cancelSubscriptionsForDeletion` (`lib/billing/cancel.ts`) *före*
+  ändringen — misslyckas Stripe ändras ingenting (`?error=billing-cancel-grant`).
+- **Webhook-synken skriver aldrig över `exempt`.** `syncSubscription` går för exempt-rader
+  genom `exemptSnapshotUpdate`: plan, intervall, period, uppsägningsflagga och
+  prenumerations-id sparas, men `status` finns inte i uppdateringen, och `UPDATE`:en har
+  `WHERE status = 'exempt'` (och den vanliga synken `status <> 'exempt'`) så att ett byte
+  mellan läsning och skrivning inte kan skriva över. Avslutad prenumeration rensar bara id:t.
+- **Ta bort gratis åtkomst** (`revokeExemptAction`, regeln `revokeExemptPlan`): levande
+  prenumeration i Stripe (listas live, äldsta behålls) → kontot sätts till `trialing` och
+  synkas direkt från Stripe (misslyckas synken ligger kontot kvar i 30 dagars provperiod tills
+  nästa webhook, `?error=billing-sync`); annars `trialing` med `now() + 30 d`. Anteckning och
+  beviljare nollas, provperiodsmejlen kan gå igen. Sajter där kontot är betalansvarigt får
+  `sites.billing_trial_ends_at` satt till samma datum.
+- **Ändra provperiod** (`changeTrialAction`, `validateTrialEnd`, `canChangeTrial`): datumfält
+  (`YYYY-MM-DD`), provperioden gäller hela den dagen i svensk tid, måste vara i framtiden och
+  högst 365 dagar fram. Bara för konton med status `trialing` som är i provperiod eller låsta
+  med `trial_ended`. Uppdaterar kontots `trial_ends_at` och sajtdatumet (samma undantag som
+  ovan) och nollar provperiodsmejlens markörer.
+- **Audit:** `billing.exempt_granted`, `billing.exempt_revoked`, `billing.trial_changed`
+  (svenska etiketter i `lib/audit-labels.ts`, svensk detail med e-post och datum).
+- Admin-konton är alltid exempt och kan inte ändras här (`?error=billing-admin`).
 
 ## Åtkomst (`lib/billing/access.ts`)
 
@@ -69,7 +109,7 @@ Ren funktion + en DB-läsare. Rena delen ska ha tester utan databas.
 
 ```ts
 type BillingState =
-  | { kind: "exempt" }
+  | { kind: "exempt"; maxSites?: number }   // maxSites saknas för admin; = TRIAL_MAX_SITES för gratis konton
   | { kind: "trial"; endsAt: Date; daysLeft: number }
   | { kind: "active"; plan: PlanId; maxSites: number; periodEnd: Date | null; cancelAtPeriodEnd: boolean }
   | { kind: "past_due"; plan: PlanId; maxSites: number }   // betalning misslyckad — INTE låst, banner
@@ -211,9 +251,14 @@ de aldrig dubbelskickas.
 - Audit: `billing.checkout_started`, `billing.subscribed`, `billing.plan_changed`,
   `billing.canceled`, `billing.payment_failed`, `billing.duplicate_canceled` med svenska
   etiketter.
-- `/api/stats` (Mission Control): `billing: { trialing, active, pastDue, locked, mrr }`
-  (`mrr` i öre; `over_limit` räknas som låst men ingår i MRR).
-- Admin-vyn Användare: kolumn med plan/status.
+- `/api/stats` (Mission Control): `billing: { trialing, active, pastDue, locked, mrr, exempt }`
+  (`mrr` i öre; `over_limit` räknas som låst men ingår i MRR). `exempt` = icke-admin-konton med
+  gratis åtkomst; de räknas aldrig i `trialing`, `locked` eller `mrr`, inte ens med en
+  sparad plan. Admin-konton ingår inte.
+- Admin-vyn Användare: kolumn med plan/status, "Gratis · <anteckning>" och admin-kontroller
+  (se "Gratis åtkomst och provperiod").
 - Tester: `npm run test:billing` (tsx-skript som övriga) — `resolveBillingState`,
   `canCreateSite`, betalansvarig-val, webhook-statusmappning, `over_limit`, provperiod per
-  sajt, dubblettval och säkerhetsventilen.
+  sajt, dubblettval och säkerhetsventilen. Gratis åtkomst: exempt överlever synken
+  (`exemptSnapshotUpdate`), revoke-regeln, datumvalidering inklusive sommartid, vilka konton
+  provperioden får ändras för, `exempt` i statistiken och att inga provperiodsmejl går till exempt.

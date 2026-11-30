@@ -5,10 +5,17 @@ import assert from "node:assert/strict";
 import {
   billingStats,
   billingTransitions,
+  canChangeTrial,
   canCreateSite,
   choosePayer,
   daysLeft,
   defaultTrialEnd,
+  endOfStockholmDay,
+  exemptSnapshotUpdate,
+  hasLiveSubscriptionRow,
+  MAX_TRIAL_DAYS_AHEAD,
+  revokeExemptPlan,
+  validateTrialEnd,
   mapStripeStatus,
   maxSitesFor,
   hasLiveSubscription,
@@ -71,7 +78,7 @@ test("trialing exakt vid slut → låst", () => {
   assert.deepEqual(resolveBillingState(row({ trialEndsAt: now }), created, now), { kind: "locked", reason: "trial_ended" });
 });
 test("exempt", () => {
-  assert.deepEqual(resolveBillingState(row({ status: "exempt", trialEndsAt: new Date(0) }), created, now), { kind: "exempt" });
+  assert.deepEqual(resolveBillingState(row({ status: "exempt", trialEndsAt: new Date(0) }), created, now), { kind: "exempt", maxSites: TRIAL_MAX_SITES });
 });
 test("active med plan och uppsägning vid periodens slut är fortfarande aktiv", () => {
   const periodEnd = new Date(now.getTime() + 5 * DAY);
@@ -194,8 +201,14 @@ test("Solo: en sajt", () => {
 test("past_due får skapa inom planen", () => {
   assert.deepEqual(canCreateSite({ kind: "past_due", plan: "studio", maxSites: 5 }, 4), { ok: true });
 });
-test("exempt: obegränsat", () => {
+test("exempt (admin, utan maxSites): obegränsat", () => {
   assert.deepEqual(canCreateSite({ kind: "exempt" }, 500), { ok: true });
+});
+test("gratis konto (exempt från admin): upp till TRIAL_MAX_SITES, sedan limit", () => {
+  const free = resolveBillingState(row({ status: "exempt" }), created, now, 3);
+  assert.equal(maxSitesFor(free), TRIAL_MAX_SITES);
+  assert.deepEqual(canCreateSite(free, TRIAL_MAX_SITES - 1), { ok: true });
+  assert.deepEqual(canCreateSite(free, TRIAL_MAX_SITES), { ok: false, reason: "limit" });
 });
 
 console.log("choosePayer");
@@ -341,7 +354,137 @@ test("räknar per status och MRR i öre", () => {
     pastDue: 1,
     locked: 2,
     mrr: 49900 + Math.round((14900 * 100) / 12) + 14900 + 14900,
+    exempt: 0,
   });
+});
+test("exempt räknas separat — inte i trialing, locked eller mrr", () => {
+  const stats = billingStats(
+    [
+      { ...row({ status: "exempt", trialEndsAt: new Date(0) }), userCreatedAt: created },
+      // gratis konto med kvarglömd betalplan: ingen MRR
+      { ...row({ status: "exempt", plan: "byra", interval: "month", stripeSubscriptionId: "sub_1" }), userCreatedAt: created, siteCount: 99 },
+      { ...row({}), userCreatedAt: created },
+    ],
+    now,
+  );
+  assert.deepEqual(stats, { trialing: 1, active: 0, pastDue: 0, locked: 0, mrr: 0, exempt: 2 });
+});
+
+console.log("gratis åtkomst (exempt)");
+const snap = (over: Partial<Parameters<typeof exemptSnapshotUpdate>[1]> = {}): Parameters<typeof exemptSnapshotUpdate>[1] => ({
+  subscriptionId: "sub_1",
+  status: "active",
+  plan: "studio",
+  interval: "month",
+  currentPeriodEnd: new Date(now.getTime() + 20 * DAY),
+  cancelAtPeriodEnd: false,
+  ...over,
+});
+const prevRow = { plan: null, interval: null, stripeSubscriptionId: null } as Parameters<typeof exemptSnapshotUpdate>[0];
+test("synken sparar plan och prenumerations-id men har aldrig status att skriva", () => {
+  const u = exemptSnapshotUpdate(prevRow, snap());
+  assert.ok(u);
+  assert.equal(u.plan, "studio");
+  assert.equal(u.stripeSubscriptionId, "sub_1");
+  assert.ok(!("status" in u));
+  for (const status of ["active", "past_due", "canceled"] as const) {
+    const r = exemptSnapshotUpdate({ ...prevRow, stripeSubscriptionId: "sub_1" }, snap({ status }));
+    assert.ok(!r || !("status" in r));
+  }
+});
+test("exempt överlever synken i åtkomstlogiken: kontot förblir exempt oavsett prenumerationsstatus", () => {
+  // Raden ändras aldrig till annat än exempt av synken → åtkomsten är oförändrad.
+  for (const stripeStatus of ["active", "past_due", "canceled", "unpaid", "paused", "incomplete_expired"]) {
+    const mapped = mapStripeStatus(stripeStatus);
+    const u = exemptSnapshotUpdate(prevRow, snap({ status: mapped }));
+    const after = { ...row({ status: "exempt", trialEndsAt: new Date(0) }), ...(u ?? {}) };
+    assert.equal(after.status, "exempt");
+    assert.equal(resolveBillingState(after, created, now, 3).kind, "exempt");
+  }
+});
+test("avslutad prenumeration rensar id:t bara om det är den sparade", () => {
+  const stored = { plan: "studio" as const, interval: "month" as const, stripeSubscriptionId: "sub_1" };
+  const cleared = exemptSnapshotUpdate(stored, snap({ status: "canceled" }));
+  assert.equal(cleared?.stripeSubscriptionId, null);
+  assert.equal(cleared?.plan, "studio");
+  assert.equal(exemptSnapshotUpdate(stored, snap({ status: "canceled", subscriptionId: "sub_old" })), null);
+});
+test("okänd plan i Stripe behåller sparad plan", () => {
+  const u = exemptSnapshotUpdate({ plan: "solo", interval: "year", stripeSubscriptionId: "sub_1" }, snap({ plan: null, interval: null }));
+  assert.equal(u?.plan, "solo");
+  assert.equal(u?.interval, "year");
+});
+test("levande prenumeration på en gratis rad: sparat id räknas som levande", () => {
+  assert.equal(hasLiveSubscriptionRow({ status: "exempt", stripeSubscriptionId: "sub_1" }), true);
+  assert.equal(hasLiveSubscriptionRow({ status: "exempt", stripeSubscriptionId: null }), false);
+  assert.equal(hasLiveSubscriptionRow({ status: "active", stripeSubscriptionId: "sub_1" }), true);
+  assert.equal(hasLiveSubscriptionRow({ status: "canceled", stripeSubscriptionId: "sub_1" }), false);
+  assert.equal(hasLiveSubscriptionRow({ status: "trialing", stripeSubscriptionId: null }), false);
+});
+test("provperiodsmejl skickas aldrig till exempt", () => {
+  const mailRow = { status: "exempt" as const, trialReminderSentAt: null, trialEndedMailSentAt: null };
+  assert.equal(trialMailDue({ ...mailRow, trialEndsAt: new Date(now.getTime() + DAY) }, now), null);
+  assert.equal(trialMailDue({ ...mailRow, trialEndsAt: new Date(now.getTime() - DAY) }, now), null);
+});
+
+console.log("ta bort gratis åtkomst (revoke-regeln)");
+test("utan levande prenumeration: provperiod now + 30 dagar", () => {
+  const r = revokeExemptPlan(null, now);
+  assert.equal(r.action, "trial");
+  if (r.action === "trial") assert.equal(r.trialEndsAt.toISOString(), new Date(now.getTime() + 30 * DAY).toISOString());
+});
+test("med levande prenumeration: synka från Stripe", () => {
+  assert.deepEqual(revokeExemptPlan("sub_9", now), { action: "sync", subscriptionId: "sub_9" });
+});
+
+console.log("ändra provperiod (validering)");
+const SE_NOW = new Date("2026-12-01T12:00:00Z"); // 13:00 i Stockholm, 2026-12-01
+test("datumet gäller hela dagen i svensk tid (vinter = UTC+1)", () => {
+  assert.equal(endOfStockholmDay("2026-12-15").toISOString(), "2026-12-15T23:00:00.000Z");
+});
+test("sommartid (UTC+2) och övergångsdagar", () => {
+  assert.equal(endOfStockholmDay("2027-07-01").toISOString(), "2027-07-01T22:00:00.000Z");
+  assert.equal(endOfStockholmDay("2027-03-27").toISOString(), "2027-03-27T23:00:00.000Z"); // dagen före sommartid
+  assert.equal(endOfStockholmDay("2027-03-28").toISOString(), "2027-03-28T22:00:00.000Z"); // sommartid börjar
+  assert.equal(endOfStockholmDay("2026-10-25").toISOString(), "2026-10-25T23:00:00.000Z"); // sista dagen med sommartid
+});
+test("giltigt framtida datum godkänns", () => {
+  const v = validateTrialEnd("2026-12-31", SE_NOW);
+  assert.equal(v.ok, true);
+  if (v.ok) assert.equal(v.trialEndsAt.toISOString(), "2026-12-31T23:00:00.000Z");
+});
+test("idag godkänns tills dagen är slut, gårdagen aldrig", () => {
+  assert.equal(validateTrialEnd("2026-12-01", SE_NOW).ok, true);
+  assert.deepEqual(validateTrialEnd("2026-11-30", SE_NOW), { ok: false, error: "trial-date-past" });
+  assert.deepEqual(validateTrialEnd("2026-12-01", new Date("2026-12-01T23:30:00Z")), { ok: false, error: "trial-date-past" });
+});
+test("max 365 dagar fram", () => {
+  assert.equal(MAX_TRIAL_DAYS_AHEAD, 365);
+  assert.equal(validateTrialEnd("2027-12-01", SE_NOW).ok, true); // exakt 365 dagar
+  assert.deepEqual(validateTrialEnd("2027-12-02", SE_NOW), { ok: false, error: "trial-date-too-far" });
+  assert.deepEqual(validateTrialEnd("2030-01-01", SE_NOW), { ok: false, error: "trial-date-too-far" });
+});
+test("ogiltiga format och datum avvisas", () => {
+  for (const bad of ["", "idag", "2026-13-01", "2026-02-30", "2026-1-5", "01-12-2026", "2026-12-01T00:00", " 2026-12-31"]) {
+    assert.deepEqual(validateTrialEnd(bad, SE_NOW), { ok: false, error: "trial-date-invalid" }, bad);
+  }
+});
+test("bara konton i provperiod eller låsta för att den tagit slut får ändras", () => {
+  const trial = resolveBillingState(row({}), created, now);
+  const ended = resolveBillingState(row({ trialEndsAt: new Date(now.getTime() - DAY) }), created, now);
+  assert.equal(canChangeTrial(row({}), trial), true);
+  assert.equal(canChangeTrial(row({ trialEndsAt: new Date(now.getTime() - DAY) }), ended), true);
+  assert.equal(canChangeTrial(null, resolveBillingState(null, created, now)), true);
+  const active = row({ status: "active", plan: "solo", interval: "month" });
+  assert.equal(canChangeTrial(active, resolveBillingState(active, created, now)), false);
+  const exempt = row({ status: "exempt" });
+  assert.equal(canChangeTrial(exempt, resolveBillingState(exempt, created, now)), false);
+  const canceled = row({ status: "canceled", trialEndsAt: new Date(now.getTime() - DAY) });
+  assert.equal(canChangeTrial(canceled, resolveBillingState(canceled, created, now)), false);
+  const pastDue = row({ status: "past_due", plan: "solo", interval: "month" });
+  assert.equal(canChangeTrial(pastDue, resolveBillingState(pastDue, created, now)), false);
+  const over = row({ status: "active", plan: "solo", interval: "month" });
+  assert.equal(canChangeTrial(over, resolveBillingState(over, created, now, 3)), false);
 });
 
 console.log("säkerhetsventil: att ta bort åtkomst/sajt blockeras aldrig av låsning");
