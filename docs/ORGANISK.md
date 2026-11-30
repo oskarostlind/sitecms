@@ -21,11 +21,16 @@ Allt innehåll är serverrenderat (verifierat med curl utan JavaScript). Priser 
 | URL | Innehåll |
 |---|---|
 | `/priser` | Plankort med månad/år-växel (ren CSS), allt-ingår, provperiod, 11 frågor. JSON-LD: SoftwareApplication med AggregateOffer och en Offer per plan, FAQPage, BreadcrumbList |
-| `/jamfor`, `/jamfor/[slug]` | Sju jämförelser (WordPress, Sanity, Strapi, Payload, Contentful, Storyblok, bygga eget). Direkt svar, tabell, "välj X om / välj sitecms om", FAQ, källor, synligt "Senast granskad". Data i `lib/compare/` |
+| `/jamfor`, `/jamfor/[slug]` | 16 jämförelser (WordPress, Sanity, Strapi, Payload, Contentful, Storyblok, Prismic, DatoCMS, Directus, TinaCMS, Decap CMS, Wix, Squarespace, Webflow, Framer, bygga eget). Direkt svar, tabell, "välj X om / välj sitecms om", FAQ, källor, synligt "Senast granskad". Data i `lib/compare/` |
 | `/basta-cms-for-nextjs`, `/basta-cms-for-smaforetag` | Ärliga översikter där sitecms är ett av flera alternativ |
 | `/vad-ar-ett-cms` | Hörnstensida för nybörjare: definition, liknelse, illustration, jämförelse av vägar, beslutsstöd, prismodeller, ordlista. JSON-LD: Article, FAQPage, DefinedTermSet, BreadcrumbList |
 | `/ordlista` | 14 termer med DefinedTerm |
 | `/for-foretag`, `/for-utvecklare` | Ingångar med eget språk och egna frågor |
+| `/en`, `/en/pricing`, `/en/what-is-sitecms`, `/en/docs`, `/en/compare`, `/en/compare/[slug]` | Engelska sidor (Sanity, Payload, Strapi, Contentful) med hreflang sv/en/x-default åt båda håll. Säger rakt ut att panel och support är på svenska och att priserna är i SEK. Data i `lib/en/` och `lib/compare/en.ts`. `/en/llms.txt` finns, och `/llms.txt` har ett engelskt avsnitt |
+| `/byta`, `/byta/[slug]` | Tre byta-guider: WordPress till Next.js, Sanity till sitecms, hårdkodad Next.js till redigerbar. Utan löfte om automatisk import |
+| `/docs/[slug]` | Sex tekniska steg-för-steg, en fråga per sida: lägg till CMS i befintlig sajt, revalidera utan deploy, live-förhandsgranskning, offertförfrågningar, cookiefri statistik, SEO-fält i `generateMetadata`. Koden kommer från `lib/integration-snippets.ts` |
+| `/for/[slug]` | Branschsidor: byggföretag, hantverkare, redovisningsbyrå, frisör och skönhet, restaurang. Typiska ändringar, exempel på fält, FAQ. Enda kundcaset som nämns är JJ Bygg & Entreprenad, med samma formulering som startsidan |
+| `/for-byraer` | En plan för flera kundsajter, kunden som redaktör, vidarefakturering, vad som händer om kontot slutar betala (panelen låses, sajterna lever). Följer `docs/BILLING.md`. Priser kommer från `PLANS` |
 | `/om`, `/fakta` | Entitetssignal: vem som står bakom, nyckelfakta i tabell. Person-JSON-LD för Oskar Östlind |
 | 6 nya guider | Tre köpintention (CMS för Next.js, headless för småföretag, vad kostar ett CMS) och tre nybörjare (vad är headless, CMS eller hemsidebyggare, måste jag kunna koda) |
 
@@ -44,6 +49,16 @@ Allt innehåll är serverrenderat (verifierat med curl utan JavaScript). Priser 
 - Träningscrawlers (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended) är tillåtna. Det är ett val för synlighet. Vill du vägra träning, flytta dem till en egen grupp med `disallow: "/"` i `app/robots.ts`. Sökvisning påverkas inte: OpenAI skriver att OAI-SearchBot styr sökvisning i ChatGPT, och Apple att Applebot-Extended inte påverkar sökrankning.
 - `ChatGPT-User` och `Perplexity-User` är användarstyrda besök. OpenAI och Perplexity skriver att robots.txt inte nödvändigtvis gäller dem. De står med för tydlighetens skull.
 - Konkurrenters priser anges aldrig som belopp. Vi beskriver prismodellen och länkar deras prissida. Granska om jämförelserna vid varje större ändring hos dem, och uppdatera `reviewed` i `lib/compare/content/*.ts`.
+
+**Kvar att göra (organisk, omgång 2)**
+
+- **Rätt `<html lang="en">` på de engelska sidorna.** Nästa kräver två rotlayouter (route groups), och `git mv` av `app/admin` m.fl. till `app/(sv)/` nekades i sessionen och gjordes därför inte. I dag är `<html lang="sv">` och `/en`-sidorna har bara en `<div lang="en">` runt innehållet (`app/en/layout.tsx`). Gör så här: flytta alla svenska sidrutter (inte `api`) till `app/(sv)/`, skapa `app/(en)/en/`, ta bort `app/layout.tsx`, lägg en rotlayout per grupp (`lang="sv"` respektive `lang="en"`) och ändra `./globals.css` till `../globals.css`. Bygg och kontrollera efteråt att `/`, `/en` och `/admin` fungerar.
+- Kodexemplen på de engelska sidorna kommer från `lib/integration-snippets.ts` och har svenska kommentarer. Det står på sidan, men engelska kommentarer vore bättre.
+- Engelska versioner av fler jämförelser (Wix m.fl.) och av byta- och branschsidorna finns inte.
+- Fler kundcase på branschsidorna när det finns riktiga att visa. Fyra av sidorna (alla utom byggföretag) säger i dag att något kundcase saknas.
+- Markdown-varianter (`.md`) finns bara för guider och jämförelser, inte för de nya sidtyperna.
+- Lägg gärna till en språkväxlare i sidhuvudet. Footern länkar till `/en`.
+- Granska de nio nya jämförelserna om tre månader (`reviewed` är 2026-11-30).
 
 ## Checklista: det bara Oskar kan göra
 
