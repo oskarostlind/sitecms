@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Languages } from "lucide-react";
 import { requireSiteAccessWithRole } from "@/lib/guard";
 import { localeLabel, normalizeLocale } from "@/lib/i18n/locales";
+import { translationLocales } from "@/lib/i18n/locale-key";
 import { progressText, sumProgress, type TranslationProgress } from "@/lib/i18n/fields";
 import { getSiteLocaleSettings } from "@/lib/i18n/store";
 import { loadTranslationOverview, type OverviewItem } from "@/lib/i18n/entities";
@@ -60,7 +61,7 @@ export default async function TranslationsPage({
 
   const settings = await getSiteLocaleSettings(siteId);
   if (!settings) notFound();
-  const otherLocales = settings.locales.filter((code) => code !== settings.defaultLocale);
+  const otherLocales = translationLocales(settings);
 
   if (otherLocales.length === 0) {
     return (

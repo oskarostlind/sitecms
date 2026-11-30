@@ -90,8 +90,8 @@ Avvikelser och preciseringar:
 - **Baslinje `import`:** första gången en enhet ändras efter fas 1 sparas dess dåvarande
   läge som revision `import`, så att "läget före första ändringen" alltid går att återställa.
   Nya inlägg och SEO-poster får en `direct`-revision när de skapas.
-- **Entitetsid:** `page` = pages.id, `post` = posts.id, `services` = `"all"`,
-  `seo` = page_slug. Sidans `data` är block per blocknyckel (`{ blocks: { "hero.title":
+- **Entitetsid:** `page` = pages.id, `post` = posts.id, `services` = sajtens id
+  (ändrat från `"all"` vid integrationen, se "Arkitektbeslut" nedan), `seo` = page_slug. Sidans `data` är block per blocknyckel (`{ blocks: { "hero.title":
   { value, alt } } }`); block som tagits bort efter att utkastet sparades hoppas över vid
   publicering/återställning.
 - **Spara i utkastläge** som gör utkastet identiskt med live (och inte är schemalagt) tar
@@ -459,10 +459,25 @@ fas1 → fas2 → fas3 → fas4 → fas5-paket sammanslagna (en merge-commit per
 - sitecms-js: typer och `sync` enligt Fas 2:s och Fas 3:s faktiska svar.
 - Inte gjort (nästa steg): behörigheter på alla actions/sidor, utkast/historik för poster och
   översättningar, språkväljare i redigeringsvyerna — kopplingslistan står i integrationsrapporten.
-- Kända kontraktsglapp att besluta om: `services` har entity_id `"all"` i Fas 1 men sajtens id i
-  Fas 3 (`servicesEntityId`); standardspråket heter `'sv'` i `content_drafts/revisions.locale`
-  (Fas 1, konstant) men `''` i `publish_requests.locale` (Fas 4) — och sajtens standardspråk kan
-  vara ett annat än `sv` (Fas 3).
+- ~~Kända kontraktsglapp~~ — avgjorda, se "Arkitektbeslut" nedan.
+
+### Arkitektbeslut (2026-11-30, gäller hela releasen)
+
+1. **`entity_id` för `services` = sajtens id** (uuid som text) överallt: utkast, revisioner,
+   översättningar, begäran om publicering och historik-länkar (`servicesEntityId(siteId)`,
+   lib/i18n/shapes.ts, återexporterad från lib/content/model.ts). Den magiska strängen `"all"`
+   finns inte längre. Ingen datamigrering (inget var släppt); ett kvarlämnat `"all"` matchar
+   ingen sajt → `loadLive` ger null, historiken 404, märken/översikten hoppar över raden och
+   `publishDue`/`publishDraft` städar bort utkastet utan att räkna det som fel.
+2. **Standardspråket lagras som tom sträng `''`** i `locale` i `content_drafts`,
+   `content_revisions` och `publish_requests` — aldrig sajtens faktiska språkkod. Översättningar
+   använder den riktiga koden (`content_translations.locale` och `locale` i utkast/revisioner för
+   ett icke-standardspråk). Allt går via `lib/i18n/locale-key.ts`: `toStoredLocale(site, requested)`
+   (`''` / kod / `null` = okänt), `fromStoredLocale`, `isDefaultLocale`, `isTranslationLocale`,
+   `translationLocales`. Ingen annan kod jämför mot `'sv'` eller mot sajtens standardspråk.
+   Migration 0013 har `DEFAULT ''` (plus `ALTER … SET DEFAULT ''` för lokala databaser där den
+   redan körts). Ingen `UPDATE` av rader med `'sv'`: på en sajt med standardspråk `en` kan `sv`
+   vara en riktig översättning.
 
 ## Fas 6 — dokumentation och marknadssidor
 

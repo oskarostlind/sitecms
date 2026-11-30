@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireSiteAccess } from "@/lib/guard";
 import { saveTranslationAction } from "@/lib/actions/translations";
 import { localeLabel, normalizeLocale } from "@/lib/i18n/locales";
+import { isTranslationLocale } from "@/lib/i18n/locale-key";
 import { progressText, translationProgress, type TranslatableField } from "@/lib/i18n/fields";
 import { isViewEntityType, loadEntity } from "@/lib/i18n/entities";
 import { getSiteLocaleSettings } from "@/lib/i18n/store";
@@ -41,7 +42,7 @@ export default async function EditTranslationPage({
   const settings = await getSiteLocaleSettings(siteId);
   if (!settings) notFound();
   const locale = normalizeLocale(rawLocale);
-  if (!locale || locale === settings.defaultLocale || !settings.locales.includes(locale)) redirect(`${base}?error=locale`);
+  if (!locale || !isTranslationLocale(settings, locale)) redirect(`${base}?error=locale`);
   if (!isViewEntityType(type) || !id) redirect(`${base}?locale=${locale}&error=not-found`);
 
   const entity = await loadEntity(siteId, type, id);

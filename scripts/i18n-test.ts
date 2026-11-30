@@ -33,6 +33,12 @@ import {
   translationProgress,
   validateLocaleSettings,
   TranslationDataError,
+  DEFAULT_LOCALE_KEY,
+  fromStoredLocale,
+  isDefaultLocale,
+  isTranslationLocale,
+  toStoredLocale,
+  translationLocales,
 } from "../lib/i18n";
 
 // --- normalizeLocale ---------------------------------------------------------
@@ -283,5 +289,34 @@ assert.deepEqual(translationFromForm("entry", ef, (name) => (name === "entry:nam
 // Rundtur: formulär → data → sanering ger samma data (formatet är stabilt).
 const roundtrip = translationFromForm("page", pf, (name) => form.get(name) ?? null);
 assert.deepEqual(sanitizeTranslationData("page", roundtrip, { blockTypes: Object.fromEntries(blocks.map((b) => [b.key, b.type])) }), roundtrip);
+
+// --- Lagrad språknyckel (arkitektbeslut: standardspråket = '') ---------------
+{
+  const svSite = { defaultLocale: "sv", locales: ["sv", "en", "de"] };
+  const enSite = { defaultLocale: "en", locales: ["en", "sv"] };
+  assert.equal(DEFAULT_LOCALE_KEY, "");
+  assert.equal(toStoredLocale(svSite, undefined), "");
+  assert.equal(toStoredLocale(svSite, null), "");
+  assert.equal(toStoredLocale(svSite, "  "), "");
+  assert.equal(toStoredLocale(svSite, "sv"), "", "standardspråket lagras aldrig med sin kod");
+  assert.equal(toStoredLocale(svSite, "SV"), "");
+  assert.equal(toStoredLocale(svSite, "EN"), "en");
+  assert.equal(toStoredLocale(svSite, "fr"), null, "okänt språk");
+  assert.equal(toStoredLocale(svSite, "inte!"), null);
+  assert.equal(toStoredLocale(enSite, "en"), "", "standardspråket är en annan kod än sv");
+  assert.equal(toStoredLocale(enSite, "sv"), "sv", "sv är ett översättningsspråk på en engelsk sajt");
+  assert.equal(fromStoredLocale(svSite, ""), "sv");
+  assert.equal(fromStoredLocale(enSite, ""), "en");
+  assert.equal(fromStoredLocale(enSite, "sv"), "sv");
+  assert.equal(isDefaultLocale(""), true);
+  assert.equal(isDefaultLocale(undefined), true);
+  assert.equal(isDefaultLocale("sv"), false, "'sv' är inte automatiskt standardspråket");
+  assert.deepEqual(translationLocales(svSite), ["en", "de"]);
+  assert.deepEqual(translationLocales(enSite), ["sv"]);
+  assert.equal(isTranslationLocale(svSite, "en"), true);
+  assert.equal(isTranslationLocale(svSite, "sv"), false);
+  assert.equal(isTranslationLocale(svSite, "fr"), false);
+  assert.equal(isTranslationLocale(svSite, ""), false);
+}
 
 console.log("i18n-test: OK");

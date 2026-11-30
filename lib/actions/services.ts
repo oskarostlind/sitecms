@@ -7,7 +7,7 @@ import { requireSiteWrite } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getDraft, getDraftMode, loadLive, saveEntity, type LiveEntity } from "@/lib/content/store";
-import { SERVICES_ENTITY_ID, type ServiceItem, type ServicesData } from "@/lib/content/model";
+import { servicesEntityId, type ServiceItem, type ServicesData } from "@/lib/content/model";
 import type { AuthUser } from "@/lib/guard";
 
 /**
@@ -23,7 +23,7 @@ function readString(formData: FormData, key: string): string {
 }
 
 function servicesRef(siteId: string) {
-  return { siteId, type: "services" as const, entityId: SERVICES_ENTITY_ID };
+  return { siteId, type: "services" as const, entityId: servicesEntityId(siteId) };
 }
 
 /** Listan som användaren ser: utkastet (i utkastläge) eller live. */

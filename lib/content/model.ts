@@ -6,8 +6,11 @@
  * En "enhet" är det som publiceras som en helhet:
  *   page      alla block på en sida (entity_id = pages.id)
  *   post      ett inlägg (entity_id = posts.id)
- *   services  hela tjänstelistan för sajten (entity_id = "all")
+ *   services  hela tjänstelistan för sajten (entity_id = sajtens id, uuid som text)
  *   seo       SEO för en sida (entity_id = seo_meta.page_slug)
+ *
+ * Språk: `locale` i content_drafts/content_revisions är '' för
+ * standardspråket och språkkoden för en översättning (lib/i18n/locale-key.ts).
  *
  * `data` (i content_drafts och content_revisions) har samma form för utkast
  * och revisioner. Formen är versionslös men validerad: data som inte går att
@@ -21,10 +24,18 @@ export type EntityType = (typeof ENTITY_TYPES)[number];
 export const REVISION_KINDS = ["publish", "direct", "scheduled", "restore", "import"] as const;
 export type RevisionKind = (typeof REVISION_KINDS)[number];
 
-/** Standardspråket. Live-tabellerna är sanningen för det (järnregel 2). */
-export const DEFAULT_LOCALE = "sv";
-/** Tjänster publiceras som en lista per sajt. */
-export const SERVICES_ENTITY_ID = "all";
+/**
+ * Lagrad nyckel för standardspråket (''). Live-tabellerna är sanningen för
+ * det (järnregel 2). Se lib/i18n/locale-key.ts.
+ */
+export { DEFAULT_LOCALE_KEY } from "../i18n/locale-key";
+
+/**
+ * Tjänstelistan publiceras som EN enhet per sajt: entity_id = sajtens id
+ * (samma som content_translations, lib/i18n/shapes.ts). Ett kvarlämnat
+ * "all" från före beslutet matchar ingen sajt och behandlas som "finns inte".
+ */
+export { servicesEntityId } from "../i18n/shapes";
 
 export function isEntityType(value: unknown): value is EntityType {
   return typeof value === "string" && (ENTITY_TYPES as readonly string[]).includes(value);

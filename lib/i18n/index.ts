@@ -6,3 +6,4 @@ export * from "./locales";
 export * from "./shapes";
 export * from "./merge";
 export * from "./fields";
+export * from "./locale-key";

@@ -262,7 +262,7 @@ async function main() {
     { siteId: siteA.id, title: "Grävning", sortOrder: 0 },
     { siteId: siteA.id, title: "Snö", sortOrder: 1 },
   ]);
-  const svcRef = { siteId: siteA.id, type: "services" as const, entityId: "all" };
+  const svcRef = { siteId: siteA.id, type: "services" as const, entityId: siteA.id };
   await test("tjänstelistan: ta bort, lägg till, byt ordning i ett utkast → publicera", async () => {
     const live = (await loadLive(svcRef))!.data as ServicesData;
     const next: ServicesData = {
@@ -276,6 +276,24 @@ async function main() {
     assert.ok((await publishDraft(svcRef, { actor, skipRevalidate: true })).ok);
     const rows = await db.select().from(services).where(eq(services.siteId, siteA.id)).orderBy(services.sortOrder);
     assert.deepEqual(rows.map((r) => [r.title, r.price, r.sortOrder]), [["Schakt", "1 kr", 0], ["Grävning", "500 kr", 1]]);
+  });
+  await test("arkitektbeslut: tjänsternas entity_id = sajtens id, standardspråket lagras som ''", async () => {
+    const rows = await db.select().from(contentRevisions).where(and(eq(contentRevisions.siteId, siteA.id), eq(contentRevisions.entityType, "services")));
+    assert.ok(rows.length > 0);
+    assert.ok(rows.every((r) => r.entityId === siteA.id && r.locale === ""));
+    await saveEntity(pageRef, applyPagePatch((await loadLive(pageRef))!.data as PageData, [{ key: "hero.title", value: "Locale-koll" }]), { draftMode: true, actor });
+    const [draftRow] = await db.select().from(contentDrafts).where(and(eq(contentDrafts.siteId, siteA.id), eq(contentDrafts.entityType, "page")));
+    assert.equal(draftRow.locale, "");
+    await discardDraft(pageRef, actor);
+  });
+  await test("ett kvarlämnat services-utkast med entity_id \"all\" kraschar inget", async () => {
+    const allRef = { siteId: siteA.id, type: "services" as const, entityId: "all" };
+    assert.equal(await loadLive(allRef), null);
+    await db.insert(contentDrafts).values({ siteId: siteA.id, entityType: "services", entityId: "all", locale: "", data: { items: [] }, scheduledAt: new Date(Date.now() - 60_000) });
+    const due = await publishDue({ siteId: siteA.id });
+    assert.equal(due.failed, 0);
+    assert.equal((await db.select().from(contentDrafts).where(and(eq(contentDrafts.siteId, siteA.id), eq(contentDrafts.entityId, "all")))).length, 0, "det föräldralösa utkastet städas bort");
+    assert.equal((await db.select().from(services).where(eq(services.siteId, siteA.id))).length, 2, "live orört");
   });
   await db.insert(seoMeta).values({ siteId: siteA.id, pageSlug: "home", title: "Gammal" });
   const seoRef = { siteId: siteA.id, type: "seo" as const, entityId: "home" };

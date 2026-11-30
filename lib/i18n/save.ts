@@ -23,6 +23,7 @@ import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { loadEntity, type ViewEntityType } from "./entities";
 import { translationFromForm } from "./fields";
 import { localeLabel, normalizeLocale } from "./locales";
+import { isTranslationLocale } from "./locale-key";
 import { TranslationDataError, type TranslationData } from "./shapes";
 import { getSiteLocaleSettings, getTranslation, upsertTranslation } from "./store";
 
@@ -44,7 +45,7 @@ export async function saveTranslation(input: SaveTranslationInput): Promise<Save
   const settings = await getSiteLocaleSettings(input.siteId);
   const locale = normalizeLocale(input.locale);
   // Bara sajtens ANDRA språk — standardspråket redigeras i de vanliga vyerna (live-tabellerna).
-  if (!settings || !locale || !settings.locales.includes(locale) || locale === settings.defaultLocale) {
+  if (!settings || !locale || !isTranslationLocale(settings, locale)) {
     return { ok: false, error: "locale" };
   }
 

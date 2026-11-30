@@ -34,8 +34,8 @@ import { logActivity } from "@/lib/audit";
 import { isSiteLocked } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import {
-  DEFAULT_LOCALE,
-  SERVICES_ENTITY_ID,
+  DEFAULT_LOCALE_KEY,
+  servicesEntityId,
   diffEntityData,
   draftSavedLogDue,
   formatScheduleLong,
@@ -116,7 +116,8 @@ const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000000";
 const SYSTEM_EMAIL = "schemalagt@sitecms";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const localeOf = (ref: EntityRef) => ref.locale ?? DEFAULT_LOCALE;
+/** Lagrad språknyckel: '' = standardspråket (lib/i18n/locale-key.ts). */
+const localeOf = (ref: EntityRef) => ref.locale ?? DEFAULT_LOCALE_KEY;
 
 function entityWhere(table: typeof contentDrafts | typeof contentRevisions, ref: EntityRef) {
   return and(
@@ -167,7 +168,8 @@ export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise
       return { data: serializePost(row) as EntityDataMap[T], title: row.title || "(Utan titel)" };
     }
     case "services": {
-      if (entityId !== SERVICES_ENTITY_ID) return null;
+      // entity_id = sajtens id; ett kvarlämnat "all" (före beslutet) finns inte.
+      if (entityId !== servicesEntityId(siteId)) return null;
       const rows = await db
         .select()
         .from(services)
@@ -876,7 +878,8 @@ export async function publishDue(options: { siteId?: string; limit?: number; now
       if (result.ok) {
         summary.published += 1;
         touched.add(item.siteId);
-      } else if (result.code !== "no-draft" && result.code !== "conflict") {
+      } else if (result.code !== "no-draft" && result.code !== "conflict" && result.code !== "not-found") {
+        // not-found: enheten är borttagen (eller ett kvarlämnat entity_id som "all") — publishDraft har städat utkastet.
         summary.failed += 1;
         console.error(`publishDue: ${item.type} ${item.entityId} på ${item.siteId}: ${result.error}`);
       }
@@ -1043,7 +1046,7 @@ export async function previewDrafts(siteId: string): Promise<{
   const rows = await db
     .select({ type: contentDrafts.entityType, entityId: contentDrafts.entityId, data: contentDrafts.data })
     .from(contentDrafts)
-    .where(and(eq(contentDrafts.siteId, siteId), eq(contentDrafts.locale, DEFAULT_LOCALE), notInArray(contentDrafts.entityType, ["post"])));
+    .where(and(eq(contentDrafts.siteId, siteId), eq(contentDrafts.locale, DEFAULT_LOCALE_KEY), notInArray(contentDrafts.entityType, ["post"])));
   const out = { pages: new Map<string, PageData>(), services: null as ServicesData | null, seo: new Map<string, SeoData>() };
   for (const row of rows) {
     if (row.type === "page") {

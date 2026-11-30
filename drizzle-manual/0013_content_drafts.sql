@@ -6,6 +6,13 @@
 -- (sida, inlägg, tjänstelistan, SEO per sida) och språk. content_revisions:
 -- ögonblicksbild av enhetens publicerade läge efter varje ändring.
 -- Bara nya objekt — inget befintligt ändras. Idempotent.
+--
+-- locale: '' = standardspråket (ALDRIG sajtens faktiska kod), annars
+-- översättningens språkkod (arkitektbeslut 2026-11-30, lib/i18n/locale-key.ts).
+-- Filen var aldrig körd i produktion med det tidigare defaultvärdet 'sv';
+-- ALTER-satserna nedan rättar en lokal/e2e-databas där den redan körts.
+-- Ingen datamigrering: en rad med locale 'sv' kan vara en riktig översättning
+-- (sajt med standardspråk en och svenska som andra språk) och lämnas orörd.
 ALTER TABLE "sites" ADD COLUMN IF NOT EXISTS "draft_mode" boolean DEFAULT false NOT NULL;
 
 CREATE TABLE IF NOT EXISTS "content_drafts" (
@@ -13,7 +20,7 @@ CREATE TABLE IF NOT EXISTS "content_drafts" (
   "site_id" uuid NOT NULL,
   "entity_type" text NOT NULL,
   "entity_id" text NOT NULL,
-  "locale" text DEFAULT 'sv' NOT NULL,
+  "locale" text DEFAULT '' NOT NULL,
   "data" jsonb NOT NULL,
   "base_revision_id" uuid,
   "updated_by" uuid,
@@ -46,7 +53,7 @@ CREATE TABLE IF NOT EXISTS "content_revisions" (
   "site_id" uuid NOT NULL,
   "entity_type" text NOT NULL,
   "entity_id" text NOT NULL,
-  "locale" text DEFAULT 'sv' NOT NULL,
+  "locale" text DEFAULT '' NOT NULL,
   "data" jsonb NOT NULL,
   "kind" text NOT NULL,
   "parent_revision_id" uuid,
@@ -64,3 +71,5 @@ CREATE INDEX IF NOT EXISTS "content_revisions_entity_created_idx" ON "content_re
 -- skrivningen (live-tabeller + revision + utkast) rullas tillbaka.
 CREATE UNIQUE INDEX IF NOT EXISTS "content_revisions_parent_idx" ON "content_revisions" ("site_id", "entity_type", "entity_id", "locale", (coalesce("parent_revision_id", '00000000-0000-0000-0000-000000000000'::uuid)));
 CREATE INDEX IF NOT EXISTS "content_revisions_created_idx" ON "content_revisions" ("created_at");
+ALTER TABLE "content_drafts" ALTER COLUMN "locale" SET DEFAULT '';
+ALTER TABLE "content_revisions" ALTER COLUMN "locale" SET DEFAULT '';

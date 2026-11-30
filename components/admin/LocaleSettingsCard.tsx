@@ -10,6 +10,7 @@ import {
   type LocaleSettingsError,
 } from "@/lib/i18n/locales";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
+import { isDefaultLocale, toStoredLocale } from "@/lib/i18n/locale-key";
 import {
   Alert,
   Badge,
@@ -80,7 +81,7 @@ export function LocaleSettingsCard({ siteId, settings, translationCounts, error,
 
         <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200" data-testid="locale-list">
           {settings.locales.map((code) => {
-            const isDefault = code === settings.defaultLocale;
+            const isDefault = isDefaultLocale(toStoredLocale(settings, code));
             const count = translationCounts.get(code) ?? 0;
             return (
               <li key={code} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3" data-testid={`locale-row-${code}`}>
