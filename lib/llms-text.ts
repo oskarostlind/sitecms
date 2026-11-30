@@ -31,7 +31,10 @@ import {
 } from "@/lib/integration-snippets";
 import { COMPARISONS } from "@/lib/compare";
 import { GUIDES } from "@/lib/guides";
-import { PAGES } from "@/lib/pages";
+import { BYTA_PAGES, DOCS_PAGES, FOR_PAGES, PAGES } from "@/lib/pages";
+import { EN_COMPARISONS } from "@/lib/compare/en";
+import { EN_PAGES } from "@/lib/en/pages";
+import { enCompareToMarkdown, enPageToMarkdown, enPricingToMarkdown, enSectionForSwedishLlms } from "@/lib/en/llms";
 import { formatKr, INCLUDED_FEATURES, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "@/lib/billing/plans";
 import { AFTER_TRIAL, AUTHOR, ENTITY_DESCRIPTION, keyFacts, LAUNCH_DATE, PRICE_NOTE, TRIAL_PHRASE } from "@/lib/site-facts";
 import { absoluteUrl } from "@/lib/seo";
@@ -109,11 +112,24 @@ ${line("/jamfor", "Alla jämförelser", "sitecms mot andra CMS.")}
 ${COMPARISONS.map((c) => line(`/jamfor/${c.slug}`, c.h1, c.description)).join("\n")}
 ${["basta-cms-for-nextjs", "basta-cms-for-smaforetag"].map((s) => line(`/${s}`, page(s).h1, page(s).description)).join("\n")}
 
+### För olika branscher och byråer
+${line("/for-byraer", page("for-byraer").h1, page("for-byraer").description)}
+${FOR_PAGES.map((p) => line(`/${p.slug}`, p.h1, p.description)).join("\n")}
+
+### Byta till Next.js och sitecms
+${line("/byta", "Alla guider för att byta", "Från WordPress, från Sanity och från hårdkodade texter.")}
+${BYTA_PAGES.map((p) => line(`/${p.slug}`, p.h1, p.description)).join("\n")}
+
+### Tekniska steg-för-steg
+${DOCS_PAGES.map((p) => line(`/${p.slug}`, p.h1, p.description)).join("\n")}
+
 ### Guider
 ${GUIDES.map((g) => line(`/guider/${g.slug}`, g.h1, g.description)).join("\n")}
 
 ### Om
-${line("/om", "Om sitecms", `Byggs av ${AUTHOR.name}, ${AUTHOR.place}. Kontakt ${AUTHOR.email}.`)}`;
+${line("/om", "Om sitecms", `Byggs av ${AUTHOR.name}, ${AUTHOR.place}. Kontakt ${AUTHOR.email}.`)}
+
+${enSectionForSwedishLlms()}`;
 }
 
 /** Integrationsdokumentationen (utan rubriken överst). Används också av /llms-full.txt. */
@@ -344,6 +360,10 @@ export function buildLlmsFull(): string {
     ...COMPARISONS.map(compareToMarkdown),
     ...GUIDES.map(guideToMarkdown),
     `# Utvecklardokumentation\n\n${INTEGRATION_DOCS}`,
+    `# English\n\nThe pages below are the English versions of the site. The panel and support are in Swedish.`,
+    enPricingToMarkdown(),
+    ...EN_PAGES.map(enPageToMarkdown),
+    ...EN_COMPARISONS.map(enCompareToMarkdown),
   ];
   return parts.join("\n\n---\n\n");
 }

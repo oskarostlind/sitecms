@@ -120,6 +120,7 @@ const page: ContentPage = {
     { href: "/priser", label: "Priser", note: `${TRIAL_PHRASE}. ${PLANS.length} planer efter antal sajter.` },
     { href: "/guider", label: "Guider", note: "Steg för steg: texter, bilder, priser, öppettider." },
     { href: "/for-utvecklare", label: "Information till din utvecklare", note: "Så kopplas sajten." },
+    { href: "/for/byggforetag", label: "För byggföretag", note: "Typiska ändringar och exempel på fält." },
   ],
   cta: {
     title: "Skicka länken till din utvecklare",
