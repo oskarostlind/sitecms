@@ -7,6 +7,7 @@ import { API_ACTOR, applySchema, readCurrentSchema, validateSchema } from "@/lib
 import { logActivity } from "@/lib/audit";
 import { errorForLog, maskRevalidateUrl, revalidateUrlFromSiteUrl } from "@/lib/webhook-url";
 import { isSiteLocked } from "@/lib/billing/guard";
+import { CollectionLimitError } from "@/lib/collections/sync";
 
 /** Max storlek på ett schema i bytes (2 MB). Större → 413. */
 const MAX_SCHEMA_BYTES = 2 * 1024 * 1024;
@@ -143,6 +144,18 @@ export async function schemaPostResponse(site: ApiSite, request: Request): Promi
       updated: { pages: 0, blocks: 0 },
       pruned: { pages: 0, blocks: 0 },
       orphans: [],
+      // Fas 2: bara när deklarationen innehöll collections (additivt).
+      ...(result.schema.collections !== null
+        ? {
+            collections: {
+              created: 0,
+              updated: 0,
+              pruned: { collections: 0, fields: 0 },
+              orphans: [],
+              orphanCollections: [],
+            },
+          }
+        : {}),
     });
   }
 
@@ -153,6 +166,9 @@ export async function schemaPostResponse(site: ApiSite, request: Request): Promi
     revalidatePath(`/admin/sites/${site.id}`, "layout");
     return json({ ...report, revalidateUrl });
   } catch (err) {
+    if (err instanceof CollectionLimitError) {
+      return json({ error: "Schemat är ogiltigt.", issues: [err.message] }, 400);
+    }
     if (isUniqueViolation(err)) {
       return json({ error: "En annan schema-sync för sajten pågick samtidigt. Försök igen." }, 409);
     }

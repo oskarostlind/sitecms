@@ -6,8 +6,17 @@
  * beroenden (ingen databas, inga npm-paket) så att den kan importeras var
  * som helst — routen, tester, framtida SDK — utan att dra med sig DB-klienten.
  */
+import type { SchemaCollection } from "./collections/types";
+import { validateCollectionDeclarations } from "./collections/validate";
 
-export const SCHEMA_VERSION = 1;
+/**
+ * Senaste schemaversionen. v2 (Fas 2, docs/RELEASE-1.0.md) lade till
+ * `collections`; v1 accepteras fortfarande och betyder exakt samma sak som förut.
+ */
+export const SCHEMA_VERSION = 2;
+/** Versioner som servern tar emot. */
+export const SCHEMA_VERSIONS = [1, 2] as const;
+export type SchemaVersion = (typeof SCHEMA_VERSIONS)[number];
 
 export const SCHEMA_BLOCK_TYPES = ["text", "richtext", "image"] as const;
 export type SchemaBlockType = (typeof SCHEMA_BLOCK_TYPES)[number];
@@ -54,10 +63,15 @@ export type SchemaPage = {
 };
 
 export type SiteSchema = {
-  version: typeof SCHEMA_VERSION;
+  version: SchemaVersion;
   pages: SchemaPage[];
   /** true = ta bort block/sidor som inte finns i deklarationen. */
   prune: boolean;
+  /**
+   * Samlingar (v2). null = deklarationen saknar `collections` — då rörs
+   * befintliga samlingar inte alls (inte heller av prune). Se lib/collections/sync.ts.
+   */
+  collections: SchemaCollection[] | null;
 };
 
 export type ValidateSchemaResult =
@@ -90,8 +104,13 @@ export function validateSchema(input: unknown): ValidateSchemaResult {
     return { ok: false, issues: ["Schemat måste vara ett JSON-objekt med fälten version och pages."] };
   }
 
-  if (input.version !== undefined && input.version !== SCHEMA_VERSION) {
-    issues.push(`version: måste vara ${SCHEMA_VERSION} (fick ${describe(input.version)}).`);
+  let version: SchemaVersion = 1;
+  if (input.version !== undefined) {
+    if ((SCHEMA_VERSIONS as readonly unknown[]).includes(input.version)) {
+      version = input.version as SchemaVersion;
+    } else {
+      issues.push(`version: måste vara ${SCHEMA_VERSIONS.join(" eller ")} (fick ${describe(input.version)}).`);
+    }
   }
 
   let prune = false;
@@ -221,6 +240,14 @@ export function validateSchema(input: unknown): ValidateSchemaResult {
     });
   }
 
+  // Fas 2: samlingar. Saknas fältet (alla v1-deklarationer) → null = rör inte samlingarna.
+  let collections: SchemaCollection[] | null = null;
+  if (input.collections !== undefined && input.collections !== null) {
+    const result = validateCollectionDeclarations(input.collections);
+    issues.push(...result.issues);
+    collections = result.collections;
+  }
+
   if (issues.length > 0) {
     if (issues.length > SCHEMA_LIMITS.issues) {
       const rest = issues.length - SCHEMA_LIMITS.issues;
@@ -229,5 +256,5 @@ export function validateSchema(input: unknown): ValidateSchemaResult {
     return { ok: false, issues };
   }
 
-  return { ok: true, schema: { version: SCHEMA_VERSION, pages, prune } };
+  return { ok: true, schema: { version, pages, prune, collections } };
 }

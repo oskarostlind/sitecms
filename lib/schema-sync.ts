@@ -3,6 +3,14 @@ import type { BatchItem } from "drizzle-orm/batch";
 import { db, blocks, pages, sites } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
 import type { SiteSchema } from "@/lib/schema-validate";
+import {
+  describeCollectionSync,
+  planCollectionSync,
+  type CollectionSyncPlan,
+  type CollectionSyncReport,
+} from "@/lib/collections/sync";
+import { readCollectionsForSchema, type CurrentSchemaCollection } from "@/lib/collections/queries";
+import { backfillEntrySlugs } from "@/lib/collections/store";
 
 /**
  * Schema-sync: kundsajten deklarerar sina sidor och fält, CMS:et skapar och
@@ -19,6 +27,7 @@ export {
   SCHEMA_LIMITS,
   SCHEMA_SLUG_PATTERN,
   SCHEMA_VERSION,
+  SCHEMA_VERSIONS,
   type SchemaBlock,
   type SchemaBlockType,
   type SchemaPage,
@@ -46,6 +55,8 @@ export type SchemaSyncReport = {
   pruned: { pages: number; blocks: number };
   /** ISO-tid då synken skrevs (= sites.lastSchemaSyncAt). */
   syncedAt: string;
+  /** Fas 2: bara med när deklarationen innehöll `collections` (additivt fält). */
+  collections?: CollectionSyncReport;
 };
 
 export type ApplySchemaOptions = {
@@ -287,6 +298,16 @@ export async function applySchema(
     writes.push(db.insert(blocks).values(rows));
   }
   writes.push(...queries);
+
+  // Fas 2: samlingar (lib/collections/sync.ts) i samma batch. Saknas
+  // `collections` i deklarationen (alla v1-scheman) rörs de inte alls.
+  let collectionPlan: CollectionSyncPlan | null = null;
+  if (schema.collections !== null) {
+    collectionPlan = await planCollectionSync(siteId, schema.collections, prune, now);
+    writes.push(...collectionPlan.writes);
+    report.collections = collectionPlan.report;
+  }
+
   writes.push(db.update(sites).set({ lastSchemaSyncAt: now }).where(eq(sites.id, siteId)));
 
   await db.batch(writes as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
@@ -298,6 +319,19 @@ export async function applySchema(
     action: "schema.sync",
     detail: describeSchemaSync(report),
   });
+
+  if (collectionPlan) {
+    for (const collectionId of collectionPlan.slugBackfill) {
+      await backfillEntrySlugs(siteId, collectionId);
+    }
+    await logActivity({
+      userId: actor.userId,
+      userEmail: actor.userEmail,
+      siteId,
+      action: "collections.sync",
+      detail: describeCollectionSync(collectionPlan.report),
+    });
+  }
 
   return report;
 }
@@ -312,6 +346,7 @@ export type CurrentSchemaBlock = {
 };
 
 export type CurrentSchema = {
+  /** Oförändrat 1 för bakåtkompatibilitet; `collections` är ett additivt fält. */
   version: 1;
   pages: {
     slug: string;
@@ -320,14 +355,17 @@ export type CurrentSchema = {
     blocks: CurrentSchemaBlock[];
   }[];
   lastSchemaSyncAt: string | null;
+  /** Fas 2: sajtens samlingar (tom lista om inga finns). */
+  collections: CurrentSchemaCollection[];
 };
 
 /** Nuvarande struktur i samma format som POST-schemat (utan default, med hasValue). */
 export async function readCurrentSchema(siteId: string): Promise<CurrentSchema> {
-  const [siteRows, sitePages, siteBlocks] = await Promise.all([
+  const [siteRows, sitePages, siteBlocks, siteCollections] = await Promise.all([
     db.select({ lastSchemaSyncAt: sites.lastSchemaSyncAt }).from(sites).where(eq(sites.id, siteId)).limit(1),
     db.select().from(pages).where(eq(pages.siteId, siteId)).orderBy(asc(pages.sortOrder), asc(pages.createdAt)),
     db.select().from(blocks).where(eq(blocks.siteId, siteId)).orderBy(asc(blocks.sortOrder), asc(blocks.createdAt)),
+    readCollectionsForSchema(siteId),
   ]);
 
   const blocksByPageId = new Map<string, CurrentSchemaBlock[]>();
@@ -353,5 +391,6 @@ export async function readCurrentSchema(siteId: string): Promise<CurrentSchema> 
       blocks: blocksByPageId.get(page.id) ?? [],
     })),
     lastSchemaSyncAt: siteRows[0]?.lastSchemaSyncAt?.toISOString() ?? null,
+    collections: siteCollections,
   };
 }

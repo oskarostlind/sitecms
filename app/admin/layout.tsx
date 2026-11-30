@@ -6,6 +6,7 @@ import AdminShell, { type AdminShellBilling } from "@/components/admin/AdminShel
 import { countPayerSites, getBillingState, lockedSites, TRIAL_BANNER_DAYS } from "@/lib/billing/access";
 import { getPlan } from "@/lib/billing/plans";
 import { billingEnforced } from "@/lib/billing/stripe";
+import { listCollectionNav } from "@/lib/collections/queries";
 
 export const metadata: Metadata = {
   title: "Panel",
@@ -58,10 +59,18 @@ export default async function AdminLayout({
 }) {
   const user = await requireUser();
   const [sites, ownedSiteIds] = await Promise.all([getUserSites(user), getOwnedSiteIds(user)]);
-  const billing = await loadBilling(user, sites.map((s) => s.id));
+  const siteIds = sites.map((s) => s.id);
+  const [billing, collectionNav] = await Promise.all([loadBilling(user, siteIds), listCollectionNav(siteIds)]);
 
   return (
-    <AdminShell user={user} sites={sites} ownedSiteIds={ownedSiteIds} billing={billing} logoutAction={logoutAction}>
+    <AdminShell
+      user={user}
+      sites={sites}
+      ownedSiteIds={ownedSiteIds}
+      collectionNav={collectionNav}
+      billing={billing}
+      logoutAction={logoutAction}
+    >
       {children}
     </AdminShell>
   );

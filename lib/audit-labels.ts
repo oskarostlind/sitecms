@@ -63,6 +63,14 @@ const ACTION_LABELS: Record<string, string> = {
   "billing.exempt_granted": "Gav ett konto gratis åtkomst",
   "billing.exempt_revoked": "Tog bort gratis åtkomst för ett konto",
   "billing.trial_changed": "Ändrade provperioden för ett konto",
+  // Fas 2: samlingar (lib/collections/store.ts, lib/schema-sync.ts)
+  "entries.create": "Skapade en post i en samling",
+  "entries.update": "Uppdaterade en post i en samling",
+  "entries.publish": "Publicerade en post i en samling",
+  "entries.unpublish": "Avpublicerade en post i en samling",
+  "entries.delete": "Tog bort en post ur en samling",
+  "entries.reorder": "Ändrade ordningen i en samling",
+  "collections.sync": "Synkade samlingar från kundsajten",
 };
 
 /** Etikett för en action-nyckel, t.ex. "posts.create" → "Skapade ett inlägg". */

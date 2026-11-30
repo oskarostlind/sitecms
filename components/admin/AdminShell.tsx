@@ -16,6 +16,7 @@ import {
   Inbox,
   Image as ImageIcon,
   LayoutDashboard,
+  Library,
   LogOut,
   Menu,
   Newspaper,
@@ -109,6 +110,8 @@ export type AdminShellProps = {
   sites: Site[];
   /** Sajter där användaren är ägare (alla sajter för admin). */
   ownedSiteIds: string[];
+  /** Fas 2: samlingar per sajt-id (menyrader under Innehåll). Utelämnad = inga. */
+  collectionNav?: Record<string, { key: string; label: string }[]>;
   billing?: AdminShellBilling | null;
   logoutAction: () => Promise<void>;
   children: React.ReactNode;
@@ -130,11 +133,40 @@ function siteHref(siteId: string, segment: string) {
   return `/admin/sites/${siteId}${segment ? `/${segment}` : ""}`;
 }
 
+/**
+ * Fas 2: en menyrad per samling direkt efter "Inlägg". Har sajten inga
+ * samlingar ser ägaren raden "Samlingar" (tomläge med kodexempel).
+ */
+function withCollectionNav(
+  nav: SiteNavItem[],
+  items: { key: string; label: string }[],
+  isOwner: boolean,
+): SiteNavItem[] {
+  const extra: SiteNavItem[] =
+    items.length > 0
+      ? items.map((item) => ({ label: item.label, segment: `samlingar/${encodeURIComponent(item.key)}`, icon: Library }))
+      : isOwner
+        ? [{ label: "Samlingar", segment: "samlingar", icon: Library }]
+        : [];
+  if (extra.length === 0) return nav;
+  const at = nav.findIndex((item) => item.segment === "posts");
+  const index = at === -1 ? nav.length : at + 1;
+  return [...nav.slice(0, index), ...extra, ...nav.slice(index)];
+}
+
 // ---------------------------------------------------------------------------
 // Shell
 // ---------------------------------------------------------------------------
 
-export default function AdminShell({ user, sites, ownedSiteIds, billing, logoutAction, children }: AdminShellProps) {
+export default function AdminShell({
+  user,
+  sites,
+  ownedSiteIds,
+  collectionNav,
+  billing,
+  logoutAction,
+  children,
+}: AdminShellProps) {
   const pathname = usePathname() ?? "/admin";
   const isAdmin = user.role === "admin";
 
@@ -144,7 +176,11 @@ export default function AdminShell({ user, sites, ownedSiteIds, billing, logoutA
   const activeSite = activeSiteId ? (sites.find((s) => s.id === activeSiteId) ?? null) : null;
 
   const isOwnerOfActive = isAdmin || (activeSiteId ? ownedSiteIds.includes(activeSiteId) : false);
-  const siteNav = SITE_NAV.filter((item) => !item.ownerOnly || isOwnerOfActive);
+  const siteNav = withCollectionNav(
+    SITE_NAV.filter((item) => !item.ownerOnly || isOwnerOfActive),
+    activeSiteId ? (collectionNav?.[activeSiteId] ?? []) : [],
+    isOwnerOfActive,
+  );
 
   // Etikett för aktiv sektion (brödsmulan i topbaren).
   const sectionLabel = (() => {
