@@ -1,0 +1,95 @@
+{
+  "name": "sitecms-sveltekit",
+  "version": "0.1.0",
+  "description": "Connect a SvelteKit site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-sveltekit init): typed client, revalidate/events/preview endpoints, live preview, cookie-free analytics, schema sync CLI. Built on sitecms-js. Koppla en SvelteKit-sajt till sitecms med en nyckel och ett kommando: typad klient, endpoints, live-förhandsgranskning, cookiefri trafikmätning och CLI för schema-sync.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js",
+      "default": "./dist/server.js"
+    },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "svelte": "./dist/analytics.js"
+    },
+    "./preview": {
+      "types": "./dist/preview.d.ts",
+      "svelte": "./dist/preview.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "sitecms-sveltekit": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "src/lib",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "license": "MIT",
+  "dependencies": {
+    "sitecms-js": "^0.1.0"
+  },
+  "peerDependencies": {
+    "@sveltejs/kit": "^2.0.0 || ^3.0.0",
+    "svelte": "^5.0.0"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": [
+    "sitecms",
+    "cms",
+    "sveltekit",
+    "svelte",
+    "headless",
+    "headless-cms",
+    "live-preview",
+    "analytics",
+    "privacy-friendly",
+    "swedish",
+    "small-business",
+    "content-management"
+  ],
+  "scripts": {
+    "build:core": "npm run build --prefix ../sitecms-js",
+    "build": "npm run build:core && npm run clean && svelte-package -i src/lib -o dist --tsconfig tsconfig.json",
+    "clean": "rm -rf dist",
+    "prepublishOnly": "npm run build",
+    "typecheck": "npm run build:core && svelte-check --tsconfig ./tsconfig.json --threshold error",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/kit": "^3.4.1",
+    "@sveltejs/package": "^3.0.3",
+    "@types/node": "^22.0.0",
+    "svelte": "^5.59.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oskarostlind/sitecms.git",
+    "directory": "packages/sitecms-sveltekit"
+  },
+  "homepage": "https://sitecms.se",
+  "bugs": {
+    "url": "https://github.com/oskarostlind/sitecms/issues"
+  },
+  "author": "Oskar Östlind",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
+}

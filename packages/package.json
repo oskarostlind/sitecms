@@ -4,7 +4,8 @@
   "description": "npm-paketen för sitecms (npm workspaces). Ordningen i \"workspaces\" är beroendeordningen: sitecms-js först, sedan adaptrarna.",
   "workspaces": [
     "sitecms-js",
-    "sitecms-next"
+    "sitecms-next",
+    "sitecms-sveltekit"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
