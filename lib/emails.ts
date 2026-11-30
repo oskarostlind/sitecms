@@ -203,3 +203,84 @@ export function accountExistsEmail({
     }),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Betalning (docs/BILLING.md "Mejl"). Kvitton skickar Stripe själv.
+// ---------------------------------------------------------------------------
+
+function swedishDate(date: Date): string {
+  return date.toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Stockholm" });
+}
+
+/** 5 dagar före provperiodens slut (dagliga cronen). */
+export function trialEndingEmail({
+  name,
+  endsAt,
+  daysLeft,
+  url,
+}: {
+  name?: string | null;
+  endsAt: Date;
+  daysLeft: number;
+  url: string;
+}): EmailContent {
+  const when = daysLeft <= 1 ? "i morgon" : `om ${daysLeft} dagar`;
+  const subject = `Din provperiod på sitecms tar slut ${when}`;
+  const intro = `Din kostnadsfria provperiod på sitecms tar slut ${when} (${swedishDate(endsAt)}).`;
+  const what = "Välj en plan för att fortsätta redigera dina sajter. Planerna skiljer sig bara i antal sajter — allt ingår i alla.";
+  const safe = "Väljer du ingen plan låses panelen, men dina hemsidor fortsätter att fungera och visa det senast sparade innehållet.";
+  const footer = "Frågor? Svara på det här mejlet så hör vi av oss.";
+
+  return {
+    subject,
+    text: [greeting(name), "", intro, what, "", safe, "", url, "", footer].join("\n"),
+    html: layout({
+      preheader: `Provperioden tar slut ${when} — välj en plan för att fortsätta redigera.`,
+      heading: `Provperioden tar slut ${when}`,
+      paragraphs: [greeting(name), intro, what, safe],
+      button: { label: "Välj plan", url },
+      footer,
+    }),
+  };
+}
+
+/** Dagen provperioden tar slut (dagliga cronen). */
+export function trialEndedEmail({ name, url }: { name?: string | null; url: string }): EmailContent {
+  const subject = "Din provperiod på sitecms är slut";
+  const intro = "Din kostnadsfria provperiod på sitecms är slut, och panelen är låst tills du väljer en plan.";
+  const safe = "Dina hemsidor fungerar som vanligt och visar det senast sparade innehållet. Inga besökarförfrågningar går förlorade.";
+  const what = "Välj en plan så kan du och dina redaktörer redigera igen direkt.";
+  const footer = "Frågor? Svara på det här mejlet så hör vi av oss.";
+
+  return {
+    subject,
+    text: [greeting(name), "", intro, safe, "", what, "", url, "", footer].join("\n"),
+    html: layout({
+      preheader: "Välj en plan för att låsa upp panelen — hemsidorna fungerar som vanligt.",
+      heading: "Provperioden är slut",
+      paragraphs: [greeting(name), intro, safe, what],
+      button: { label: "Välj plan", url },
+      footer,
+    }),
+  };
+}
+
+/** Från webhooken (invoice.payment_failed), högst en gång per misslyckad period. */
+export function paymentFailedEmail({ name, url }: { name?: string | null; url: string }): EmailContent {
+  const subject = "Betalningen för sitecms gick inte igenom";
+  const intro = "Vi kunde inte dra betalningen för ditt sitecms-abonnemang.";
+  const what = "Uppdatera ditt kort under Abonnemang → Hantera abonnemang. Vi försöker dra betalningen igen automatiskt de närmaste veckorna, och allt fungerar som vanligt under tiden.";
+  const footer = "Har du redan uppdaterat kortet kan du ignorera det här mejlet.";
+
+  return {
+    subject,
+    text: [greeting(name), "", intro, what, "", url, "", footer].join("\n"),
+    html: layout({
+      preheader: "Uppdatera ditt kort så fortsätter allt som vanligt.",
+      heading: "Betalningen gick inte igenom",
+      paragraphs: [greeting(name), intro, what],
+      button: { label: "Uppdatera kortet", url },
+      footer,
+    }),
+  };
+}

@@ -5,7 +5,7 @@ import { nanoid } from "nanoid";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, posts } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { requireSiteWrite } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { slugify } from "@/components/content/slugify";
 import { logActivity } from "@/lib/audit";
@@ -63,7 +63,7 @@ async function uniqueSlug(siteId: string, base: string, excludeId?: string): Pro
 export async function savePost(formData: FormData): Promise<void> {
   const siteId = readString(formData, "siteId");
   const postId = readString(formData, "postId");
-  const user = await requireSiteAccess(siteId);
+  const user = await requireSiteWrite(siteId);
 
   const title = readString(formData, "title") || "Namnlöst inlägg";
   const slugInput = readString(formData, "slug");
@@ -161,7 +161,7 @@ export async function savePost(formData: FormData): Promise<void> {
 
 /** Deletes a post. Bound to (siteId, postId) as a <form action> on the edit page. */
 export async function deletePost(siteId: string, postId: string): Promise<void> {
-  const user = await requireSiteAccess(siteId);
+  const user = await requireSiteWrite(siteId);
 
   const [existing] = await db
     .select()

@@ -54,6 +54,11 @@ const ACTION_LABELS: Record<string, string> = {
   "sites.connection_check": "Testade anslutningen till kundsajten",
   "sites.delete": "Tog bort sajten",
   "account.delete": "Avslutade sitt konto",
+  "billing.checkout_started": "Gick till kassan för ett abonnemang",
+  "billing.subscribed": "Startade ett abonnemang",
+  "billing.plan_changed": "Bytte abonnemang",
+  "billing.canceled": "Sade upp abonnemanget",
+  "billing.payment_failed": "Betalningen för abonnemanget misslyckades",
 };
 
 /** Etikett för en action-nyckel, t.ex. "posts.create" → "Skapade ett inlägg". */

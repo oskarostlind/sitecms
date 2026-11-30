@@ -1,0 +1,264 @@
+import type Stripe from "stripe";
+import { and, eq, isNull } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { billingAccounts, stripeEvents, users } from "@/lib/db/schema";
+import { logActivity } from "@/lib/audit";
+import { sendMail } from "@/lib/mail";
+import { paymentFailedEmail } from "@/lib/emails";
+import { appUrl } from "@/lib/app-url";
+import { getPlan, formatKr } from "./plans";
+import { getStripe } from "./stripe";
+import { countPayerSites, ensureBillingAccount } from "./access";
+import { billingTransitions, shouldApplySnapshot, snapshotFromSubscription, type SubscriptionSnapshot } from "./rules";
+
+/**
+ * Speglar Stripe → billing_accounts. Sanningen är alltid prenumerationsobjektet
+ * hämtat från Stripe (aldrig eventets kopia, som kan vara gammal eller komma i
+ * fel ordning), så samma event kan behandlas hur många gånger som helst.
+ */
+
+/** Eventtyper som webhooken hanterar. Övriga kvitteras utan åtgärd. */
+export const HANDLED_EVENT_TYPES = [
+  "checkout.session.completed",
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+  "invoice.payment_failed",
+  "invoice.paid",
+] as const;
+
+export async function isEventProcessed(eventId: string): Promise<boolean> {
+  const [row] = await db.select({ id: stripeEvents.id }).from(stripeEvents).where(eq(stripeEvents.id, eventId)).limit(1);
+  return Boolean(row);
+}
+
+export async function markEventProcessed(eventId: string, type: string): Promise<void> {
+  await db.insert(stripeEvents).values({ id: eventId, type }).onConflictDoNothing({ target: stripeEvents.id });
+}
+
+/** Bara id:t ur eventets objekt — inga andra fält läses ur payloaden. */
+function objectIdOf(event: Stripe.Event): string | undefined {
+  const id = (event.data?.object as { id?: unknown } | undefined)?.id;
+  return typeof id === "string" && id ? id : undefined;
+}
+
+function idOf(value: string | { id: string } | null | undefined): string | null {
+  if (!value) return null;
+  return typeof value === "string" ? value : value.id;
+}
+
+async function userExists(userId: string): Promise<{ email: string; name: string } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(userId)) return null;
+  const [row] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId)).limit(1);
+  return row ?? null;
+}
+
+/** Vem prenumerationen tillhör: vår egen koppling först, sedan metadata/ledtråd. */
+async function resolveUserId(snap: SubscriptionSnapshot, hintUserId: string | null): Promise<string | null> {
+  const [bySub] = await db
+    .select({ userId: billingAccounts.userId })
+    .from(billingAccounts)
+    .where(eq(billingAccounts.stripeSubscriptionId, snap.subscriptionId))
+    .limit(1);
+  if (bySub) return bySub.userId;
+
+  const [byCustomer] = await db
+    .select({ userId: billingAccounts.userId })
+    .from(billingAccounts)
+    .where(eq(billingAccounts.stripeCustomerId, snap.customerId))
+    .limit(1);
+  if (byCustomer) return byCustomer.userId;
+
+  for (const candidate of [snap.metadataUserId, hintUserId]) {
+    if (candidate && (await userExists(candidate))) return candidate;
+  }
+  return null;
+}
+
+function planLabel(plan: string | null, interval: string | null): string {
+  const p = getPlan(plan);
+  if (!p) return "okänd plan";
+  return interval === "year" ? `${p.name} (årsvis, ${formatKr(p.yearly)}/år)` : `${p.name} (${formatKr(p.monthly)}/mån)`;
+}
+
+export type SyncResult = { ok: true; userId: string; applied: boolean } | { ok: false; reason: string };
+
+/** Hämtar prenumerationen från Stripe och speglar den till kontots rad. */
+export async function syncSubscription(subscriptionId: string, hintUserId: string | null = null): Promise<SyncResult> {
+  const sub = await getStripe().subscriptions.retrieve(subscriptionId);
+  const snap = snapshotFromSubscription(sub);
+
+  const userId = await resolveUserId(snap, hintUserId);
+  if (!userId) {
+    return { ok: false, reason: `ingen användare för prenumeration ${snap.subscriptionId}` };
+  }
+
+  const prev = await ensureBillingAccount(userId);
+  if (!shouldApplySnapshot(prev, snap)) {
+    return { ok: true, userId, applied: false };
+  }
+  if (prev.status === "exempt") {
+    // Ett undantaget konto (admin) som ändå köper något: spegla Stripe-id:n
+    // men behåll exempt — ingenting får låsas för det kontot.
+    await db
+      .update(billingAccounts)
+      .set({ stripeCustomerId: prev.stripeCustomerId ?? snap.customerId, updatedAt: new Date() })
+      .where(eq(billingAccounts.userId, userId));
+    return { ok: true, userId, applied: false };
+  }
+
+  // Okänt pris (lookup_key saknas): behåll tidigare plan i stället för att tappa den.
+  const plan = snap.plan ?? prev.plan;
+  const interval = snap.plan ? snap.interval : prev.interval;
+
+  await db
+    .update(billingAccounts)
+    .set({
+      status: snap.status,
+      plan,
+      interval,
+      stripeCustomerId: snap.customerId,
+      stripeSubscriptionId: snap.subscriptionId,
+      currentPeriodEnd: snap.currentPeriodEnd,
+      cancelAtPeriodEnd: snap.cancelAtPeriodEnd,
+      ...(snap.status === "active" ? { paymentFailedMailSentAt: null } : {}),
+      updatedAt: new Date(),
+    })
+    .where(eq(billingAccounts.userId, userId));
+
+  const transitions = billingTransitions(prev, {
+    status: snap.status,
+    plan,
+    interval,
+    cancelAtPeriodEnd: snap.cancelAtPeriodEnd,
+  });
+  if (transitions.length > 0) {
+    const user = await userExists(userId);
+    for (const action of transitions) {
+      let detail: string;
+      if (action === "billing.subscribed") detail = `Startade abonnemanget ${planLabel(plan, interval)}`;
+      else if (action === "billing.plan_changed")
+        detail = `Bytte abonnemang från ${planLabel(prev.plan, prev.interval)} till ${planLabel(plan, interval)}`;
+      else if (snap.status === "canceled") detail = "Abonnemanget avslutades";
+      else
+        detail = snap.currentPeriodEnd
+          ? `Sade upp abonnemanget – det gäller till ${snap.currentPeriodEnd.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" })}`
+          : "Sade upp abonnemanget";
+      await logActivity({ userId, userEmail: user?.email ?? "stripe", siteId: null, action, detail });
+    }
+  }
+
+  return { ok: true, userId, applied: true };
+}
+
+/** Prenumerationen ett invoice-objekt hör till (API 2025-03-31.basil och senare: invoice.parent). */
+function subscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
+  return idOf(invoice.parent?.subscription_details?.subscription ?? null);
+}
+
+/** Hämtar fakturan på nytt (eventets kopia kan ha en annan API-version) och returnerar dess prenumeration. */
+async function subscriptionIdForInvoice(invoiceId: string | undefined): Promise<string | null> {
+  if (!invoiceId) return null;
+  const invoice = await getStripe().invoices.retrieve(invoiceId);
+  return subscriptionIdFromInvoice(invoice);
+}
+
+async function handlePaymentFailed(invoiceId: string | undefined): Promise<void> {
+  const subscriptionId = await subscriptionIdForInvoice(invoiceId);
+  if (!subscriptionId) return;
+  const result = await syncSubscription(subscriptionId);
+  if (!result.ok) {
+    console.warn(`stripe webhook: invoice.payment_failed — ${result.reason}`);
+    return;
+  }
+  const user = await userExists(result.userId);
+
+  await logActivity({
+    userId: result.userId,
+    userEmail: user?.email ?? "stripe",
+    siteId: null,
+    action: "billing.payment_failed",
+    detail: "Betalningen för abonnemanget misslyckades",
+  });
+
+  if (!user || (await countPayerSites(result.userId)) === 0) return;
+
+  // Ta "biljetten" atomiskt så att två samtidiga leveranser inte båda mejlar.
+  const claimed = await db
+    .update(billingAccounts)
+    .set({ paymentFailedMailSentAt: new Date() })
+    .where(and(eq(billingAccounts.userId, result.userId), isNull(billingAccounts.paymentFailedMailSentAt)))
+    .returning({ userId: billingAccounts.userId });
+  if (claimed.length === 0) return;
+
+  const mail = paymentFailedEmail({ name: user.name, url: `${await appUrl()}/admin/abonnemang` });
+  const sent = await sendMail({ to: user.email, ...mail });
+  if (!sent.ok) {
+    console.error(`stripe webhook: mejl om misslyckad betalning kunde inte skickas: ${sent.error}`);
+    await db
+      .update(billingAccounts)
+      .set({ paymentFailedMailSentAt: null })
+      .where(eq(billingAccounts.userId, result.userId));
+  }
+}
+
+async function handleCheckoutCompleted(sessionId: string | undefined): Promise<void> {
+  if (!sessionId) return;
+  const session = await getStripe().checkout.sessions.retrieve(sessionId);
+  if (session.mode !== "subscription") return;
+  const subscriptionId = idOf(session.subscription);
+  if (!subscriptionId) return;
+  const hintUserId = session.client_reference_id ?? session.metadata?.userId ?? null;
+
+  // Kunden skapas av oss före kassan, men skulle raden sakna kund-id: koppla nu.
+  const customerId = idOf(session.customer);
+  if (hintUserId && customerId && (await userExists(hintUserId))) {
+    const row = await ensureBillingAccount(hintUserId);
+    if (!row.stripeCustomerId) {
+      await db
+        .update(billingAccounts)
+        .set({ stripeCustomerId: customerId, updatedAt: new Date() })
+        .where(and(eq(billingAccounts.userId, hintUserId), isNull(billingAccounts.stripeCustomerId)));
+    }
+  }
+
+  const result = await syncSubscription(subscriptionId, hintUserId);
+  if (!result.ok) console.warn(`stripe webhook: checkout.session.completed — ${result.reason}`);
+}
+
+/**
+ * Behandlar ett verifierat event. Ur eventet läses bara typ och objektets
+ * id — själva objektet hämtas alltid på nytt via API:t (SDK:ns pinnade
+ * version), eftersom webhook-destinationens API-version kan skilja sig från
+ * SDK:ns och eventets kopia kan vara gammal. Kastar vid fel (→ 500, Stripe försöker
+ * igen); okända kopplingar loggas och kvitteras så att Stripe inte försöker
+ * i tre dagar i onödan.
+ */
+export async function handleStripeEvent(event: Stripe.Event): Promise<void> {
+  const objectId = objectIdOf(event);
+  switch (event.type) {
+    case "checkout.session.completed":
+      await handleCheckoutCompleted(objectId);
+      return;
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+    case "customer.subscription.deleted": {
+      if (!objectId) return;
+      const result = await syncSubscription(objectId);
+      if (!result.ok) console.warn(`stripe webhook: ${event.type} — ${result.reason}`);
+      return;
+    }
+    case "invoice.payment_failed":
+      await handlePaymentFailed(objectId);
+      return;
+    case "invoice.paid": {
+      const subscriptionId = await subscriptionIdForInvoice(objectId);
+      if (!subscriptionId) return;
+      const result = await syncSubscription(subscriptionId);
+      if (!result.ok) console.warn(`stripe webhook: invoice.paid — ${result.reason}`);
+      return;
+    }
+    default:
+      return;
+  }
+}

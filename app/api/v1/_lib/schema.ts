@@ -6,6 +6,7 @@ import { CONTENT_CACHE_HEADERS, type ApiSite } from "@/app/api/v1/_lib/auth";
 import { API_ACTOR, applySchema, readCurrentSchema, validateSchema } from "@/lib/schema-sync";
 import { logActivity } from "@/lib/audit";
 import { errorForLog, maskRevalidateUrl, revalidateUrlFromSiteUrl } from "@/lib/webhook-url";
+import { isSiteLocked } from "@/lib/billing/guard";
 
 /** Max storlek på ett schema i bytes (2 MB). Större → 413. */
 const MAX_SCHEMA_BYTES = 2 * 1024 * 1024;
@@ -126,6 +127,23 @@ export async function schemaPostResponse(site: ApiSite, request: Request): Promi
   const result = validateSchema(input);
   if (!result.ok) {
     return json({ error: "Schemat är ogiltigt.", issues: result.issues }, 400);
+  }
+
+  // Låst sajt (docs/BILLING.md): strukturen ändras inte. Svaret är ändå 200
+  // med ok: true och nollor, eftersom `sitecms-next sync` körs som prebuild
+  // hos kunden — ett fel här skulle stoppa kundens deploy, och kundsajten får
+  // aldrig gå sönder av en obetald faktura. Fältet `locked` är additivt.
+  if (await isSiteLocked(site.id)) {
+    return json({
+      ok: true,
+      locked: true,
+      message:
+        "sitecms-kontot som äger sajten saknar aktivt abonnemang — strukturen synkades inte. Sajten fungerar som vanligt.",
+      created: { pages: 0, blocks: 0 },
+      updated: { pages: 0, blocks: 0 },
+      pruned: { pages: 0, blocks: 0 },
+      orphans: [],
+    });
   }
 
   try {

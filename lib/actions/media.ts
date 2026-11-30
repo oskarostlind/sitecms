@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { del } from "@vercel/blob";
 import { db, media } from "@/lib/db";
 import { requireSiteAccess } from "@/lib/guard";
+import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
 import { logActivity } from "@/lib/audit";
 
 export type DeleteMediaResult = { ok: true } | { ok: false; error: string };
@@ -20,6 +21,9 @@ export async function deleteMedia(
   mediaId: string
 ): Promise<DeleteMediaResult> {
   const user = await requireSiteAccess(siteId);
+  if (await isSiteLocked(siteId)) {
+    return { ok: false, error: SITE_LOCKED_MESSAGE };
+  }
 
   const [existing] = await db
     .select()

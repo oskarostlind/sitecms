@@ -5,6 +5,8 @@ import { sites } from "@/lib/db/schema";
 import { runSeoScore } from "@/lib/seo-score";
 import { siteUrl } from "@/lib/site-url";
 import { purgeOldVisitors } from "@/lib/traffic";
+import { sendTrialMails, type TrialMailSummary } from "@/lib/billing/mails";
+import { appUrl } from "@/lib/app-url";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -27,6 +29,8 @@ const PAGESPEED_DEADLINE_MS = 240_000;
  * Kräver `Authorization: Bearer ${CRON_SECRET}` (Vercel skickar den själv;
  * saknas env → 503). Kör i ordning:
  *   1. purgeOldVisitors()  — raderar traffic_visitors äldre än 2 dagar
+ *   1b. sendTrialMails()   — provperiodsmejl (docs/BILLING.md), bara när
+ *       betalning är påslagen; körs före SEO så att PSI-deadlinen inte tar dem
  *   2. runSeoScore för alla sajter, PSI i grupper om 5 med Promise.allSettled;
  *      sajter utan domän får content-only.
  * Ett fel stoppar aldrig resten. Svarar med en JSON-sammanfattning.
@@ -48,6 +52,14 @@ export async function GET(request: Request) {
     purgedVisitors = await purgeOldVisitors();
   } catch (err) {
     console.error("cron/daily: purgeOldVisitors misslyckades", err);
+  }
+
+  // 1b. Provperiodsmejl (påminnelse 5 dagar före, och dagen den tar slut).
+  let billingMails: TrialMailSummary | null = null;
+  try {
+    billingMails = await sendTrialMails(await appUrl());
+  } catch (err) {
+    console.error("cron/daily: sendTrialMails misslyckades", err instanceof Error ? err.message : err);
   }
 
   // 2. SEO-poäng för alla sajter.
@@ -103,7 +115,7 @@ export async function GET(request: Request) {
   );
 
   return NextResponse.json(
-    { purgedVisitors, scored, contentOnly, failed, ms },
+    { purgedVisitors, billingMails, scored, contentOnly, failed, ms },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

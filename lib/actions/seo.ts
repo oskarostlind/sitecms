@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, seoMeta } from "@/lib/db";
-import { requireSiteAccess, requireSiteOwner } from "@/lib/guard";
+import { requireSiteOwnerWrite, requireSiteWrite } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getTodaySeoScoreRow, runSeoScore } from "@/lib/seo-score";
@@ -34,7 +34,7 @@ async function afterChange(siteId: string): Promise<void> {
 
 /** Creates a blank SEO entry for a new page slug, then jumps to editing it. */
 export async function createSeoMeta(siteId: string, formData: FormData): Promise<void> {
-  const user = await requireSiteAccess(siteId);
+  const user = await requireSiteWrite(siteId);
 
   const pageSlug = readString(formData, "pageSlug");
   if (!pageSlug) {
@@ -62,7 +62,7 @@ export async function updateSeoMeta(
   seoId: string,
   formData: FormData,
 ): Promise<void> {
-  const user = await requireSiteAccess(siteId);
+  const user = await requireSiteWrite(siteId);
 
   const title = readString(formData, "title") || null;
   const description = readString(formData, "description") || null;
@@ -91,7 +91,7 @@ export async function updateSeoMeta(
 }
 
 export async function deleteSeoMeta(siteId: string, seoId: string): Promise<void> {
-  const user = await requireSiteAccess(siteId);
+  const user = await requireSiteWrite(siteId);
 
   const [existing] = await db
     .select({ pageSlug: seoMeta.pageSlug })
@@ -123,7 +123,7 @@ export async function deleteSeoMeta(siteId: string, seoId: string): Promise<void
  * ger `?score=failed` i stället för en felsida.
  */
 export async function runSeoScoreNow(siteId: string): Promise<void> {
-  const user = await requireSiteOwner(siteId);
+  const user = await requireSiteOwnerWrite(siteId);
   const target = `/admin/sites/${siteId}/seo`;
 
   const today = await getTodaySeoScoreRow(siteId);

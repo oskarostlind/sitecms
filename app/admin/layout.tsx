@@ -1,13 +1,41 @@
 import type { Metadata } from "next";
 import { NOINDEX } from "@/lib/seo";
-import { requireUser, getUserSites, getOwnedSiteIds } from "@/lib/guard";
+import { requireUser, getUserSites, getOwnedSiteIds, type AuthUser } from "@/lib/guard";
 import { logoutAction } from "@/lib/auth-actions";
-import AdminShell from "@/components/admin/AdminShell";
+import AdminShell, { type AdminShellBilling } from "@/components/admin/AdminShell";
+import { countPayerSites, getBillingState, lockedSiteIds, TRIAL_BANNER_DAYS } from "@/lib/billing/access";
+import { billingEnforced } from "@/lib/billing/stripe";
 
 export const metadata: Metadata = {
   title: "Panel",
   robots: NOINDEX,
 };
+
+/**
+ * Betalbannrarnas data (docs/BILLING.md "Panel"). Null när betalning inte är
+ * påslagen. Fel här får aldrig fälla panelen — då visas bara inga bannrar.
+ */
+async function loadBilling(user: AuthUser, siteIds: string[]): Promise<AdminShellBilling | null> {
+  if (!billingEnforced()) return null;
+  try {
+    const [locked, own] = await Promise.all([
+      lockedSiteIds(siteIds),
+      (async (): Promise<AdminShellBilling["own"]> => {
+        if (user.role === "admin") return null;
+        if ((await countPayerSites(user.id)) === 0) return null;
+        const state = await getBillingState(user.id);
+        if (state.kind === "trial") return state.daysLeft <= TRIAL_BANNER_DAYS ? { kind: "trial", daysLeft: state.daysLeft } : null;
+        if (state.kind === "past_due") return { kind: "past_due" };
+        if (state.kind === "locked") return { kind: "locked", reason: state.reason };
+        return null;
+      })(),
+    ]);
+    return { own, lockedSiteIds: [...locked] };
+  } catch (err) {
+    console.error("admin layout: kunde inte läsa betalstatus", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
 
 export default async function AdminLayout({
   children,
@@ -16,9 +44,10 @@ export default async function AdminLayout({
 }) {
   const user = await requireUser();
   const [sites, ownedSiteIds] = await Promise.all([getUserSites(user), getOwnedSiteIds(user)]);
+  const billing = await loadBilling(user, sites.map((s) => s.id));
 
   return (
-    <AdminShell user={user} sites={sites} ownedSiteIds={ownedSiteIds} logoutAction={logoutAction}>
+    <AdminShell user={user} sites={sites} ownedSiteIds={ownedSiteIds} billing={billing} logoutAction={logoutAction}>
       {children}
     </AdminShell>
   );

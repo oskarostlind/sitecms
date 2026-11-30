@@ -5,6 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { blocks, pages } from "@/lib/db/schema";
 import { requireSiteAccess } from "@/lib/guard";
+import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import type { BlockSnapshot } from "@/lib/undo-data";
@@ -36,6 +37,9 @@ export async function updateBlocks(
   updates: BlockUpdate[]
 ): Promise<UpdateBlocksResult> {
   const user = await requireSiteAccess(siteId);
+  if (await isSiteLocked(siteId)) {
+    return { ok: false, error: SITE_LOCKED_MESSAGE };
+  }
 
   if (!updates || updates.length === 0) {
     return { ok: true, undoId: null };

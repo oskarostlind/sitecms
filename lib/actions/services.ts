@@ -4,7 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, services } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { requireSiteWrite } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 
@@ -20,7 +20,7 @@ async function afterChange(siteId: string): Promise<void> {
 
 /** Adds a new blank service at the end of the list, ready for inline editing. */
 export async function createService(siteId: string): Promise<void> {
-  const user = await requireSiteAccess(siteId);
+  const user = await requireSiteWrite(siteId);
 
   const existing = await db
     .select({ sortOrder: services.sortOrder })
@@ -56,7 +56,7 @@ export async function updateService(
   serviceId: string,
   formData: FormData,
 ): Promise<void> {
-  const user = await requireSiteAccess(siteId);
+  const user = await requireSiteWrite(siteId);
 
   const title = readString(formData, "title") || "Namnlös tjänst";
   const description = readString(formData, "description") || null;
@@ -80,7 +80,7 @@ export async function updateService(
 }
 
 export async function deleteService(siteId: string, serviceId: string): Promise<void> {
-  const user = await requireSiteAccess(siteId);
+  const user = await requireSiteWrite(siteId);
 
   const [existing] = await db
     .select({ title: services.title })
@@ -109,7 +109,7 @@ export async function moveService(
   serviceId: string,
   direction: "up" | "down",
 ): Promise<void> {
-  await requireSiteAccess(siteId);
+  await requireSiteWrite(siteId);
 
   const rows = await db
     .select({ id: services.id, sortOrder: services.sortOrder })
