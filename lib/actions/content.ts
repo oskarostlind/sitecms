@@ -13,13 +13,14 @@ import {
   getDraftMode,
   getRevision,
   listDrafts,
+  loadLive,
   publishDraft,
   resolveAllDrafts,
   restoreRevision,
   scheduleDraft,
   type EntityRef,
 } from "@/lib/content/store";
-import { isEntityType, stockholmLocalToUtc, type EntityType, type FieldChange } from "@/lib/content/model";
+import { isEntityType, stockholmLocalToUtc, type EntityData, type EntityType, type FieldChange } from "@/lib/content/model";
 import { historyHref } from "@/lib/content/links";
 
 /**
@@ -31,7 +32,13 @@ import { historyHref } from "@/lib/content/links";
  */
 
 export type ContentActionResult =
-  | { ok: true; message: string; scheduledAt?: string | null }
+  | {
+      ok: true;
+      message: string;
+      scheduledAt?: string | null;
+      /** Förkasta: enhetens publicerade läge, så att en klientredigerare kan visa det igen. */
+      live?: EntityData | null;
+    }
   | {
       ok: false;
       error: string;
@@ -81,8 +88,9 @@ export async function discardContentDraft(target: Target): Promise<ContentAction
   if (!g.ok) return g.result;
   try {
     await discardDraft(g.ref, g.actor);
+    const live = await loadLive(g.ref);
     refresh(target.siteId);
-    return { ok: true, message: "Utkastet är förkastat. Det som syns på sajten är oförändrat." };
+    return { ok: true, message: "Utkastet är förkastat. Det som syns på sajten är oförändrat.", live: live?.data ?? null };
   } catch (err) {
     console.error("discardContentDraft misslyckades", err);
     return { ok: false, error: "Kunde inte förkasta utkastet. Försök igen." };

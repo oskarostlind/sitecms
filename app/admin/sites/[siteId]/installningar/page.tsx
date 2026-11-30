@@ -15,6 +15,8 @@ import {
   deleteApiKey,
   removeSite,
 } from "@/lib/actions/sites";
+import { setDraftMode } from "@/lib/actions/content";
+import { listDrafts } from "@/lib/content/store";
 import { formatDateTime } from "@/lib/format";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import { AdminRevealSecret } from "@/components/admin/AdminRevealSecret";
@@ -25,6 +27,7 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
+  Checkbox,
   Field,
   Input,
   PageHeader,
@@ -55,11 +58,12 @@ export default async function SiteSettingsPage({
     error?: string;
     success?: string;
     deleted?: string;
+    draftmode?: string;
   }>;
 }) {
   const { siteId } = await params;
   await requireSiteOwner(siteId);
-  const { error, success, deleted } = await searchParams;
+  const { error, success, deleted, draftmode } = await searchParams;
   // Nya hemligheter kommer från den krypterade engångscookien — aldrig från URL:en.
   const reveal = await readReveal(`site:${siteId}`);
   const newSecret = reveal?.revalidateSecret;
@@ -68,6 +72,8 @@ export default async function SiteSettingsPage({
 
   const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
   if (!site) notFound();
+
+  const draftCount = draftmode === "confirm" || draftmode === "failed" ? (await listDrafts(siteId)).length : 0;
 
   const keys = await db
     .select()
@@ -173,6 +179,73 @@ export default async function SiteSettingsPage({
 
               <SubmitButton pendingText="Sparar…">Spara</SubmitButton>
             </form>
+          </CardContent>
+        </Card>
+
+        <Card id="utkastlage" className="scroll-mt-20" data-testid="draft-mode-card">
+          <CardHeader>
+            <CardTitle>Utkastläge</CardTitle>
+            <CardDescription>
+              När utkastläget är på sparas ändringar som utkast. De syns på sajten först när någon klickar på
+              Publicera – eller vid en tid ni schemalägger. När det är av går varje sparning ut på sajten direkt.
+              Oavsett läge sparas varje publicerad version i historiken så att den går att återställa.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {draftmode === "on" ? <Alert tone="success">Utkastläget är på. Spara skriver nu utkast.</Alert> : null}
+            {draftmode === "off" ? <Alert tone="success">Utkastläget är av. Spara går nu ut på sajten direkt.</Alert> : null}
+            {draftmode === "failed" ? (
+              <Alert tone="danger">
+                Alla utkast kunde inte publiceras, så utkastläget är fortfarande på. Öppna utkasten från översikten och
+                publicera eller förkasta dem, och försök sedan igen.
+              </Alert>
+            ) : null}
+
+            {draftmode === "confirm" && draftCount > 0 ? (
+              <div data-testid="draft-mode-confirm" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                <p className="text-sm text-amber-900">
+                  {draftCount === 1 ? "Det finns 1 opublicerat utkast" : `Det finns ${draftCount} opublicerade utkast`}. Vad ska
+                  hända med {draftCount === 1 ? "det" : "dem"} när utkastläget slås av? Schemalagda publiceringar tas också bort.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <form action={setDraftMode.bind(null, siteId)}>
+                    <input type="hidden" name="resolve" value="publish" />
+                    <SubmitButton pendingText="Publicerar…" data-testid="draft-mode-publish-all">
+                      Publicera alla och slå av
+                    </SubmitButton>
+                  </form>
+                  <form action={setDraftMode.bind(null, siteId)}>
+                    <input type="hidden" name="resolve" value="discard" />
+                    <ConfirmButton
+                      data-testid="draft-mode-discard-all"
+                      confirmText="Förkasta alla utkast? Ändringarna som inte är publicerade försvinner."
+                    >
+                      Förkasta alla och slå av
+                    </ConfirmButton>
+                  </form>
+                  <a
+                    href={`/admin/sites/${siteId}/installningar#utkastlage`}
+                    className="inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium text-neutral-700 hover:bg-white"
+                  >
+                    Avbryt
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <form action={setDraftMode.bind(null, siteId)} className="space-y-4">
+                <Checkbox
+                  id="draftMode"
+                  name="draftMode"
+                  defaultChecked={site.draftMode}
+                  label="Spara som utkast och publicera separat"
+                  description="Rekommenderas när flera redigerar sajten eller när ändringar ska granskas innan de syns."
+                  data-testid="draft-mode-toggle"
+                />
+                <SubmitButton variant="secondary" pendingText="Sparar…" data-testid="draft-mode-save">
+                  Spara utkastläge
+                </SubmitButton>
+              </form>
+            )}
           </CardContent>
         </Card>
 

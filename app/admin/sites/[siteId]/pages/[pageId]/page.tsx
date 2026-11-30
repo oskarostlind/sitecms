@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
-import { Plus } from "lucide-react";
+import { History, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { pages, blocks, sites } from "@/lib/db/schema";
 import { requireSiteAccessWithRole } from "@/lib/guard";
@@ -27,6 +27,9 @@ import {
 } from "@/components/ui";
 import { siteUrl } from "@/lib/site-url";
 import type { BlockDTO, BlockGroupDTO } from "@/components/admin/types";
+import { getEditorState, publishDueLazily } from "@/lib/content/store";
+import { historyHref } from "@/lib/content/links";
+import { isSiteLocked } from "@/lib/billing/guard";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "missing-key": "Fyll i en nyckel för fältet, t.ex. hero.title.",
@@ -60,6 +63,11 @@ export default async function PageEditorPage({
 
   if (!page) notFound();
 
+  // Förfallna schemalagda utkast publiceras innan sidan visas (fas 1).
+  await publishDueLazily(siteId);
+  const { state: draftState, draftData } = await getEditorState({ siteId, type: "page", entityId: page.id });
+  const locked = draftState.draftMode || draftState.draft ? await isSiteLocked(siteId) : false;
+
   const [site] = await db
     .select({ domain: sites.domain })
     .from(sites)
@@ -88,12 +96,14 @@ export default async function PageEditorPage({
   for (const block of pageBlocks) {
     const dotIndex = block.key.indexOf(".");
     const prefix = dotIndex >= 0 ? block.key.slice(0, dotIndex) : block.key;
+    // Utkastet (om det finns) är utgångsläget i fälten; live ligger kvar på sajten.
+    const fromDraft = draftData?.blocks[block.key];
     const dto: BlockDTO = {
       id: block.id,
       key: block.key,
       type: block.type,
-      value: block.value ?? "",
-      alt: block.alt ?? "",
+      value: (fromDraft ? fromDraft.value : block.value) ?? "",
+      alt: (fromDraft ? fromDraft.alt : block.alt) ?? "",
       label: block.label,
       help: block.help,
       sortOrder: block.sortOrder,
@@ -152,6 +162,14 @@ export default async function PageEditorPage({
                 <span className="sr-only">(öppnas i ny flik)</span>
               </ButtonLink>
             ) : null}
+            <ButtonLink
+              href={historyHref(siteId, "page", page.id)}
+              variant="ghost"
+              icon={<History />}
+              data-testid="history-link"
+            >
+              Historik
+            </ButtonLink>
             <PreviewToggleButton />
           </>
         }
@@ -172,6 +190,13 @@ export default async function PageEditorPage({
         pageSlug={page.slug}
         pageId={page.id}
         canManageStructure={isOwner}
+        drafts={{
+          draftMode: draftState.draftMode,
+          baseRevisionId: draftState.baseRevisionId,
+          draft: draftState.draft,
+          locked,
+          historyHref: historyHref(siteId, "page", page.id),
+        }}
         structureSlot={isOwner ? <AddFieldCard siteId={siteId} pageId={page.id} /> : undefined}
       />
     </div>

@@ -211,6 +211,32 @@ async function main() {
     assert.equal(await publishDueLazily(siteA.id), 0, "inget kvar");
   });
 
+  await test("förhandsgranskningen: utkast ovanpå live, osparat ovanpå det", async () => {
+    const { createPreviewSession, replacePreviewOverrides } = await import("../lib/preview");
+    const live = (await loadLive(pageRef))!;
+    await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Utkast i preview" }]), { draftMode: true, actor });
+    const { token } = await createPreviewSession({ siteId: siteA.id, userId: user.id, panelOrigin: "http://localhost:3000" });
+    const get = async () => {
+      const res = await keyContentGET(
+        new Request("http://localhost/api/v1/site/content", { headers: { "x-api-key": key, "x-sitecms-preview": token } }),
+      );
+      return (await res.json()) as { preview?: boolean; pages: { blocks: { key: string; value: string; alt: string | null }[] }[] };
+    };
+    let body = await get();
+    assert.equal(body.preview, true);
+    assert.equal(body.pages[0].blocks.find((b) => b.key === "hero.title")?.value, "Utkast i preview");
+    const imageId = (await db.select({ id: blocks.id }).from(blocks).where(and(eq(blocks.pageId, pageA.id), eq(blocks.key, "hero.image"))))[0].id;
+    await replacePreviewOverrides({ siteId: siteA.id, userId: user.id, token, updates: [{ blockId: imageId, value: "https://x.se/osparad.jpg" }] });
+    body = await get();
+    assert.equal(body.pages[0].blocks.find((b) => b.key === "hero.title")?.value, "Utkast i preview");
+    assert.equal(body.pages[0].blocks.find((b) => b.key === "hero.image")?.value, "https://x.se/osparad.jpg");
+    const plain = await keyContentGET(new Request("http://localhost/api/v1/site/content", { headers: { "x-api-key": key } }));
+    const plainBody = (await plain.json()) as { preview?: boolean; pages: { blocks: { key: string; value: string }[] }[] };
+    assert.equal(plainBody.preview, undefined);
+    assert.equal(plainBody.pages[0].blocks.find((b) => b.key === "hero.title")?.value, "Lat", "utan preview: live");
+    await discardDraft(pageRef, actor);
+  });
+
   console.log("inlägg");
   const [postA] = await db.insert(posts).values({ siteId: siteA.id, slug: "nyhet", title: "Nyhet", published: false }).returning();
   const postRef = { siteId: siteA.id, type: "post" as const, entityId: postA.id };

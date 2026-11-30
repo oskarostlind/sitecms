@@ -98,7 +98,7 @@ export async function updateSeoMeta(
 
   if (draftMode) {
     revalidatePath(`/admin/sites/${siteId}`, "layout");
-    redirect(`/admin/sites/${siteId}/seo/${seoId}?draft=saved`);
+    redirect(`/admin/sites/${siteId}/seo/${seoId}?draftsaved=1`);
   }
 
   await afterChange(siteId);

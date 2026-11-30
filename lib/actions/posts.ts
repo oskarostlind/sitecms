@@ -110,7 +110,7 @@ export async function savePost(formData: FormData): Promise<void> {
       const next = postDraftFromForm(live.data, { title, slug, excerpt, body, coverImage, coverImageAlt });
       const result = await saveEntity(ref, next, { draftMode: true, actor, baseRevisionId, live });
       revalidatePath(`/admin/sites/${siteId}`, "layout");
-      redirect(`/admin/sites/${siteId}/posts/${postId}?${result.ok ? "draft=saved" : "error=save"}`);
+      redirect(`/admin/sites/${siteId}/posts/${postId}?${result.ok ? "draftsaved=1" : "error=save"}`);
     }
 
     justPublished = published && !existing.published;
@@ -178,7 +178,7 @@ export async function savePost(formData: FormData): Promise<void> {
     if (draftMode) {
       // Nytt inlägg i utkastläge: opublicerat, och man stannar på det för att kunna publicera.
       revalidatePath(`/admin/sites/${siteId}`, "layout");
-      redirect(`/admin/sites/${siteId}/posts/${created.id}?draft=created`);
+      redirect(`/admin/sites/${siteId}/posts/${created.id}?draftcreated=1`);
     }
   }
 

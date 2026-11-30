@@ -13,8 +13,11 @@ const DEFAULT_MESSAGES: Record<FlashKey, ToastOptions> = {
 };
 
 export type FlashToastProps = {
-  /** Byt ut standardtexterna per parameter, t.ex. `{ saved: { title: "Tjänsten sparades" } }`. */
-  messages?: Partial<Record<FlashKey, ToastOptions>>;
+  /**
+   * Byt ut standardtexterna per parameter, t.ex. `{ saved: { title: "Tjänsten sparades" } }`.
+   * Egna nycklar (t.ex. `draftsaved`) fungerar likadant: `?draftsaved=1` visar den toasten.
+   */
+  messages?: Partial<Record<FlashKey, ToastOptions>> & Record<string, ToastOptions | undefined>;
 };
 
 /**
@@ -32,7 +35,8 @@ export function FlashToast({ messages }: FlashToastProps) {
   const handled = useRef<string | null>(null);
 
   useEffect(() => {
-    const keys = (Object.keys(DEFAULT_MESSAGES) as FlashKey[]).filter((key) => searchParams.has(key));
+    const known = Array.from(new Set([...Object.keys(DEFAULT_MESSAGES), ...Object.keys(messages ?? {})]));
+    const keys = known.filter((key) => searchParams.has(key));
     if (keys.length === 0) return;
 
     // Skydda mot dubbelkörning (StrictMode) för samma adress.
@@ -41,7 +45,8 @@ export function FlashToast({ messages }: FlashToastProps) {
     handled.current = signature;
 
     for (const key of keys) {
-      toast({ ...DEFAULT_MESSAGES[key], ...messages?.[key] });
+      const message = { ...DEFAULT_MESSAGES[key as FlashKey], ...messages?.[key] } as ToastOptions;
+      if (message.title) toast(message);
     }
 
     const rest = new URLSearchParams(searchParams.toString());

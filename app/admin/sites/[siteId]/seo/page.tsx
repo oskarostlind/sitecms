@@ -29,6 +29,8 @@ import {
   SubmitButton,
 } from "@/components/ui";
 import { SiteFavicon } from "@/components/admin/SiteFavicon";
+import { DraftBadge } from "@/components/admin/DraftBadge";
+import { draftKey, getDraftBadges } from "@/lib/content/badges";
 
 /** "Räkna om" kör PageSpeed och kan ta upp till 60 s (docs/SEO-TRAFIK.md §6). */
 export const maxDuration = 90;
@@ -112,6 +114,7 @@ export default async function SeoListPage({
   const { period: periodParam, score: scoreParam } = await searchParams;
   const period: Period = periodParam === "30" ? 30 : 7;
 
+  const badges = await getDraftBadges(siteId);
   const [rows, [site], scoreView, traffic] = await Promise.all([
     db.select().from(seoMeta).where(eq(seoMeta.siteId, siteId)).orderBy(asc(seoMeta.pageSlug)),
     db.select({ name: sites.name, domain: sites.domain }).from(sites).where(eq(sites.id, siteId)).limit(1),
@@ -363,6 +366,7 @@ export default async function SeoListPage({
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end">
+                        <DraftBadge status={badges.get(draftKey("seo", entry.pageSlug))} />
                         <Badge tone={lengthTone(title.length, TITLE_LIMIT)}>
                           Titel {title.length}/{TITLE_LIMIT}
                         </Badge>

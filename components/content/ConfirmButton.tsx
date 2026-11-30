@@ -12,6 +12,8 @@ type ConfirmButtonProps = {
   icon?: ButtonProps["icon"];
   "aria-label"?: string;
   title?: string;
+  "data-testid"?: string;
+  disabled?: boolean;
 };
 
 /**

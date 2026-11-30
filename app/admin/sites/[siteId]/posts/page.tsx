@@ -6,6 +6,8 @@ import { requireSiteAccess } from "@/lib/guard";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
+import { DraftBadge } from "@/components/admin/DraftBadge";
+import { draftKey, getDraftBadges } from "@/lib/content/badges";
 
 type StatusFilter = "all" | "published" | "draft";
 
@@ -28,6 +30,7 @@ export default async function PostsPage({
   const status = parseStatus(statusParam);
   const basePath = `/admin/sites/${siteId}/posts`;
 
+  const badges = await getDraftBadges(siteId);
   const rows = await db
     .select()
     .from(posts)
@@ -105,7 +108,7 @@ export default async function PostsPage({
               title={status === "published" ? "Inga publicerade inlägg" : "Inga utkast"}
               description={
                 status === "published"
-                  ? "Öppna ett utkast och bocka i Publicerad för att visa det på sajten."
+                  ? "Öppna ett utkast och publicera det för att visa det på sajten."
                   : "Alla dina inlägg är publicerade."
               }
             />
@@ -161,6 +164,15 @@ export default async function PostsPage({
                         </p>
                       </div>
 
+                      {(() => {
+                        // Ett opublicerat inlägg har redan märket "Utkast" — visa bara schemaläggningen.
+                        const draft = badges.get(draftKey("post", post.id));
+                        return draft && (post.published || draft.kind !== "draft") ? (
+                          <span className="shrink-0">
+                            <DraftBadge status={draft} />
+                          </span>
+                        ) : null;
+                      })()}
                       <Badge tone={post.published ? "success" : "neutral"} className="shrink-0">
                         {post.published ? "Publicerad" : "Utkast"}
                       </Badge>
