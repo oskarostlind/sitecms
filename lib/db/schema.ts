@@ -11,8 +11,9 @@ import {
   index,
   primaryKey,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import type { UndoData } from "@/lib/undo-data";
+import type { CollectionField, EntryData } from "@/lib/collections/types";
 import type { Finding, LighthouseResult } from "@/lib/seo-score/types";
 import { BILLING_INTERVALS, PLAN_IDS } from "../billing/plans";
 
@@ -557,6 +558,57 @@ export const stripeEvents = pgTable("stripe_events", {
 });
 
 // ---------------------------------------------------------------------------
+// collections + entries (egna innehållstyper, docs/RELEASE-1.0.md Fas 2, migration 0014)
+// ---------------------------------------------------------------------------
+/**
+ * En samling per (sajt, nyckel), skapad/uppdaterad av schema-sync från
+ * kundsajtens `collections`. `fields` = deklarationen i ordning; fält som
+ * försvunnit ur configen ligger kvar med `hidden: true` (lib/collections/types.ts).
+ */
+export const collections = pgTable("collections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
+  label: text("label").notNull(),
+  singular: text("singular").notNull(),
+  description: text("description"),
+  titleField: text("title_field").notNull(),
+  hasSlug: boolean("has_slug").notNull().default(false),
+  sortable: boolean("sortable").notNull().default(false),
+  fields: jsonb("fields").$type<CollectionField[]>().notNull().default([]),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("collections_site_key_idx").on(table.siteId, table.key),
+]);
+
+/**
+ * En post i en samling. `data` = fältnyckel → värde (lib/collections/types.ts
+ * EntryData). Skrivs bara via lib/collections/store.ts.
+ */
+export const entries = pgTable("entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  collectionId: uuid("collection_id").notNull().references(() => collections.id, { onDelete: "cascade" }),
+  // Null när samlingen inte har slug. Unik per samling när den finns.
+  slug: text("slug"),
+  data: jsonb("data").$type<EntryData>().notNull().default({}),
+  sortOrder: integer("sort_order").notNull().default(0),
+  published: boolean("published").notNull().default(false),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("entries_collection_slug_idx").on(table.collectionId, table.slug).where(sql`${table.slug} IS NOT NULL`),
+  index("entries_collection_sort_idx").on(table.collectionId, table.sortOrder),
+  index("entries_collection_published_idx").on(table.collectionId, table.published, table.publishedAt),
+  index("entries_site_idx").on(table.siteId),
+]);
+
+// ---------------------------------------------------------------------------
 // relations
 // ---------------------------------------------------------------------------
 export const sitesRelations = relations(sites, ({ many }) => ({
@@ -630,4 +682,14 @@ export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
 
 export const quoteRequestsRelations = relations(quoteRequests, ({ one }) => ({
   site: one(sites, { fields: [quoteRequests.siteId], references: [sites.id] }),
+}));
+
+export const collectionsRelations = relations(collections, ({ one, many }) => ({
+  site: one(sites, { fields: [collections.siteId], references: [sites.id] }),
+  entries: many(entries),
+}));
+
+export const entriesRelations = relations(entries, ({ one }) => ({
+  site: one(sites, { fields: [entries.siteId], references: [sites.id] }),
+  collection: one(collections, { fields: [entries.collectionId], references: [collections.id] }),
 }));

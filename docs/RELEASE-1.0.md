@@ -143,6 +143,104 @@ Panel: en menyrad per samling under Innehåll; lista (sök, dra-och-släpp när 
 redigera med samma fältkomponenter som block, radera. Utkast/publicera/historik/schemaläggning
 från fas 1 gäller poster (`entity_type = entry`).
 
+### Så blev det (Fas 2, branch `fas2`)
+
+Byggt parallellt med Fas 1: poster sparas än så länge DIREKT (`entries.published`/`published_at`,
+som inlägg). Utkast/revisioner kopplas in på ett ställe efter merge (se "Fas 1-kopplingen").
+
+**Datamodell** — migration `drizzle-manual/0014_collections.sql` (idempotent, additiv), tabellerna
+i slutet av `lib/db/schema.ts`:
+- `collections (id, site_id → sites cascade, key, label, singular, description, title_field, has_slug,
+  sortable, fields jsonb, sort_order, created_at, updated_at)`, unik `(site_id, key)`.
+- `entries (id, site_id → sites cascade, collection_id → collections cascade, slug null, data jsonb,
+  sort_order, published, published_at, created_by, updated_by, created_at, updated_at)`, unik
+  `(collection_id, slug) WHERE slug IS NOT NULL`, index `(collection_id, sort_order)`,
+  `(collection_id, published, published_at)`, `(site_id)`.
+- `fields` = deklarationen i ordning. Ett fält som försvinner ur configen ligger kvar med
+  `hidden: true` (orphan) — datat i posterna rörs inte, panelen och API:t visar det inte.
+
+**Moduler** (`lib/collections/`): `types.ts` (typer, gränser), `validate.ts` (ren validering av
+deklarationer och postdata per fälttyp), `rules.ts` (ren: fältsammanslagning vid sync, ordning),
+`serialize.ts` (ren: dokument ↔ rad, formulärvärden, API-form), `sync.ts` (schema-sync-planen),
+`queries.ts` (läsning, site_id i varje WHERE), `store.ts` (ALLA skrivningar av poster).
+Server actions: `lib/actions/collections.ts`. Tester: `npm run test:collections` (29).
+
+**Deklaration** (schema-sync v2, `SCHEMA_VERSION = 2`; `version: 1` och scheman utan
+`collections` beter sig exakt som förut — saknas `collections` rörs befintliga samlingar inte,
+inte ens med `prune`):
+```json
+{ "version": 2, "pages": [ … ], "prune": false,
+  "collections": [{
+    "key": "medarbetare", "label": "Medarbetare", "singular": "Medarbetare",
+    "description": "Visas på /om-oss", "titleField": "namn", "slug": true, "sortable": true,
+    "fields": [
+      { "key": "namn", "type": "text", "label": "Namn", "required": true, "maxLength": 80 },
+      { "key": "bio", "type": "richtext", "label": "Om mig" },
+      { "key": "bild", "type": "image", "label": "Porträtt" },
+      { "key": "timpris", "type": "number", "min": 0, "max": 5000, "integer": true },
+      { "key": "aktiv", "type": "boolean" },
+      { "key": "anstalld", "type": "date" },
+      { "key": "avdelning", "type": "select", "options": ["Bygg", { "value": "el", "label": "El" }] },
+      { "key": "hemsida", "type": "url" }
+    ] }] }
+```
+Nycklar: samling `^[a-z0-9][a-z0-9_-]*$`, fält `^[a-zA-Z][a-zA-Z0-9_-]*$` (≤ 64). `singular` saknas →
+`label`; `titleField` saknas → första textfältet (måste vara `text`). Fältvalidering: text ≤ 2 000
+(eller `maxLength`, `multiline`), richtext ≤ 100 000 (markdown, CRLF → LF), image `{ value, alt }`
+(http(s) eller `/sökväg`), number (decimalkomma godtas, `min`/`max`/`integer`), boolean,
+date `ÅÅÅÅ-MM-DD` (riktigt datum), select (värde bland `options`), url (http(s), `/sökväg`,
+`mailto:`, `tel:`). Svaret från `POST …/schema` får fältet `collections`
+`{ created, updated, pruned: { collections, fields }, orphans: [{ collection, field }], orphanCollections }`
+(bara när deklarationen hade `collections`, även på låst sajt — då nollor). `GET …/schema` får
+`collections` (inkl. dolda fält och `entryCount`), `version` är fortsatt 1 i GET-svaret.
+Gräns 20 samlingar räknar även kvarvarande orphan-samlingar → 400 med förklaring. Allt i samma
+batch som sidorna. Audit `collections.sync` utöver `schema.sync`. Slug påslaget i efterhand →
+befintliga poster får slug från titeln.
+
+**API** (samma auth och `Cache-Control: private, no-store` som content; bara publicerade poster):
+- `GET /api/v1/site/collections` + `/api/v1/sites/[slug]/collections` →
+  `{ collections: [{ key, label, singular, description, titleField, slug, sortable, fields, entryCount }] }`
+- `GET …/collections/[key]?limit=100&offset=0` (limit 1–200, över 200 → 200; ogiltigt → 400) →
+  `{ collection, entries: [ApiEntry], total, limit, offset }`. Ordning: sortable → manuell,
+  annars senast publicerad först.
+- `GET …/collections/[key]/[slugOrId]` → `{ collection, entry }`. 404 för okänd samling/post.
+- `ApiEntry = { id, slug, title, sortOrder, publishedAt, updatedAt, data }`; varje synligt fält
+  finns i `data` (null när tomt): richtext `{ value, html }`, image `{ value, alt }`, number,
+  boolean (false när tomt), övrigt sträng. Värden som inte längre passar fälttypen/alternativen → null.
+
+**Panel**: menyrad per samling direkt efter "Inlägg" (`AdminShell` prop `collectionNav`, laddas i
+`app/admin/layout.tsx`); ägare utan samlingar ser raden "Samlingar" med tomläge + kodexempel.
+`/admin/sites/[id]/samlingar`, `…/samlingar/[key]` (sök på titelfältet, filter Alla/Publicerade/Utkast,
+50 per sida, upp/ner-knappar + HTML5-dra-och-släpp när sortable och listan inte är sökt/filtrerad),
+`…/[key]/ny`, `…/[key]/[entryId]` (fält per typ — RichTextEditor och ImageField återanvänds, nya
+enkla för number/boolean/date/select/url —, slug, Spara, Publicera/"Spara och publicera",
+Avpublicera, Ta bort med bekräftelse). `data-testid`: `collection-entry-list`, `collection-entry-row`
+(`data-entry-id`), `entry-new`, `entry-save`, `entry-publish`, `entry-unpublish`, `entry-status`,
+`entry-delete`, `entry-move-up`, `entry-move-down`, `entry-search`, `collections-empty`; fält har id
+`entry-field-<key>`. Inga nya beroenden.
+
+**Guards**: sidor `requireSiteAccess`; actions `requireSiteAccess` + `isSiteLocked`
+(resultat-actions) eller `requireSiteWrite` (radera). Revalidate-webhooken skickas när en
+publicerad post ändras/publiceras/avpubliceras/raderas/flyttas. Audit `entries.create|update|
+publish|unpublish|delete|reorder`, `collections.sync` med svenska etiketter.
+
+**Fas 1-kopplingen**: `writeEntryContent()` i `lib/collections/store.ts` är det enda stället där
+postens innehåll skrivs; det får ett `EntryDocument = { slug, data }` (`lib/collections/serialize.ts`,
+`documentFromRow` / `columnsFromDocument` / `parseEntryDocument`) — den formen lagras som
+`content_drafts.data` / `content_revisions.data` för `entity_type = "entry"`. Markerade `FAS 1:`
+i `publishEntry` (applicera utkast + revision) och `deleteEntry` (ta bort utkast).
+
+**Verifierat** (lokalt, Postgres 16 med `DATABASE_DRIVER=pg`): `tsc`, alla `test:*` utom
+`test:preview` (kräver databas och faller likadant på basgrenen), `check-guides`, `next build`;
+migration 0014 körd två gånger mot tom databas och identisk med `drizzle-kit push`; skriptad
+rökprovning av sync/store/API (v1 orört, v2 skapa/uppdatera/dölja/prune, tenant-isolering, 404,
+limit/offset, slug-backfill, gräns 20) och Playwright mot `next start` (16 steg: meny, fältfel,
+skapa/publicera/avpublicera/radera, upp/ner med tangentbord + fokus, dra-och-släpp, sök, 375 px,
+tomläge, redaktör på annan sajt). E2E-scenarierna ska föras in i Fas 0-harnessen vid merge.
+
+**Avvikelser**: ingen "Ångra" för poster (UndoData i `lib/undo-data.ts` utökades inte — historiken
+kommer med Fas 1); radering bekräftas och kan inte ångras. `GET …/schema` behåller `version: 1`.
+
 ## Fas 3 — flera språk
 
 - `sites.default_locale text not null default 'sv'`, `sites.locales text[] not null default '{sv}'`.

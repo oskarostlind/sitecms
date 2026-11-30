@@ -25,6 +25,7 @@
     "test:billing": "tsx scripts/billing-test.ts",
     "test:content": "tsx scripts/content-test.ts",
     "test:content:db": "tsx scripts/content-store-test.ts",
+    "test:collections": "tsx scripts/collections-test.ts",
     "stripe:setup": "tsx scripts/stripe-setup.ts"
   },
   "dependencies": {

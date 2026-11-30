@@ -1,0 +1,35 @@
+import { notFound } from "next/navigation";
+import { requireSiteAccess } from "@/lib/guard";
+import { getCollectionByKey } from "@/lib/collections/queries";
+import { editorValuesFromData } from "@/lib/collections/serialize";
+import { EntryForm } from "@/components/collections/EntryForm";
+import { entryFormCollection } from "@/components/collections/entryFormProps";
+import { PageHeader } from "@/components/ui";
+
+export default async function NewEntryPage({ params }: { params: Promise<{ siteId: string; key: string }> }) {
+  const { siteId, key: rawKey } = await params;
+  await requireSiteAccess(siteId);
+
+  const collection = await getCollectionByKey(siteId, decodeURIComponent(rawKey));
+  if (!collection) notFound();
+
+  const listHref = `/admin/sites/${siteId}/samlingar/${encodeURIComponent(collection.key)}`;
+  const singular = collection.singular.toLowerCase();
+
+  return (
+    <div>
+      <PageHeader
+        title={`Ny ${singular}`}
+        description="Fyll i fälten och klicka på Spara. Posten syns på sajten först när du publicerar den."
+        breadcrumbs={[{ label: collection.label, href: listHref }, { label: `Ny ${singular}` }]}
+      />
+      <EntryForm
+        siteId={siteId}
+        collection={entryFormCollection(collection)}
+        entry={null}
+        initialValues={editorValuesFromData(collection.fields, {})}
+        listHref={listHref}
+      />
+    </div>
+  );
+}
