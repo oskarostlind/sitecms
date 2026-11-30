@@ -63,6 +63,13 @@ const ACTION_LABELS: Record<string, string> = {
   "billing.exempt_granted": "Gav ett konto gratis åtkomst",
   "billing.exempt_revoked": "Tog bort gratis åtkomst för ett konto",
   "billing.trial_changed": "Ändrade provperioden för ett konto",
+  "content.draft_saved": "Sparade ett utkast",
+  "content.published": "Publicerade ett utkast",
+  "content.scheduled": "Schemalade en publicering",
+  "content.schedule_canceled": "Avbröt en schemalagd publicering",
+  "content.draft_discarded": "Förkastade ett utkast",
+  "content.restored": "Återställde en tidigare version",
+  "sites.draft_mode": "Ändrade utkastläge",
 };
 
 /** Etikett för en action-nyckel, t.ex. "posts.create" → "Skapade ett inlägg". */

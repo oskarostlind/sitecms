@@ -5,6 +5,8 @@ import { CONTENT_CACHE_HEADERS, type ApiSite } from "@/app/api/v1/_lib/auth";
 import { markdownToHtml } from "@/lib/markdown";
 import { applyPreviewOverrides, findValidPreviewSession, readPreviewHeader } from "@/lib/preview";
 import { previewInvalidResponse } from "@/app/api/v1/_lib/preview";
+import { previewDrafts, publishDueLazily } from "@/lib/content/store";
+import { mergePageDraft, serializePage } from "@/lib/content/model";
 
 /**
  * Shared body of GET /api/v1/sites/[slug]/content and GET /api/v1/site/content.
@@ -28,13 +30,22 @@ import { previewInvalidResponse } from "@/app/api/v1/_lib/preview";
  * one), `html` is recomputed from the merged markdown, and the body gets
  * `"preview": true`. Invalid/expired token → 401 `preview_invalid`. Without
  * the header the response is exactly as before.
+ *
+ * Utkast (docs/RELEASE-1.0.md fas 1): förfallna schemalagda utkast publiceras
+ * först (lat publicering — en indexerad EXISTS-fråga när inget är schemalagt,
+ * parallellt med preview-uppslaget). I preview-läge läggs sajtens utkast
+ * (sidor, tjänster, SEO) över live och de osparade ändringarna över det.
  */
 export async function contentResponse(site: ApiSite, request?: Request): Promise<Response> {
   const previewToken = request ? readPreviewHeader(request) : null;
-  const previewSession = previewToken ? await findValidPreviewSession(site.id, previewToken) : null;
+  const [previewSession] = await Promise.all([
+    previewToken ? findValidPreviewSession(site.id, previewToken) : Promise.resolve(null),
+    publishDueLazily(site.id),
+  ]);
   if (previewToken && !previewSession) {
     return previewInvalidResponse();
   }
+  const drafts = previewSession ? await previewDrafts(site.id) : null;
 
   const [sitePages, siteServices, siteSeo] = await Promise.all([
     db.select().from(pages).where(eq(pages.siteId, site.id)).orderBy(asc(pages.sortOrder)),
@@ -54,7 +65,16 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
         .where(inArray(blocks.pageId, pageIds))
         .orderBy(asc(blocks.sortOrder))
     : [];
-  const allBlocks = previewSession ? applyPreviewOverrides(savedBlocks, previewSession.overrides) : savedBlocks;
+  const withDrafts = drafts ? applyPageDrafts(savedBlocks, drafts.pages) : savedBlocks;
+  const allBlocks = previewSession ? applyPreviewOverrides(withDrafts, previewSession.overrides) : withDrafts;
+  const shownServices = drafts?.services
+    ? drafts.services.items
+        .filter((item) => item.visible)
+        .map((item) => ({ title: item.title, description: item.description, price: item.price }))
+    : siteServices.map((service) => ({ title: service.title, description: service.description, price: service.price }));
+  const shownSeo = drafts
+    ? siteSeo.map((entry) => ({ ...entry, ...(drafts.seo.get(entry.pageSlug) ?? {}) }))
+    : siteSeo;
 
   const blocksByPageId = new Map<string, typeof allBlocks>();
   for (const block of allBlocks) {
@@ -82,12 +102,8 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
         help: block.help,
       })),
     })),
-    services: siteServices.map((service) => ({
-      title: service.title,
-      description: service.description,
-      price: service.price,
-    })),
-    seo: siteSeo.map((entry) => ({
+    services: shownServices,
+    seo: shownSeo.map((entry) => ({
       pageSlug: entry.pageSlug,
       title: entry.title,
       description: entry.description,
@@ -97,4 +113,20 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
   };
 
   return NextResponse.json(body, { headers: CONTENT_CACHE_HEADERS });
+}
+
+/** Lägger sidutkasten (pageId → data) över de sparade blocken, per blocknyckel. */
+function applyPageDrafts<T extends { pageId: string; key: string; value: string | null; alt: string | null }>(
+  rows: T[],
+  pageDrafts: Map<string, import("@/lib/content/model").PageData>,
+): T[] {
+  if (pageDrafts.size === 0) return rows;
+  const merged = new Map<string, ReturnType<typeof mergePageDraft>>();
+  for (const [pageId, draft] of pageDrafts) {
+    merged.set(pageId, mergePageDraft(serializePage(rows.filter((row) => row.pageId === pageId)), draft));
+  }
+  return rows.map((row) => {
+    const block = merged.get(row.pageId)?.blocks[row.key];
+    return block ? { ...row, value: block.value, alt: block.alt } : row;
+  });
 }

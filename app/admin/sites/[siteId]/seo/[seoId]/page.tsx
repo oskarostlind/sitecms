@@ -1,13 +1,23 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
-import { Trash2 } from "lucide-react";
+import { History, Trash2 } from "lucide-react";
 import { db, seoMeta, sites } from "@/lib/db";
 import { requireSiteAccess } from "@/lib/guard";
 import { updateSeoMeta, deleteSeoMeta } from "@/lib/actions/seo";
 import { displayDomain } from "@/lib/site-url";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import { SeoForm } from "@/components/content/SeoForm";
-import { PageHeader, buttonClassName } from "@/components/ui";
+import { DraftBar } from "@/components/admin/DraftBar";
+import { FlashToast } from "@/components/admin/FlashToast";
+import { ButtonLink, Card, CardContent, PageHeader, buttonClassName } from "@/components/ui";
+import { getEditorState, publishDueLazily } from "@/lib/content/store";
+import { historyHref } from "@/lib/content/links";
+import { isSiteLocked } from "@/lib/billing/guard";
+
+const FLASH_MESSAGES = {
+  draftsaved: { title: "Utkast sparat", description: "Ändringen syns inte på sajten förrän du klickar på Publicera." },
+};
 
 export default async function EditSeoPage({
   params,
@@ -16,6 +26,7 @@ export default async function EditSeoPage({
 }) {
   const { siteId, seoId } = await params;
   await requireSiteAccess(siteId);
+  await publishDueLazily(siteId);
 
   const [[entry], [site]] = await Promise.all([
     db
@@ -30,34 +41,61 @@ export default async function EditSeoPage({
     notFound();
   }
 
+  const { state, draftData } = await getEditorState({ siteId, type: "seo", entityId: entry.pageSlug });
+  const locked = state.draftMode || state.draft ? await isSiteLocked(siteId) : false;
+  const values = draftData ?? { title: entry.title, description: entry.description, ogImage: entry.ogImage };
+  const history = historyHref(siteId, "seo", entry.pageSlug);
+
   return (
     <div className="max-w-3xl">
+      <Suspense fallback={null}>
+        <FlashToast messages={FLASH_MESSAGES} />
+      </Suspense>
       <PageHeader
         title={`SEO: ${entry.pageSlug}`}
-        description="Styr hur sidan visas i Google och när den delas i sociala medier."
+        description={
+          state.draftMode
+            ? "Styr hur sidan visas i Google och när den delas. Spara skriver ett utkast som du publicerar när du är klar."
+            : "Styr hur sidan visas i Google och när den delas i sociala medier."
+        }
         breadcrumbs={[{ label: "SEO", href: `/admin/sites/${siteId}/seo` }, { label: entry.pageSlug }]}
         actions={
-          // Eget formulär, utanför SEO-formuläret (det ska bara ha en submit-knapp).
-          <form action={deleteSeoMeta.bind(null, siteId, entry.id)}>
-            <ConfirmButton
-              confirmText="Ta bort SEO-posten för denna sida?"
-              className={buttonClassName({ variant: "danger" })}
-            >
-              <Trash2 aria-hidden className="size-4" />
-              Ta bort
-            </ConfirmButton>
-          </form>
+          <>
+            <ButtonLink href={history} variant="ghost" icon={<History />} data-testid="history-link">
+              Historik
+            </ButtonLink>
+            {/* Eget formulär, utanför SEO-formuläret (det ska bara ha en submit-knapp). */}
+            <form action={deleteSeoMeta.bind(null, siteId, entry.id)}>
+              <ConfirmButton
+                confirmText="Ta bort SEO-posten för denna sida?"
+                className={buttonClassName({ variant: "danger" })}
+              >
+                <Trash2 aria-hidden className="size-4" />
+                Ta bort
+              </ConfirmButton>
+            </form>
+          </>
         }
       />
 
+      {state.draftMode || state.draft ? (
+        <Card className="mb-6">
+          <CardContent className="pt-5 sm:pt-6">
+            <DraftBar siteId={siteId} type="seo" entityId={entry.pageSlug} draft={state.draft} locked={locked} />
+          </CardContent>
+        </Card>
+      ) : null}
+
       <SeoForm
+        key={state.draft?.updatedAt ?? "live"}
         action={updateSeoMeta.bind(null, siteId, entry.id)}
         pageSlug={entry.pageSlug}
         domain={displayDomain(site?.domain)}
         siteName={site?.name ?? ""}
-        initialTitle={entry.title ?? ""}
-        initialDescription={entry.description ?? ""}
-        initialOgImage={entry.ogImage ?? ""}
+        initialTitle={values.title ?? ""}
+        initialDescription={values.description ?? ""}
+        initialOgImage={values.ogImage ?? ""}
+        hiddenFields={state.baseRevisionId ? { baseRevisionId: state.baseRevisionId } : undefined}
       />
     </div>
   );

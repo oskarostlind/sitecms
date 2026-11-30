@@ -1,13 +1,18 @@
-import { asc, eq } from "drizzle-orm";
-import { ArrowDown, ArrowUp, Plus, Tags, Trash2 } from "lucide-react";
-import { db, services } from "@/lib/db";
+import { ArrowDown, ArrowUp, History, Plus, Tags, Trash2 } from "lucide-react";
 import { requireSiteAccess } from "@/lib/guard";
+import { getEditorState, loadLive, publishDueLazily } from "@/lib/content/store";
+import { SERVICES_ENTITY_ID } from "@/lib/content/model";
+import { historyHref } from "@/lib/content/links";
+import { isSiteLocked } from "@/lib/billing/guard";
+import { DraftBar } from "@/components/admin/DraftBar";
 import { createService, updateService, deleteService, moveService } from "@/lib/actions/services";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import {
   Badge,
   Button,
+  ButtonLink,
   Card,
+  CardContent,
   Checkbox,
   EmptyState,
   Input,
@@ -25,12 +30,14 @@ export default async function ServicesPage({
 }) {
   const { siteId } = await params;
   await requireSiteAccess(siteId);
+  await publishDueLazily(siteId);
 
-  const rows = await db
-    .select()
-    .from(services)
-    .where(eq(services.siteId, siteId))
-    .orderBy(asc(services.sortOrder));
+  // Hela listan är en enhet (fas 1): i utkastläge visas och redigeras utkastet.
+  const ref = { siteId, type: "services" as const, entityId: SERVICES_ENTITY_ID };
+  const [live, { state, draftData }] = await Promise.all([loadLive(ref), getEditorState(ref)]);
+  const rows = (draftData ?? live?.data)?.items ?? [];
+  const locked = state.draftMode || state.draft ? await isSiteLocked(siteId) : false;
+  const history = historyHref(siteId, "services", SERVICES_ENTITY_ID);
 
   const addServiceForm = (
     <form action={createService.bind(null, siteId)}>
@@ -44,9 +51,28 @@ export default async function ServicesPage({
     <div>
       <PageHeader
         title="Tjänster & priser"
-        description="Ordningen nedan styr hur tjänsterna visas på sajten. Dolda tjänster syns inte publikt."
-        actions={rows.length > 0 ? addServiceForm : undefined}
+        description={
+          state.draftMode
+            ? "Ordningen nedan styr hur tjänsterna visas på sajten. Ändringar sparas som utkast och syns först när du publicerar."
+            : "Ordningen nedan styr hur tjänsterna visas på sajten. Dolda tjänster syns inte publikt."
+        }
+        actions={
+          <>
+            <ButtonLink href={history} variant="ghost" icon={<History />} data-testid="history-link">
+              Historik
+            </ButtonLink>
+            {rows.length > 0 ? addServiceForm : null}
+          </>
+        }
       />
+
+      {state.draftMode || state.draft ? (
+        <Card className="mb-6">
+          <CardContent className="pt-5 sm:pt-6">
+            <DraftBar siteId={siteId} type="services" entityId={SERVICES_ENTITY_ID} draft={state.draft} locked={locked} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {rows.length === 0 ? (
         <EmptyState
@@ -56,7 +82,7 @@ export default async function ServicesPage({
           action={addServiceForm}
         />
       ) : (
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden" key={state.draft?.updatedAt ?? "live"}>
           <ul className="divide-y divide-neutral-200">
             {rows.map((service, index) => {
               const fieldId = (field: string) => `service-${service.id}-${field}`;

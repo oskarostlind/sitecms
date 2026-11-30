@@ -24,6 +24,8 @@ import {
   fieldIds,
 } from "@/components/ui";
 import { formatDateTime, relativeTime } from "@/lib/format";
+import { DraftBadge } from "@/components/admin/DraftBadge";
+import { draftKey, getDraftBadges } from "@/lib/content/badges";
 
 const ERROR_MESSAGES: Record<string, string> = {
   "missing-title": "Fyll i en titel för sidan.",
@@ -48,6 +50,7 @@ export default async function PagesListPage({
   const { isOwner } = await requireSiteAccessWithRole(siteId);
   const { error } = await searchParams;
 
+  const badges = await getDraftBadges(siteId);
   const sitePages = await db
     .select()
     .from(pages)
@@ -135,6 +138,7 @@ export default async function PagesListPage({
                           ) : null}
                         </span>
                       </span>
+                      <DraftBadge status={badges.get(draftKey("page", page.id))} />
                       <Badge tone="neutral">{fieldCount} fält</Badge>
                       <ChevronRight
                         aria-hidden

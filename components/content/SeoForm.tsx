@@ -26,6 +26,8 @@ type SeoFormProps = {
   initialTitle: string;
   initialDescription: string;
   initialOgImage: string;
+  /** Extra dolda fält som skickas med formuläret (t.ex. baseRevisionId i utkastläge). */
+  hiddenFields?: Record<string, string>;
 };
 
 const TITLE_LIMIT = 60;
@@ -49,6 +51,7 @@ export function SeoForm({
   initialTitle,
   initialDescription,
   initialOgImage,
+  hiddenFields,
 }: SeoFormProps) {
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
@@ -62,6 +65,9 @@ export function SeoForm({
 
   return (
     <form action={action} className="space-y-6">
+      {Object.entries(hiddenFields ?? {}).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
       <Card>
         <CardHeader>
           <CardTitle>Sökresultat</CardTitle>

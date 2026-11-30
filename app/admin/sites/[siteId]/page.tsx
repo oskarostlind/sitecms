@@ -29,6 +29,8 @@ import { getTrafficSummary, type TrafficSummary } from "@/lib/traffic";
 import { getLatestSeoScore, type SeoScore } from "@/lib/seo-score";
 import { Sparkline } from "@/components/admin/Sparkline";
 import { scoreTextClass } from "@/components/admin/ScoreRing";
+import { DraftBadge } from "@/components/admin/DraftBadge";
+import { getDraftOverview } from "@/lib/content/badges";
 import {
   Alert,
   Avatar,
@@ -62,6 +64,8 @@ async function safe<T>(label: string, promise: Promise<T>): Promise<T | null> {
 export default async function SiteOverviewPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
   const { isOwner } = await requireSiteAccessWithRole(siteId);
+  // Publicerar förfallna schemalagda utkast först (lat publicering, fas 1).
+  const unpublished = await getDraftOverview(siteId);
 
   const [
     [site],
@@ -325,6 +329,33 @@ export default async function SiteOverviewPage({ params }: { params: Promise<{ s
           <Info aria-hidden className="size-4 shrink-0 text-neutral-400" />
           Det kan dröja innan ändringar syns på sajten.
         </p>
+      ) : null}
+
+      {unpublished.length > 0 ? (
+        <Card data-testid="unpublished-changes">
+          <CardHeader>
+            <CardTitle>Opublicerade ändringar</CardTitle>
+            <CardDescription>
+              Sparade utkast som inte syns på sajten än. Öppna dem för att publicera, schemalägga eller förkasta.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-neutral-100">
+              {unpublished.map((item) => (
+                <li key={`${item.type}:${item.entityId}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-800">{item.title}</span>
+                  <DraftBadge status={item.status} />
+                  <span className="text-xs text-neutral-500" title={formatDateTime(item.updatedAt)}>
+                    {relativeTime(item.updatedAt)}
+                  </span>
+                  <ButtonLink href={item.href} variant="secondary" size="sm">
+                    Öppna
+                  </ButtonLink>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       ) : null}
 
       {/* Statistik */}

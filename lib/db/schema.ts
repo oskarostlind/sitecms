@@ -57,6 +57,9 @@ export const sites = pgTable("sites", {
   // gången sajten får en betalansvarig (dennes trial_ends_at) och ändras
   // aldrig — en provperiod kan inte förlängas genom att byta ägare.
   billingTrialEndsAt: timestamp("billing_trial_ends_at", { withTimezone: true }),
+  // Utkastläge (docs/RELEASE-1.0.md fas 1): true = Spara skriver ett utkast som
+  // publiceras separat. Av för befintliga sajter, på för nya (createSite).
+  draftMode: boolean("draft_mode").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -287,6 +290,58 @@ export const previewSessions = pgTable("preview_sessions", {
 }, (table) => [
   uniqueIndex("preview_sessions_token_hash_idx").on(table.tokenHash),
   index("preview_sessions_site_expires_idx").on(table.siteId, table.expiresAt),
+]);
+
+// ---------------------------------------------------------------------------
+// content_drafts + content_revisions (docs/RELEASE-1.0.md fas 1, lib/content/)
+// ---------------------------------------------------------------------------
+export const contentEntityTypeValues = ["page", "post", "services", "seo"] as const;
+export const contentRevisionKindValues = ["publish", "direct", "scheduled", "restore", "import"] as const;
+
+/**
+ * Ett opublicerat utkast per enhet och språk. `data` har samma form som
+ * revisionens (lib/content/model.ts). `base_revision_id` = den revision
+ * utkastet utgick från — publiceringen jämför den mot senaste revisionen.
+ */
+export const contentDrafts = pgTable("content_drafts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  entityType: text("entity_type", { enum: contentEntityTypeValues }).notNull(),
+  entityId: text("entity_id").notNull(),
+  locale: text("locale").notNull().default("sv"),
+  data: jsonb("data").$type<unknown>().notNull(),
+  baseRevisionId: uuid("base_revision_id"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // UTC. Publiceras av /api/cron/publish och lat publicering (lib/content/store.ts).
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+  scheduledBy: uuid("scheduled_by").references(() => users.id, { onDelete: "set null" }),
+  // Senaste content.draft_saved i aktivitetsloggen (högst en per enhet och 10 min).
+  loggedAt: timestamp("logged_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("content_drafts_entity_idx").on(table.siteId, table.entityType, table.entityId, table.locale),
+]);
+
+/**
+ * Ögonblicksbild av enhetens publicerade läge EFTER en händelse.
+ * `parent_revision_id` = föregående revision för enheten; unikt index på
+ * (enhet, coalesce(parent)) i migrationen gör publiceringen konfliktsäker.
+ */
+export const contentRevisions = pgTable("content_revisions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  entityType: text("entity_type", { enum: contentEntityTypeValues }).notNull(),
+  entityId: text("entity_id").notNull(),
+  locale: text("locale").notNull().default("sv"),
+  data: jsonb("data").$type<unknown>().notNull(),
+  kind: text("kind", { enum: contentRevisionKindValues }).notNull(),
+  parentRevisionId: uuid("parent_revision_id"),
+  createdBy: uuid("created_by"),
+  createdByEmail: text("created_by_email"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("content_revisions_entity_created_idx").on(table.siteId, table.entityType, table.entityId, table.locale, table.createdAt),
 ]);
 
 // ---------------------------------------------------------------------------

@@ -76,6 +76,47 @@ Beteende:
 - Audit: `content.draft_saved` (högst en per enhet och 10 min), `content.published`,
   `content.scheduled`, `content.schedule_canceled`, `content.draft_discarded`, `content.restored`.
 
+### Så blev det (fas 1, 2026-11-30)
+
+Byggt enligt kontraktet. Kärnan: `lib/content/model.ts` (rena regler, `npm run test:content`),
+`lib/content/store.ts` (DB, `npm run test:content:db` mot Postgres), actions i
+`lib/actions/content.ts`, migration `drizzle-manual/0013_content_drafts.sql`.
+Avvikelser och preciseringar:
+- **Extra kolumner:** `content_revisions.parent_revision_id` med unikt index på
+  (enhet, coalesce(parent)) — gör publiceringen konfliktsäker utan interaktiva
+  transaktioner (en samtidig publicering får unique violation och hela batchen rullas
+  tillbaka). `content_drafts.logged_at` styr "högst en `content.draft_saved` per enhet
+  och 10 min". `content_drafts.created_at`.
+- **Baslinje `import`:** första gången en enhet ändras efter fas 1 sparas dess dåvarande
+  läge som revision `import`, så att "läget före första ändringen" alltid går att återställa.
+  Nya inlägg och SEO-poster får en `direct`-revision när de skapas.
+- **Entitetsid:** `page` = pages.id, `post` = posts.id, `services` = `"all"`,
+  `seo` = page_slug. Sidans `data` är block per blocknyckel (`{ blocks: { "hero.title":
+  { value, alt } } }`); block som tagits bort efter att utkastet sparades hoppas över vid
+  publicering/återställning.
+- **Spara i utkastläge** som gör utkastet identiskt med live (och inte är schemalagt) tar
+  bort utkastet i stället för att lämna ett tomt utkast.
+- **Inlägg:** i utkastläge döljs kryssrutan Publicerad; Publicera sätter `published=true`
+  och `published_at` (behålls om det redan fanns). Ett opublicerat inlägg utan utkast kan
+  publiceras/schemaläggas direkt. "Avpublicera" (utkastläge) skriver live direkt med
+  revision och Ångra. Ta bort inlägg/sida/SEO-post är fortfarande direkt och tar bort utkastet.
+- **Schemalagd publicering vinner över konflikt** (`force`): användaren bad uttryckligen
+  om den. Två samtidiga körningar (cron + lat) kan ändå aldrig publicera samma utkast två gånger.
+- **Återställ i utkastläge** ersätter ett befintligt utkast och tar bort dess schemaläggning.
+- **Slå av utkastläget** med utkast kvar: ägaren väljer "Publicera alla" eller "Förkasta
+  alla"; misslyckas någon publicering förblir utkastläget på.
+- **Ångra** (aktivitetsloggen) är oförändrat för användaren och skriver nu även en revision.
+  Ångra i sparraden finns bara i direktläge (i utkastläge fyller Förkasta den rollen).
+- **Lat publicering:** content-/posts-API:t (EXISTS-frågan körs parallellt med
+  preview-uppslaget) samt panelens sajtlayout, översikt, listor, redigerare och historik.
+- **Panelen:** `updateBlocks` svarar additivt med `mode` och `draft`. Historik är en egen
+  vy `/admin/sites/[siteId]/historik?typ=&id=&version=`. Konfliktdialogen visar skillnaden
+  mellan det som är publicerat nu och utkastet.
+- **Inte i fas 1:** förhandsgranskning av inläggsutkast på kundsajten (posts-API:t har
+  ingen preview-header), dirty-spårning i SEO-formuläret (Publicera där publicerar det
+  senast sparade utkastet). E2E-scenarierna skrevs som lista i fasrapporten eftersom
+  harnessen (fas 0) byggdes parallellt.
+
 ## Fas 2 — egna innehållstyper (samlingar)
 
 Deklareras i kundsajtens `sitecms.config` (SCHEMA_VERSION höjs, v1 accepteras fortfarande):
