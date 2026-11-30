@@ -249,7 +249,9 @@ kommer med Fas 1); radering bekräftas och kan inte ångras. `GET …/schema` be
   `content_translations (id, site_id, entity_type, entity_id, locale, data jsonb, updated_at)`
   unik `(site_id, entity_type, entity_id, locale)`. Utkast och revisioner har redan `locale`.
 - Översättbart: blockvärden + alt, inläggets titel/utdrag/brödtext/omslagsbildens alt (slug delas),
-  tjänsters titel/beskrivning/pris, SEO titel/beskrivning, text/richtext/select-etikett-fält i poster.
+  tjänsters titel/beskrivning/pris, SEO titel/beskrivning, text/richtext-fält i poster
+  (select-etiketten utgick vid integrationen: select-värdet delas och alternativens etiketter
+  översätts inte i release 1.0, se "Så blev det (integrationen B–D)").
   Icke översättbart (delas): bilder (URL), nummer, datum, boolean, ordning, synlighet.
 - API: `?locale=en` på content/posts/collections. Saknas en översättning för ett fält faller det
   tillbaka på standardspråket (svaret anger `locale`, `locales`, `defaultLocale` och per block
@@ -457,8 +459,9 @@ fas1 → fas2 → fas3 → fas4 → fas5-paket sammanslagna (en merge-commit per
   sammansatta nycklarna. 0013–0016 körda i ordning ovanpå 940ba13-schemat + 0001–0012, två gånger.
 - `readDraftMode`/`readCollections` (lib/permissions/guard.ts) läser `sites.draftMode`/`collections`.
 - sitecms-js: typer och `sync` enligt Fas 2:s och Fas 3:s faktiska svar.
-- Inte gjort (nästa steg): behörigheter på alla actions/sidor, utkast/historik för poster och
-  översättningar, språkväljare i redigeringsvyerna — kopplingslistan står i integrationsrapporten.
+- Därefter: B (poster), C (översättningar + `?locale` på samlingar + preview på valt språk) och
+  D (språkväljare) — se "Så blev det (integrationen B–D)". A (behörigheter på alla actions/sidor)
+  görs parallellt i en egen gren.
 - ~~Kända kontraktsglapp~~ — avgjorda, se "Arkitektbeslut" nedan.
 
 ### Arkitektbeslut (2026-11-30, gäller hela releasen)
@@ -478,6 +481,86 @@ fas1 → fas2 → fas3 → fas4 → fas5-paket sammanslagna (en merge-commit per
    Migration 0013 har `DEFAULT ''` (plus `ALTER … SET DEFAULT ''` för lokala databaser där den
    redan körts). Ingen `UPDATE` av rader med `'sv'`: på en sajt med standardspråk `en` kan `sv`
    vara en riktig översättning.
+
+### Så blev det (integrationen B–D, branch `integ`)
+
+**B — poster i samlingar.** `entity_type = "entry"`, `entity_id = entries.id`, `data` =
+`EntryDocument { slug, data }` (alla fält, även dolda). Model: tolkning + fältvis skillnad
+(`slug`, fältnycklar, bild som värde + `.alt`). Store: `loadLive` (join mot samlingen, site_id i
+båda), `applyQueries` → `writeEntryContent(q, …)` (lib/collections/write.ts, körs i samma
+`runAtomic` som revisionen, utkastets borttagning och "Begär publicering"-markeringens
+borttagning). Publicera sätter även `published = true` och `published_at` (behålls om satt),
+kräver ifyllda obligatoriska fält (`code: "invalid"` + `fieldErrors`) och ger en krockande slug
+suffix. En opublicerad post kan publiceras/schemaläggas utan utkast (som inlägg). `saveEntry`:
+ny post skapas alltid direkt (opublicerad, revision `direct`); befintlig går via `saveEntity`
+(utkastläge → utkast med utkastet som bas för dolda fält, annars live + revision `direct` +
+aktivitet `entries.update` med `UndoData { kind: "revision", entityType, entityId, locale,
+revisionId }` = läget före). Ångra (aktivitetsloggen och sparradens "Ångra", `entry-undo`) =
+`restoreRevision` direkt (revision `restore`). `publishEntry` i utkastläge = `publishDraft`;
+Avpublicera är alltid direkt. Panelen: DraftBar i publiceringskortet (`entity_type entry`,
+fältnamn i konfliktens skillnad), Historik i sidhuvudet, märken i listan ("Inte publicerad" +
+utkastmärket), poster i översiktens "Opublicerade ändringar". `deleteEntityContent` (ersätter
+`deleteDraftsFor`) städar utkast på ALLA språk, översättningar och `publish_requests` när en
+sida, ett inlägg, en SEO-rad eller en post raderas; revisionerna ligger kvar.
+
+**C — översättningar.** En enhet med `locale ≠ ''` är en översättning: dess "live" är raden i
+`content_translations` (tom översättning om ingen finns), data har översättningens form
+(lib/i18n/shapes.ts) i utkast, revision och publicerat; live-tabellerna rörs aldrig.
+Spara/Publicera/Schemalägg/Förkasta/Återställ/konflikt/`publishDue`/"Slå av utkastläget" fungerar
+per språk med samma kod som standardspråket (lib/content/store.ts `isTranslationRef`,
+lib/i18n/diff.ts, model.ts `parseContentData`/`diffContentData`). `saveTranslation` går via
+`saveEntity` (direkt: `content_translations` + revision atomiskt, audit `translations.save`,
+webhook; utkastläge: utkast med språkkoden, `content.draft_saved`). Content-actions och
+historiken tar `locale` (riktig kod) och gör om den till lagrad nyckel; okänt språk → fel.
+Borttaget språk tar även bort utkast och `publish_requests` på språket; standardspråket kan inte
+bytas medan översättningsutkast finns (`siteHasTranslations` räknar dem).
+API: `?locale` på alla tre collections-svaren (app/api/v1/_lib/collections.ts +
+`localizeEntries`). Utan parameter byte-identiskt (golden `scripts/fixtures/i18n-collections-golden.json`,
+skapad med koden före ändringen); standardspråket = samma + `locale`/`locales`/`defaultLocale`;
+annat språk: text-/richtext-fält översatta, `title` följer titelfältet, richtext `html` omräknad,
+`fallback`/`fallbackFields` per post. **Select-fält är inte översättbara i 1.0**: värdet delas,
+alternativens etiketter (i `collection.fields[].options`) översätts inte — kundsajten kan
+översätta etiketten själv eftersom värdet är stabilt. Förhandsgranskning på valt språk:
+`previewStartUrl(base, token, path, locale)` (`PREVIEW_LOCALE_PARAM = "locale"`), LivePreview
+`locale`; sitecms-js sparar parametern i cookien `sitecms_preview_locale` (rensas bara om den
+fanns, så svaren för äldre anrop är oförändrade), `readPreviewState().locale`,
+`getPreviewLocale(request)`, klientoptionen `previewLocale` (anropets `locale` > panelens >
+klientens); sitecms-next läser cookien i draft mode. Content-API:t i preview med ett
+översättningsspråk lägger språkets utkast ovanpå översättningarna (`previewTranslationDrafts`).
+Äldre paket ignorerar parametern och visar standardspråket.
+
+**D — språkväljare.** `LocaleSwitcher` (länkar med `?locale=`, `locale-switcher`,
+`locale-option-<kod>`, `aria-current`) överst i sida, inlägg, tjänster, SEO-rad och post när
+sajten har fler än ett språk (`resolveEditorLocale`; okänt språk → standardspråket). På ett
+översättningsspråk renderar vyn `TranslationPanel`: översättbara fält med standardspråkets
+publicerade text som referens (`translation-reference`), delade fält låsta med förklaring
+(`translation-shared`: bild-URL, nummer, datum, ja/nej, val, länk, slug, ordning, synlighet,
+delningsbild, publicering), "X av Y fält översatta", sparraden (`translation-save`) och i
+utkastläge DraftBar för språket; Historik med `locale`. Sidor kan förhandsgranskas på språket
+(samma växel som blockredigeraren). `/oversattningar` är kvar som översikt (nu även poster per
+samling) och länkar in i redigeringsvyerna; `/oversattningar/redigera` skickar vidare dit.
+`saveTranslationAction` leder tillbaka med `returnTo` (bara sökvägar för samma sajt).
+
+**Nya actions/sidor och avsedd behörighet** (för behörighetsgrenen; idag `requireSiteAccess`/
+`requireSiteWrite`/`isSiteLocked` som övriga): inga nya server actions — befintliga utökades:
+`publishContent`/`scheduleContent`/`cancelContentSchedule`/`discardContentDraft` (nu även
+`entry` och `locale`) → `requireEntityWrite(…, "publish"|"discard", draftMode)` med enheten
+(`{type:"entry", collectionKey}` för poster); `restoreContentRevision` (även `entry`/översättning)
+→ `"restore"`; `saveTranslationAction` (nu även `entry`, utkast) → samma behörighet som enheten,
+`"save"`; `saveEntryAction` (utkast) → `{type:"entry", collectionKey}`, `"save"`;
+`setEntryPublishedAction(true)` i utkastläge = publicera → `"publish"`; `undoActivity` med
+`kind: "revision"` → enhetens behörighet + `history.restore`. Sidorna (redigeringsvyerna med
+`?locale`, historiken med `locale`) → samma behörighet som enheten (språkväljaren har ingen egen).
+
+**Tester:** content-test 41, content-store-test 43 (poster, översättningar, `"all"`, `''`),
+collections 32, i18n (nyckelregler, select), i18n-api (samlingar: golden, `?locale=sv|en`, 400),
+sitecms-js 39, sitecms-next 81. Webbläsare: se integrationsrapporten.
+
+**Avvikelser/kvar:** referenstexten i översättningsredigeringen är standardspråkets PUBLICERADE
+text (inte ett ev. standardspråksutkast). Samlings-API:t har ingen förhandsgranskning (som
+förut). Översättningsformuläret är ett vanligt server-formulär (ingen live-patch av
+förhandsgranskningen medan man skriver; den laddas om efter Spara). Toasten nere till höger
+täcker sparradens knapp i ~5 s efter en sparning (befintligt beteende, inte ändrat här).
 
 ## Fas 6 — dokumentation och marknadssidor
 

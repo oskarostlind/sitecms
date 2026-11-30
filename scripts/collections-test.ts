@@ -30,6 +30,8 @@ import {
   moveInOrder,
 } from "../lib/collections/rules";
 import { COLLECTION_LIMITS, type CollectionField } from "../lib/collections/types";
+import { diffEntityData, parseEntityData, planSave } from "../lib/content/model";
+import { entryFields, TRANSLATABLE_ENTRY_FIELD_TYPES } from "../lib/i18n/fields";
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -491,6 +493,34 @@ test("editorValuesFromData", () => {
   const round = validateEntryData(storedFields, { ...values, avdelning: "Bygg" });
   assert.ok(round.ok);
   if (round.ok) assert.deepEqual(round.data.bild, { value: "https://blob.example/anna.jpg", alt: "Anna" });
+});
+
+// --- Integrationen (B/C): EntryDocument är utkastens/revisionernas form -------------
+test("EntryDocument ↔ content_drafts/content_revisions (entity_type entry): oförändrad rundtur", () => {
+  const document = documentFromRow(entryRow);
+  const stored = JSON.parse(JSON.stringify(document)); // som jsonb
+  const parsed = parseEntityData("entry", stored);
+  assert.deepEqual(parsed, document);
+  assert.deepEqual(columnsFromDocument(parsed!), { slug: entryRow.slug, data: entryRow.data });
+  assert.deepEqual(parseEntryDocument(stored), parsed, "samma tolkning i båda modulerna");
+  // Dolda (orphan) fält följer med i dokumentet — de skrivs tillbaka vid publicering.
+  assert.ok("borttagen" in parsed!.data);
+});
+test("utkast för en post: samma innehåll som live → inget utkast; ändrat fält → fältvis skillnad", () => {
+  const live = documentFromRow(entryRow);
+  assert.deepEqual(planSave({ type: "entry", draftMode: true, live, next: documentFromRow(entryRow), draftScheduled: false }), { action: "remove-draft" });
+  const next = { ...live, data: { ...live.data, namn: "Anna B" } };
+  assert.deepEqual(diffEntityData("entry", live, next).map((c) => c.field), ["namn"]);
+});
+test("översättningsbara postfält: text och richtext; select delas i 1.0", () => {
+  assert.deepEqual([...TRANSLATABLE_ENTRY_FIELD_TYPES], ["text", "richtext"]);
+  const defs = storedFields.map((f) => ({ ...f, label: f.label ?? f.key }));
+  const names = entryFields(defs, entryRow.data, null).map((f) => f.name);
+  for (const name of names) {
+    const key = name.replace(/^entry:/, "");
+    const type = storedFields.find((f) => f.key === key)!.type;
+    assert.ok(type === "text" || type === "richtext", `${key} (${type}) ska inte vara översättbart`);
+  }
 });
 
 console.log(`collections: ${passed} tester gröna`);

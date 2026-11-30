@@ -6,6 +6,11 @@ Byggt ovanpå den nya ramverksoberoende kärnan `sitecms-js` (0.1), med
 oförändrat publikt API: samma exporter från alla subpaths, samma svar från
 routerna och samma CLI-utskrifter. Allt nytt är additivt.
 
+- Förhandsgranskning på valt språk (sitecms 1.0): preview-routen sparar
+  panelens `?locale=` i cookien `sitecms_preview_locale`; i draft mode läser
+  `getContent()` den (option `previewLocale` för att ersätta eller stänga av)
+  och hämtar innehållet på det språket, inklusive utkast på språket. Anropets
+  egen `locale` vinner. Äldre paket ignorerar parametern.
 - Nytt beroende: `sitecms-js@^0.1.0` (samma repo, inga egna beroenden). Klienten,
   hjälparna, webhook-verifieringen, `hashIp`, preview-protokollet, overlayn i
   `<SitecmsPreview />`, trafikpixelns regler och CLI-motorn kommer därifrån;

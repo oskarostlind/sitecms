@@ -5,6 +5,13 @@
 Första versionen: den ramverksoberoende kärnan i sitecms, utbruten ur
 sitecms-next 0.6.1. Inga beroenden; Node 18.17+, Deno, Bun och Edge-runtimes.
 
+- Förhandsgranskning på valt språk (sitecms 1.0): preview-routen sparar
+  `?locale=` från panelens start-URL i cookien `sitecms_preview_locale`
+  (rensas när panelen förhandsgranskar standardspråket och vid avslut).
+  `readPreviewState()` får `locale` när cookien finns, nytt
+  `getPreviewLocale(request)` i `sitecms-js/server`, ny klientoption
+  `previewLocale`: `getContent()` i förhandsgranskning hämtar då det språket
+  (anropets egen `locale` vinner). Utan cookien är allt som förut.
 - Klient `createSitecms()`: `getContent`, `getPosts`, `getPost`, `health`,
   `submitQuoteRequest`, `uploadQuoteAttachment` — samma beteende som i
   sitecms-next 0.6.1 (nyckel- och slug-routes, env-regler, `SitecmsError` med
