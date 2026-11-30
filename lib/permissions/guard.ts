@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { memberships, pages, siteRoles } from "@/lib/db/schema";
+import { collections, memberships, pages, siteRoles, sites } from "@/lib/db/schema";
 import { requireUser, type AuthUser, type SiteRole } from "@/lib/guard";
 import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
 import {
@@ -298,39 +298,26 @@ export async function getCustomRoleNav(user: AuthUser): Promise<Record<string, P
 }
 
 // ---------------------------------------------------------------------------
-// Läsa sajtens utkastläge defensivt (sites.draft_mode kommer i fas 1)
+// Sajtens utkastläge (fas 1) och samlingar (fas 2) för rollformuläret
 // ---------------------------------------------------------------------------
 
-/**
- * sites.draft_mode, eller false om kolumnen inte finns ännu (fas 1 ej
- * sammanslagen) eller inte går att läsa. Rå SQL med avsikt: schemat i den här
- * grenen känner inte till kolumnen. Byt mot `sites.draftMode` vid integrationen.
- */
+/** sites.draft_mode (false om sajten inte finns). */
 export async function readDraftMode(siteId: string): Promise<boolean> {
-  try {
-    const result = (await db.execute(
-      sql`select "draft_mode" as "draftMode" from "sites" where "id" = ${siteId} limit 1`,
-    )) as unknown as { rows?: { draftMode?: unknown }[] };
-    return result.rows?.[0]?.draftMode === true;
-  } catch {
-    return false;
-  }
+  const [row] = await db.select({ draftMode: sites.draftMode }).from(sites).where(eq(sites.id, siteId)).limit(1);
+  return row?.draftMode === true;
 }
 
 /**
- * Sajtens samlingar (fas 2), eller [] om tabellen inte finns ännu. Används av
- * rollformuläret för valet "bara vissa samlingar". Byt mot drizzle-tabellen
- * `collections` vid integrationen.
+ * Sajtens samlingar i menyordning. Används av rollformuläret för valet "bara
+ * vissa samlingar" och av lib/actions/roles.ts för att filtrera rollens mål.
+ * Kastar vid databasfel — en tom lista här skulle tyst ta bort samlingsmål
+ * när en roll sparas.
  */
 export async function readCollections(siteId: string): Promise<{ key: string; label: string }[]> {
-  try {
-    const result = (await db.execute(
-      sql`select "key", "label" from "collections" where "site_id" = ${siteId} order by "sort_order", "label"`,
-    )) as unknown as { rows?: { key?: unknown; label?: unknown }[] };
-    return (result.rows ?? [])
-      .filter((r): r is { key: string; label: string } => typeof r.key === "string")
-      .map((r) => ({ key: r.key, label: typeof r.label === "string" && r.label ? r.label : r.key }));
-  } catch {
-    return [];
-  }
+  const rows = await db
+    .select({ key: collections.key, label: collections.label })
+    .from(collections)
+    .where(eq(collections.siteId, siteId))
+    .orderBy(asc(collections.sortOrder), asc(collections.label));
+  return rows.map((r) => ({ key: r.key, label: r.label || r.key }));
 }
