@@ -433,6 +433,18 @@ skrivande rad ska gå via `requireWritePermission`/`requireEntityWrite` så bill
 - Publicering: `.github/workflows` utökas till alla paket (samma mönster: publicera när
   versionen inte finns på npm). Publicera ingenting härifrån.
 
+> **Läge (branch `fas5-paket`, första halvan klar):** `packages/sitecms-js` 0.1.0 och
+> `sitecms-next` 0.7.0 ovanpå den. `packages/` är npm workspaces (`packages/package.json`,
+> lås i `packages/package-lock.json`; kör `npm ci` i `packages/`). sitecms-next beror på
+> `sitecms-js@^0.1.0`. Workflow `publish-packages.yml` publicerar i beroendeordning
+> (`packages/scripts/publish-order.mjs`, väntar tills kärnan finns på npm). Antagen form för
+> samlingar (servern ska matcha eller klienten justeras): `GET …/collections` →
+> `{ collections: [...] }`, `GET …/collections/<key>?limit&offset&locale` →
+> `{ entries: [...], total?, limit?, offset? }`, `GET …/collections/<key>/<slug|id>` →
+> `{ entry }` (404 → null); post `{ id, slug, publishedAt, sortOrder?, data }`, richtext-
+> och bildfält som `{ value, html }` / `{ value, alt }`. `sync` skickar `version: 2` när
+> configen har `collections`. Kvar: Astro/Nuxt/SvelteKit-adaptrarna och fixtures.
+
 ## Fas 6 — dokumentation och marknadssidor
 
 `/docs`, `llms.txt`, `llms-full.txt`, integrations-snippets, README:er, CHANGELOG, guider och

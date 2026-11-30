@@ -462,7 +462,10 @@ test('dist/preview-client.js börjar med "use client"; preview.js gör det inte'
     "react-server": "./dist/next-headers.server.js",
     default: "./dist/next-headers.js",
   });
-  assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [], "inga runtime-beroenden");
+  // 0.7: enda runtime-beroendet är sitecms-js (samma repo), som i sin tur saknar beroenden.
+  assert.deepEqual(Object.keys(pkg.dependencies ?? {}), ["sitecms-js"], "inga runtime-beroenden utöver sitecms-js");
+  const core = JSON.parse(readFileSync(join(DIST, "..", "..", "sitecms-js", "package.json"), "utf8"));
+  assert.deepEqual(Object.keys(core.dependencies ?? {}), [], "sitecms-js har inga runtime-beroenden");
   assert.equal(pkg.exports["./preview-client"].import, "./dist/preview-client.js");
   assert.equal(pkg.exports["./preview"].types, "./dist/preview.d.ts");
 });

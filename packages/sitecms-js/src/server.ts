@@ -1,0 +1,177 @@
+/**
+ * Färdiga route-handlers med Web-standard `Request`/`Response` — för alla
+ * ramverk som har sådana (Astro endpoints, Nuxt/Nitro via `toWebRequest`,
+ * SvelteKit `+server.ts`, Remix, Hono, Cloudflare Workers, Deno, Bun …).
+ *
+ *   // POST /api/sitecms/revalidate — webhooken när kunden sparar
+ *   handleRevalidateWebhook(request, { onRevalidate: () => purgeCache() })
+ *
+ *   // GET /api/sitecms/preview — panelens iframe startar/avslutar förhandsgranskningen
+ *   handlePreview(request)
+ *
+ *   // POST /api/sitecms/events — trafikpixeln
+ *   handleEvents(request)
+ *
+ * Utelämnade värden läses från miljön (CMS_API_KEY, CMS_API_URL, CMS_SITE,
+ * CMS_REVALIDATE_SECRET) när `process.env` finns; skicka dem uttryckligen
+ * i runtimes utan `process.env`.
+ */
+import { env } from "./env.js";
+import { verifyWebhookDetailed } from "./webhook.js";
+import type { WebhookVerification } from "./webhook.js";
+import { PREVIEW_COOKIE, PREVIEW_MAX_AGE, PREVIEW_ORIGIN_COOKIE } from "./constants.js";
+import {
+  isLocalHttp,
+  previewCookieAttributes,
+  previewErrorPage,
+  previewRedirect,
+  readPreviewState,
+  safePreviewPath,
+  serializeCookie,
+  verifyPreviewToken,
+} from "./preview.js";
+import type { PreviewState, VerifyPreviewTokenOptions } from "./preview.js";
+
+export { handleEvents } from "./analytics.js";
+export type { HandleEventsOptions } from "./analytics.js";
+export { readPreviewState };
+export type { PreviewState };
+
+// ---------------------------------------------------------------------------
+// Revalidate-webhook
+// ---------------------------------------------------------------------------
+
+/** JSON-bodyn sitecms skickar, t.ex. `{ event: "content.updated", site, timestamp }`. */
+export type RevalidatePayload = Record<string, unknown> & { event?: string; site?: string; timestamp?: number };
+
+export type RevalidateWebhookOptions = {
+  /** API-nyckel som signaturen kontrolleras mot. Default CMS_API_KEY. */
+  apiKey?: string;
+  /** Äldre revalidate-hemlighet (`secret` i bodyn). Default CMS_REVALIDATE_SECRET. */
+  legacySecret?: string;
+  /** Default 300 sekunder. */
+  toleranceSeconds?: number;
+  /**
+   * Körs när anropet är verifierat: töm cachen, trigga ett bygge o.s.v.
+   * Får bodyn (tolkad JSON, eller `{}`). Kastar den skickas felet vidare.
+   */
+  onRevalidate?: (payload: RevalidatePayload, verification: Extract<WebhookVerification, { ok: true }>) => void | Promise<void>;
+};
+
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
+}
+
+/**
+ * Tar emot webhooken som sitecms skickar när kunden sparar. Svarar
+ * - 500 `{ revalidated: false, error }` när varken API-nyckel eller hemlighet finns,
+ * - 401 `{ revalidated: false, error, reason }` vid fel signatur eller klockfel,
+ * - 200 `{ revalidated: true, now }` efter `onRevalidate`.
+ */
+export async function handleRevalidateWebhook(request: Request, options: RevalidateWebhookOptions = {}): Promise<Response> {
+  const apiKey = (options.apiKey ?? env("CMS_API_KEY")).trim();
+  const secret = (options.legacySecret ?? env("CMS_REVALIDATE_SECRET")).trim();
+  if (!apiKey && !secret) {
+    return json(
+      {
+        revalidated: false,
+        error:
+          "CMS_API_KEY saknas på kundsajten. Lägg in den som miljövariabel hos webbhotellet och deploya om (eller sätt CMS_REVALIDATE_SECRET för äldre sajter).",
+      },
+      500,
+    );
+  }
+
+  // Läs bodyn exakt en gång: signaturen gäller de råa bytena.
+  const rawBody = await request.text().catch(() => "");
+  const result = await verifyWebhookDetailed({
+    rawBody,
+    headers: request.headers,
+    apiKey,
+    legacySecret: secret,
+    toleranceSeconds: options.toleranceSeconds,
+  });
+  if (!result.ok) {
+    // Klockfel får ett eget meddelande (sitecms visar det i panelens felrad).
+    const error =
+      result.reason === "timestamp-out-of-range" ? result.message : "Ogiltig signatur eller hemlighet (kontrollera CMS_API_KEY).";
+    return json({ revalidated: false, error, reason: result.reason }, 401);
+  }
+
+  let payload: RevalidatePayload = {};
+  try {
+    const parsed = JSON.parse(rawBody) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) payload = parsed as RevalidatePayload;
+  } catch {
+    payload = {};
+  }
+  // Hemligheten ska aldrig vidare till anroparens kod.
+  if ("secret" in payload) {
+    const { secret: _secret, ...rest } = payload;
+    payload = rest;
+  }
+  await options.onRevalidate?.(payload, result);
+  return json({ revalidated: true, now: Date.now() });
+}
+
+// ---------------------------------------------------------------------------
+// Förhandsgranskning
+// ---------------------------------------------------------------------------
+
+export type PreviewHandlerOptions = VerifyPreviewTokenOptions;
+
+/**
+ * `GET ?token=<t>&path=<p>`: verifierar token mot sitecms, sätter cookiesen
+ * `sitecms_preview` och `sitecms_preview_origin` (Secure, SameSite=None,
+ * Partitioned — lax på http://localhost) och svarar 307 till `path`.
+ * Fel → svensk HTML-sida (401/500), token ekas aldrig.
+ *
+ * Det finns inget "draft mode" utanför Next.js: sidor som ser cookien
+ * (`getPreviewToken(request)`) ska renderas dynamiskt och inte cachas.
+ */
+export async function handlePreviewStart(request: Request, options: PreviewHandlerOptions = {}): Promise<Response> {
+  const url = new URL(request.url);
+  const path = safePreviewPath(url.searchParams.get("path"));
+  const attrs = previewCookieAttributes(isLocalHttp(url, request.headers));
+  const result = await verifyPreviewToken(url.searchParams.get("token"), options);
+  if (!result.ok) return previewErrorPage(result.status, result.message);
+  const token = url.searchParams.get("token")!.trim();
+  return previewRedirect(path, [
+    serializeCookie(PREVIEW_COOKIE, token, { ...attrs, maxAge: PREVIEW_MAX_AGE }),
+    serializeCookie(PREVIEW_ORIGIN_COOKIE, result.panelOrigin, { ...attrs, maxAge: PREVIEW_MAX_AGE }),
+  ]);
+}
+
+/**
+ * `GET ?disable=1&path=<p>`: rensar preview-cookiesen (med samma attribut som
+ * när de sattes — en partitioned cookie raderas bara av en partitioned
+ * Set-Cookie) och svarar 307 till `path`.
+ */
+export function handlePreviewStop(request: Request): Response {
+  const url = new URL(request.url);
+  const path = safePreviewPath(url.searchParams.get("path"));
+  const attrs = previewCookieAttributes(isLocalHttp(url, request.headers));
+  const expired = { ...attrs, maxAge: 0, expires: new Date(0) };
+  return previewRedirect(path, [
+    serializeCookie(PREVIEW_COOKIE, "", expired),
+    serializeCookie(PREVIEW_ORIGIN_COOKIE, "", expired),
+  ]);
+}
+
+/** En route för båda: `?disable` → `handlePreviewStop`, annars `handlePreviewStart`. */
+export function handlePreview(request: Request, options: PreviewHandlerOptions = {}): Promise<Response> {
+  const url = new URL(request.url);
+  return url.searchParams.has("disable") ? Promise.resolve(handlePreviewStop(request)) : handlePreviewStart(request, options);
+}
+
+/**
+ * Preview-token från anropets cookies, eller null. Ge den till klienten:
+ *
+ *   const cms = createSitecms({ previewToken: () => getPreviewToken(request) });
+ */
+export function getPreviewToken(request: Request | Headers | string | null | undefined): string | null {
+  return readPreviewState(request)?.token ?? null;
+}
+

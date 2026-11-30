@@ -1,0 +1,243 @@
+// Klienten (createSitecms) mot dist/ — fetch mockas, ingen nätverkstrafik.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { SitecmsError, apiBase, block, createSitecms, editable, image, seo, text } from "../dist/index.js";
+
+const KEY = "sk_test_core";
+const API = "https://cms.example";
+
+delete process.env.CMS_API_KEY;
+delete process.env.CMS_SITE;
+delete process.env.CMS_API_URL;
+
+const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+
+/** fetch-mock som loggar anropen och svarar via handler(url, init, n). */
+function mockFetch(handler = () => json(200, {})) {
+  const calls = [];
+  const fn = async (url, init = {}) => {
+    calls.push({ url: String(url), init, headers: new Headers(init.headers) });
+    return handler(String(url), init, calls.length);
+  };
+  fn.calls = calls;
+  return fn;
+}
+
+const CONTENT = {
+  site: { name: "Kund", domain: null },
+  pages: [
+    {
+      slug: "home",
+      title: "Start",
+      blocks: [
+        { key: "hero.title", type: "text", value: "Hej <då>", alt: null, html: null },
+        { key: "hero.image", type: "image", value: "https://x/y.jpg", alt: "Ett hus", html: null },
+        { key: "intro", type: "richtext", value: "**fet**", alt: null, html: "<p><strong>fet</strong></p>" },
+      ],
+    },
+  ],
+  services: [],
+  seo: [{ pageSlug: "home", title: "T", description: null, ogImage: null }],
+};
+
+test("URL:er: nyckel-routes, slug-routes och apiBase", async () => {
+  const fetch = mockFetch((url) =>
+    url.includes("/posts/") ? json(200, { post: { slug: "x" } }) : url.endsWith("/posts") ? json(200, { posts: [] }) : json(200, CONTENT),
+  );
+  const cms = createSitecms({ apiKey: KEY, fetch });
+  assert.equal(cms.base, "https://sitecms.se/api/v1/site");
+  await cms.getContent();
+  await cms.getPosts();
+  await cms.getPost("hej då");
+  await cms.health();
+  assert.deepEqual(
+    fetch.calls.map((c) => c.url),
+    [
+      "https://sitecms.se/api/v1/site/content",
+      "https://sitecms.se/api/v1/site/posts",
+      "https://sitecms.se/api/v1/site/posts/hej%20d%C3%A5",
+      "https://sitecms.se/api/v1/site/health",
+    ],
+  );
+  assert.equal(fetch.calls[0].init.headers["x-api-key"], KEY);
+
+  const slug = mockFetch(() => json(200, CONTENT));
+  await createSitecms({ apiKey: KEY, apiUrl: `${API}/`, site: "kund", fetch: slug }).getContent();
+  assert.equal(slug.calls[0].url, `${API}/api/v1/sites/kund/content`);
+
+  assert.equal(apiBase(undefined), "https://sitecms.se/api/v1/site");
+  assert.equal(apiBase("", "a b"), "https://sitecms.se/api/v1/sites/a%20b");
+});
+
+test("miljön: CMS_API_KEY/CMS_API_URL/CMS_SITE; explicit apiKey ignorerar CMS_SITE; saknad nyckel kastar", async () => {
+  const fetch = mockFetch(() => json(200, CONTENT));
+  process.env.CMS_API_KEY = KEY;
+  process.env.CMS_API_URL = API;
+  process.env.CMS_SITE = "norrhed";
+  try {
+    await createSitecms({ fetch }).getContent();
+    await createSitecms({ apiKey: "annan", fetch }).getContent();
+  } finally {
+    delete process.env.CMS_API_KEY;
+    delete process.env.CMS_API_URL;
+    delete process.env.CMS_SITE;
+  }
+  assert.deepEqual(
+    fetch.calls.map((c) => c.url),
+    [`${API}/api/v1/sites/norrhed/content`, `${API}/api/v1/site/content`],
+  );
+  assert.throws(() => createSitecms({ fetch }), /sitecms-js: apiKey saknas \(CMS_API_KEY\)/);
+  assert.throws(() => createSitecms({ fetch, clientName: "sitecms-astro" }), /^Error: sitecms-astro: apiKey saknas/);
+});
+
+test("locale: skickas som ?locale= bara när det är satt; per anrop vinner över klientens", async () => {
+  const fetch = mockFetch((url) => (url.includes("/posts") ? json(200, { posts: [], post: { slug: "a" } }) : json(200, CONTENT)));
+  const plain = createSitecms({ apiKey: KEY, apiUrl: API, fetch });
+  await plain.getContent();
+  await plain.getContent({ locale: "en" });
+  await plain.getContent({ locale: "  " });
+  const en = createSitecms({ apiKey: KEY, apiUrl: API, fetch, locale: "en" });
+  await en.getContent();
+  await en.getContent({ locale: "de" });
+  await en.getPosts();
+  await en.getPost("a/b");
+  assert.deepEqual(
+    fetch.calls.map((c) => c.url),
+    [
+      `${API}/api/v1/site/content`,
+      `${API}/api/v1/site/content?locale=en`,
+      `${API}/api/v1/site/content`,
+      `${API}/api/v1/site/content?locale=en`,
+      `${API}/api/v1/site/content?locale=de`,
+      `${API}/api/v1/site/posts?locale=en`,
+      `${API}/api/v1/site/posts/a%2Fb?locale=en`,
+    ],
+  );
+  // health har ingen locale.
+  await en.health();
+  assert.equal(fetch.calls.at(-1).url, `${API}/api/v1/site/health`);
+});
+
+test("samlingar: getCollections, getEntries (limit/offset/locale), getEntriesPage, getEntry (404 → null)", async () => {
+  const ENTRY = { id: "e1", slug: "anna", publishedAt: null, data: { namn: "Anna", bio: { value: "*hej*", html: "<p><em>hej</em></p>" } } };
+  const fetch = mockFetch((url) => {
+    const path = new URL(url).pathname;
+    if (path.endsWith("/collections")) return json(200, { collections: [{ key: "medarbetare", label: "Medarbetare" }] });
+    if (path.endsWith("/collections/medarbetare")) return json(200, { entries: [ENTRY], total: 7, limit: 1, offset: 2 });
+    if (path.endsWith("/collections/medarbetare/anna")) return json(200, { entry: ENTRY });
+    if (path.endsWith("/collections/saknas")) return json(404, { error: "Samlingen finns inte." });
+    return json(404, { error: "Hittades inte." });
+  });
+  const cms = createSitecms({ apiKey: KEY, apiUrl: API, fetch });
+  assert.deepEqual(await cms.getCollections(), [{ key: "medarbetare", label: "Medarbetare" }]);
+  assert.deepEqual(await cms.getEntries("medarbetare", { limit: 1, offset: 2, locale: "en" }), [ENTRY]);
+  assert.deepEqual(await cms.getEntriesPage("medarbetare"), { entries: [ENTRY], total: 7, limit: 1, offset: 2 });
+  assert.deepEqual(await cms.getEntry("medarbetare", "anna"), ENTRY);
+  assert.equal(await cms.getEntry("medarbetare", "okänd"), null);
+  await assert.rejects(() => cms.getEntries("saknas"), (err) => err instanceof SitecmsError && err.status === 404 && /Samlingen finns inte/.test(err.message));
+  assert.deepEqual(
+    fetch.calls.map((c) => c.url),
+    [
+      `${API}/api/v1/site/collections`,
+      `${API}/api/v1/site/collections/medarbetare?limit=1&offset=2&locale=en`,
+      `${API}/api/v1/site/collections/medarbetare`,
+      `${API}/api/v1/site/collections/medarbetare/anna`,
+      `${API}/api/v1/site/collections/medarbetare/ok%C3%A4nd`,
+      `${API}/api/v1/site/collections/saknas`,
+    ],
+  );
+  // Ogiltiga limit/offset skickas inte.
+  await cms.getEntries("medarbetare", { limit: -1, offset: Number.NaN });
+  assert.equal(fetch.calls.at(-1).url, `${API}/api/v1/site/collections/medarbetare`);
+});
+
+test("requestInit: default inget för read, no-store för preview och write; egen funktion per sort", async () => {
+  const fetch = mockFetch((url) => (url.includes("quote") ? json(201, { id: "q", emailStatus: "sent" }) : json(200, CONTENT)));
+  await createSitecms({ apiKey: KEY, apiUrl: API, fetch }).getContent();
+  assert.equal(fetch.calls[0].init.cache, undefined);
+
+  const kinds = [];
+  const custom = createSitecms({
+    apiKey: KEY,
+    apiUrl: API,
+    fetch,
+    previewToken: () => "scp_x",
+    requestInit: (kind) => {
+      kinds.push(kind);
+      return kind === "read" ? { next: { tags: ["egen"] } } : undefined;
+    },
+  });
+  await custom.getContent();
+  const preview = fetch.calls.at(-1);
+  assert.equal(preview.headers.get("x-sitecms-preview"), "scp_x");
+  assert.equal(preview.init.cache, "no-store", "undefined → default för preview");
+  await custom.getPosts().catch(() => {});
+  assert.deepEqual(fetch.calls.at(-1).init.next, { tags: ["egen"] });
+  await custom.submitQuoteRequest({ name: "A" });
+  assert.equal(fetch.calls.at(-1).init.cache, "no-store");
+  assert.deepEqual(kinds, ["preview", "read", "write"]);
+});
+
+test("förhandsgranskning: token → x-sitecms-preview; 401/fel → vanligt innehåll; false/tom → ingen preview", async () => {
+  const warnings = [];
+  const original = console.warn;
+  console.warn = (m) => warnings.push(m);
+  try {
+    const failing = mockFetch((url, init, n) => (n === 1 ? json(401, { code: "preview_invalid" }) : json(200, CONTENT)));
+    const cms = createSitecms({ apiKey: KEY, apiUrl: API, fetch: failing, previewToken: async () => " scp_t " });
+    assert.deepEqual(await cms.getContent({ locale: "en" }), CONTENT);
+    assert.equal(failing.calls[0].headers.get("x-sitecms-preview"), "scp_t");
+    assert.equal(failing.calls[0].url, `${API}/api/v1/site/content?locale=en`);
+    assert.equal(failing.calls[1].headers.get("x-sitecms-preview"), null);
+    assert.match(warnings[0], /gått ut/);
+
+    for (const previewToken of [false, undefined, () => "", () => null]) {
+      const fetch = mockFetch(() => json(200, CONTENT));
+      await createSitecms({ apiKey: KEY, apiUrl: API, fetch, previewToken }).getContent();
+      assert.equal(fetch.calls.length, 1);
+      assert.equal(fetch.calls[0].headers.get("x-sitecms-preview"), null);
+    }
+  } finally {
+    console.warn = original;
+  }
+});
+
+test("offert: 400 med fält, 429 med serverns meddelande, nätverksfel → status 0; kastar i webbläsaren", async () => {
+  const bad = createSitecms({ apiKey: KEY, apiUrl: API, fetch: mockFetch(() => json(400, { error: "Fel", fields: { phone: "Ogiltigt" } })) });
+  await assert.rejects(() => bad.submitQuoteRequest({}), (err) => err.status === 400 && err.fields.phone === "Ogiltigt");
+  const many = createSitecms({ apiKey: KEY, apiUrl: API, fetch: mockFetch(() => json(429, { error: "För många." })) });
+  await assert.rejects(() => many.submitQuoteRequest({}), (err) => err.status === 429 && err.message === "För många.");
+  const down = createSitecms({
+    apiKey: KEY,
+    apiUrl: API,
+    fetch: async () => {
+      throw new TypeError("fetch failed");
+    },
+  });
+  await assert.rejects(() => down.uploadQuoteAttachment(new Blob(["x"]), "a.pdf"), (err) => err.status === 0 && /kunde inte nå/.test(err.message));
+
+  const fetch = mockFetch(() => json(201, {}));
+  globalThis.window = {};
+  globalThis.document = {};
+  try {
+    await assert.rejects(() => createSitecms({ apiKey: KEY, fetch }).submitQuoteRequest({}), /sitecms-js: submitQuoteRequest\(\) får bara anropas på serversidan/);
+  } finally {
+    delete globalThis.window;
+    delete globalThis.document;
+  }
+  assert.equal(fetch.calls.length, 0);
+});
+
+test("hjälpare: block/text/image/seo/editable", () => {
+  assert.deepEqual(block(CONTENT, "home", "hero.title"), { value: "Hej <då>", html: "Hej &lt;då&gt;", alt: "" });
+  assert.equal(block(CONTENT, "home", "intro").html, "<p><strong>fet</strong></p>");
+  assert.equal(text(CONTENT, "home", "saknas", "reserv"), "reserv");
+  assert.deepEqual(image(CONTENT, "home", "hero.image"), { src: "https://x/y.jpg", alt: "Ett hus" });
+  assert.equal(image(CONTENT, "home", "hero.title").src, "Hej <då>");
+  assert.equal(image(CONTENT, "annan", "x"), null);
+  assert.equal(seo(CONTENT, "home").title, "T");
+  assert.equal(seo(CONTENT, "annan"), null);
+  assert.deepEqual(editable("home", "hero.title"), { "data-sitecms": "home:hero.title" });
+  const cms = createSitecms({ apiKey: KEY, fetch: mockFetch() });
+  assert.equal(cms.text, text);
+});

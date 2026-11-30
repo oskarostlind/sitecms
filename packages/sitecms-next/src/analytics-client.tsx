@@ -11,62 +11,17 @@
  */
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation.js";
+import { sendPageview, shouldTrack, utmQuery } from "sitecms-js/analytics-client";
+import type { AnalyticsPayload } from "sitecms-js/analytics-client";
 
 export type SitecmsAnalyticsClientProps = {
   /** Sajtens route som tar emot sidvisningar. Default "/api/sitecms/events". */
   endpoint?: string;
 };
 
-/** Det klienten skickar till sajtens route. */
-export type AnalyticsPayload = { p: string; r?: string; q?: string };
-
-function isLocalHost(hostname: string): boolean {
-  const host = (hostname || "").toLowerCase();
-  return host === "" || host === "localhost" || host.endsWith(".localhost") || host === "127.0.0.1" || host === "[::1]" || host === "::1";
-}
-
-/**
- * Ren regel för om en sidvisning ska skickas: pathname måste finnas, inte
- * vara samma som förra, inte komma från localhost och inte från en
- * automatiserad webbläsare (`navigator.webdriver`).
- */
-export function shouldTrack(pathname: string | null | undefined, prev: string | null | undefined, hostname: string, webdriver: boolean): boolean {
-  if (!pathname) return false;
-  if (webdriver) return false;
-  if (isLocalHost(hostname)) return false;
-  if (prev && prev === pathname) return false;
-  return true;
-}
-
-/** Querysträngen utan `?`, men bara om den innehåller en utm-parameter (annars tom). */
-export function utmQuery(search: string | null | undefined): string {
-  const value = (search || "").replace(/^\?/, "");
-  return /(^|&)utm_[a-z]+=/i.test(value) ? value.slice(0, 500) : "";
-}
-
-function send(endpoint: string, payload: AnalyticsPayload) {
-  const body = JSON.stringify(payload);
-  try {
-    // text/plain: ingen preflight, och routen läser body som text ändå.
-    if (typeof navigator.sendBeacon === "function") {
-      const blob = new Blob([body], { type: "text/plain;charset=UTF-8" });
-      if (navigator.sendBeacon(endpoint, blob)) return;
-    }
-  } catch {
-    // Faller tillbaka på fetch nedan.
-  }
-  try {
-    void fetch(endpoint, {
-      method: "POST",
-      body,
-      keepalive: true,
-      credentials: "omit",
-      headers: { "content-type": "text/plain;charset=UTF-8" },
-    }).catch(() => {});
-  } catch {
-    // Inget att göra — pixeln får aldrig störa sidan.
-  }
-}
+// Reglerna och sändningen delas med andra ramverk via sitecms-js.
+export { shouldTrack, utmQuery };
+export type { AnalyticsPayload };
 
 export function SitecmsAnalyticsClient({ endpoint = "/api/sitecms/events" }: SitecmsAnalyticsClientProps) {
   const pathname = usePathname();
@@ -85,7 +40,7 @@ export function SitecmsAnalyticsClient({ endpoint = "/api/sitecms/events" }: Sit
     if (referrer) payload.r = referrer.slice(0, 2000);
     const q = utmQuery(window.location.search);
     if (q) payload.q = q;
-    send(endpoint, payload);
+    sendPageview(endpoint, payload);
   }, [pathname, endpoint]);
 
   return null;
