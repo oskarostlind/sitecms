@@ -12,6 +12,7 @@ import {
   primaryKey,
   foreignKey,
   check,
+  unique,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 import type { PermissionSet } from "../permissions";
@@ -121,7 +122,10 @@ export const siteRoles = pgTable("site_roles", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("site_roles_site_name_idx").on(table.siteId, sql`lower(${table.name})`),
-  uniqueIndex("site_roles_id_site_idx").on(table.id, table.siteId),
+  // Mål för de sammansatta främmande nycklarna (custom_role_id, site_id) i
+  // memberships/auth_tokens. En UNIQUE-constraint (inte ett index) så att den
+  // skapas i CREATE TABLE före nycklarna även i `drizzle-kit export/push`.
+  unique("site_roles_id_site_unique").on(table.id, table.siteId),
   check("site_roles_permissions_object", sql`jsonb_typeof(${table.permissions}) = 'object'`),
 ]);
 

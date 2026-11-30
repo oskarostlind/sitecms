@@ -32,8 +32,13 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS "site_roles_site_name_idx" ON "site_roles" ("site_id", lower("name"));
--- Mål för de sammansatta främmande nycklarna nedan.
-CREATE UNIQUE INDEX IF NOT EXISTS "site_roles_id_site_idx" ON "site_roles" ("id", "site_id");
+-- Mål för de sammansatta främmande nycklarna nedan. En UNIQUE-constraint (inte
+-- bara ett index) så att lib/db/schema.ts kan deklarera samma sak och
+-- `drizzle-kit export/push` skapar den före nycklarna.
+DO $$ BEGIN
+  ALTER TABLE "site_roles" ADD CONSTRAINT "site_roles_id_site_unique" UNIQUE ("id", "site_id");
+EXCEPTION WHEN duplicate_object OR duplicate_table THEN NULL;
+END $$;
 
 ALTER TABLE "memberships" ADD COLUMN IF NOT EXISTS "custom_role_id" uuid;
 DO $$ BEGIN
