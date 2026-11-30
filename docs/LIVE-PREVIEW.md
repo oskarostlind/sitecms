@@ -14,8 +14,11 @@ Det här är kontraktet mellan tre delar som byggs parallellt:
 utan att arkitekten godkänner. Allt nytt är additivt — befintliga sajter
 (sitecms-next 0.2.x/0.3.x, egna `lib/cms.ts`) ska fungera exakt som förut.
 
-**Inga utkast.** Det finns ingen draft/publish-modell. Osparade ändringar lever
-bara i en kortlivad preview-session och syns enbart i iframen.
+**Utkast (tillägg i release 1.0, fas 1).** När sajten har utkastläge på är
+förhandsgranskningens underlag sajtens sparade utkast (sidor, tjänster, SEO)
+ovanpå live, och sessionens osparade ändringar ovanpå det. Utan utkastläge är
+allt som förut: osparade ändringar lever bara i en kortlivad preview-session
+och syns enbart i iframen. Se docs/RELEASE-1.0.md.
 **Ingen stega** (inga osynliga tecken i texter). Klicka-för-att-redigera bygger
 på data-attribut som sajten sätter med `editable()`.
 
