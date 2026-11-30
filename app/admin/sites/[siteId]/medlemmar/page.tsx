@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { Mail, RotateCw, Trash2, UserPlus, X } from "lucide-react";
 import { db } from "@/lib/db";
-import { authTokens, memberships, sites, users } from "@/lib/db/schema";
+import { authTokens, memberships, siteRoles, sites, users } from "@/lib/db/schema";
 import { requireSiteOwner } from "@/lib/guard";
 import {
   changeMemberRole,
@@ -11,7 +12,7 @@ import {
   resendInvite,
   revokeInvite,
 } from "@/lib/actions/members";
-import { MEMBERSHIP_ROLE_LABELS } from "@/lib/emails";
+import { roleChoiceValue, roleDisplayName } from "@/lib/permissions";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import {
@@ -38,10 +39,31 @@ import {
   Tr,
 } from "@/components/ui";
 
+type RoleOption = { id: string; name: string };
+
+/** Rollväljaren i inbjudan och rollbyte: Redaktör, Ägare och sajtens egna roller. */
+function RoleOptions({ roles }: { roles: RoleOption[] }) {
+  return (
+    <>
+      <option value="editor">Redaktör</option>
+      <option value="owner">Ägare</option>
+      {roles.length > 0 ? (
+        <optgroup label="Egna roller">
+          {roles.map((r) => (
+            <option key={r.id} value={roleChoiceValue({ role: "editor", customRoleId: r.id })}>
+              {r.name}
+            </option>
+          ))}
+        </optgroup>
+      ) : null}
+    </>
+  );
+}
+
 const ERROR_MESSAGES: Record<string, string> = {
   missing: "Fyll i en e-postadress.",
   "invalid-email": "Ange en giltig e-postadress.",
-  "invalid-role": "Välj en roll.",
+  "invalid-role": "Välj en roll. Rollen kan ha tagits bort — ladda om sidan.",
   "already-member": "Den adressen är redan medlem på sajten.",
   "site-not-found": "Hittade inte sajten.",
   "invite-not-found": "Inbjudan finns inte längre — den kan redan ha accepterats, återkallats eller gått ut.",
@@ -72,11 +94,13 @@ export default async function SiteMembersPage({
   const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
   if (!site) notFound();
 
-  const [members, pending] = await Promise.all([
+  const [members, pending, roles] = await Promise.all([
     db
       .select({
         id: memberships.id,
         role: memberships.role,
+        customRoleId: memberships.customRoleId,
+        customRoleName: siteRoles.name,
         createdAt: memberships.createdAt,
         userId: users.id,
         name: users.name,
@@ -85,6 +109,7 @@ export default async function SiteMembersPage({
       })
       .from(memberships)
       .innerJoin(users, eq(memberships.userId, users.id))
+      .leftJoin(siteRoles, and(eq(siteRoles.id, memberships.customRoleId), eq(siteRoles.siteId, memberships.siteId)))
       .where(eq(memberships.siteId, siteId))
       .orderBy(asc(memberships.createdAt)),
     db
@@ -92,12 +117,14 @@ export default async function SiteMembersPage({
         id: authTokens.id,
         email: authTokens.email,
         role: authTokens.membershipRole,
+        customRoleName: siteRoles.name,
         createdAt: authTokens.createdAt,
         expiresAt: authTokens.expiresAt,
         invitedByName: users.name,
       })
       .from(authTokens)
       .leftJoin(users, eq(authTokens.invitedByUserId, users.id))
+      .leftJoin(siteRoles, and(eq(siteRoles.id, authTokens.customRoleId), eq(siteRoles.siteId, authTokens.siteId)))
       .where(
         and(
           eq(authTokens.type, "invite"),
@@ -107,6 +134,11 @@ export default async function SiteMembersPage({
         ),
       )
       .orderBy(desc(authTokens.createdAt)),
+    db
+      .select({ id: siteRoles.id, name: siteRoles.name })
+      .from(siteRoles)
+      .where(eq(siteRoles.siteId, siteId))
+      .orderBy(sql`lower(${siteRoles.name})`),
   ]);
 
   const ownerCount = members.filter((m) => m.role === "owner").length;
@@ -116,7 +148,19 @@ export default async function SiteMembersPage({
     <div className="max-w-4xl">
       <PageHeader
         title="Medlemmar"
-        description={`Vilka som kan logga in och arbeta med ${site.name}. Ägare hanterar inställningar, integration och medlemmar; redaktörer redigerar innehåll.`}
+        description={
+          <>
+            Vilka som kan logga in och arbeta med {site.name}. Ägare hanterar inställningar, integration och medlemmar;
+            redaktörer redigerar och publicerar allt innehåll. Vill du begränsa vad någon får göra kan du skapa{" "}
+            <Link
+              href={`/admin/sites/${siteId}/roller`}
+              className="font-medium text-brand-700 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
+            >
+              egna roller
+            </Link>
+            .
+          </>
+        }
       />
 
       <div className="space-y-6">
@@ -162,10 +206,9 @@ export default async function SiteMembersPage({
                   placeholder="namn@exempel.se"
                 />
               </Field>
-              <Field htmlFor="invite-role" label="Roll" className="w-40">
+              <Field htmlFor="invite-role" label="Roll" className="w-48">
                 <Select id="invite-role" name="role" defaultValue="editor">
-                  <option value="editor">Redaktör</option>
-                  <option value="owner">Ägare</option>
+                  <RoleOptions roles={roles} />
                 </Select>
               </Field>
               <SubmitButton icon={<UserPlus />} pendingText="Skickar…">
@@ -227,12 +270,14 @@ export default async function SiteMembersPage({
                               <Select
                                 id={`role-${m.id}`}
                                 name="role"
-                                defaultValue={m.role}
-                                wrapperClassName="w-32"
+                                defaultValue={roleChoiceValue({
+                                  role: m.role,
+                                  customRoleId: m.role === "editor" && m.customRoleName ? m.customRoleId : null,
+                                })}
+                                wrapperClassName="w-44"
                                 className="h-8 text-sm"
                               >
-                                <option value="editor">Redaktör</option>
-                                <option value="owner">Ägare</option>
+                                <RoleOptions roles={roles} />
                               </Select>
                               <SubmitButton size="sm" variant="secondary" pendingText="Sparar…">
                                 Spara
@@ -319,7 +364,7 @@ export default async function SiteMembersPage({
                       </Td>
                       <Td>
                         <Badge tone={p.role === "owner" ? "brand" : "neutral"}>
-                          {MEMBERSHIP_ROLE_LABELS[p.role ?? "editor"]}
+                          {roleDisplayName(p.role ?? "editor", p.customRoleName)}
                         </Badge>
                       </Td>
                       <Td className="whitespace-nowrap text-neutral-500">{formatDateTime(p.createdAt)}</Td>

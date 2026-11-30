@@ -25,6 +25,8 @@ export type CreateTokenInput = {
   email: string;
   siteId?: string | null;
   membershipRole?: MembershipRole | null;
+  /** Fas 4: egen roll (bara med membershipRole 'editor'; FK kräver samma sajt). */
+  customRoleId?: string | null;
   invitedByUserId?: string | null;
 };
 
@@ -54,6 +56,7 @@ export async function createToken(input: CreateTokenInput): Promise<string> {
     email: input.email.toLowerCase(),
     siteId: input.siteId ?? null,
     membershipRole: input.membershipRole ?? null,
+    customRoleId: input.membershipRole === "editor" ? (input.customRoleId ?? null) : null,
     invitedByUserId: input.invitedByUserId ?? null,
     expiresAt,
   });

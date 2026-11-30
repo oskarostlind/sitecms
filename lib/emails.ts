@@ -141,18 +141,25 @@ export function inviteEmail({
   siteName,
   inviterName,
   role,
+  customRole,
   url,
   expiresDays = 7,
 }: {
   siteName: string;
   inviterName: string;
   role: MembershipRole;
+  /** Fas 4: egen roll (namn + valfri beskrivning) i stället för redaktör. */
+  customRole?: { name: string; description: string | null } | null;
   url: string;
   expiresDays?: number;
 }): EmailContent {
   const subject = `${inviterName} har bjudit in dig till ${siteName} i sitecms`;
   const intro = `${inviterName} har bjudit in dig att hantera hemsidan ${siteName} i sitecms.`;
-  const roleLine = `Du blir ${ROLE_DESCRIPTIONS[role]}.`;
+  const custom = role === "editor" && customRole ? customRole : null;
+  const roleLine = custom
+    ? `Du får rollen ${custom.name}${custom.description ? ` — ${custom.description.replace(/[.\s]+$/, "")}` : ""}.`
+    : `Du blir ${ROLE_DESCRIPTIONS[role]}.`;
+  const roleName = custom ? custom.name : MEMBERSHIP_ROLE_LABELS[role].toLowerCase();
   const how = "Klicka på knappen för att acceptera. Har du inget konto ännu väljer du namn och lösenord i nästa steg.";
   const note = `Inbjudan gäller i ${expiresDays} dagar.`;
   const footer = "Väntade du dig inte den här inbjudan kan du ignorera mejlet — inget konto aktiveras förrän du accepterar.";
@@ -161,7 +168,7 @@ export function inviteEmail({
     subject,
     text: ["Hej!", "", intro, roleLine, "", how, "", url, "", note, "", footer].join("\n"),
     html: layout({
-      preheader: `Du är inbjuden som ${MEMBERSHIP_ROLE_LABELS[role].toLowerCase()} till ${siteName}.`,
+      preheader: `Du är inbjuden som ${roleName} till ${siteName}.`,
       heading: `Du är inbjuden till ${siteName}`,
       paragraphs: ["Hej!", intro, roleLine, how],
       button: { label: "Acceptera inbjudan", url },
