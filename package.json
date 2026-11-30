@@ -29,6 +29,7 @@
     "test:i18n": "tsx scripts/i18n-test.ts",
     "test:i18n-api": "tsx scripts/i18n-api-test.ts",
     "test:permissions": "tsx scripts/permissions-test.ts",
+    "test:permissions:db": "tsx scripts/permissions-db-test.ts",
     "stripe:setup": "tsx scripts/stripe-setup.ts"
   },
   "dependencies": {
