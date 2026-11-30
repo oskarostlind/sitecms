@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Library, Plus, Search } from "lucide-react";
-import { requireSiteAccess } from "@/lib/guard";
+import { requireCollectionView } from "@/lib/permissions/content-guard";
 import { getCollectionByKey, listEntriesForPanel } from "@/lib/collections/queries";
 import { entryTitle, visibleFields } from "@/lib/collections/validate";
 import type { EntryImageValue } from "@/lib/collections/types";
@@ -29,7 +29,7 @@ export default async function CollectionEntriesPage({
 }) {
   const { siteId, key: rawKey } = await params;
   const query = await searchParams;
-  await requireSiteAccess(siteId);
+  await requireCollectionView(siteId, rawKey);
 
   const key = decodeURIComponent(rawKey);
   const collection = await getCollectionByKey(siteId, key);

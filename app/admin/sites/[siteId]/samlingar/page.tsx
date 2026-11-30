@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, Library } from "lucide-react";
-import { requireSiteAccessWithRole } from "@/lib/guard";
+import { hasPermission, requirePermission } from "@/lib/permissions/guard";
 import { listCollections } from "@/lib/collections/queries";
 import { visibleFields } from "@/lib/collections/validate";
 import { CodeBlock } from "@/components/admin/CodeBlock";
@@ -14,8 +14,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, 
  */
 export default async function CollectionsPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = await params;
-  const { isOwner } = await requireSiteAccessWithRole(siteId);
-  const rows = await listCollections(siteId);
+  // Fas 4: collections.edit (minst en samling); listan visar bara rollens samlingar.
+  const permission = await requirePermission(siteId, "collections.edit");
+  const { isOwner } = permission;
+  const rows = (await listCollections(siteId)).filter((row) => hasPermission(permission, "collections.edit", row.key));
   const basePath = `/admin/sites/${siteId}/samlingar`;
 
   return (

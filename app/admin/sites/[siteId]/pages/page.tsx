@@ -4,7 +4,7 @@ import { asc, count, eq, max } from "drizzle-orm";
 import { ChevronRight, FileText, Pencil, Plus, Trash2 } from "lucide-react";
 import { db } from "@/lib/db";
 import { pages, blocks } from "@/lib/db/schema";
-import { requireSiteAccessWithRole } from "@/lib/guard";
+import { hasPermission, requirePermission } from "@/lib/permissions/guard";
 import { createPage, deletePage, renamePage } from "@/lib/actions/structure";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import { FlashToast } from "@/components/admin/FlashToast";
@@ -47,15 +47,19 @@ export default async function PagesListPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { siteId } = await params;
-  const { isOwner } = await requireSiteAccessWithRole(siteId);
+  // Fas 4: pages.edit för minst en sida; listan visar bara sidorna rollen får redigera.
+  const permission = await requirePermission(siteId, "pages.edit");
+  const { isOwner } = permission;
   const { error } = await searchParams;
 
   const badges = await getDraftBadges(siteId);
-  const sitePages = await db
-    .select()
-    .from(pages)
-    .where(eq(pages.siteId, siteId))
-    .orderBy(asc(pages.sortOrder), asc(pages.createdAt));
+  const sitePages = (
+    await db
+      .select()
+      .from(pages)
+      .where(eq(pages.siteId, siteId))
+      .orderBy(asc(pages.sortOrder), asc(pages.createdAt))
+  ).filter((page) => hasPermission(permission, "pages.edit", page.slug));
 
   const blockStats = await db
     .select({

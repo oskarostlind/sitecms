@@ -37,6 +37,7 @@ import { cn } from "@/lib/cn";
 import { displayDomain, siteUrl } from "@/lib/site-url";
 import { hasMultipleLocales } from "@/lib/i18n/locales";
 import type { PermissionKey } from "@/lib/permissions";
+import { filterCollectionNav, type CustomRoleNavEntry } from "@/lib/permissions/rules";
 import type { Site } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -136,7 +137,7 @@ export type AdminShellProps = {
    * Fas 4: sajter där användaren har en egen roll → behörigheter som ger något.
    * Sajter som saknas här visar menyn som för ägare/redaktör.
    */
-  customRoleNav?: Record<string, PermissionKey[]>;
+  customRoleNav?: Record<string, CustomRoleNavEntry>;
   billing?: AdminShellBilling | null;
   logoutAction: () => Promise<void>;
   children: React.ReactNode;
@@ -208,12 +209,15 @@ export default function AdminShell({
     SITE_NAV.filter((item) => {
       if (item.ownerOnly) return isOwnerOfActive;
       if (item.multiLocaleOnly && !activeMultiLocale) return false;
-      if (granted && item.permissions) return item.permissions.some((p) => granted.includes(p));
+      if (granted && item.permissions) return item.permissions.some((p) => granted.keys.includes(p));
       return true;
     }),
-    // Fas 4: en egen roll utan collections.edit ser inga samlingsrader. Filtrering
-    // per samlingsnyckel (rollens mållista) görs i integrationens kopplingssteg.
-    activeSiteId && (!granted || granted.includes("collections.edit")) ? (collectionNav?.[activeSiteId] ?? []) : [],
+    // Fas 4: en egen roll ser bara samlingarna i sin mållista (collections.edit).
+    activeSiteId
+      ? granted
+        ? filterCollectionNav(collectionNav?.[activeSiteId] ?? [], granted.collections)
+        : (collectionNav?.[activeSiteId] ?? [])
+      : [],
     isOwnerOfActive,
   );
 

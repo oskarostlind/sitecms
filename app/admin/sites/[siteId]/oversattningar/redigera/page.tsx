@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { requireSiteAccess } from "@/lib/guard";
+import { requireEntityView } from "@/lib/permissions/content-guard";
 import { saveTranslationAction } from "@/lib/actions/translations";
 import { localeLabel, normalizeLocale } from "@/lib/i18n/locales";
 import { progressText, translationProgress, type TranslatableField } from "@/lib/i18n/fields";
@@ -34,7 +34,9 @@ export default async function EditTranslationPage({
   searchParams: Promise<{ locale?: string; type?: string; id?: string; error?: string }>;
 }) {
   const { siteId } = await params;
-  await requireSiteAccess(siteId);
+  // Fas 4: samma behörighet som enheten som översätts.
+  const query = await searchParams;
+  await requireEntityView(siteId, query.type, query.id);
   const { locale: rawLocale, type, id, error } = await searchParams;
   const base = `/admin/sites/${siteId}/oversattningar`;
 

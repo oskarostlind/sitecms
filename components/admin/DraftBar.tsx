@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarClock, History, Send, Trash2, X } from "lucide-react";
+import { CalendarClock, Hand, History, Send, Trash2, X } from "lucide-react";
 import {
   cancelContentSchedule,
   discardContentDraft,
@@ -11,6 +11,8 @@ import {
   scheduleContent,
   type ContentActionResult,
 } from "@/lib/actions/content";
+import { requestPublishAction } from "@/lib/actions/publish-request";
+import type { DraftAccess } from "@/lib/permissions/rules";
 import {
   formatScheduleLong,
   formatScheduleShort,
@@ -47,6 +49,11 @@ export type DraftBarProps = {
   className?: string;
   /** "bar" = i en sticky sparrad, "card" = i ett kort (sidokolumn/överst). */
   layout?: "bar" | "card";
+  /**
+   * Fas 4: rollens behörigheter för enheten. Utan publiceringsrätt döljs
+   * Publicera/Schemalägg och "Begär publicering" visas i stället. Utelämnad = allt som förut.
+   */
+  access?: DraftAccess;
 };
 
 /**
@@ -71,11 +78,20 @@ export function DraftBar({
   onChanged,
   className,
   layout = "bar",
+  access,
 }: DraftBarProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [pending, startTransition] = useTransition();
-  const [busy, setBusy] = useState<null | "publish" | "discard" | "schedule" | "cancel">(null);
+  const [busy, setBusy] = useState<null | "publish" | "discard" | "schedule" | "cancel" | "request">(null);
+  const [request, setRequest] = useState<DraftAccess["request"]>(access?.request ?? null);
+  const serverRequest = access?.request ? `${access.request.by}|${access.request.at}` : "";
+  useEffect(() => {
+    setRequest(access?.request ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverRequest]);
+  const mayPublish = access?.canPublish ?? true;
+  const mayRequest = Boolean(access?.canRequestPublish) && !mayPublish;
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [conflict, setConflict] = useState<FieldChange[] | null>(null);
   const [showDiff, setShowDiff] = useState(false);
@@ -125,6 +141,19 @@ export function DraftBar({
     done(result, "discarded", null);
   }
 
+  async function requestPublish() {
+    setBusy("request");
+    const result = await requestPublishAction(target);
+    setBusy(null);
+    if (!result.ok) {
+      toast({ tone: "danger", title: "Det gick inte", description: result.error });
+      return;
+    }
+    setRequest(result.request);
+    toast({ tone: "success", title: result.message });
+    startTransition(() => router.refresh());
+  }
+
   async function cancel() {
     setBusy("cancel");
     const result = await cancelContentSchedule(target);
@@ -162,13 +191,49 @@ export function DraftBar({
             Inga opublicerade ändringar
           </span>
         )}
+        {request && hasDraft ? (
+          <Badge tone="brand" data-testid="draft-request-status" title={new Date(request.at).toLocaleString("sv-SE")}>
+            Publicering begärd av {request.by}
+          </Badge>
+        ) : null}
         {dirty && (hasDraft || publishableWithoutDraft) ? (
-          <span className="text-xs text-neutral-500">Spara först för att kunna publicera.</span>
+          <span className="text-xs text-neutral-500">
+            {mayPublish ? "Spara först för att kunna publicera." : "Spara först för att kunna begära publicering."}
+          </span>
         ) : null}
       </div>
 
       <div className={cn("flex flex-wrap items-center gap-2", layout === "card" && "pt-1")}>
-        {hasDraft || publishableWithoutDraft ? (
+        {mayRequest && hasDraft ? (
+          <Button
+            type="button"
+            size="sm"
+            icon={<Hand />}
+            data-testid="draft-request-publish"
+            disabled={dirty || locked || working}
+            loading={busy === "request"}
+            onClick={requestPublish}
+            title={locked ? "Sajten är låst just nu." : "Be någon som får publicera att granska och publicera utkastet."}
+          >
+            {request ? "Påminn om publicering" : "Begär publicering"}
+          </Button>
+        ) : null}
+        {mayRequest && hasDraft ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            icon={<Trash2 />}
+            data-testid="draft-discard"
+            disabled={dirty || working}
+            loading={busy === "discard"}
+            onClick={discard}
+            className="text-red-700 hover:bg-red-50"
+          >
+            Förkasta
+          </Button>
+        ) : null}
+        {mayPublish && (hasDraft || publishableWithoutDraft) ? (
           <>
             <Button
               type="button"

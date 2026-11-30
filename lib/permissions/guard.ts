@@ -20,6 +20,7 @@ import {
   canRestoreEntity,
   canSaveEntity,
 } from "./index";
+import type { CustomRoleNavEntry } from "./rules";
 
 /**
  * Behörighetsguards (fas 4). Server-only.
@@ -261,10 +262,11 @@ export async function requireEntityWrite(
 
 /**
  * Sajter där användaren har en egen roll → de behörighetsnycklar rollen ger
- * något alls. Sajter som inte finns i svaret visar menyn som idag
- * (ägare/redaktör). Används av app/admin/layout.tsx → AdminShell.
+ * något alls + rollens samlingsmål (menyraderna per samling filtreras på dem).
+ * Sajter som inte finns i svaret visar menyn som idag (ägare/redaktör).
+ * Används av app/admin/layout.tsx → AdminShell.
  */
-export async function getCustomRoleNav(user: AuthUser): Promise<Record<string, PermissionKey[]>> {
+export async function getCustomRoleNav(user: AuthUser): Promise<Record<string, CustomRoleNavEntry>> {
   if (user.role === "admin") return {};
   try {
     const rows = await db
@@ -279,14 +281,14 @@ export async function getCustomRoleNav(user: AuthUser): Promise<Record<string, P
         and(eq(siteRoles.id, memberships.customRoleId), eq(siteRoles.siteId, memberships.siteId)),
       )
       .where(and(eq(memberships.userId, user.id), eq(memberships.role, "editor"), isNotNull(memberships.customRoleId)));
-    const out: Record<string, PermissionKey[]> = {};
+    const out: Record<string, CustomRoleNavEntry> = {};
     for (const row of rows) {
       const access = resolveAccess({
         isAdmin: false,
         membershipRole: "editor",
         customRolePermissions: row.roleId ? row.permissions : {},
       });
-      out[row.siteId] = grantedKeys(access);
+      out[row.siteId] = { keys: grantedKeys(access), collections: access?.permissions["collections.edit"] ?? null };
     }
     return out;
   } catch (err) {

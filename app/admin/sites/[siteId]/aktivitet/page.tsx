@@ -2,7 +2,8 @@ import { desc, eq } from "drizzle-orm";
 import { History } from "lucide-react";
 import { db } from "@/lib/db";
 import { auditLogs } from "@/lib/db/schema";
-import { requireSiteAccess } from "@/lib/guard";
+import { hasPermission, requireSiteAccessDetails } from "@/lib/permissions/guard";
+import { filterActivityRows } from "@/lib/permissions/content-guard";
 import { isUndoData } from "@/lib/undo-data";
 import { describeActivity } from "@/lib/audit-labels";
 import { formatDateTime, relativeTime } from "@/lib/format";
@@ -58,14 +59,19 @@ export default async function SiteActivityPage({
   params: Promise<{ siteId: string }>;
 }) {
   const { siteId } = await params;
-  await requireSiteAccess(siteId);
+  // Fas 4: alla medlemmar, men en egen roll ser bara rader för delar den får se (detail kan nämna innehåll).
+  const access = await requireSiteAccessDetails(siteId);
+  const mayUndo = hasPermission(access, "history.restore") && hasPermission(access, "content.publish");
 
-  const rows = await db
-    .select()
-    .from(auditLogs)
-    .where(eq(auditLogs.siteId, siteId))
-    .orderBy(desc(auditLogs.createdAt))
-    .limit(MAX_ROWS);
+  const rows = filterActivityRows(
+    access,
+    await db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.siteId, siteId))
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(MAX_ROWS),
+  );
 
   const now = new Date();
   const groups = groupByDay(rows, now);
@@ -101,7 +107,7 @@ export default async function SiteActivityPage({
                     <div className="shrink-0 pl-2">
                       {row.undoneAt ? (
                         <Badge tone="neutral">Ångrad</Badge>
-                      ) : isUndoData(row.undoData) ? (
+                      ) : mayUndo && isUndoData(row.undoData) ? (
                         <UndoActivityButton logId={row.id} />
                       ) : null}
                     </div>

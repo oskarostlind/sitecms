@@ -2,7 +2,7 @@ import Link from "next/link";
 import { desc, eq } from "drizzle-orm";
 import { ChevronRight, Image as ImageIcon, Newspaper, Plus } from "lucide-react";
 import { db, posts } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { requirePermission } from "@/lib/permissions/guard";
 import { formatDate, formatDateTime, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
@@ -25,7 +25,7 @@ export default async function PostsPage({
 }) {
   const { siteId } = await params;
   const { status: statusParam } = await searchParams;
-  await requireSiteAccess(siteId);
+  await requirePermission(siteId, "posts.edit");
 
   const status = parseStatus(statusParam);
   const basePath = `/admin/sites/${siteId}/posts`;

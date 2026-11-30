@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { EyeOff, History, Trash2 } from "lucide-react";
 import { db, posts } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { requirePermission } from "@/lib/permissions/guard";
+import { draftAccessFor } from "@/lib/permissions/content-guard";
 import { savePost, deletePost, unpublishPost } from "@/lib/actions/posts";
 import { PostForm } from "@/components/content/PostForm";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
@@ -27,7 +28,7 @@ export default async function EditPostPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   const { siteId, postId } = await params;
-  await requireSiteAccess(siteId);
+  const permission = await requirePermission(siteId, "posts.edit");
   const { error } = await searchParams;
 
   // Förfallna schemalagda utkast publiceras innan sidan visas (fas 1).
@@ -50,6 +51,7 @@ export default async function EditPostPage({
     ? { ...post, ...draftData, published: post.published, publishedAt: post.publishedAt }
     : post;
   const history = historyHref(siteId, "post", post.id);
+  const draftAccess = await draftAccessFor(siteId, permission, { type: "post", entityId: post.id }, state.draftMode);
 
   return (
     <div>
@@ -72,7 +74,7 @@ export default async function EditPostPage({
             <ButtonLink href={history} variant="ghost" icon={<History />} data-testid="history-link">
               Historik
             </ButtonLink>
-            {state.draftMode && post.published ? (
+            {state.draftMode && post.published && draftAccess.canPublish ? (
               // Avpublicera i utkastläge (kryssrutan Publicerad finns inte där).
               <form action={unpublishPost.bind(null, siteId, post.id)}>
                 <ConfirmButton
@@ -115,6 +117,7 @@ export default async function EditPostPage({
           locked,
           historyHref: history,
           livePublished: post.published,
+          access: draftAccess,
         }}
       />
     </div>

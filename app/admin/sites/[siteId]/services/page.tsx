@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, History, Plus, Tags, Trash2 } from "lucide-react";
-import { requireSiteAccess } from "@/lib/guard";
+import { requirePermission } from "@/lib/permissions/guard";
+import { draftAccessFor } from "@/lib/permissions/content-guard";
 import { getEditorState, loadLive, publishDueLazily } from "@/lib/content/store";
 import { SERVICES_ENTITY_ID } from "@/lib/content/model";
 import { historyHref } from "@/lib/content/links";
@@ -29,7 +30,7 @@ export default async function ServicesPage({
   params: Promise<{ siteId: string }>;
 }) {
   const { siteId } = await params;
-  await requireSiteAccess(siteId);
+  const permission = await requirePermission(siteId, "services.edit");
   await publishDueLazily(siteId);
 
   // Hela listan är en enhet (fas 1): i utkastläge visas och redigeras utkastet.
@@ -38,6 +39,7 @@ export default async function ServicesPage({
   const rows = (draftData ?? live?.data)?.items ?? [];
   const locked = state.draftMode || state.draft ? await isSiteLocked(siteId) : false;
   const history = historyHref(siteId, "services", SERVICES_ENTITY_ID);
+  const draftAccess = await draftAccessFor(siteId, permission, ref, state.draftMode);
 
   const addServiceForm = (
     <form action={createService.bind(null, siteId)}>
@@ -69,7 +71,7 @@ export default async function ServicesPage({
       {state.draftMode || state.draft ? (
         <Card className="mb-6">
           <CardContent className="pt-5 sm:pt-6">
-            <DraftBar siteId={siteId} type="services" entityId={SERVICES_ENTITY_ID} draft={state.draft} locked={locked} />
+            <DraftBar siteId={siteId} type="services" entityId={SERVICES_ENTITY_ID} draft={state.draft} locked={locked} access={draftAccess} />
           </CardContent>
         </Card>
       ) : null}

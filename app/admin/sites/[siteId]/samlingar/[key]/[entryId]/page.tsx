@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireSiteAccess } from "@/lib/guard";
+import { requireCollectionView } from "@/lib/permissions/content-guard";
 import { deleteEntryAction } from "@/lib/actions/collections";
 import { getCollectionByKey, getEntry } from "@/lib/collections/queries";
 import { editorValuesFromData } from "@/lib/collections/serialize";
@@ -15,7 +15,7 @@ export default async function EditEntryPage({
   params: Promise<{ siteId: string; key: string; entryId: string }>;
 }) {
   const { siteId, key: rawKey, entryId } = await params;
-  await requireSiteAccess(siteId);
+  await requireCollectionView(siteId, rawKey);
 
   const collection = await getCollectionByKey(siteId, decodeURIComponent(rawKey));
   if (!collection) notFound();
