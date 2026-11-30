@@ -1,7 +1,7 @@
 {
   "name": "sitecms-next",
-  "version": "0.6.0",
-  "description": "Koppla en sajt till sitecms med en nyckel och ett kommando (npx sitecms-next init): typad klient, signerad revalidate-route, live-förhandsgranskning i panelen (draft mode, klicka-för-att-redigera), offertförfrågningar med bilagor, cookiefri trafikmätning och CLI för schema-sync. Inga beroenden.",
+  "version": "0.6.1",
+  "description": "Connect a Next.js site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-next init): typed client, live preview, quote requests, cookie-free analytics, schema sync CLI. Koppla en sajt till sitecms med en nyckel och ett kommando: typad klient, live-förhandsgranskning, offertförfrågningar, cookiefri trafikmätning och CLI för schema-sync. Inga beroenden.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -80,7 +80,13 @@
     "live-preview",
     "draft-mode",
     "analytics",
-    "privacy-friendly"
+    "privacy-friendly",
+    "headless-cms",
+    "nextjs-cms",
+    "swedish",
+    "small-business",
+    "content-management",
+    "react"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -102,7 +108,7 @@
     "url": "git+https://github.com/oskarostlind/sitecms.git",
     "directory": "packages/sitecms-next"
   },
-  "homepage": "https://sitecms.se/docs",
+  "homepage": "https://sitecms.se",
   "bugs": {
     "url": "https://github.com/oskarostlind/sitecms/issues"
   },

@@ -170,6 +170,44 @@ function warnBox(lines: string[]) {
   console.error(c.yellowErr(out.join("\n")));
 }
 
+const BILLING_URL = "https://sitecms.se/admin/abonnemang";
+
+/** Radbryter vid ord så att varningsrutan inte blir bredare än en vanlig byggloggsrad. */
+function wrapText(text: string, width: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    if (line && line.length + 1 + word.length > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** Texten i varningen när sync svarar `locked: true`. Serverns `message` används om den finns. */
+function lockedWarningLines(serverMessage?: string): string[] {
+  const clean = (serverMessage ?? "")
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+  const reason = clean
+    ? maskUrlsInText(clean)
+    : "Kontot som äger sajten saknar aktivt abonnemang, så panelen är låst.";
+  return [
+    "⚠  sitecms: sajtens panel är låst — inga fält synkades.",
+    "",
+    ...wrapText(reason, 70),
+    ...wrapText("Sajten fortsätter visa det innehåll som sparades senast, och bygget påverkas inte.", 70),
+    "",
+    `Aktivera ett abonnemang: ${BILLING_URL}`,
+  ];
+}
+
 function findConfigPath(): string | null {
   for (const name of CONFIG_NAMES) {
     const path = resolve(cwd, name);
@@ -271,6 +309,13 @@ async function sync() {
     const issues = Array.isArray(json?.issues) ? (json!.issues as unknown[]) : [];
     const lines = issues.map((issue) => `  • ${typeof issue === "string" ? issue : JSON.stringify(issue)}`);
     fail([`Schema-sync misslyckades (HTTP ${status}): ${String(json?.error ?? "okänt fel")}`, ...lines].join("\n"));
+  }
+
+  // Låst sajt (kontot saknar abonnemang): servern svarar 200 med locked: true och skriver inget.
+  // Varna tydligt men avsluta med exit 0 — kundens bygge får aldrig brytas av en obetald faktura.
+  if (json!.locked === true) {
+    warnBox(lockedWarningLines(typeof json!.message === "string" ? json!.message : undefined));
+    return;
   }
 
   const created = json!.created as { pages: number; blocks: number };

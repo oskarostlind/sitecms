@@ -1,5 +1,24 @@
 # Ändringar i sitecms-next
 
+## 0.6.1
+
+Patch: tydlig varning när sajtens panel är låst, pris i README och bättre metadata på npm. Inga API-ändringar.
+
+- `sitecms-next sync` (och `init`, som kör sync, samt `prebuild`): svarar servern
+  `locked: true` (kontot som äger sajten saknar aktivt abonnemang, inget skrevs)
+  skrivs en varningsruta i stället för raden "Skapade 0 sidor": panelen är låst,
+  inga fält synkades, sajten visar sparat innehåll, länk till
+  https://sitecms.se/admin/abonnemang. Serverns `message` används om den finns.
+  Exit-kod 0 även med `--strict`, så kundens bygge aldrig bryts. Äldre servrar
+  utan fältet beter sig som förut.
+- README: engelskt stycke överst, nytt avsnitt "Pris" (30 dagar gratis, planer, ingen moms,
+  vad som händer utan abonnemang).
+- package.json: engelsk + svensk `description`, `homepage` https://sitecms.se, fler keywords.
+- Underhåll: prisraden under "Pris" i README är skriven för hand ur
+  `lib/billing/plans.ts` i sitecms-repot (Solo 149 kr, Studio 499 kr, Byrå 1 490 kr per
+  månad; 30 dagars provperiod). Ändras `plans.ts` måste prisraden i README uppdateras
+  (och en ny patchversion publiceras för att npm-sidan ska visa det).
+
 ## 0.6.0
 
 Trafik: egen cookiefri pixel som visar besökare, sidvisningar, sidor, källor,
