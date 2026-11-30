@@ -717,6 +717,15 @@ export default function DocsPage() {
                 eller länka till <DocLink href="/llms.txt">/llms.txt</DocLink>. Inte Next.js? Se{" "}
                 <DocLink href="#deploy-hooks">deploy hooks</DocLink>.
               </p>
+              <p>
+                Steg för steg per fråga:{" "}
+                <DocLink href="/docs/lagga-till-cms-i-nextjs">lägg till ett CMS i en befintlig sajt</DocLink>,{" "}
+                <DocLink href="/docs/revalidera-innehall-utan-deploy">uppdatera utan deploy</DocLink>,{" "}
+                <DocLink href="/docs/live-forhandsgranskning-nextjs">live-förhandsgranskning</DocLink>,{" "}
+                <DocLink href="/docs/offertforfragningar-kontaktformular-nextjs">offertförfrågningar</DocLink>,{" "}
+                <DocLink href="/docs/cookiefri-besoksstatistik-nextjs">cookiefri besöksstatistik</DocLink> och{" "}
+                <DocLink href="/docs/seo-falt-fran-cms-generatemetadata">SEO-fält i generateMetadata</DocLink>.
+              </p>
             </Prose>
           </Section>
 
