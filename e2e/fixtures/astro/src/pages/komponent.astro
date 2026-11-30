@@ -1,0 +1,11 @@
+---
+// Sida med <SitecmsAnalytics /> i stället för den automatiska injiceringen (båda får finnas: skriptet startar en gång).
+import SitecmsAnalytics from "sitecms-astro/SitecmsAnalytics.astro";
+import Base from "../layouts/Base.astro";
+---
+<Base title="Statistikkomponenten">
+  <main>
+    <h1>Statistikkomponenten</h1>
+  </main>
+  <SitecmsAnalytics endpoint="/api/sitecms/events" />
+</Base>
