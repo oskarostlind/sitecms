@@ -15,5 +15,5 @@ export async function GET(request: Request) {
   const auth = await authenticateByKey(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status, headers: CONTENT_CACHE_HEADERS });
 
-  return collectionsListResponse(auth.site);
+  return collectionsListResponse(auth.site, request);
 }

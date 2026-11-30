@@ -15,5 +15,5 @@ export async function GET(
   const auth = await authenticateSite(slug, request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status, headers: CONTENT_CACHE_HEADERS });
 
-  return collectionEntryResponse(auth.site, key, slugOrId);
+  return collectionEntryResponse(auth.site, key, slugOrId, request);
 }

@@ -248,11 +248,10 @@ const ef = entryFields(
     { key: "roll", type: "select", label: "Roll", options: [{ value: "snickare", label: "Snickare" }] },
   ],
   { namn: "Anna", bio: "Text", bild: "https://x", alder: 40, roll: "snickare" },
-  { data: { roll: "Carpenter" } },
+  { data: { roll: "Carpenter", namn: "Anna (en)" } },
 );
-assert.deepEqual(ef.map((f) => f.name), ["entry:namn", "entry:bio", "entry:roll"], "bara text/richtext/select");
-assert.equal(ef[2].source, "Snickare", "select: källan är etiketten");
-assert.equal(ef[2].translation, "Carpenter");
+assert.deepEqual(ef.map((f) => f.name), ["entry:namn", "entry:bio"], "bara text/richtext (select delas, etiketter översätts inte i 1.0)");
+assert.equal(ef[0].translation, "Anna (en)");
 
 // --- translationFromForm ------------------------------------------------------------
 const form = new Map<string, string>([
@@ -284,7 +283,7 @@ assert.deepEqual(translationFromForm("services", sf, (name) => svcForm.get(name)
 });
 assert.deepEqual(translationFromForm("post", postNoCover, (name) => (name === "title" ? "Heading" : null)), { title: "Heading", excerpt: null, body: null });
 assert.deepEqual(translationFromForm("seo", seof, () => "X"), { title: "X", description: "X" });
-assert.deepEqual(translationFromForm("entry", ef, (name) => (name === "entry:namn" ? "Anna" : null)), { data: { namn: "Anna", bio: null, roll: null } });
+assert.deepEqual(translationFromForm("entry", ef, (name) => (name === "entry:namn" ? "Anna" : null)), { data: { namn: "Anna", bio: null } });
 
 // Rundtur: formulär → data → sanering ger samma data (formatet är stabilt).
 const roundtrip = translationFromForm("page", pf, (name) => form.get(name) ?? null);

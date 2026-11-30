@@ -14,5 +14,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ key:
   const auth = await authenticateByKey(request);
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status, headers: CONTENT_CACHE_HEADERS });
 
-  return collectionEntryResponse(auth.site, key, slugOrId);
+  return collectionEntryResponse(auth.site, key, slugOrId, request);
 }

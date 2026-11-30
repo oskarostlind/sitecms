@@ -243,6 +243,8 @@ async function main() {
 
     // 1a. Ett språk, utan parameter: byte-identiskt med före Fas 3.
     assert.deepEqual(before, golden, "svaret utan ?locale skiljer sig från före Fas 3 (ett språk)");
+    const collectionsGolden = JSON.parse(readFileSync(COLLECTIONS_GOLDEN_PATH, "utf8")) as Record<string, Snap>;
+    assert.deepEqual(collectionsBefore, collectionsGolden, "samlings-API:t utan ?locale skiljer sig från före ?locale (ett språk)");
 
     // Lägg till engelska + översättningar.
     const { upsertTranslation } = await import("../lib/i18n/store");
@@ -264,8 +266,13 @@ async function main() {
       body: "## Heading\n\nText in *italics*.",
     });
 
+    await upsertTranslation(site.id, "entry", ANNA, "en", { data: { namn: "Anna (EN)", bio: "Builds **roofs**." } });
+    await upsertTranslation(site.id, "entry", BO, "en", { data: { namn: "  " } });
+
     // 1b. Två språk + översättningar, utan parameter: fortfarande identiskt.
     assert.deepEqual(await all(""), golden, "översättningar läcker in i svaret utan ?locale");
+    assert.deepEqual(await collectionsAll(""), collectionsGolden, "översättningar läcker in i samlings-API:t utan ?locale");
+    assert.deepEqual(await collectionsAll("?locale="), collectionsGolden, "?locale= (tom) på samlings-API:t");
     // Tom parameter räknas som ingen parameter.
     assert.deepEqual(await all("?locale="), golden, "?locale= (tom) ska ge samma svar som utan parameter");
 
@@ -333,7 +340,54 @@ async function main() {
     assert.equal(single.locale, "en");
     assert.equal(en["site/posts/utkast"].status, 404, "opublicerade inlägg syns inte heller på andra språk");
 
+    // 2b + 3b. Samlings-API:t: ?locale=sv = som utan + tre fält; ?locale=en översatt med fallback.
+    const colSv = await collectionsAll("?locale=sv");
+    for (const [name, snapOld] of Object.entries(collectionsGolden)) {
+      const now = colSv[name];
+      assert.equal(now.status, snapOld.status, name);
+      if (snapOld.status !== 200) {
+        assert.equal(now.body, snapOld.body, name);
+        continue;
+      }
+      const expected = { ...JSON.parse(snapOld.body), locale: "sv", locales: ["sv", "en"], defaultLocale: "sv" };
+      assert.equal(now.body, JSON.stringify(expected), `${name} med ?locale=sv`);
+    }
+    const colEn = await collectionsAll("?locale=en");
+    const listEn = JSON.parse(colEn["site/collections/team"].body);
+    assert.equal(listEn.locale, "en");
+    assert.deepEqual(listEn.locales, ["sv", "en"]);
+    assert.equal(listEn.collection.fields.find((f: { key: string }) => f.key === "roll").options[0].label, "Snickare", "select-etiketter översätts inte i 1.0");
+    const annaEn = listEn.entries[0];
+    assert.equal(annaEn.title, "Anna (EN)", "titeln följer titelfältet");
+    assert.equal(annaEn.data.namn, "Anna (EN)");
+    assert.deepEqual(annaEn.data.bio, { value: "Builds **roofs**.", html: "<p>Builds <strong>roofs</strong>.</p>" });
+    assert.equal(annaEn.data.roll, "snickare", "select-värdet delas");
+    assert.deepEqual(annaEn.data.bild, { value: "https://bilder.example.se/anna.jpg", alt: "Anna på taket" }, "bilden delas");
+    assert.equal(annaEn.data.timpris, 650);
+    assert.equal(annaEn.slug, "anna", "slug delas");
+    assert.equal(annaEn.fallback, false);
+    assert.deepEqual(annaEn.fallbackFields, []);
+    const boEn = listEn.entries[1];
+    assert.equal(boEn.data.namn, "Bo", "blank översättning → standardspråket");
+    assert.equal(boEn.fallback, true);
+    assert.deepEqual(boEn.fallbackFields, ["namn"], "bara fält där standardspråket har ett värde räknas");
+    const singleEn = JSON.parse(colEn["sites/[slug]/collections/team/<id>"].body);
+    assert.deepEqual(singleEn.entry, annaEn, "en post via id ger samma post som i listan");
+    assert.equal(singleEn.locale, "en");
+    assert.deepEqual(JSON.parse(colEn["site/collections/team/anna"].body), JSON.parse(colEn["sites/[slug]/collections/team/<id>"].body), "båda varianterna");
+    const pagedEn = JSON.parse(colEn["sites/[slug]/collections/team?limit=1"].body);
+    assert.equal(pagedEn.entries.length, 1);
+    assert.equal(pagedEn.limit, 1);
+    assert.equal(colEn["site/collections/saknas"].status, 404);
+    assert.equal(JSON.parse(colEn["site/collections"].body).locale, "en");
+
     // 4. Okänt och ogiltigt språk → 400.
+    for (const bad of ["de", "x"]) {
+      for (const [name, snapBad] of Object.entries(await collectionsAll(`?locale=${bad}`))) {
+        assert.equal(snapBad.status, 400, `${name} ?locale=${bad}`);
+        assert.equal(JSON.parse(snapBad.body).code, "locale_unknown");
+      }
+    }
     for (const bad of ["de", "x", "en_US!!", "a".repeat(40)]) {
       const res = await siteContent.GET(req(`/api/v1/site/content?locale=${encodeURIComponent(bad)}`));
       assert.equal(res.status, 400, bad);

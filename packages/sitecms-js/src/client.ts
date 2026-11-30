@@ -5,7 +5,7 @@
  */
 import { env, warnOnce } from "./env.js";
 import { block, image, seo, text } from "./helpers.js";
-import { PREVIEW_HEADER } from "./constants.js";
+import { PREVIEW_HEADER, cleanPreviewLocale } from "./constants.js";
 import type {
   CollectionSummary,
   Content,
@@ -87,6 +87,14 @@ export type SitecmsOptions = {
    * `false` → ingen förhandsgranskning.
    */
   previewToken?: PreviewTokenSource | false;
+  /**
+   * Språket som panelen förhandsgranskar (sitecms 1.0), t.ex. från cookien
+   * `sitecms_preview_locale` (`getPreviewLocale(request)` i `sitecms-js/server`).
+   * Används bara när en preview-token finns och anropet inte själv anger
+   * `locale`: då hämtar `getContent()` innehållet på det språket (utkast på
+   * språket syns). Utelämnad → standardspråket som tidigare.
+   */
+  previewLocale?: PreviewTokenSource | false;
   /**
    * Extra fält i `fetch`-anropens init per sorts anrop, t.ex. ramverkets
    * cache-inställningar. Default: inget för `read`, `{ cache: "no-store" }`
@@ -175,12 +183,24 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
   }
 
   const readToken = options.previewToken || null;
+  const readPreviewLocale = options.previewLocale || null;
+
+  /** Förhandsgranskningens språk, eller undefined (fel och skräp ignoreras). */
+  async function previewLocaleValue(): Promise<string | undefined> {
+    if (!readPreviewLocale) return undefined;
+    try {
+      return cleanPreviewLocale(await readPreviewLocale()) ?? undefined;
+    } catch {
+      return undefined;
+    }
+  }
 
   /**
    * Innehåll med osparade ändringar från förhandsgranskningen, eller null
    * (ingen token, utgången token eller fel) — då används vanligt innehåll.
+   * `pathFor` får förhandsgranskningens språk (undefined = inget valt).
    */
-  async function previewContent(path: string): Promise<Content | null> {
+  async function previewContent(pathFor: (previewLocale: string | undefined) => string): Promise<Content | null> {
     if (!readToken) return null;
     let token: string | null | undefined;
     try {
@@ -190,6 +210,7 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
     }
     token = typeof token === "string" ? token.trim() : "";
     if (!token) return null;
+    const path = pathFor(await previewLocaleValue());
     try {
       const res = await doFetch(`${base}${path}`, {
         headers: { "x-api-key": options.apiKey, [PREVIEW_HEADER]: token },
@@ -307,10 +328,13 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
      * preview-token (se `previewToken`) med osparade ändringar och utan cache.
      */
     async getContent(opts: LocaleOptions = {}): Promise<Content> {
-      const path = withQuery("/content", { locale: localeFor(opts) });
-      const preview = await previewContent(path);
+      const explicit = cleanLocale(opts.locale);
+      // I förhandsgranskning: anropets språk > panelens valda språk > klientens språk.
+      const preview = await previewContent((previewLocale) =>
+        withQuery("/content", { locale: explicit ?? previewLocale ?? defaultLocale }),
+      );
       if (preview) return preview;
-      return (await request<Content>(path))!;
+      return (await request<Content>(withQuery("/content", { locale: localeFor(opts) })))!;
     },
 
     /** Publicerade inlägg, nyast först (utan brödtext). */

@@ -23,8 +23,11 @@
  */
 import { PREVIEW_COOKIE, PREVIEW_ORIGIN_COOKIE, isPreview } from "./index.js";
 import {
+  PREVIEW_LOCALE_COOKIE,
+  PREVIEW_LOCALE_PARAM,
   PREVIEW_MAX_AGE,
   PREVIEW_ROUTE_PATH,
+  cleanPreviewLocale,
   isLocalHttp,
   normalizeOrigin,
   previewCookieAttributes,
@@ -123,6 +126,7 @@ export function createPreviewRoute(options: PreviewRouteOptions = {}) {
       for (const name of [BYPASS_COOKIE, PREVIEW_COOKIE, PREVIEW_ORIGIN_COOKIE]) {
         store.set({ name, value: "", ...attrs, expires: new Date(0) });
       }
+      if (store.get(PREVIEW_LOCALE_COOKIE)) store.set({ name: PREVIEW_LOCALE_COOKIE, value: "", ...attrs, expires: new Date(0) });
       return previewRedirect(path);
     }
 
@@ -140,6 +144,10 @@ export function createPreviewRoute(options: PreviewRouteOptions = {}) {
     if (bypass) store.set({ name: BYPASS_COOKIE, value: bypass, ...attrs });
     store.set({ name: PREVIEW_COOKIE, value: token, ...attrs, maxAge: PREVIEW_MAX_AGE });
     store.set({ name: PREVIEW_ORIGIN_COOKIE, value: verified.panelOrigin, ...attrs, maxAge: PREVIEW_MAX_AGE });
+    // Språket som panelen förhandsgranskar (sitecms 1.0); utan → standardspråket.
+    const locale = cleanPreviewLocale(url.searchParams.get(PREVIEW_LOCALE_PARAM));
+    if (locale) store.set({ name: PREVIEW_LOCALE_COOKIE, value: locale, ...attrs, maxAge: PREVIEW_MAX_AGE });
+    else if (store.get(PREVIEW_LOCALE_COOKIE)) store.set({ name: PREVIEW_LOCALE_COOKIE, value: "", ...attrs, expires: new Date(0) });
     return previewRedirect(path);
   };
 }

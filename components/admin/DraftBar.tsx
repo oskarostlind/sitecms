@@ -32,6 +32,8 @@ export type DraftBarProps = {
   siteId: string;
   type: EntityType;
   entityId: string;
+  /** Översättningsspråk (riktig kod, t.ex. "en"); utelämnat = standardspråket. */
+  locale?: string | null;
   draft: DraftInfo;
   /** Sajten är låst (billing): inget kan publiceras; schemalagt ligger kvar. */
   locked?: boolean;
@@ -62,6 +64,7 @@ export function DraftBar({
   siteId,
   type,
   entityId,
+  locale = null,
   draft,
   locked = false,
   dirty = false,
@@ -80,7 +83,7 @@ export function DraftBar({
   const [conflict, setConflict] = useState<FieldChange[] | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const target = { siteId, type, entityId };
+  const target = { siteId, type, entityId, locale };
 
   const scheduledAt = draft?.scheduledAt ? new Date(draft.scheduledAt) : null;
   const hasDraft = Boolean(draft);

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { hashIp, verifyWebhook, verifyWebhookDetailed } from "../dist/index.js";
 import {
+  getPreviewLocale,
   getPreviewToken,
   handlePreview,
   handlePreviewStart,
@@ -212,4 +213,30 @@ test("readPreviewState/getPreviewToken: från Cookie-headern", () => {
   assert.equal(getPreviewToken(new Request("https://kund.se/")), null);
   assert.equal(getPreviewToken(null), null);
   assert.equal(getPreviewToken(`sitecms_preview=${"x".repeat(600)}`), null);
+});
+
+test("förhandsgranskning på valt språk: ?locale sätter sitecms_preview_locale; utan rensas ett gammalt", async () => {
+  const fetch = mockFetch(() => json(200, { ok: true, panelOrigin: "https://sitecms.se" }));
+  const res = await handlePreviewStart(new Request(`https://kund.se/api/sitecms/preview?token=${TOKEN}&path=/&locale=en-GB`), { apiKey: KEY, apiUrl: API, fetch });
+  assert.equal(res.status, 307);
+  const cookies = res.headers.getSetCookie();
+  assert.equal(cookies.length, 3);
+  assert.equal(cookies[2], "sitecms_preview_locale=en-GB; Path=/; Max-Age=7200; HttpOnly; Secure; SameSite=None; Partitioned");
+
+  const bad = await handlePreviewStart(new Request(`https://kund.se/api/sitecms/preview?token=${TOKEN}&locale=%3Cscript%3E`), { apiKey: KEY, apiUrl: API, fetch });
+  assert.equal(bad.headers.getSetCookie().length, 2, "skräp i locale ignoreras");
+
+  const back = await handlePreviewStart(
+    new Request(`https://kund.se/api/sitecms/preview?token=${TOKEN}`, { headers: { cookie: "sitecms_preview_locale=en" } }),
+    { apiKey: KEY, apiUrl: API, fetch },
+  );
+  assert.match(back.headers.getSetCookie()[2], /^sitecms_preview_locale=; Path=\/; Max-Age=0;/, "tillbaka till standardspråket");
+
+  const stop = handlePreviewStop(new Request("https://kund.se/api/sitecms/preview?disable=1", { headers: { cookie: "sitecms_preview_locale=en" } }));
+  assert.equal(stop.headers.getSetCookie().length, 3);
+
+  const request = new Request("https://kund.se/", { headers: { cookie: `sitecms_preview=${TOKEN}; sitecms_preview_locale=en` } });
+  assert.deepEqual(readPreviewState(request), { token: TOKEN, panelOrigin: null, locale: "en" });
+  assert.equal(getPreviewLocale(request), "en");
+  assert.equal(getPreviewLocale(new Request("https://kund.se/", { headers: { cookie: "sitecms_preview_locale=en" } })), null, "bara i förhandsgranskning");
 });

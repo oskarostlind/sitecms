@@ -258,6 +258,25 @@ test("förhandsgranskning: token → x-sitecms-preview; 401/fel → vanligt inne
   }
 });
 
+test("förhandsgranskning på valt språk: previewLocale används bara med token; anropets locale vinner", async () => {
+  const fetch = mockFetch(() => json(200, CONTENT));
+  const cms = createSitecms({ apiKey: KEY, apiUrl: API, fetch, locale: "sv", previewToken: () => "scp_t", previewLocale: () => "en" });
+  await cms.getContent();
+  assert.equal(fetch.calls[0].url, `${API}/api/v1/site/content?locale=en`, "panelens språk före klientens");
+  await cms.getContent({ locale: "de" });
+  assert.equal(fetch.calls[1].url, `${API}/api/v1/site/content?locale=de`, "anropets språk vinner");
+
+  const noToken = mockFetch(() => json(200, CONTENT));
+  await createSitecms({ apiKey: KEY, apiUrl: API, fetch: noToken, previewToken: () => null, previewLocale: () => "en" }).getContent();
+  assert.equal(noToken.calls[0].url, `${API}/api/v1/site/content`, "utan preview-token: inget språk från förhandsgranskningen");
+
+  for (const previewLocale of [() => "", () => null, () => "inte ett språk!", () => { throw new Error("x"); }, false]) {
+    const f = mockFetch(() => json(200, CONTENT));
+    await createSitecms({ apiKey: KEY, apiUrl: API, fetch: f, previewToken: () => "scp_t", previewLocale }).getContent();
+    assert.equal(f.calls[0].url, `${API}/api/v1/site/content`);
+  }
+});
+
 test("offert: 400 med fält, 429 med serverns meddelande, nätverksfel → status 0; kastar i webbläsaren", async () => {
   const bad = createSitecms({ apiKey: KEY, apiUrl: API, fetch: mockFetch(() => json(400, { error: "Fel", fields: { phone: "Ogiltigt" } })) });
   await assert.rejects(() => bad.submitQuoteRequest({}), (err) => err.status === 400 && err.fields.phone === "Ogiltigt");

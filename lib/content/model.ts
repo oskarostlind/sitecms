@@ -21,6 +21,8 @@
  */
 
 import type { EntryData } from "../collections/types";
+import { diffTranslationData, parseTranslationData } from "../i18n/diff";
+import { isDefaultLocale } from "../i18n/locale-key";
 
 export const ENTITY_TYPES = ["page", "post", "services", "seo", "entry"] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
@@ -394,6 +396,40 @@ export function entityDataEqual<T extends EntityType>(type: T, a: EntityDataMap[
 }
 
 // ---------------------------------------------------------------------------
+// Språk: samma regler för standardspråket (live-tabellernas form) och för en
+// översättning (lib/i18n/shapes.ts). `locale` är den LAGRADE nyckeln: '' =
+// standardspråket (lib/i18n/locale-key.ts). Data för en översättning har
+// översättningens form — samma i utkast, revision och content_translations.
+// ---------------------------------------------------------------------------
+
+/** Lagrad data för enheten på språket → typad data, eller null. */
+export function parseContentData<T extends EntityType>(type: T, locale: string | null | undefined, raw: unknown): EntityDataMap[T] | null {
+  if (isDefaultLocale(locale)) return parseEntityData(type, raw);
+  return parseTranslationData(type, raw) as unknown as EntityDataMap[T] | null;
+}
+
+/** Fältvis skillnad för enheten på språket. */
+export function diffContentData<T extends EntityType>(
+  type: T,
+  locale: string | null | undefined,
+  before: EntityDataMap[T] | null,
+  after: EntityDataMap[T] | null,
+): FieldChange[] {
+  if (isDefaultLocale(locale)) return diffEntityData(type, before, after);
+  return diffTranslationData(type, before as never, after as never);
+}
+
+export function contentDataEqual<T extends EntityType>(
+  type: T,
+  locale: string | null | undefined,
+  a: EntityDataMap[T] | null,
+  b: EntityDataMap[T] | null,
+): boolean {
+  if (a === null || b === null) return a === b;
+  return diffContentData(type, locale, a, b).length === 0;
+}
+
+// ---------------------------------------------------------------------------
 // Spara: vad händer givet draft_mode
 // ---------------------------------------------------------------------------
 
@@ -461,9 +497,11 @@ export function planSave<T extends EntityType>(input: {
   live: EntityDataMap[T] | null;
   next: EntityDataMap[T];
   draftScheduled: boolean;
+  /** Lagrad språknyckel ('' = standardspråket). */
+  locale?: string;
 }): SavePlan<EntityDataMap[T]> {
   if (!input.draftMode) return { action: "direct", data: input.next };
-  if (input.live && !input.draftScheduled && entityDataEqual(input.type, input.live, input.next)) {
+  if (input.live && !input.draftScheduled && contentDataEqual(input.type, input.locale, input.live, input.next)) {
     return { action: "remove-draft" };
   }
   return { action: "draft", data: input.next };

@@ -1,7 +1,12 @@
 import { markdownToHtml } from "@/lib/markdown";
 import { mergeBlock, mergePost, mergeSeo, mergeService } from "@/lib/i18n/merge";
-import { servicesEntityId } from "@/lib/i18n/shapes";
+import { servicesEntityId, type TranslationData } from "@/lib/i18n/shapes";
 import { getTranslations } from "@/lib/i18n/store";
+import { isTranslated, hasSourceValue } from "@/lib/i18n/merge";
+import { TRANSLATABLE_ENTRY_FIELD_TYPES } from "@/lib/i18n/fields";
+import type { ApiEntry } from "@/lib/collections/serialize";
+import type { CollectionField } from "@/lib/collections/types";
+import { visibleFields } from "@/lib/collections/validate";
 
 /**
  * Slår ihop API-svaren med översättningar för ett icke-standardspråk
@@ -47,6 +52,16 @@ export async function localizeContentBody(
   locale: string,
   body: ContentBody,
   ids: { pageIds: string[]; serviceIds: string[] },
+  /**
+   * Förhandsgranskning (integrationen C): utkasten på språket ersätter
+   * respektive enhets publicerade översättning — samma regel som för
+   * standardspråket (utkast ovanpå live).
+   */
+  drafts?: {
+    page: Map<string, TranslationData["page"]>;
+    services: Map<string, TranslationData["services"]>;
+    seo: Map<string, TranslationData["seo"]>;
+  } | null,
 ): Promise<ContentBody> {
   const servicesId = servicesEntityId(siteId);
   const [pageTr, servicesTr, seoTr] = await Promise.all([
@@ -54,6 +69,11 @@ export async function localizeContentBody(
     getTranslations(siteId, "services", [servicesId], locale),
     getTranslations(siteId, "seo", body.seo.map((entry) => entry.pageSlug), locale),
   ]);
+  if (drafts) {
+    for (const [id, data] of drafts.page) pageTr.set(id, data);
+    for (const [id, data] of drafts.services) servicesTr.set(id, data);
+    for (const [id, data] of drafts.seo) seoTr.set(id, data);
+  }
   const servicesTranslation = servicesTr.get(servicesId);
 
   return {
@@ -96,5 +116,42 @@ export async function localizePosts<P extends ApiPostBase>(
     const merged = mergePost(item, translations.get(ids[index]));
     const values: P = "bodyHtml" in merged.values ? { ...merged.values, bodyHtml: markdownToHtml(merged.values.body ?? null) } : merged.values;
     return { ...values, fallback: merged.fallbackFields.length > 0, fallbackFields: merged.fallbackFields };
+  });
+}
+
+/**
+ * Poster i en samling på valt språk (`?locale` på collections-routerna).
+ * Översättbart: text- och richtext-fält (lib/i18n/fields.ts). Fältvis
+ * fallback: saknas översättningen används standardspråkets värde och fältet
+ * listas i `fallbackFields`. Richtext får `html` omräknad, `title` följer
+ * titelfältet. Select, bild, nummer, datum, ja/nej, länk och slug delas.
+ */
+export async function localizeEntries(
+  siteId: string,
+  locale: string,
+  collection: { titleField: string; fields: CollectionField[] },
+  items: ApiEntry[],
+): Promise<Array<ApiEntry & { fallback: boolean; fallbackFields: string[] }>> {
+  const translations = await getTranslations(siteId, "entry", items.map((item) => item.id), locale);
+  const translatable = visibleFields(collection.fields).filter((field) =>
+    (TRANSLATABLE_ENTRY_FIELD_TYPES as readonly string[]).includes(field.type),
+  );
+  return items.map((item) => {
+    const translation = translations.get(item.id)?.data ?? {};
+    const data = { ...item.data };
+    const fallbackFields: string[] = [];
+    let title = item.title;
+    for (const field of translatable) {
+      const translated = translation[field.key];
+      const current = data[field.key];
+      const sourceValue = field.type === "richtext" ? (current as { value?: string } | null)?.value ?? null : current;
+      if (isTranslated(translated)) {
+        data[field.key] = field.type === "richtext" ? { value: translated, html: markdownToHtml(translated) } : translated;
+        if (field.key === collection.titleField) title = translated;
+      } else if (hasSourceValue(sourceValue)) {
+        fallbackFields.push(field.key);
+      }
+    }
+    return { ...item, title, data, fallback: fallbackFields.length > 0, fallbackFields };
   });
 }

@@ -78,6 +78,10 @@ async function test(name: string, fn: () => Promise<void> | void) {
   }
 }
 
+async function setSiteDraftMode(siteId: string, on: boolean) {
+  await db.update(sites).set({ draftMode: on }).where(eq(sites.id, siteId));
+}
+
 async function cleanup() {
   const old = await db.select({ id: sites.id }).from(sites).where(inArray(sites.slug, [SLUG_A, SLUG_B]));
   if (old.length) await db.delete(sites).where(inArray(sites.id, old.map((s) => s.id)));
@@ -355,6 +359,98 @@ async function main() {
     const publish = await publishDraft({ siteId: siteB.id, type: "page", entityId: pageA.id }, { actor });
     assert.ok(!publish.ok);
   });
+
+  console.log("översättningar (locale ≠ '')");
+  await db.update(sites).set({ locales: ["sv", "en"], defaultLocale: "sv" }).where(eq(sites.id, siteA.id));
+  const { saveTranslation } = await import("../lib/i18n/save");
+  const { deleteTranslationsForLocale, getTranslation } = await import("../lib/i18n/store");
+  const { previewTranslationDrafts } = await import("../lib/content/store");
+  const enRef = { siteId: siteA.id, type: "page" as const, entityId: pageA.id, locale: "en" };
+  const tUser = { id: user.id, email: user.email };
+  const formOf = (values: Record<string, string>) => (name: string) => values[name] ?? null;
+  const blocksBefore = async () => (await db.select({ key: blocks.key, value: blocks.value, alt: blocks.alt }).from(blocks).where(eq(blocks.pageId, pageA.id))).sort((a, b) => a.key.localeCompare(b.key));
+  const liveBlocks = await blocksBefore();
+
+  await setSiteDraftMode(siteA.id, false);
+  await test("direktläge: översättningen publiceras + revision direct på språket, live-tabellerna orörda", async () => {
+    const r = await saveTranslation({ siteId: siteA.id, entityType: "page", entityId: pageA.id, locale: "EN", user: tUser, read: formOf({ "block:hero.title": "Welcome", "block:hero.image": "Excavator" }) });
+    assert.ok(r.ok && r.mode === "direct", JSON.stringify(r));
+    assert.deepEqual((await getTranslation(siteA.id, "page", pageA.id, "en"))?.blocks, { "hero.title": { value: "Welcome" }, "hero.image": { alt: "Excavator" } });
+    const revs = await listRevisions(enRef);
+    assert.deepEqual(revs.map((x) => x.kind), ["direct", "import"]);
+    assert.ok((await db.select().from(contentRevisions).where(eq(contentRevisions.locale, "en"))).length >= 2);
+    assert.deepEqual(await blocksBefore(), liveBlocks);
+  });
+  await test("standardspråket och okända språk avvisas av saveTranslation", async () => {
+    for (const locale of ["sv", "", "de", "x!"]) {
+      const r = await saveTranslation({ siteId: siteA.id, entityType: "page", entityId: pageA.id, locale, user: tUser, read: formOf({}) });
+      assert.ok(!r.ok && r.error === "locale", locale);
+    }
+    const other = await saveTranslation({ siteId: siteB.id, entityType: "page", entityId: pageA.id, locale: "en", user: tUser, read: formOf({}) });
+    assert.ok(!other.ok, "en annan sajts sida");
+  });
+
+  await setSiteDraftMode(siteA.id, true);
+  await test("utkastläge: översättningen sparas som utkast med språkkoden; publicerat orört", async () => {
+    const { state } = await getEditorState(enRef);
+    const r = await saveTranslation({
+      siteId: siteA.id,
+      entityType: "page",
+      entityId: pageA.id,
+      locale: "en",
+      user: tUser,
+      baseRevisionId: state.baseRevisionId,
+      read: formOf({ "block:hero.title": "Welcome (draft)", "block:hero.image": "Excavator" }),
+    });
+    assert.ok(r.ok && r.mode === "draft" && r.draft);
+    const [row] = await db.select().from(contentDrafts).where(and(eq(contentDrafts.siteId, siteA.id), eq(contentDrafts.locale, "en")));
+    assert.equal(row.entityType, "page");
+    assert.equal((await getTranslation(siteA.id, "page", pageA.id, "en"))?.blocks["hero.title"].value, "Welcome");
+    assert.equal(await getDraft(pageRef), null, "standardspråkets utkast påverkas inte");
+    const preview = await previewTranslationDrafts(siteA.id, "en");
+    assert.equal(preview.page.get(pageA.id)?.blocks["hero.title"].value, "Welcome (draft)");
+  });
+  await test("utkastläge: Publicera skriver content_translations atomiskt + revision publish, aldrig live", async () => {
+    const p = await publishDraft(enRef, { actor, skipRevalidate: true });
+    assert.ok(p.ok, JSON.stringify(p));
+    assert.equal((await getTranslation(siteA.id, "page", pageA.id, "en"))?.blocks["hero.title"].value, "Welcome (draft)");
+    assert.equal(await getDraft(enRef), null);
+    assert.equal((await listRevisions(enRef))[0].kind, "publish");
+    assert.deepEqual(await blocksBefore(), liveBlocks);
+  });
+  await test("utkastläge: konflikt per språk (någon publicerade på samma språk emellan)", async () => {
+    const { state } = await getEditorState(enRef);
+    await saveTranslation({ siteId: siteA.id, entityType: "page", entityId: pageA.id, locale: "en", user: tUser, baseRevisionId: state.baseRevisionId, read: formOf({ "block:hero.title": "Mine" }) });
+    await saveEntity(enRef, { blocks: { "hero.title": { value: "Theirs" } } } as never, { draftMode: false, actor });
+    const p = await publishDraft(enRef, { actor, skipRevalidate: true });
+    assert.ok(!p.ok && p.code === "conflict" && p.changes?.some((c) => c.field === "hero.title"));
+    // En publicering på standardspråket är ingen konflikt för engelskan och tvärtom.
+    assert.ok((await publishDraft(enRef, { actor, force: true, skipRevalidate: true })).ok);
+    assert.equal((await getTranslation(siteA.id, "page", pageA.id, "en"))?.blocks["hero.title"].value, "Mine");
+  });
+  await test("schemalagd publicering och återställning per språk", async () => {
+    await saveTranslation({ siteId: siteA.id, entityType: "page", entityId: pageA.id, locale: "en", user: tUser, read: formOf({ "block:hero.title": "Scheduled" }) });
+    const at = new Date(Date.now() + 5 * 60_000);
+    assert.ok((await scheduleDraft(enRef, at, { actor })).ok);
+    const due = await publishDue({ siteId: siteA.id, now: new Date(at.getTime() + 1000) });
+    assert.equal(due.published, 1);
+    assert.equal((await getTranslation(siteA.id, "page", pageA.id, "en"))?.blocks["hero.title"].value, "Scheduled");
+    assert.equal((await listRevisions(enRef))[0].kind, "scheduled");
+    const welcome = (await listRevisions(enRef)).filter((r) => r.kind === "direct").at(-1)!;
+    const restored = await restoreRevision(siteA.id, welcome.id, { actor, draftMode: true });
+    assert.ok(restored.ok && restored.mode === "draft");
+    assert.equal(((await getDraft(enRef))!.data as unknown as { blocks: Record<string, { value?: string }> }).blocks["hero.title"].value, "Welcome");
+    await discardDraft(enRef, actor);
+    assert.deepEqual(await blocksBefore(), liveBlocks, "inget av detta rör live-tabellerna");
+  });
+  await test("borttaget språk tar bort dess utkast och översättningar", async () => {
+    await saveTranslation({ siteId: siteA.id, entityType: "page", entityId: pageA.id, locale: "en", user: tUser, read: formOf({ "block:hero.title": "Gone" }) });
+    assert.ok(await getDraft(enRef));
+    await deleteTranslationsForLocale(siteA.id, "en");
+    assert.equal(await getDraft(enRef), null);
+    assert.equal(await getTranslation(siteA.id, "page", pageA.id, "en"), null);
+  });
+  await setSiteDraftMode(siteA.id, false);
 
   console.log("poster i samlingar (entity_type entry)");
   const fields: CollectionField[] = [

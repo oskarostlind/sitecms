@@ -6,9 +6,10 @@
  * sajter med SEO för "home"). Behörighet och billing kontrolleras av den som
  * anropar (server actions / lib/i18n/save.ts), inte här.
  */
-import { and, count, eq, inArray, sql } from "drizzle-orm";
-import { db, contentTranslations, sites } from "@/lib/db";
+import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
+import { db, contentDrafts, contentTranslations, publishRequests, sites } from "@/lib/db";
 import { normalizeLocale, siteLocaleSettings, type LocaleSettings } from "./locales";
+import { DEFAULT_LOCALE_KEY } from "./locale-key";
 import { sanitizeTranslationData, type TranslatableEntityType, type TranslationData } from "./shapes";
 
 /** Sajtens språkinställning (normaliserad), eller null om sajten inte finns. */
@@ -121,13 +122,18 @@ export async function upsertTranslation<T extends TranslatableEntityType>(
 
 /**
  * Tar bort alla översättningar på ett språk (när språket tas bort från
- * sajten — UI:t kräver bekräftelse). Returnerar antalet borttagna rader.
+ * sajten — UI:t kräver bekräftelse), plus utkast och "Begär publicering" på
+ * språket (de kan aldrig publiceras utan språket). Revisionerna ligger kvar.
+ * Returnerar antalet borttagna översättningar. Aldrig standardspråket ('').
  */
 export async function deleteTranslationsForLocale(siteId: string, locale: string): Promise<number> {
+  if (!locale) return 0;
   const rows = await db
     .delete(contentTranslations)
     .where(and(eq(contentTranslations.siteId, siteId), eq(contentTranslations.locale, locale)))
     .returning({ id: contentTranslations.id });
+  await db.delete(contentDrafts).where(and(eq(contentDrafts.siteId, siteId), eq(contentDrafts.locale, locale)));
+  await db.delete(publishRequests).where(and(eq(publishRequests.siteId, siteId), eq(publishRequests.locale, locale)));
   return rows.length;
 }
 
@@ -152,12 +158,22 @@ export async function countTranslationsByLocale(siteId: string): Promise<Map<str
   return new Map(rows.map((row) => [row.locale, Number(row.n)]));
 }
 
-/** Finns det någon översättning alls på sajten? (styr om standardspråket får bytas) */
+/**
+ * Finns det någon översättning alls på sajten — publicerad eller som utkast?
+ * (styr om standardspråket får bytas: ett utkast på språket X skulle annars
+ * plötsligt ligga på standardspråket.)
+ */
 export async function siteHasTranslations(siteId: string): Promise<boolean> {
   const [row] = await db
     .select({ one: sql<number>`1` })
     .from(contentTranslations)
     .where(eq(contentTranslations.siteId, siteId))
     .limit(1);
-  return Boolean(row);
+  if (row) return true;
+  const [draft] = await db
+    .select({ one: sql<number>`1` })
+    .from(contentDrafts)
+    .where(and(eq(contentDrafts.siteId, siteId), ne(contentDrafts.locale, DEFAULT_LOCALE_KEY)))
+    .limit(1);
+  return Boolean(draft);
 }

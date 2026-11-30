@@ -22,6 +22,8 @@ import {
 } from "@/lib/content/store";
 import { isEntityType, stockholmLocalToUtc, type EntityData, type EntityType, type FieldChange } from "@/lib/content/model";
 import { historyHref } from "@/lib/content/links";
+import { fromStoredLocale, isDefaultLocale, toStoredLocale } from "@/lib/i18n/locale-key";
+import { getSiteLocaleSettings } from "@/lib/i18n/store";
 
 /**
  * Server actions för sparraden (Publicera · Schemalägg · Förkasta),
@@ -45,9 +47,16 @@ export type ContentActionResult =
       /** "conflict" = någon annan har publicerat sedan utkastet påbörjades. */
       code?: "conflict" | "locked" | "invalid" | "not-found" | "no-draft";
       changes?: FieldChange[];
+      /** Poster: fält som måste fyllas i innan posten kan publiceras. */
+      fieldErrors?: Record<string, string>;
     };
 
-type Target = { siteId: string; type: EntityType; entityId: string };
+/**
+ * `locale` (additivt, integrationen C): den RIKTIGA språkkoden för en
+ * översättning (t.ex. "en"); utelämnad/tom = standardspråket. Görs om till
+ * den lagrade nyckeln med lib/i18n/locale-key.ts.
+ */
+type Target = { siteId: string; type: EntityType; entityId: string; locale?: string | null };
 
 async function guard(target: Target): Promise<{ ok: true; ref: EntityRef; actor: { userId: string; email: string } } | { ok: false; result: ContentActionResult }> {
   const user = await requireSiteAccess(target.siteId);
@@ -57,9 +66,17 @@ async function guard(target: Target): Promise<{ ok: true; ref: EntityRef; actor:
   if (await isSiteLocked(target.siteId)) {
     return { ok: false, result: { ok: false, error: SITE_LOCKED_MESSAGE, code: "locked" } };
   }
+  // Språket: '' = standardspråket, annars ett av sajtens översättningsspråk.
+  let locale = "";
+  if (target.locale) {
+    const settings = await getSiteLocaleSettings(target.siteId);
+    const stored = settings ? toStoredLocale(settings, String(target.locale)) : null;
+    if (stored === null) return { ok: false, result: { ok: false, error: "Språket finns inte på sajten.", code: "invalid" } };
+    locale = stored;
+  }
   return {
     ok: true,
-    ref: { siteId: target.siteId, type: target.type, entityId: target.entityId },
+    ref: { siteId: target.siteId, type: target.type, entityId: target.entityId, locale },
     actor: { userId: user.id, email: user.email },
   };
 }
@@ -74,7 +91,7 @@ export async function publishContent(target: Target, options: { force?: boolean 
   if (!g.ok) return g.result;
   try {
     const result = await publishDraft(g.ref, { actor: g.actor, force: Boolean(options.force) });
-    if (!result.ok) return { ok: false, error: result.error, code: result.code, changes: result.changes };
+    if (!result.ok) return { ok: false, error: result.error, code: result.code, changes: result.changes, fieldErrors: result.fieldErrors };
     refresh(target.siteId);
     return { ok: true, message: "Publicerat. Ändringen syns på sajten inom några sekunder." };
   } catch (err) {
@@ -135,7 +152,8 @@ export async function restoreContentRevision(siteId: string, revisionId: string)
   const user = await requireSiteWrite(siteId);
   const revision = await getRevision(siteId, revisionId);
   if (!revision) redirect(`/admin/sites/${siteId}?error=not-found`);
-  const back = historyHref(siteId, revision.type, revision.entityId);
+  const settings = isDefaultLocale(revision.locale) ? null : await getSiteLocaleSettings(siteId);
+  const back = historyHref(siteId, revision.type, revision.entityId, undefined, settings ? fromStoredLocale(settings, revision.locale) : null);
   const draftMode = await getDraftMode(siteId);
   const result = await restoreRevision(siteId, revisionId, { actor: { userId: user.id, email: user.email }, draftMode });
   refresh(siteId);

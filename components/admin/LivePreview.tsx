@@ -69,6 +69,8 @@ type LivePreviewProps = {
   overlays: boolean;
   onOverlaysChange: (enabled: boolean) => void;
   onClose: () => void;
+  /** Översättningsspråk att förhandsgranska (riktig kod); utelämnat = standardspråket. */
+  locale?: string | null;
 };
 
 type Connection = "starting" | "connecting" | "ready" | "timeout" | "no-url" | "error";
@@ -122,6 +124,7 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
     overlays,
     onOverlaysChange,
     onClose,
+    locale = null,
   },
   ref,
 ) {
@@ -143,6 +146,7 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
   /** Origin från senaste "ready" — dit postas allt. */
   const frameOrigin = useRef<string | null>(null);
   const pathRef = useRef(initialPath);
+  const localeRef = useRef(locale);
   const overlaysRef = useRef(overlays);
 
   // Synk-motorn
@@ -164,6 +168,7 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
     getUnsavedRef.current = getUnsaved;
     onFocusFieldRef.current = onFocusField;
     overlaysRef.current = overlays;
+    localeRef.current = locale;
   });
 
   const post = useCallback((message: PanelMessage) => {
@@ -206,7 +211,7 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
     frameOrigin.current = null;
     setConnection("connecting");
     setHelpDismissed(false);
-    setFrameSrc(previewStartUrl(base, token, targetPath));
+    setFrameSrc(previewStartUrl(base, token, targetPath, localeRef.current));
     setFrameKey((key) => key + 1);
     if (readyTimer.current) clearTimeout(readyTimer.current);
     readyTimer.current = setTimeout(() => {
@@ -214,6 +219,16 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
       setConnection((state) => (state === "connecting" ? "timeout" : state));
     }, READY_TIMEOUT_MS);
   }, []);
+
+  // Byts språket (språkväljaren) laddas sajten om på det nya språket.
+  const firstLocale = useRef(true);
+  useEffect(() => {
+    if (firstLocale.current) {
+      firstLocale.current = false;
+      return;
+    }
+    if (tokenRef.current && baseUrlRef.current) loadFrame(pathRef.current);
+  }, [locale, loadFrame]);
 
   /** Startar (eller förnyar) sessionen och laddar iframen med de osparade värdena redan på plats. */
   const openSession = useCallback(
@@ -436,7 +451,7 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
     loadFrame(pathRef.current);
   }
 
-  const openUrl = baseUrl && tokenRef.current ? previewStartUrl(baseUrl, tokenRef.current, path) : null;
+  const openUrl = baseUrl && tokenRef.current ? previewStartUrl(baseUrl, tokenRef.current, path, locale) : null;
   const loading = connection === "starting" || connection === "connecting";
   const status = (() => {
     if (connection === "starting" || connection === "connecting") return { tone: "muted", label: "Ansluter…", spin: true } as const;

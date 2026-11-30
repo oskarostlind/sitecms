@@ -28,7 +28,7 @@
 // package.json "imports"); i klientbundlar och vanlig Node blir det null.
 import { loadNextHeaders } from "#next-headers";
 import type { NextHeadersModule } from "#next-headers";
-import { createSitecms as createCoreClient, PREVIEW_COOKIE } from "sitecms-js";
+import { createSitecms as createCoreClient, PREVIEW_COOKIE, PREVIEW_LOCALE_COOKIE, cleanPreviewLocale } from "sitecms-js";
 import type {
   CollectionSummary,
   Content,
@@ -138,6 +138,13 @@ export type SitecmsOptions = {
    * förhandsgranskning helt för klienten.
    */
   previewToken?: (() => Promise<string | null | undefined> | string | null | undefined) | false;
+  /**
+   * Språket som panelen förhandsgranskar (sitecms 1.0). Default: cookien
+   * `sitecms_preview_locale` (sätts av preview-routen när panelen skickar
+   * `?locale=`), bara i draft mode. Används av `getContent()` i
+   * förhandsgranskning när anropet inte själv anger `locale`.
+   */
+  previewLocale?: (() => Promise<string | null | undefined> | string | null | undefined) | false;
 };
 
 /** Fungerar med både Next 14 (synkrona värden) och Next 15+ (promises). */
@@ -163,6 +170,19 @@ async function nextPreviewToken(): Promise<string | null> {
   }
 }
 
+/** Förhandsgranskningens språk från cookien, bara i draft mode (annars null). */
+async function nextPreviewLocale(): Promise<string | null> {
+  const mod = await loadNextHeaders();
+  if (!mod) return null;
+  try {
+    if (!(await draftModeEnabled(mod))) return null;
+    const store = (await mod.cookies()) as { get(name: string): { value?: string } | undefined };
+    return cleanPreviewLocale(store.get(PREVIEW_LOCALE_COOKIE)?.value);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * true när sidan visas i sitecms förhandsgranskning: draft mode är på och
  * preview-cookien finns. Samma villkor som `getContent()` använder.
@@ -183,12 +203,13 @@ export async function isPreview(): Promise<boolean> {
  * `createSitecms()` utan argument använder CMS_SITE precis som 0.2.x.
  */
 export function createSitecms(input: Partial<SitecmsOptions> = {}) {
-  const { tag: tagInput, previewToken, ...rest } = input;
+  const { tag: tagInput, previewToken, previewLocale, ...rest } = input;
   const tag = tagInput ?? "sitecms";
   const core = createCoreClient({
     ...rest,
     clientName: "sitecms-next",
     previewToken: previewToken === undefined ? nextPreviewToken : previewToken,
+    previewLocale: previewLocale === undefined ? nextPreviewLocale : previewLocale,
     // Läsningar cache-taggas (revalidateTag töms av revalidate-routen);
     // förhandsgranskning och offertanrop cachas aldrig.
     requestInit: (kind) => (kind === "read" ? { next: { tags: [tag] } } : { cache: "no-store" }),

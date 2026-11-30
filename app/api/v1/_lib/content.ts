@@ -5,7 +5,7 @@ import { CONTENT_CACHE_HEADERS, type ApiSite } from "@/app/api/v1/_lib/auth";
 import { markdownToHtml } from "@/lib/markdown";
 import { applyPreviewOverrides, findValidPreviewSession, readPreviewHeader } from "@/lib/preview";
 import { previewInvalidResponse } from "@/app/api/v1/_lib/preview";
-import { previewDrafts, publishDueLazily } from "@/lib/content/store";
+import { previewDrafts, previewTranslationDrafts, publishDueLazily } from "@/lib/content/store";
 import { mergePageDraft, serializePage } from "@/lib/content/model";
 import { localeFields, resolveApiLocale } from "@/app/api/v1/_lib/locale";
 import { localizeContentBody } from "@/app/api/v1/_lib/localize";
@@ -44,7 +44,10 @@ import { localizeContentBody } from "@/app/api/v1/_lib/localize";
  * `locales` och `defaultLocale` sist i svaret. Standardspråket = samma svar
  * som utan parameter + de tre fälten. Okänt språk → 400. Utan parameter (eller
  * tom) är svaret exakt som före Fas 3. I förhandsgranskning läggs
- * översättningen ovanpå (preview-värdena gäller standardspråket).
+ * översättningen ovanpå (preview-värdena gäller standardspråket) — och
+ * språkets utkast ovanpå översättningen (lib/content/store.ts
+ * previewTranslationDrafts), så att panelens förhandsgranskning på valt
+ * språk visar det som ännu inte är publicerat.
  */
 export async function contentResponse(site: ApiSite, request?: Request): Promise<Response> {
   const previewToken = request ? readPreviewHeader(request) : null;
@@ -133,10 +136,17 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
   if (apiLocale) {
     const localized = apiLocale.isDefault
       ? body
-      : await localizeContentBody(site.id, apiLocale.locale, body, {
-          pageIds: sitePages.map((page) => page.id),
-          serviceIds: shownServiceRows.map((service) => service.id),
-        });
+      : await localizeContentBody(
+          site.id,
+          apiLocale.locale,
+          body,
+          {
+            pageIds: sitePages.map((page) => page.id),
+            serviceIds: shownServiceRows.map((service) => service.id),
+          },
+          // Förhandsgranskning på valt språk: språkets utkast ovanpå översättningarna.
+          previewSession ? await previewTranslationDrafts(site.id, apiLocale.locale) : null,
+        );
     return NextResponse.json({ ...localized, ...localeFields(apiLocale) }, { headers: CONTENT_CACHE_HEADERS });
   }
 

@@ -37,17 +37,23 @@ import {
 import { writeEntryContent } from "@/lib/collections/write";
 import { entryTitle, validateEntryData } from "@/lib/collections/validate";
 import type { CollectionField } from "@/lib/collections/types";
+import { isDefaultLocale } from "@/lib/i18n/locale-key";
+import { localeLabel } from "@/lib/i18n/locales";
+import { emptyTranslation } from "@/lib/i18n/diff";
+import { sanitizeTranslationData, type TranslationData } from "@/lib/i18n/shapes";
+import { getTranslation } from "@/lib/i18n/store";
 import { logActivity } from "@/lib/audit";
 import { isSiteLocked } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import {
   DEFAULT_LOCALE_KEY,
   servicesEntityId,
-  diffEntityData,
+  diffContentData,
   draftSavedLogDue,
   formatScheduleLong,
   hasPublishConflict,
   mergePageDraft,
+  parseContentData,
   parseEntityData,
   planSave,
   postForPublish,
@@ -90,6 +96,8 @@ export type LiveEntity<T extends EntityType = EntityType> = {
   published?: boolean;
   /** Poster: samlingen (för validering vid publicering, slug och länkar). */
   collection?: { id: string; key: string; label: string; titleField: string; fields: CollectionField[] };
+  /** Översättning av en sida: blockens typ per nyckel (saneringen vid publicering). */
+  blockTypes?: Record<string, string>;
 };
 
 export type DraftRow<T extends EntityType = EntityType> = {
@@ -137,6 +145,12 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 /** Lagrad språknyckel: '' = standardspråket (lib/i18n/locale-key.ts). */
 const localeOf = (ref: EntityRef) => ref.locale ?? DEFAULT_LOCALE_KEY;
+/**
+ * En enhet på ett översättningsspråk: "live" är dess rad i
+ * content_translations (järnregel 2 — live-tabellerna rörs aldrig), data har
+ * översättningens form (lib/i18n/shapes.ts) i utkast, revision och publicerat.
+ */
+export const isTranslationRef = (ref: Pick<EntityRef, "locale">) => !isDefaultLocale(ref.locale);
 
 function entityWhere(table: typeof contentDrafts | typeof contentRevisions, ref: EntityRef) {
   return and(
@@ -157,8 +171,37 @@ type Q = AtomicQ;
 // Läsa live-läget
 // ---------------------------------------------------------------------------
 
-/** Enhetens publicerade läge, eller null om den inte finns på sajten. */
+/**
+ * Översättningens publicerade läge: raden i content_translations (eller en tom
+ * översättning). null när enheten inte finns på standardspråket.
+ */
+async function loadTranslationLive<T extends EntityType>(ref: EntityRef<T>): Promise<LiveEntity<T> | null> {
+  const base = await loadLive({ siteId: ref.siteId, type: ref.type, entityId: ref.entityId });
+  if (!base) return null;
+  const locale = localeOf(ref);
+  const translation = await getTranslation(ref.siteId, ref.type, ref.entityId, locale);
+  let blockTypes: Record<string, string> | undefined;
+  if (ref.type === "page") {
+    const rows = await db
+      .select({ key: blocks.key, type: blocks.type })
+      .from(blocks)
+      .where(and(eq(blocks.pageId, ref.entityId), eq(blocks.siteId, ref.siteId)));
+    blockTypes = Object.fromEntries(rows.map((row) => [row.key, row.type]));
+  }
+  return {
+    data: (translation ?? emptyTranslation(ref.type)) as unknown as EntityDataMap[T],
+    title: `${base.title} (${localeLabel(locale).toLowerCase()})`,
+    collection: base.collection,
+    blockTypes,
+  };
+}
+
+/**
+ * Enhetens publicerade läge, eller null om den inte finns på sajten. På ett
+ * översättningsspråk (`ref.locale` ≠ '') är det översättningen.
+ */
 export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise<LiveEntity<T> | null> {
+  if (isTranslationRef(ref)) return loadTranslationLive(ref);
   const { siteId, entityId } = ref;
   switch (ref.type) {
     case "page": {
@@ -248,7 +291,7 @@ function toDraftRow<T extends EntityType>(row: typeof contentDrafts.$inferSelect
     type: row.entityType as T,
     entityId: row.entityId,
     locale: row.locale,
-    data: parseEntityData(row.entityType as T, row.data),
+    data: parseContentData(row.entityType as T, row.locale, row.data),
     baseRevisionId: row.baseRevisionId,
     updatedAt: row.updatedAt,
     updatedBy: row.updatedBy,
@@ -346,7 +389,7 @@ export async function getRevision(siteId: string, revisionId: string): Promise<R
     type: row.entityType,
     entityId: row.entityId,
     locale: row.locale,
-    data: parseEntityData(row.entityType, row.data),
+    data: parseContentData(row.entityType, row.locale, row.data),
     kind: row.kind,
     parentRevisionId: row.parentRevisionId,
     createdBy: row.createdBy,
@@ -406,11 +449,25 @@ function applyQueries<T extends EntityType>(
   ref: EntityRef<T>,
   live: EntityDataMap[T],
   next: EntityDataMap[T],
-  options: { publish?: boolean; actorId?: string | null } = {},
+  options: { publish?: boolean; actorId?: string | null; blockTypes?: Record<string, string> } = {},
 ): BatchItem<"pg">[] {
   const now = new Date();
   const { siteId, entityId } = ref;
   const out: BatchItem<"pg">[] = [];
+  if (isTranslationRef(ref)) {
+    // Översättning: en rad i content_translations (aldrig live-tabellerna).
+    const clean = sanitizeTranslationData(ref.type, next, { blockTypes: options.blockTypes }) as Record<string, unknown>;
+    out.push(
+      q
+        .insert(contentTranslations)
+        .values({ siteId, entityType: ref.type, entityId, locale: localeOf(ref), data: clean, updatedBy: options.actorId ?? null, updatedAt: now })
+        .onConflictDoUpdate({
+          target: [contentTranslations.siteId, contentTranslations.entityType, contentTranslations.entityId, contentTranslations.locale],
+          set: { data: clean, updatedBy: options.actorId ?? null, updatedAt: now },
+        }),
+    );
+    return out;
+  }
   switch (ref.type) {
     case "page": {
       const l = live as PageData;
@@ -576,6 +633,7 @@ async function freeEntrySlug(siteId: string, collectionId: string, base: string 
 
 /** Slug som inte krockar med något annat inlägg / någon annan post i samlingen. */
 async function withFreeSlug<T extends EntityType>(ref: EntityRef<T>, live: LiveEntity<T>, next: EntityDataMap[T]): Promise<EntityDataMap[T]> {
+  if (isTranslationRef(ref)) return next; // slug delas mellan språken
   if (ref.type === "post") {
     const post = next as PostData;
     return { ...post, slug: await freePostSlug(ref.siteId, post.slug, ref.entityId) } as EntityDataMap[T];
@@ -611,7 +669,11 @@ async function writeLive<T extends EntityType>(
     const revisionId = randomUUID();
     try {
       await runAtomic((q) => [
-        ...applyQueries(q, ref, live.data, input.next, { publish: input.publish, actorId: input.actor?.userId ?? null }),
+        ...applyQueries(q, ref, live.data, input.next, {
+          publish: input.publish,
+          actorId: input.actor?.userId ?? null,
+          blockTypes: live.blockTypes,
+        }),
         revisionInsert(q, ref, { id: revisionId, data: input.next, kind: input.kind, parent, actor: input.actor }),
         ...(input.deleteDraftId
           ? [
@@ -658,7 +720,14 @@ export async function saveEntity<T extends EntityType>(
   if (!live) return { ok: false, code: "not-found", error: "Innehållet finns inte längre. Ladda om sidan." };
   const draft = await getDraft(ref);
 
-  const plan = planSave({ type: ref.type, draftMode: options.draftMode, live: live.data, next, draftScheduled: Boolean(draft?.scheduledAt) });
+  const plan = planSave({
+    type: ref.type,
+    draftMode: options.draftMode,
+    live: live.data,
+    next,
+    draftScheduled: Boolean(draft?.scheduledAt),
+    locale: localeOf(ref),
+  });
 
   if (plan.action === "direct") {
     const toWrite = await withFreeSlug(ref, live, next);
@@ -757,7 +826,15 @@ function publishableWithoutDraft(ref: EntityRef, live: LiveEntity): boolean {
   return (ref.type === "post" || ref.type === "entry") && live.published === false;
 }
 
-function mergeForPublish<T extends EntityType>(type: T, live: EntityDataMap[T], draft: EntityDataMap[T], now: Date): EntityDataMap[T] {
+function mergeForPublish<T extends EntityType>(
+  type: T,
+  live: EntityDataMap[T],
+  draft: EntityDataMap[T],
+  now: Date,
+  translation = false,
+): EntityDataMap[T] {
+  // En översättning publiceras som den är (saneras mot sidans block i applyQueries).
+  if (translation) return draft;
   if (type === "page") return mergePageDraft(live as PageData, draft as PageData) as EntityDataMap[T];
   if (type === "post") return postForPublish(draft as PostData, live as PostData, now) as EntityDataMap[T];
   return draft;
@@ -792,11 +869,11 @@ export async function publishDraft<T extends EntityType>(
     return { ok: false, code: "no-draft", error: "Det finns inget utkast att publicera." };
   }
 
-  const next = await withFreeSlug(ref, live, mergeForPublish(ref.type, live.data, draftData, now));
+  const next = await withFreeSlug(ref, live, mergeForPublish(ref.type, live.data, draftData, now, isTranslationRef(ref)));
 
   // Poster: obligatoriska fält måste vara ifyllda innan posten syns publikt
   // (fält kan ha blivit obligatoriska i configen efter att utkastet sparades).
-  if (ref.type === "entry" && live.collection) {
+  if (ref.type === "entry" && live.collection && !isTranslationRef(ref)) {
     const check = validateEntryData(live.collection.fields, { ...(next as EntryDocumentData).data });
     if (!check.ok) {
       return {
@@ -815,7 +892,7 @@ export async function publishDraft<T extends EntityType>(
         ok: false,
         code: "conflict",
         error: "Någon annan har publicerat ändringar sedan du började på utkastet.",
-        changes: diffEntityData(ref.type, live.data, next),
+        changes: diffContentData(ref.type, localeOf(ref), live.data, next),
       };
     }
   }
@@ -828,14 +905,14 @@ export async function publishDraft<T extends EntityType>(
     actor: options.actor,
     deleteDraftId: draft?.id,
     retry: false,
-    publish: ref.type === "entry",
+    publish: ref.type === "entry" && !isTranslationRef(ref),
   });
   if (!result.ok) {
     return {
       ok: false,
       code: "conflict",
       error: "Någon annan publicerade samtidigt. Ladda om sidan och försök igen.",
-      changes: diffEntityData(ref.type, (await loadLive(ref))?.data ?? null, next),
+      changes: diffContentData(ref.type, localeOf(ref), (await loadLive(ref))?.data ?? null, next),
     };
   }
 
@@ -1090,7 +1167,10 @@ export async function restoreRevision(
   const live = await loadLive(ref);
   if (!live) return { ok: false, code: "not-found", error: "Innehållet finns inte längre." };
 
-  const merged = revision.type === "page" ? mergePageDraft(live.data as PageData, revision.data as PageData) : revision.data;
+  const merged =
+    revision.type === "page" && !isTranslationRef(ref)
+      ? mergePageDraft(live.data as PageData, revision.data as PageData)
+      : revision.data;
   const next = await withFreeSlug(ref, live, merged);
 
   if (options.draftMode) {
@@ -1213,6 +1293,33 @@ export async function previewDrafts(siteId: string): Promise<{
       const data = parseEntityData("seo", row.data);
       if (data) out.seo.set(row.entityId, data);
     }
+  }
+  return out;
+}
+
+/**
+ * Förhandsgranskning på ett översättningsspråk: sajtens utkast på språket
+ * (sidor, tjänster, SEO) per enhet. Läggs över de publicerade översättningarna.
+ */
+export async function previewTranslationDrafts(siteId: string, locale: string): Promise<{
+  page: Map<string, TranslationData["page"]>;
+  services: Map<string, TranslationData["services"]>;
+  seo: Map<string, TranslationData["seo"]>;
+}> {
+  const out = { page: new Map(), services: new Map(), seo: new Map() } as {
+    page: Map<string, TranslationData["page"]>;
+    services: Map<string, TranslationData["services"]>;
+    seo: Map<string, TranslationData["seo"]>;
+  };
+  if (isDefaultLocale(locale)) return out;
+  const rows = await db
+    .select({ type: contentDrafts.entityType, entityId: contentDrafts.entityId, data: contentDrafts.data })
+    .from(contentDrafts)
+    .where(and(eq(contentDrafts.siteId, siteId), eq(contentDrafts.locale, locale), inArray(contentDrafts.entityType, ["page", "services", "seo"])));
+  for (const row of rows) {
+    const data = parseContentData(row.type, locale, row.data);
+    if (!data) continue;
+    (out[row.type as "page" | "services" | "seo"] as Map<string, unknown>).set(row.entityId, data);
   }
   return out;
 }

@@ -29,10 +29,11 @@
  *   seo       entity_id = seo_meta.page_slug.
  *             { title?, description? }  (ogImage delas)
  *
- *   entry     (Fas 2, förberett) entity_id = entries.id.
- *             { data: { [fieldKey]: string|null } }  — bara text-, richtext- och
- *             select-fält. För select är värdet den översatta ETIKETTEN för
- *             postens valda alternativ; själva alternativvärdet delas.
+ *   entry     entity_id = entries.id.
+ *             { data: { [fieldKey]: string|null } }  — bara text- och
+ *             richtext-fält. Select-fält delas (värdet) och deras etiketter
+ *             översätts inte i release 1.0; bild, nummer, datum, ja/nej, länk,
+ *             slug och ordning delas också.
  *
  * Saknat fält, null eller tom/blank sträng = "inte översatt" → API:t faller
  * tillbaka på standardspråket för just det fältet (lib/i18n/merge.ts).

@@ -13,7 +13,7 @@
 import { apiBase } from "./client.js";
 import { env } from "./env.js";
 import { DEFAULT_API_URL } from "./client.js";
-import { PREVIEW_COOKIE, PREVIEW_HEADER, PREVIEW_ORIGIN_COOKIE } from "./constants.js";
+import { PREVIEW_COOKIE, PREVIEW_HEADER, PREVIEW_LOCALE_COOKIE, PREVIEW_ORIGIN_COOKIE, cleanPreviewLocale } from "./constants.js";
 
 export {
   EDITABLE_ATTRIBUTE,
@@ -21,11 +21,14 @@ export {
   PREVIEW_COOKIE,
   PREVIEW_HEADER,
   PREVIEW_ID_PATTERN,
+  PREVIEW_LOCALE_COOKIE,
+  PREVIEW_LOCALE_PARAM,
   PREVIEW_MAX_AGE,
   PREVIEW_ORIGIN_COOKIE,
   PREVIEW_PROTOCOL_VERSION,
   PREVIEW_ROUTE_PATH,
   SITE_MESSAGE_SOURCE,
+  cleanPreviewLocale,
   parseEditableValue,
   parsePanelMessage,
   validPreviewPart,
@@ -148,6 +151,11 @@ export type PreviewState = {
   token: string;
   /** Panelens origin (cookien `sitecms_preview_origin`), eller null om den saknas/är ogiltig. */
   panelOrigin: string | null;
+  /**
+   * Språket som panelen förhandsgranskar (cookien `sitecms_preview_locale`).
+   * Saknas = standardspråket. Additivt (sitecms 1.0): finns bara när cookien finns.
+   */
+  locale?: string;
 };
 
 /**
@@ -164,7 +172,8 @@ export function readPreviewState(input: Request | Headers | string | null | unde
   const cookies = parseCookieHeader(header);
   const token = cookies[PREVIEW_COOKIE]?.trim();
   if (!token || token.length > 512) return null;
-  return { token, panelOrigin: normalizeOrigin(cookies[PREVIEW_ORIGIN_COOKIE]) };
+  const locale = cleanPreviewLocale(cookies[PREVIEW_LOCALE_COOKIE]);
+  return { token, panelOrigin: normalizeOrigin(cookies[PREVIEW_ORIGIN_COOKIE]), ...(locale ? { locale } : {}) };
 }
 
 function escapeHtml(value: string): string {

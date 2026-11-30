@@ -112,16 +112,17 @@ export function seoFields(seo: { title: string | null; description: string | nul
   ];
 }
 
-/** Fälttyper i samlingar (Fas 2) som är översättbara. */
-export const TRANSLATABLE_ENTRY_FIELD_TYPES = ["text", "richtext", "select"] as const;
+/**
+ * Fälttyper i samlingar (Fas 2) som är översättbara: text och richtext.
+ * Select-fält är INTE översättbara i release 1.0 (beslut vid integrationen):
+ * värdet delas mellan språken och alternativens etiketter översätts inte —
+ * kundsajten översätter etiketten själv om det behövs (värdet är stabilt).
+ */
+export const TRANSLATABLE_ENTRY_FIELD_TYPES = ["text", "richtext"] as const;
 
 export type EntryFieldDef = { key: string; type: string; label: string; options?: readonly { value: string; label: string }[] };
 
-/**
- * Poster (Fas 2, förberett): text, richtext och select. För select är källan
- * etiketten för postens valda alternativ och översättningen den etikett som
- * visas på det andra språket; själva alternativvärdet delas.
- */
+/** Poster (Fas 2): text- och richtext-fält. Övriga fält delas (se TRANSLATABLE_ENTRY_FIELD_TYPES). */
 export function entryFields(
   defs: readonly EntryFieldDef[],
   data: Record<string, unknown>,
@@ -131,11 +132,10 @@ export function entryFields(
   for (const def of defs) {
     if (!(TRANSLATABLE_ENTRY_FIELD_TYPES as readonly string[]).includes(def.type)) continue;
     const raw = data[def.key];
-    let source = typeof raw === "string" ? raw : null;
-    if (def.type === "select") source = def.options?.find((option) => option.value === raw)?.label ?? source;
+    const source = typeof raw === "string" ? raw : null;
     out.push({
       name: `entry:${def.key}`,
-      label: def.type === "select" ? `${def.label} (etikett)` : def.label,
+      label: def.label,
       kind: def.type === "richtext" ? "richtext" : "text",
       source,
       translation: current(translation?.data?.[def.key]),

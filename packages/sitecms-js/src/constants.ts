@@ -9,6 +9,27 @@ export const PREVIEW_HEADER = "x-sitecms-preview";
 export const PREVIEW_COOKIE = "sitecms_preview";
 /** Cookie med panelens origin (sätts av preview-routen). */
 export const PREVIEW_ORIGIN_COOKIE = "sitecms_preview_origin";
+/**
+ * Cookie med språket som panelen förhandsgranskar (sätts av preview-routen
+ * från `?locale=` i start-URL:en, sitecms 1.0). Saknas den visas
+ * standardspråket — som i äldre versioner.
+ */
+export const PREVIEW_LOCALE_COOKIE = "sitecms_preview_locale";
+/** Query-parametern i panelens start-URL som bär språket. */
+export const PREVIEW_LOCALE_PARAM = "locale";
+
+/**
+ * Ett rimligt språkvärde (BCP-47-delmängd, t.ex. "en", "en-GB", "zh-Hant"),
+ * eller null. Servern kontrollerar mot sajtens språk; här skyddas bara cookien
+ * och URL:en mot skräp.
+ */
+export function cleanPreviewLocale(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 16) return null;
+  return /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8}){0,2}$/.test(trimmed) ? trimmed : null;
+}
+
 /** Preview-cookiernas livslängd i sekunder (som sessionen i sitecms). */
 export const PREVIEW_MAX_AGE = 7200;
 

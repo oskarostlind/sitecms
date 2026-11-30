@@ -19,9 +19,10 @@
 import { env } from "./env.js";
 import { verifyWebhookDetailed } from "./webhook.js";
 import type { WebhookVerification } from "./webhook.js";
-import { PREVIEW_COOKIE, PREVIEW_MAX_AGE, PREVIEW_ORIGIN_COOKIE } from "./constants.js";
+import { PREVIEW_COOKIE, PREVIEW_LOCALE_COOKIE, PREVIEW_LOCALE_PARAM, PREVIEW_MAX_AGE, PREVIEW_ORIGIN_COOKIE, cleanPreviewLocale } from "./constants.js";
 import {
   isLocalHttp,
+  parseCookieHeader,
   previewCookieAttributes,
   previewErrorPage,
   previewRedirect,
@@ -123,9 +124,12 @@ export async function handleRevalidateWebhook(request: Request, options: Revalid
 export type PreviewHandlerOptions = VerifyPreviewTokenOptions;
 
 /**
- * `GET ?token=<t>&path=<p>`: verifierar token mot sitecms, sätter cookiesen
- * `sitecms_preview` och `sitecms_preview_origin` (Secure, SameSite=None,
- * Partitioned — lax på http://localhost) och svarar 307 till `path`.
+ * `GET ?token=<t>&path=<p>[&locale=<språk>]`: verifierar token mot sitecms,
+ * sätter cookiesen `sitecms_preview` och `sitecms_preview_origin` (Secure,
+ * SameSite=None, Partitioned — lax på http://localhost) och svarar 307 till
+ * `path`. `locale` (sitecms 1.0): språket som panelen förhandsgranskar —
+ * sparas i `sitecms_preview_locale` (saknas det rensas cookien, dvs.
+ * standardspråket).
  * Fel → svensk HTML-sida (401/500), token ekas aldrig.
  *
  * Det finns inget "draft mode" utanför Next.js: sidor som ser cookien
@@ -138,10 +142,15 @@ export async function handlePreviewStart(request: Request, options: PreviewHandl
   const result = await verifyPreviewToken(url.searchParams.get("token"), options);
   if (!result.ok) return previewErrorPage(result.status, result.message);
   const token = url.searchParams.get("token")!.trim();
-  return previewRedirect(path, [
+  const locale = cleanPreviewLocale(url.searchParams.get(PREVIEW_LOCALE_PARAM));
+  const cookies = [
     serializeCookie(PREVIEW_COOKIE, token, { ...attrs, maxAge: PREVIEW_MAX_AGE }),
     serializeCookie(PREVIEW_ORIGIN_COOKIE, result.panelOrigin, { ...attrs, maxAge: PREVIEW_MAX_AGE }),
-  ]);
+  ];
+  if (locale) cookies.push(serializeCookie(PREVIEW_LOCALE_COOKIE, locale, { ...attrs, maxAge: PREVIEW_MAX_AGE }));
+  // Standardspråket: rensa ett språk från en tidigare förhandsgranskning (bara om det finns).
+  else if (hasCookie(request, PREVIEW_LOCALE_COOKIE)) cookies.push(serializeCookie(PREVIEW_LOCALE_COOKIE, "", { ...attrs, maxAge: 0, expires: new Date(0) }));
+  return previewRedirect(path, cookies);
 }
 
 /**
@@ -154,10 +163,13 @@ export function handlePreviewStop(request: Request): Response {
   const path = safePreviewPath(url.searchParams.get("path"));
   const attrs = previewCookieAttributes(isLocalHttp(url, request.headers));
   const expired = { ...attrs, maxAge: 0, expires: new Date(0) };
-  return previewRedirect(path, [
-    serializeCookie(PREVIEW_COOKIE, "", expired),
-    serializeCookie(PREVIEW_ORIGIN_COOKIE, "", expired),
-  ]);
+  const cookies = [serializeCookie(PREVIEW_COOKIE, "", expired), serializeCookie(PREVIEW_ORIGIN_COOKIE, "", expired)];
+  if (hasCookie(request, PREVIEW_LOCALE_COOKIE)) cookies.push(serializeCookie(PREVIEW_LOCALE_COOKIE, "", expired));
+  return previewRedirect(path, cookies);
+}
+
+function hasCookie(request: Request, name: string): boolean {
+  return name in parseCookieHeader(request.headers.get("cookie"));
 }
 
 /** En route för båda: `?disable` → `handlePreviewStop`, annars `handlePreviewStart`. */
@@ -173,5 +185,18 @@ export function handlePreview(request: Request, options: PreviewHandlerOptions =
  */
 export function getPreviewToken(request: Request | Headers | string | null | undefined): string | null {
   return readPreviewState(request)?.token ?? null;
+}
+
+/**
+ * Språket som panelen förhandsgranskar (bara när sidan visas i
+ * förhandsgranskningen), eller null = standardspråket. Ge det till klienten:
+ *
+ *   const cms = createSitecms({
+ *     previewToken: () => getPreviewToken(request),
+ *     previewLocale: () => getPreviewLocale(request),
+ *   });
+ */
+export function getPreviewLocale(request: Request | Headers | string | null | undefined): string | null {
+  return readPreviewState(request)?.locale ?? null;
 }
 
