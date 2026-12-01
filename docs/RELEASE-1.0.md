@@ -470,8 +470,8 @@ skrivande rad ska gå via `requireWritePermission`/`requireEntityWrite` så bill
 > körning och SvelteKit använder `refreshAll` när den finns. README:ernas intro och prisavsnitt
 > genereras av `packages/scripts/readmes.mjs`. Publicering: `scripts/publish-packages.sh` hoppar bara
 > över paket som beror på ett misslyckat. Platshållaren `packages/sitecms/` och
-> `.github/workflows/publish-sitecms.yml` från main är raderade i `release-final`. Exkludera `e2e/fixtures` i rotens
-> tsconfig (fixturerna har `@ts-nocheck` tills dess). Ej provat mot riktiga Vercel/Netlify/Cloudflare.
+> `.github/workflows/publish-sitecms.yml` från main är raderade i `release-final`. `e2e/fixtures` är exkluderat i rotens
+> tsconfig och fixturernas `@ts-nocheck` är borttagna (release-final). Ej provat mot riktiga Vercel/Netlify/Cloudflare.
 
 ## Integration (branch `integ`, 2026-11-30)
 
