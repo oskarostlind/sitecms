@@ -618,6 +618,23 @@ async function main() {
     }
   });
 
+  await test("granskning 13b: sparning utan publiceringsrätt skrivs aldrig live, även om utkastläget hunnit slås av", async () => {
+    const live = (await loadLive(pageRef))!;
+    const before = await blockValue("hero.title");
+    const result = await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Ogranskad" }]), {
+      canPublish: false,
+      draftMode: false,
+      actor,
+    });
+    assert.ok(result.ok && result.mode === "draft", JSON.stringify(result));
+    assert.equal(await blockValue("hero.title"), before, "live orört");
+    assert.equal(((await getDraft(pageRef))?.data as PageData | null)?.blocks["hero.title"].value, "Ogranskad");
+    // Med publiceringsrätt och utan utkastläge: direkt som förut.
+    await discardDraft(pageRef, actor);
+    const direct = await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: before ?? "" }]), { canPublish: true, draftMode: false, actor });
+    assert.ok(direct.ok && direct.mode === "direct");
+  });
+
   console.log("historik");
   await test("Återställ i direktläge skriver live + revision restore", async () => {
     const revs = await listRevisions(pageRef);

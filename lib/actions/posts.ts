@@ -11,7 +11,7 @@ import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { slugify } from "@/components/content/slugify";
 import { logActivity } from "@/lib/audit";
 import type { PostSnapshot } from "@/lib/undo-data";
-import { deleteEntityContent, getDraftMode, recordRevision, saveEntity } from "@/lib/content/store";
+import { deleteEntityContent, recordRevision, saveEntity } from "@/lib/content/store";
 import { postDraftFromForm, serializePost, type PostData } from "@/lib/content/model";
 
 function readString(formData: FormData, key: string): string {
@@ -76,7 +76,8 @@ export async function savePost(formData: FormData): Promise<void> {
   const { user } = access;
   const actor = { userId: user.id, email: user.email };
   const canPublish = hasPublishRight(access);
-  const draftMode = await getDraftMode(siteId);
+  // Samma utkastläge som guarden bedömde (granskningen, fynd 13b).
+  const draftMode = access.draftMode;
 
   const title = readString(formData, "title") || "Namnlöst inlägg";
   const slugInput = readString(formData, "slug");

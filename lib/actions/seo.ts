@@ -10,7 +10,7 @@ import { hasPublishRight } from "@/lib/permissions/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getTodaySeoScoreRow, runSeoScore } from "@/lib/seo-score";
-import { deleteEntityContent, getDraftMode, recordRevision, saveEntity } from "@/lib/content/store";
+import { deleteEntityContent, recordRevision, saveEntity } from "@/lib/content/store";
 
 /** Minsta tid mellan två manuella omräkningar per sajt (docs/SEO-TRAFIK.md §6). */
 const SCORE_RUN_COOLDOWN_MS = 10 * 60 * 1000;
@@ -89,7 +89,8 @@ export async function updateSeoMeta(
     redirect(`/admin/sites/${siteId}/seo`);
   }
 
-  const draftMode = await getDraftMode(siteId);
+  // Samma utkastläge som guarden bedömde (granskningen, fynd 13b).
+  const draftMode = access.draftMode;
   const result = await saveEntity(
     { siteId, type: "seo", entityId: existing.pageSlug },
     { title, description, ogImage },

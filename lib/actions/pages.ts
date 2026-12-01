@@ -9,7 +9,7 @@ import { hasPublishRight } from "@/lib/permissions/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import type { BlockSnapshot } from "@/lib/undo-data";
-import { getDraft, getDraftMode, loadLive, saveEntity } from "@/lib/content/store";
+import { getDraft, loadLive, saveEntity } from "@/lib/content/store";
 import { applyPagePatch, type BlockPatch } from "@/lib/content/model";
 
 export type BlockUpdate = {
@@ -58,7 +58,9 @@ export async function updateBlocks(
   if (!check.ok) return { ok: false, error: check.error };
   const user = check.access.user;
 
-  const draftMode = await getDraftMode(siteId);
+  // Samma utkastläge som guarden bedömde (granskningen, fynd 13b); lagringslagret skriver dessutom
+  // aldrig live utan publiceringsrätt.
+  const draftMode = check.draftMode;
   if (!updates || updates.length === 0) {
     return { ok: true, undoId: null, mode: draftMode ? "draft" : "direct" };
   }

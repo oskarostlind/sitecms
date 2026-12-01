@@ -793,7 +793,10 @@ export type SaveResult =
  * `hasPublishRight`). Utan den nollas en schemaläggning i SAMMA sats som
  * utkastet skrivs — annars skulle cron/lat publicering senare publicera text
  * som ingen med publiceringsrätt granskat. Den som har publiceringsrätt
- * behåller schemaläggningen.
+ * behåller schemaläggningen. Utan publiceringsrätt skrivs ALDRIG live, oavsett
+ * `draftMode`: guarden och anroparen läser utkastläget var för sig, och slås
+ * utkastläget av mellan guarden och sparningen blir det ett utkast i stället
+ * för en direkt publicering (granskningen, fynd 13b).
  */
 export async function saveEntity<T extends EntityType>(
   ref: EntityRef<T>,
@@ -809,7 +812,7 @@ export async function saveEntity<T extends EntityType>(
 
   const plan = planSave({
     type: ref.type,
-    draftMode: options.draftMode,
+    draftMode: options.draftMode || !options.canPublish,
     live: live.data,
     next,
     draftScheduled: wasScheduled && !clearSchedule,
