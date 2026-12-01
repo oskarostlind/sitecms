@@ -1,5 +1,5 @@
 import { COMPARISONS } from "../../compare";
-import { planSummary, TRIAL_PHRASE } from "../../site-facts";
+import { LIMITS, planSummary, TRIAL_PHRASE } from "../../site-facts";
 import type { ContentPage } from "../types";
 
 const page: ContentPage = {
@@ -10,21 +10,22 @@ const page: ContentPage = {
     "Ingen enskild vinnare, men en ärlig översikt: Payload, Sanity, Strapi, Contentful, Storyblok, WordPress och sitecms, med när vart och ett passar.",
   eyebrow: "Översikt",
   answer:
-    "Det finns inget CMS som är bäst för alla Next.js-sajter. Payload passar om CMS och sajt ska ligga i samma app, Sanity om du vill modellera fritt och ha visuell redigering, Storyblok för visuell sidbyggnad och sitecms för små sajter där kunden bara ändrar texter, bilder och priser. Valet beror på språk, drift och hur mycket redaktören ska få ändra.",
+    "Det finns inget CMS som är bäst för alla Next.js-sajter. Payload passar om CMS och sajt ska ligga i samma app, Sanity om du vill modellera fritt och ha visuell redigering, Storyblok för visuell sidbyggnad och sitecms för småföretagssajter där kunden ändrar texter, bilder, listor och priser. Valet beror på innehållsmodell, drift och hur mycket redaktören ska få ändra.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "sa-valjer-du",
       heading: "Hur väljer jag CMS till en Next.js-sajt?",
       blocks: [
-        { type: "p", text: "Fem frågor avgör mer än vilket namn som står överst i en lista:" },
+        { type: "p", text: "Sex frågor avgör mer än vilket namn som står överst i en lista:" },
         {
           type: "ol",
           items: [
-            "**Ska sajten ha flera språk?** Då krävs inbyggd lokalisering. Sanity, Payload, Strapi, Contentful och Storyblok har det. sitecms har det inte.",
+            `**Ska sajten ha flera språk?** Då krävs inbyggd lokalisering. Sanity, Payload, Strapi, Contentful och Storyblok har det. sitecms har [upp till ${LIMITS.locales} språk per sajt](/funktioner/flera-sprak), med översättning fält för fält.`,
+            "**Behöver innehållet referenser mellan typer?** Sanity, Payload, Strapi och Contentful har relationer. sitecms har [egna innehållstyper](/funktioner/egna-innehallstyper) men inga relationer mellan dem.",
             "**Vill du drifta CMS:et själv?** Payload och Strapi körs hos dig. Sanity, Contentful, Storyblok och sitecms är tjänster.",
-            "**Hur mycket ska redaktören få bygga?** Fasta fält (sitecms) eller fria block och sidor (Storyblok, Sanity).",
+            "**Hur mycket ska redaktören få bygga?** Fält som utvecklaren deklarerar (sitecms) eller fria block och sidor (Storyblok, Sanity).",
             "**Hur många redaktörer och sajter?** Många tjänster prissätter per användare eller användning. sitecms prissätter per sajt.",
             "**Hur mycket tid vill du lägga?** Ju mer flexibelt system, desto mer att sätta upp.",
           ],
@@ -48,9 +49,9 @@ const page: ContentPage = {
             ]),
             [
               "[sitecms](/for-utvecklare)",
-              "Svenskt headless CMS som tjänst, byggt för Next.js med App Router.",
+              "Svenskt headless CMS som tjänst, med npm-paket för Next.js (App Router), Astro, Nuxt, SvelteKit och ren JavaScript.",
               `Pris per konto efter antal sajter. ${planSummary()}, ingen moms tillkommer. ${TRIAL_PHRASE}.`,
-              "Små Next.js-sajter där kunden ändrar texter, bilder, nyheter och priser.",
+              "Småföretagssajter där kunden ändrar texter, bilder, nyheter, listor och priser, med utkast, historik och svensk panel.",
             ],
             [
               "[Bygga eget](/jamfor/bygga-eget-cms)",
@@ -92,11 +93,11 @@ const page: ContentPage = {
     },
     {
       q: "Vilket CMS har bäst stöd för Next.js App Router?",
-      a: "Payload, Sanity och Contentful har dokumenterad integration med App Router, och sitecms är byggt för det. Alla fungerar, så skillnaden ligger mer i drift, modellering och pris.",
+      a: "Payload, Sanity och Contentful har dokumenterad integration med App Router, och sitecms-next kräver App Router. Alla fungerar, så skillnaden ligger mer i drift, modellering och pris.",
     },
     {
       q: "Finns det ett svenskt CMS för Next.js?",
-      a: "sitecms är ett svenskt headless CMS byggt för Next.js. Det är en liten produkt, så läs [vad vi inte gör](/for-utvecklare#begransningar) innan du väljer.",
+      a: "sitecms är ett svenskt headless CMS med ett eget paket för Next.js, och paket för Astro, Nuxt och SvelteKit. Det är en liten produkt, så läs [vad vi inte gör](/for-utvecklare#begransningar) innan du väljer, och se [alla funktioner](/funktioner).",
     },
     {
       q: "Behöver jag ett headless CMS över huvud taget?",
@@ -108,6 +109,7 @@ const page: ContentPage = {
     { href: "/jamfor", label: "Alla jämförelser" },
     { href: "/basta-cms-for-smaforetag", label: "Bästa CMS för småföretag" },
     { href: "/guider/cms-for-nextjs-sa-valjer-du", label: "CMS för Next.js: så väljer du" },
+    { href: "/funktioner/ramverk", label: "Ramverk som fungerar med sitecms" },
     { href: "/priser", label: "Priser" },
   ],
 };

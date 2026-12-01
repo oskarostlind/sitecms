@@ -1,8 +1,16 @@
 import { asc, eq, inArray } from "drizzle-orm";
-import type { BatchItem } from "drizzle-orm/batch";
+import { runAtomic, type AtomicWrite } from "@/lib/db/atomic";
 import { db, blocks, pages, sites } from "@/lib/db";
 import { logActivity } from "@/lib/audit";
 import type { SiteSchema } from "@/lib/schema-validate";
+import {
+  describeCollectionSync,
+  planCollectionSync,
+  type CollectionSyncPlan,
+  type CollectionSyncReport,
+} from "@/lib/collections/sync";
+import { readCollectionsForSchema, type CurrentSchemaCollection } from "@/lib/collections/queries";
+import { backfillEntrySlugs } from "@/lib/collections/store";
 
 /**
  * Schema-sync: kundsajten deklarerar sina sidor och fält, CMS:et skapar och
@@ -19,6 +27,7 @@ export {
   SCHEMA_LIMITS,
   SCHEMA_SLUG_PATTERN,
   SCHEMA_VERSION,
+  SCHEMA_VERSIONS,
   type SchemaBlock,
   type SchemaBlockType,
   type SchemaPage,
@@ -46,6 +55,8 @@ export type SchemaSyncReport = {
   pruned: { pages: number; blocks: number };
   /** ISO-tid då synken skrevs (= sites.lastSchemaSyncAt). */
   syncedAt: string;
+  /** Fas 2: bara med när deklarationen innehöll `collections` (additivt fält). */
+  collections?: CollectionSyncReport;
 };
 
 export type ApplySchemaOptions = {
@@ -132,7 +143,7 @@ export async function applySchema(
     else blocksByPageId.set(block.pageId, [block]);
   }
 
-  const queries: BatchItem<"pg">[] = [];
+  const queries: AtomicWrite[] = [];
   const newPages: (typeof pages.$inferInsert)[] = [];
   const newBlocks: (typeof blocks.$inferInsert)[] = [];
 
@@ -163,8 +174,8 @@ export async function applySchema(
 
       if (changed) {
         report.updated.pages += 1;
-        queries.push(
-          db
+        queries.push((q) =>
+          q
             .update(pages)
             .set({
               title: declaredPage.title,
@@ -228,8 +239,8 @@ export async function applySchema(
       if (!changed) return;
 
       report.updated.blocks += 1;
-      queries.push(
-        db
+      queries.push((q) =>
+        q
           .update(blocks)
           .set({
             type: declaredBlock.type,
@@ -273,23 +284,34 @@ export async function applySchema(
 
   // Ordning: radera först (frigör inget unikt, men håller batchen begriplig),
   // sedan nya sidor före nya block (FK), sist uppdateringar och sajtens tidsstämpel.
-  const writes: BatchItem<"pg">[] = [];
+  const writes: AtomicWrite[] = [];
   for (const ids of chunk(orphanBlockIds, INSERT_CHUNK)) {
-    writes.push(db.delete(blocks).where(inArray(blocks.id, ids)));
+    writes.push((q) => q.delete(blocks).where(inArray(blocks.id, ids)));
   }
   for (const ids of chunk(orphanPageIds, INSERT_CHUNK)) {
-    writes.push(db.delete(pages).where(inArray(pages.id, ids)));
+    writes.push((q) => q.delete(pages).where(inArray(pages.id, ids)));
   }
   for (const rows of chunk(newPages, INSERT_CHUNK)) {
-    writes.push(db.insert(pages).values(rows));
+    writes.push((q) => q.insert(pages).values(rows));
   }
   for (const rows of chunk(newBlocks, INSERT_CHUNK)) {
-    writes.push(db.insert(blocks).values(rows));
+    writes.push((q) => q.insert(blocks).values(rows));
   }
   writes.push(...queries);
-  writes.push(db.update(sites).set({ lastSchemaSyncAt: now }).where(eq(sites.id, siteId)));
 
-  await db.batch(writes as [BatchItem<"pg">, ...BatchItem<"pg">[]]);
+  // Fas 2: samlingar (lib/collections/sync.ts) i samma batch. Saknas
+  // `collections` i deklarationen (alla v1-scheman) rörs de inte alls.
+  let collectionPlan: CollectionSyncPlan | null = null;
+  if (schema.collections !== null) {
+    collectionPlan = await planCollectionSync(siteId, schema.collections, prune, now);
+    writes.push(...collectionPlan.writes);
+    report.collections = collectionPlan.report;
+  }
+
+  writes.push((q) => q.update(sites).set({ lastSchemaSyncAt: now }).where(eq(sites.id, siteId)));
+
+  // EN transaktion med båda drivrutinerna (lib/db/atomic.ts): neon-http batch, pg transaktion.
+  await runAtomic((q) => writes.map((write) => write(q)));
 
   await logActivity({
     userId: actor.userId,
@@ -298,6 +320,19 @@ export async function applySchema(
     action: "schema.sync",
     detail: describeSchemaSync(report),
   });
+
+  if (collectionPlan) {
+    for (const collectionId of collectionPlan.slugBackfill) {
+      await backfillEntrySlugs(siteId, collectionId);
+    }
+    await logActivity({
+      userId: actor.userId,
+      userEmail: actor.userEmail,
+      siteId,
+      action: "collections.sync",
+      detail: describeCollectionSync(collectionPlan.report),
+    });
+  }
 
   return report;
 }
@@ -312,6 +347,7 @@ export type CurrentSchemaBlock = {
 };
 
 export type CurrentSchema = {
+  /** Oförändrat 1 för bakåtkompatibilitet; `collections` är ett additivt fält. */
   version: 1;
   pages: {
     slug: string;
@@ -320,14 +356,17 @@ export type CurrentSchema = {
     blocks: CurrentSchemaBlock[];
   }[];
   lastSchemaSyncAt: string | null;
+  /** Fas 2: sajtens samlingar (tom lista om inga finns). */
+  collections: CurrentSchemaCollection[];
 };
 
 /** Nuvarande struktur i samma format som POST-schemat (utan default, med hasValue). */
 export async function readCurrentSchema(siteId: string): Promise<CurrentSchema> {
-  const [siteRows, sitePages, siteBlocks] = await Promise.all([
+  const [siteRows, sitePages, siteBlocks, siteCollections] = await Promise.all([
     db.select({ lastSchemaSyncAt: sites.lastSchemaSyncAt }).from(sites).where(eq(sites.id, siteId)).limit(1),
     db.select().from(pages).where(eq(pages.siteId, siteId)).orderBy(asc(pages.sortOrder), asc(pages.createdAt)),
     db.select().from(blocks).where(eq(blocks.siteId, siteId)).orderBy(asc(blocks.sortOrder), asc(blocks.createdAt)),
+    readCollectionsForSchema(siteId),
   ]);
 
   const blocksByPageId = new Map<string, CurrentSchemaBlock[]>();
@@ -353,5 +392,6 @@ export async function readCurrentSchema(siteId: string): Promise<CurrentSchema> 
       blocks: blocksByPageId.get(page.id) ?? [],
     })),
     lastSchemaSyncAt: siteRows[0]?.lastSchemaSyncAt?.toISOString() ?? null,
+    collections: siteCollections,
   };
 }

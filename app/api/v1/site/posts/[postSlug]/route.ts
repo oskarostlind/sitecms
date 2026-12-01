@@ -19,5 +19,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ post
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  return postResponse(auth.site, postSlug);
+  return postResponse(auth.site, postSlug, request);
 }

@@ -27,6 +27,10 @@ export type ContentPage = {
   faq: GuideFaq[];
   sources?: GuideSource[];
   related: RelatedLink[];
+  /** Språk. Standard svenska. Engelska sidor har slug "en/…". */
+  lang?: "sv" | "en";
+  /** hreflang-par: sökvägar (med inledande /) till svenska och engelska motsvarigheten. */
+  pair?: { sv: string; en: string };
   /** JSON-LD-typ för huvudnoden. */
   schema?: "Article" | "AboutPage" | "WebPage";
   cta?: { title: string; text: string; primary: { href: string; label: string }; secondary?: { href: string; label: string } };

@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { memberships, sites, users, type MembershipRole } from "@/lib/db/schema";
+import { memberships, siteRoles, sites, users, type MembershipRole } from "@/lib/db/schema";
 import { createToken, TOKEN_TTL_HOURS, type TokenRow } from "@/lib/tokens";
 import { sendMail } from "@/lib/mail";
 import { inviteEmail, verifyEmail, resetEmail } from "@/lib/emails";
@@ -78,7 +78,24 @@ export async function sendPasswordResetEmail(user: { id: string; email: string; 
 
 export type InviteResult =
   | { ok: true; mailSent: boolean; email: string }
-  | { ok: false; error: "invalid-email" | "already-member" | "site-not-found" };
+  | { ok: false; error: "invalid-email" | "already-member" | "site-not-found" | "invalid-role" };
+
+/** En egen roll som kan sättas i inbjudan/rollbyte. */
+export type InviteCustomRole = { id: string; name: string; description: string | null };
+
+/**
+ * Slår upp en egen roll MED villkoret att den tillhör sajten — tenant-
+ * isoleringen ligger i frågan (och i den sammansatta främmande nyckeln i
+ * migration 0016), inte bara i formulärets alternativ.
+ */
+export async function findSiteRole(siteId: string, roleId: string): Promise<InviteCustomRole | null> {
+  const [row] = await db
+    .select({ id: siteRoles.id, name: siteRoles.name, description: siteRoles.description })
+    .from(siteRoles)
+    .where(and(eq(siteRoles.id, roleId), eq(siteRoles.siteId, siteId)))
+    .limit(1);
+  return row ?? null;
+}
 
 /**
  * Bjuder in en adress till en sajt med en viss roll.
@@ -93,6 +110,8 @@ export async function inviteToSite(input: {
   siteId: string;
   email: string;
   role: MembershipRole;
+  /** Fas 4: egen roll (kräver role 'editor'). Måste tillhöra sajten. */
+  customRoleId?: string | null;
   inviter: AuthUser;
   name?: string;
 }): Promise<InviteResult> {
@@ -101,6 +120,13 @@ export async function inviteToSite(input: {
 
   const [site] = await db.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.id, input.siteId)).limit(1);
   if (!site) return { ok: false, error: "site-not-found" };
+
+  let customRole: InviteCustomRole | null = null;
+  if (input.customRoleId) {
+    if (input.role !== "editor") return { ok: false, error: "invalid-role" };
+    customRole = await findSiteRole(site.id, input.customRoleId);
+    if (!customRole) return { ok: false, error: "invalid-role" };
+  }
 
   let [user] = await db
     .select({ id: users.id, email: users.email, name: users.name })
@@ -137,15 +163,17 @@ export async function inviteToSite(input: {
     email,
     site,
     role: input.role,
+    customRole,
     inviter: input.inviter,
   });
 
+  const roleWord = input.role === "owner" ? "ägare" : customRole ? `rollen ${customRole.name}` : "redaktör";
   await logActivity({
     userId: input.inviter.id,
     userEmail: input.inviter.email,
     siteId: site.id,
     action: "members.invite",
-    detail: `Bjöd in ${email} som ${input.role === "owner" ? "ägare" : "redaktör"}${mailSent ? "" : " (mejlet kunde inte skickas)"}`,
+    detail: `Bjöd in ${email} som ${roleWord}${mailSent ? "" : " (mejlet kunde inte skickas)"}`,
   });
 
   return { ok: true, mailSent, email };
@@ -157,14 +185,18 @@ export async function sendInviteMail(input: {
   email: string;
   site: { id: string; name: string };
   role: MembershipRole;
+  /** Egen roll som följer med vid accept (redan kontrollerad mot sajten av anroparen). */
+  customRole?: InviteCustomRole | null;
   inviter: AuthUser;
 }): Promise<boolean> {
+  const customRole = input.role === "editor" ? (input.customRole ?? null) : null;
   const token = await createToken({
     type: "invite",
     userId: input.userId,
     email: input.email,
     siteId: input.site.id,
     membershipRole: input.role,
+    customRoleId: customRole?.id ?? null,
     invitedByUserId: input.inviter.id,
   });
   const url = `${await appUrl()}/invite?token=${encodeURIComponent(token)}`;
@@ -172,6 +204,7 @@ export async function sendInviteMail(input: {
     siteName: input.site.name,
     inviterName: input.inviter.name || input.inviter.email,
     role: input.role,
+    customRole,
     url,
     expiresDays: Math.round(TOKEN_TTL_HOURS.invite / 24),
   });
@@ -180,11 +213,17 @@ export async function sendInviteMail(input: {
 
 /**
  * Skapar (eller uppgraderar) medlemskapet från en accepterad inbjudan.
- * Ett befintligt ägarskap nedgraderas aldrig av en redaktörsinbjudan.
+ * Ett befintligt ägarskap nedgraderas aldrig av en redaktörsinbjudan, och ett
+ * befintligt redaktörsmedlemskap byter inte egen roll av en inbjudan (det gör
+ * ägaren under Medlemmar).
+ *
+ * Fas 4: tokenens custom_role_id följer med. Den sammansatta främmande
+ * nyckeln (custom_role_id, site_id) gör att rollen alltid tillhör sajten.
  */
 export async function grantMembershipFromInvite(token: TokenRow): Promise<void> {
   if (!token.siteId) return;
   const role: MembershipRole = token.membershipRole ?? "editor";
+  const customRoleId = role === "editor" ? (token.customRoleId ?? null) : null;
 
   const [existing] = await db
     .select({ id: memberships.id, role: memberships.role })
@@ -195,7 +234,7 @@ export async function grantMembershipFromInvite(token: TokenRow): Promise<void> 
   if (!existing) {
     await db
       .insert(memberships)
-      .values({ userId: token.userId, siteId: token.siteId, role })
+      .values({ userId: token.userId, siteId: token.siteId, role, customRoleId })
       .onConflictDoNothing();
     return;
   }
@@ -203,7 +242,7 @@ export async function grantMembershipFromInvite(token: TokenRow): Promise<void> 
   if (existing.role === "editor" && role === "owner") {
     await db
       .update(memberships)
-      .set({ role: "owner", updatedAt: new Date() })
+      .set({ role: "owner", customRoleId: null, updatedAt: new Date() })
       .where(eq(memberships.id, existing.id));
   }
 }

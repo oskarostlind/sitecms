@@ -1,5 +1,5 @@
 import { formatKr, PLANS, TRIAL_DAYS } from "../../billing/plans";
-import { planSummary, TRIAL_PHRASE } from "../../site-facts";
+import { frameworkList, planSummary, TRIAL_PHRASE } from "../../site-facts";
 import type { ContentPage } from "../types";
 
 const page: ContentPage = {
@@ -12,7 +12,7 @@ const page: ContentPage = {
   answer:
     "Ett CMS (content management system) är ett verktyg där du ändrar innehållet på en hemsida, som texter, bilder och nyheter, utan att röra sajtens kod. Du loggar in, ändrar och sparar, och sajten uppdateras. Du behöver ett CMS om du själv vill kunna ändra din hemsida efter att den är byggd.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "vardagsliknelse",
@@ -46,6 +46,10 @@ const page: ContentPage = {
             "**Nyheter och inlägg:** skriva, publicera och ta bort.",
             "**Sökmotorinställningar:** sidtitel och beskrivning som visas i Google.",
           ],
+        },
+        {
+          type: "p",
+          text: "Många CMS har också utkast, så att en ändring kan granskas innan den syns, och en versionshistorik där en tidigare version går att återställa. I sitecms heter det [utkast och publicering](/funktioner/utkast-och-publicering) och [versionshistorik](/funktioner/versionshistorik).",
         },
         {
           type: "p",
@@ -170,11 +174,11 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Om din sajt är byggd av en utvecklare i ett modernt ramverk som Next.js, är arbetsfördelningen ofta den här: utvecklaren bygger sajten och kopplar den till ett CMS en gång. Efter det sköter du innehållet själv. Kopplingen i sitecms görs med ett kommando och tar ungefär tio minuter.",
+          text: `Om din sajt är byggd av en utvecklare i ett modernt ramverk som Next.js, Astro, Nuxt eller SvelteKit, är arbetsfördelningen ofta den här: utvecklaren bygger sajten och kopplar den till ett CMS en gång. Efter det sköter du innehållet själv. sitecms har ett paket för ${frameworkList()}, och kopplingen görs med ett kommando och tar ungefär tio minuter.`,
         },
         {
           type: "p",
-          text: "Du ändrar i panelen, panelen berättar för sajten att något har ändrats, och sajten hämtar det nya innehållet. Det tar några sekunder. Ingen ny version av sajten behöver publiceras.",
+          text: "Du ändrar i panelen och sparar, eller publicerar om sajten använder utkast. Panelen berättar för sajten att något har ändrats, och sajten hämtar det nya innehållet inom några sekunder. Ingen ny version av sajten behöver byggas, utom på helt statiska sajter som byggs om automatiskt.",
         },
       ],
     },
@@ -217,11 +221,12 @@ const page: ContentPage = {
   related: [
     { href: "/ordlista", label: "Ordlista", note: "Korta definitioner av CMS-orden." },
     { href: "/for-foretag", label: "sitecms för företag", note: "Hur du ändrar din hemsida själv med sitecms." },
-    { href: "/for-utvecklare", label: "sitecms för utvecklare", note: "Koppla en Next.js-sajt på ungefär tio minuter." },
+    { href: "/for-utvecklare", label: "sitecms för utvecklare", note: "Koppla en sajt på ungefär tio minuter." },
+    { href: "/funktioner", label: "Funktioner i sitecms", note: "Utkast, historik, språk och roller." },
     { href: "/basta-cms-for-smaforetag", label: "Bästa CMS för småföretag", note: "Ärlig översikt över vägarna." },
   ],
   cta: {
-    title: "Har din sajt byggts i Next.js?",
+    title: "Har en utvecklare byggt din sajt?",
     text: `Då kan sitecms ge dig en enkel panel för texter, bilder, nyheter och priser. ${TRIAL_PHRASE}, och priserna börjar på ${formatKr(PLANS[0].monthly)} i månaden.`,
     primary: { href: "/signup", label: `Prova ${TRIAL_DAYS} dagar gratis` },
     secondary: { href: "/priser", label: "Se priser" },

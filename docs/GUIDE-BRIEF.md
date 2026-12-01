@@ -50,18 +50,42 @@ Nämn sitecms högst 1–2 gånger i brödtexten, där det verkligen är ett rel
 alternativ (t.ex. "om sajten är byggd i Next.js"), aldrig som enda lösning.
 CTA-rutan i slutet läggs till automatiskt via `cta`.
 
-Sant om sitecms:
+Sant om sitecms (release 1.0, december 2026; siffror ur koden via `LIMITS` och
+`FRAMEWORKS` i lib/site-facts.ts — skriv aldrig en siffra som inte står där):
 - Svenskt CMS. Kunden (redaktören) redigerar texter, bilder (med alt-text),
   nyheter/inlägg (publicera/avpublicera), tjänster och priser, SEO-titel och
   beskrivning per sida, via strukturerade fält — kan inte ha sönder layouten.
-- Ångra senaste ändringen; aktivitetslogg som visar vem som ändrade vad och när.
-- Ändringar syns på sajten inom sekunder (revalidering).
-- Fungerar för sajter byggda i **Next.js** (App Router). Utvecklaren kopplar
-  sajten med npm-paketet `sitecms-next`, deklarerar fälten i
-  `sitecms.config.ts`, och bjuder in kunden via e-post som redaktör.
-- Gratis att börja. Ägare och redaktörer per sajt.
+- Ändringar syns på sajten inom sekunder när kunden sparar, eller publicerar om
+  sajten har utkastläge (revalidering).
+- **Utkastläge** väljs per sajt av ägaren: nya sajter har det på, befintliga av.
+  Då sparas ändringar som utkast och går live när någon publicerar.
+- **Schemalagd publicering:** ett utkast publiceras vid vald tid, med några
+  minuters fördröjning (minst två minuter, högst ett år fram).
+- **Versionshistorik:** de 50 senaste versionerna och alla från de senaste 90
+  dagarna per sida, inlägg, tjänster, SEO-rad och post; jämför fält för fält och
+  återställ. Aktivitetslogg som visar vem som ändrade vad och när.
+- **Flera språk:** upp till 10 språk per sajt, översättning fält för fält;
+  API:t lämnar ut ett språk med `?locale=` och faller tillbaka på standardspråket.
+  Select-etiketter översätts inte. Routing och hreflang på kundsajten är
+  utvecklarens ansvar.
+- **Egna innehållstyper (samlingar):** utvecklaren deklarerar dem i
+  `sitecms.config`; högst 20 samlingar, 30 fält per samling och 2 000 poster per
+  samling. Inga relationer mellan innehållstyper.
+- **Roller:** ägare och redaktörer, plus upp till 20 egna roller per sajt byggda
+  av 11 behörigheter (t.ex. bara inlägg, utan publiceringsrätt → sparar utkast och
+  begär publicering). Inställningar, medlemmar och abonnemang är alltid ägarens.
+- **Ramverk:** Next.js 14.2+ (`sitecms-next`), Astro 5+ (`sitecms-astro`),
+  Nuxt 4 (`sitecms-nuxt`), SvelteKit 2 eller 3 med Svelte 5 (`sitecms-sveltekit`) och ren
+  JavaScript (`sitecms-js`). Varje paket kopplas med `npx <paket> init`, t.ex.
+  `npx sitecms-astro init` — skriv aldrig `npx sitecms` utan suffix. Utvecklaren
+  deklarerar fälten i `sitecms.config` och bjuder in kunden via e-post.
+- Alla funktioner ingår i alla planer; planerna skiljer sig bara i antal sajter.
+  30 dagar gratis utan kort.
+- Panelen och supporten är på svenska. Inlägg kan inte förhandsgranskas på
+  kundsajten (sidor kan).
 - Det är INTE: en hemsidebyggare, ett WordPress-tillägg, ett e-handelssystem,
-  och fungerar inte för Wix/Squarespace/WordPress-sajter.
+  ett GraphQL-API eller något som går att köra på egen server (erbjuds som
+  tjänst), och fungerar inte för Wix/Squarespace/WordPress-sajter.
 
 ## Våg 1 (slug → primär fråga)
 

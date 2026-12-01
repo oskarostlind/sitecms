@@ -7,6 +7,7 @@ import { db, blocks, pages, seoMeta } from "@/lib/db";
 import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
+import { deleteEntityContent } from "@/lib/content/store";
 import { slugify } from "@/components/content/slugify";
 import {
   SCHEMA_BLOCK_TYPES,
@@ -229,6 +230,8 @@ export async function deletePage(siteId: string, pageId: string): Promise<void> 
   const fieldCount = stats?.n ?? 0;
 
   await db.delete(pages).where(and(eq(pages.id, page.id), eq(pages.siteId, siteId)));
+  // Ett utkast för sidan kan aldrig publiceras längre.
+  await deleteEntityContent({ siteId, type: "page", entityId: page.id });
 
   await afterChange(siteId);
   await logActivity({

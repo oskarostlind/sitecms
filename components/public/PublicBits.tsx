@@ -4,6 +4,20 @@ import { RichText } from "@/components/guides/RichText";
 import { pillClassName } from "@/components/guides/GuideShell";
 import { AUTHOR } from "@/lib/site-facts";
 import { formatGuideDate } from "@/lib/guides/text";
+import { TRIAL_DAYS } from "@/lib/billing/plans";
+
+export type Lang = "sv" | "en";
+
+/** Gränssnittstexter på de publika sidorna. Innehållet i sig är skrivet per språk. */
+export const UI = {
+  sv: { answer: "Kort svar", by: "Av", updated: "Uppdaterad", published: "Publicerad", faq: "Vanliga frågor", sources: "Källor", related: "Läs vidare", crumbs: "Brödsmulor", trial: `Prova ${TRIAL_DAYS} dagar gratis`, prices: "Se priser" },
+  en: { answer: "Short answer", by: "By", updated: "Updated", published: "Published", faq: "Frequently asked questions", sources: "Sources", related: "Read more", crumbs: "Breadcrumbs", trial: `Try free for ${TRIAL_DAYS} days`, prices: "See pricing" },
+} as const;
+
+const enDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
+export function formatDate(iso: string, lang: Lang = "sv"): string {
+  return lang === "en" ? enDate.format(new Date(`${iso}T12:00:00Z`)) : formatGuideDate(iso);
+}
 import type { GuideFaq, GuideSource } from "@/lib/pages/types";
 import { prose } from "@/components/guides/GuideArticle";
 
@@ -21,34 +35,35 @@ export function DirectAnswer({ label = "Kort svar", children }: { label?: string
 }
 
 /** Författare och datum: synliga signaler för både läsare och crawlers. */
-export function ByLine({ published, modified, reviewedLabel }: { published: string; modified: string; reviewedLabel?: string }) {
+export function ByLine({ published, modified, reviewedLabel, lang = "sv" }: { published: string; modified: string; reviewedLabel?: string; lang?: Lang }) {
+  const t = UI[lang];
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-muted">
       <span>
-        Av{" "}
+        {t.by}{" "}
         <Link href="/om" rel="author" className="font-medium text-ink underline decoration-white/30 underline-offset-2 hover:decoration-white">
           {AUTHOR.name}
         </Link>
       </span>
       <span className="inline-flex items-center gap-1.5">
         <CalendarDays aria-hidden className="size-4 text-brand-400" />
-        {reviewedLabel ?? "Uppdaterad"} <time dateTime={modified}>{formatGuideDate(modified)}</time>
+        {reviewedLabel ?? t.updated} <time dateTime={modified}>{formatDate(modified, lang)}</time>
       </span>
       {published !== modified ? (
         <span>
-          Publicerad <time dateTime={published}>{formatGuideDate(published)}</time>
+          {t.published} <time dateTime={published}>{formatDate(published, lang)}</time>
         </span>
       ) : null}
     </p>
   );
 }
 
-export function FaqList({ faq, id = "vanliga-fragor", title = "Vanliga frågor" }: { faq: GuideFaq[]; id?: string; title?: string }) {
+export function FaqList({ faq, id = "vanliga-fragor", title }: { faq: GuideFaq[]; id?: string; title?: string }) {
   if (!faq.length) return null;
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-28">
       <h2 id={`${id}-h`} className="text-2xl font-semibold tracking-tight text-neutral-900">
-        {title}
+        {title ?? "Vanliga frågor"}
       </h2>
       <div className="mt-4 divide-y divide-neutral-200 rounded-2xl border border-neutral-200 bg-white">
         {faq.map((f, i) => (

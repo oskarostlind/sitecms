@@ -1,0 +1,10 @@
+{
+  "name": "sitecms-e2e-fixture-next",
+  "private": true,
+  "description": "Minimal kundsajt för e2e/run.mjs. sitecms-next länkas in från packages/sitecms-next av harnessen (e2e/lib/fixture.mjs).",
+  "scripts": {
+    "prebuild": "sitecms-next sync",
+    "build": "next build",
+    "start": "next start"
+  }
+}

@@ -462,7 +462,32 @@ test('dist/preview-client.js börjar med "use client"; preview.js gör det inte'
     "react-server": "./dist/next-headers.server.js",
     default: "./dist/next-headers.js",
   });
-  assert.deepEqual(Object.keys(pkg.dependencies ?? {}), [], "inga runtime-beroenden");
+  // 0.7: enda runtime-beroendet är sitecms-js (samma repo), som i sin tur saknar beroenden.
+  assert.deepEqual(Object.keys(pkg.dependencies ?? {}), ["sitecms-js"], "inga runtime-beroenden utöver sitecms-js");
+  const core = JSON.parse(readFileSync(join(DIST, "..", "..", "sitecms-js", "package.json"), "utf8"));
+  assert.deepEqual(Object.keys(core.dependencies ?? {}), [], "sitecms-js har inga runtime-beroenden");
   assert.equal(pkg.exports["./preview-client"].import, "./dist/preview-client.js");
   assert.equal(pkg.exports["./preview"].types, "./dist/preview.d.ts");
+});
+
+test("förhandsgranskning på valt språk (sitecms 1.0): ?locale → sitecms_preview_locale; getContent använder det", async () => {
+  const fetch = mockFetch(() => json(200, { ok: true, expiresAt: "x", panelOrigin: "https://sitecms.se" }));
+  const next = mockNext();
+  const handler = createPreviewRoute({ apiKey: KEY, apiUrl: API, fetch, nextHeaders: () => next.headers });
+  const res = await handler(new Request(`https://kund.se/api/sitecms/preview?token=${TOKEN}&path=/&locale=en`));
+  assert.equal(res.status, 307);
+  assert.deepEqual(next.sets.at(-1), { name: "sitecms_preview_locale", value: "en", ...SECURE, maxAge: 7200 });
+
+  // Tillbaka till standardspråket: cookien rensas.
+  await handler(new Request(`https://kund.se/api/sitecms/preview?token=${TOKEN}&path=/`));
+  assert.equal(next.sets.at(-1).name, "sitecms_preview_locale");
+  assert.equal(next.sets.at(-1).value, "");
+
+  // Klienten: panelens språk i förhandsgranskning, anropets språk vinner.
+  const contentFetch = mockFetch(() => json(200, PREVIEW_CONTENT));
+  const cms = createSitecms({ apiKey: KEY, apiUrl: API, fetch: contentFetch, previewToken: () => TOKEN, previewLocale: () => "en" });
+  await cms.getContent();
+  assert.equal(contentFetch.calls[0].url, `${API}/api/v1/site/content?locale=en`);
+  await cms.getContent({ locale: "sv" });
+  assert.equal(contentFetch.calls[1].url, `${API}/api/v1/site/content?locale=sv`);
 });

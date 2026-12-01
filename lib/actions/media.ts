@@ -1,11 +1,12 @@
 "use server";
 
 import { and, eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { del } from "@vercel/blob";
 import { db, media } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
-import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { requireUser } from "@/lib/guard";
+import { checkWritePermission } from "@/lib/permissions/guard";
 import { logActivity } from "@/lib/audit";
 
 export type DeleteMediaResult = { ok: true } | { ok: false; error: string };
@@ -20,10 +21,13 @@ export async function deleteMedia(
   siteId: string,
   mediaId: string
 ): Promise<DeleteMediaResult> {
-  const user = await requireSiteAccess(siteId);
-  if (await isSiteLocked(siteId)) {
-    return { ok: false, error: SITE_LOCKED_MESSAGE };
+  // Fas 4: media.manage + billing-guarden i samma kontroll.
+  const check = await checkWritePermission(await requireUser(), siteId, "media.manage");
+  if (!check.ok) {
+    if (check.code === "no-access" || check.code === "unauthenticated") redirect("/admin?error=forbidden");
+    return { ok: false, error: check.error };
   }
+  const user = check.access.user;
 
   const [existing] = await db
     .select()

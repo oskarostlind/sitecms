@@ -6,7 +6,7 @@ import { AuthError } from "next-auth";
 import bcrypt from "bcryptjs";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { authTokens, memberships, sites, users, type MembershipRole } from "@/lib/db/schema";
+import { authTokens, memberships, siteRoles, sites, users, type MembershipRole } from "@/lib/db/schema";
 import { requireSiteOwner, requireUser } from "@/lib/guard";
 import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { auth, signIn, signOut } from "@/lib/auth";
@@ -15,12 +15,14 @@ import { logActivity } from "@/lib/audit";
 import {
   BCRYPT_COST,
   MIN_PASSWORD_LENGTH,
+  findSiteRole,
   grantMembershipFromInvite,
   inviteToSite,
-  isMembershipRole,
   normalizeEmail,
   sendInviteMail,
+  type InviteCustomRole,
 } from "@/lib/account-flows";
+import { parseRoleChoice } from "@/lib/permissions";
 
 /**
  * Medlemmar per sajt (/admin/sites/[siteId]/medlemmar) och att acceptera
@@ -30,9 +32,18 @@ import {
  * - Medlemskapet skapas först när inbjudan accepteras.
  * - Sista ägaren kan inte tas bort eller göras till redaktör.
  * - Man kan inte bjuda in någon som redan är medlem.
+ * - Fas 4: rollvalet är "owner", "editor" eller "custom:<id>". En egen roll
+ *   slås alltid upp med villkoret site_id = sajten (findSiteRole) — ett id från
+ *   en annan sajt ger "invalid-role", och den sammansatta främmande nyckeln i
+ *   migration 0016 stoppar det även om koden skulle missa.
  */
 
 const ROLE_WORD: Record<MembershipRole, string> = { owner: "ägare", editor: "redaktör" };
+
+function roleWord(role: MembershipRole, customRoleName?: string | null): string {
+  if (role === "editor" && customRoleName) return `rollen ${customRoleName}`;
+  return ROLE_WORD[role];
+}
 
 function membersUrl(siteId: string, params: Record<string, string | undefined> = {}): string {
   const search = new URLSearchParams();
@@ -90,12 +101,12 @@ async function findPendingInvite(siteId: string, tokenId: string) {
 export async function inviteMember(siteId: string, formData: FormData): Promise<void> {
   const user = await requireSiteOwnerWrite(siteId);
   const email = normalizeEmail(formData.get("email"));
-  const role = formData.get("role");
+  const choice = parseRoleChoice(formData.get("role"));
 
   if (!email) redirect(membersUrl(siteId, { error: "missing" }));
-  if (!isMembershipRole(role)) redirect(membersUrl(siteId, { error: "invalid-role", email }));
+  if (!choice) redirect(membersUrl(siteId, { error: "invalid-role", email }));
 
-  const result = await inviteToSite({ siteId, email, role, inviter: user });
+  const result = await inviteToSite({ siteId, email, role: choice.role, customRoleId: choice.customRoleId, inviter: user });
   if (!result.ok) {
     redirect(membersUrl(siteId, { error: result.error, email }));
   }
@@ -114,14 +125,21 @@ export async function resendInvite(siteId: string, tokenId: string): Promise<voi
   if (!site) redirect("/admin?error=forbidden");
 
   const role: MembershipRole = invite.membershipRole ?? "editor";
-  const mailSent = await sendInviteMail({ userId: invite.userId, email: invite.email, site, role, inviter: user });
+  let customRole: InviteCustomRole | null = null;
+  if (role === "editor" && invite.customRoleId) {
+    customRole = await findSiteRole(siteId, invite.customRoleId);
+    // Rollen kan inte raderas medan inbjudan väntar (FK), men skulle den ändå
+    // saknas får inbjudan aldrig falla tillbaka på redaktör (= fler behörigheter).
+    if (!customRole) redirect(membersUrl(siteId, { error: "invalid-role" }));
+  }
+  const mailSent = await sendInviteMail({ userId: invite.userId, email: invite.email, site, role, customRole, inviter: user });
 
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "members.invite_resend",
-    detail: `Skickade om inbjudan till ${invite.email} (${ROLE_WORD[role]})${mailSent ? "" : " — mejlet kunde inte skickas"}`,
+    detail: `Skickade om inbjudan till ${invite.email} (${roleWord(role, customRole?.name)})${mailSent ? "" : " — mejlet kunde inte skickas"}`,
   });
 
   revalidatePath(membersUrl(siteId));
@@ -149,43 +167,59 @@ export async function revokeInvite(siteId: string, tokenId: string): Promise<voi
   redirect(membersUrl(siteId, { revoked: "1" }));
 }
 
-/** Ändra en medlems roll. formData: role ("owner" | "editor"). */
+/** Ändra en medlems roll. formData: role ("owner" | "editor" | "custom:<id>"). */
 export async function changeMemberRole(siteId: string, membershipId: string, formData: FormData): Promise<void> {
   const user = await requireSiteOwnerWrite(siteId);
-  const role = formData.get("role");
-  if (!isMembershipRole(role)) redirect(membersUrl(siteId, { error: "invalid-role" }));
+  const choice = parseRoleChoice(formData.get("role"));
+  if (!choice) redirect(membersUrl(siteId, { error: "invalid-role" }));
 
   const [member] = await db
-    .select({ id: memberships.id, role: memberships.role, userId: memberships.userId, email: users.email, name: users.name })
+    .select({
+      id: memberships.id,
+      role: memberships.role,
+      customRoleId: memberships.customRoleId,
+      customRoleName: siteRoles.name,
+      userId: memberships.userId,
+      email: users.email,
+      name: users.name,
+    })
     .from(memberships)
     .innerJoin(users, eq(memberships.userId, users.id))
+    .leftJoin(siteRoles, and(eq(siteRoles.id, memberships.customRoleId), eq(siteRoles.siteId, memberships.siteId)))
     .where(and(eq(memberships.id, membershipId), eq(memberships.siteId, siteId)))
     .limit(1);
   if (!member) redirect(membersUrl(siteId, { error: "member-not-found" }));
 
-  if (member.role === role) redirect(membersUrl(siteId));
+  let newCustomRole: InviteCustomRole | null = null;
+  if (choice.customRoleId) {
+    newCustomRole = await findSiteRole(siteId, choice.customRoleId);
+    if (!newCustomRole) redirect(membersUrl(siteId, { error: "invalid-role" }));
+  }
+  const newCustomRoleId = newCustomRole?.id ?? null;
 
-  if (member.role === "owner" && role === "editor" && (await ownerCount(siteId)) <= 1) {
+  if (member.role === choice.role && (member.customRoleId ?? null) === newCustomRoleId) redirect(membersUrl(siteId));
+
+  if (member.role === "owner" && choice.role !== "owner" && (await ownerCount(siteId)) <= 1) {
     redirect(membersUrl(siteId, { error: "last-owner" }));
   }
 
   await db
     .update(memberships)
-    .set({ role, updatedAt: new Date() })
-    .where(eq(memberships.id, member.id));
+    .set({ role: choice.role, customRoleId: newCustomRoleId, updatedAt: new Date() })
+    .where(and(eq(memberships.id, member.id), eq(memberships.siteId, siteId)));
 
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "members.role_change",
-    detail: `Ändrade rollen för ${member.name} (${member.email}) från ${ROLE_WORD[member.role]} till ${ROLE_WORD[role]}`,
+    detail: `Ändrade rollen för ${member.name} (${member.email}) från ${roleWord(member.role, member.customRoleName)} till ${roleWord(choice.role, newCustomRole?.name)}`,
   });
 
   revalidatePath("/admin", "layout");
 
-  // Gjorde man sig själv till redaktör har man inte längre åtkomst till sidan.
-  if (member.userId === user.id && role === "editor" && user.role !== "admin") {
+  // Gjorde man sig själv till redaktör/egen roll har man inte längre åtkomst till sidan.
+  if (member.userId === user.id && choice.role !== "owner" && user.role !== "admin") {
     redirect(`/admin/sites/${siteId}`);
   }
   redirect(membersUrl(siteId, { roleChanged: "1" }));
@@ -239,12 +273,15 @@ async function finishAccept(
 ): Promise<string> {
   await grantMembershipFromInvite(token);
 
+  const role: MembershipRole = token.membershipRole ?? "editor";
+  const customRole =
+    role === "editor" && token.customRoleId && token.siteId ? await findSiteRole(token.siteId, token.customRoleId) : null;
   await logActivity({
     userId: acceptedBy.id,
     userEmail: acceptedBy.email,
     siteId: token.siteId,
     action: "members.accept",
-    detail: `Accepterade inbjudan som ${ROLE_WORD[token.membershipRole ?? "editor"]}`,
+    detail: `Accepterade inbjudan som ${roleWord(role, customRole?.name)}`,
   });
 
   revalidatePath("/admin", "layout");

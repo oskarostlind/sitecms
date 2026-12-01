@@ -1,7 +1,7 @@
 {
   "name": "sitecms-next",
-  "version": "0.6.1",
-  "description": "Connect a Next.js site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-next init): typed client, live preview, quote requests, cookie-free analytics, schema sync CLI. Koppla en sajt till sitecms med en nyckel och ett kommando: typad klient, live-förhandsgranskning, offertförfrågningar, cookiefri trafikmätning och CLI för schema-sync. Inga beroenden.",
+  "version": "0.7.0",
+  "description": "Connect a Next.js site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-next init): typed client, live preview, quote requests, cookie-free analytics, schema sync CLI. Built on sitecms-js. Koppla en sajt till sitecms med en nyckel och ett kommando: typad klient, live-förhandsgranskning, offertförfrågningar, cookiefri trafikmätning och CLI för schema-sync. Inga tredjepartsberoenden.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -54,6 +54,9 @@
   ],
   "sideEffects": false,
   "license": "MIT",
+  "dependencies": {
+    "sitecms-js": "^0.1.0"
+  },
   "peerDependencies": {
     "next": ">=14.2",
     "react": ">=18"
@@ -89,10 +92,11 @@
     "react"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build:core": "npm run build --prefix ../sitecms-js",
+    "build": "npm run build:core && tsc -p tsconfig.json",
     "clean": "rm -rf dist",
     "prepublishOnly": "npm run clean && npm run build",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "npm run build:core && tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test test/webhook.test.mjs test/helpers.test.mjs test/cli.test.mjs test/preview.test.mjs test/quote.test.mjs test/analytics.test.mjs"
   },
   "devDependencies": {

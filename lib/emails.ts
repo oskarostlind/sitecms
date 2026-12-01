@@ -141,18 +141,25 @@ export function inviteEmail({
   siteName,
   inviterName,
   role,
+  customRole,
   url,
   expiresDays = 7,
 }: {
   siteName: string;
   inviterName: string;
   role: MembershipRole;
+  /** Fas 4: egen roll (namn + valfri beskrivning) i stället för redaktör. */
+  customRole?: { name: string; description: string | null } | null;
   url: string;
   expiresDays?: number;
 }): EmailContent {
   const subject = `${inviterName} har bjudit in dig till ${siteName} i sitecms`;
   const intro = `${inviterName} har bjudit in dig att hantera hemsidan ${siteName} i sitecms.`;
-  const roleLine = `Du blir ${ROLE_DESCRIPTIONS[role]}.`;
+  const custom = role === "editor" && customRole ? customRole : null;
+  const roleLine = custom
+    ? `Du får rollen ${custom.name}${custom.description ? ` — ${custom.description.replace(/[.\s]+$/, "")}` : ""}.`
+    : `Du blir ${ROLE_DESCRIPTIONS[role]}.`;
+  const roleName = custom ? custom.name : MEMBERSHIP_ROLE_LABELS[role].toLowerCase();
   const how = "Klicka på knappen för att acceptera. Har du inget konto ännu väljer du namn och lösenord i nästa steg.";
   const note = `Inbjudan gäller i ${expiresDays} dagar.`;
   const footer = "Väntade du dig inte den här inbjudan kan du ignorera mejlet — inget konto aktiveras förrän du accepterar.";
@@ -161,7 +168,7 @@ export function inviteEmail({
     subject,
     text: ["Hej!", "", intro, roleLine, "", how, "", url, "", note, "", footer].join("\n"),
     html: layout({
-      preheader: `Du är inbjuden som ${MEMBERSHIP_ROLE_LABELS[role].toLowerCase()} till ${siteName}.`,
+      preheader: `Du är inbjuden som ${roleName} till ${siteName}.`,
       heading: `Du är inbjuden till ${siteName}`,
       paragraphs: ["Hej!", intro, roleLine, how],
       button: { label: "Acceptera inbjudan", url },
@@ -280,6 +287,47 @@ export function paymentFailedEmail({ name, url }: { name?: string | null; url: s
       heading: "Betalningen gick inte igenom",
       paragraphs: [greeting(name), intro, what],
       button: { label: "Uppdatera kortet", url },
+      footer,
+    }),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Egna roller (fas 4): "Begär publicering"
+// ---------------------------------------------------------------------------
+
+/**
+ * Till ägare/redaktörer som kan publicera, när en medlem utan
+ * publiceringsrätt ber om publicering av ett utkast. Högst ett mejl per enhet
+ * och timme (lib/permissions/publish-request.ts).
+ */
+export function publishRequestEmail({
+  name,
+  requesterName,
+  siteName,
+  entityLabel,
+  url,
+}: {
+  name?: string | null;
+  requesterName: string;
+  siteName: string;
+  /** T.ex. "sidan Startsida" eller "inlägget Vårens nyheter". */
+  entityLabel: string;
+  url: string;
+}): EmailContent {
+  const subject = `${requesterName} vill publicera ${entityLabel} på ${siteName}`;
+  const intro = `${requesterName} har gjort ändringar i ${entityLabel} på ${siteName} och ber dig publicera dem.`;
+  const how = "Granska utkastet och klicka på Publicera om det ser bra ut. Ändringarna syns inte på hemsidan förrän någon publicerar.";
+  const footer = "Du får det här mejlet eftersom du kan publicera på sajten. Vi skickar högst ett mejl i timmen för samma sak.";
+
+  return {
+    subject,
+    text: [greeting(name), "", intro, how, "", url, "", footer].join("\n"),
+    html: layout({
+      preheader: `${requesterName} ber om publicering av ${entityLabel}.`,
+      heading: "Ändringar väntar på publicering",
+      paragraphs: [greeting(name), intro, how],
+      button: { label: "Granska och publicera", url },
       footer,
     }),
   };

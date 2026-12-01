@@ -26,6 +26,11 @@ const SENSITIVE_HEADERS = [
 const SENSITIVE_PATHS = ["/admin/:path*", "/verify", "/reset", "/invite", "/login", "/signup", "/forgot"];
 
 const nextConfig: NextConfig = {
+  /**
+   * Två rotlayouter (route groups app/(sv) och app/(en), för rätt `<html lang>`):
+   * okända URL:er får då app/global-not-found.tsx (egen html/body, som förut lang="sv").
+   */
+  experimental: { globalNotFound: true },
   /** Markdown-varianter för AI-läsare: /guider/<slug>.md och /jamfor/<slug>.md. */
   async rewrites() {
     return {

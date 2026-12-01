@@ -1,0 +1,80 @@
+name: Publicera npm-paketen
+
+# Publicerar automatiskt varje paket under packages/ vars version i
+# package.json ännu inte finns på npm (samma regel som tidigare för
+# sitecms-next): höj "version" för att släppa en ny version. Kan även köras
+# manuellt från Actions-fliken.
+#
+# Paketen: sitecms-js, sitecms-next, sitecms-astro, sitecms-nuxt och
+# sitecms-sveltekit — exakt de som står i "workspaces" i packages/package.json.
+# Annat under packages/ (t.ex. en platshållare som inte är en workspace) rörs inte.
+#
+# Ordning: packages/scripts/publish-order.mjs sorterar paketen efter beroenden
+# inom repot, så sitecms-js publiceras före adaptrarna. Ett paket vars version
+# redan finns på npm hoppas över. Innan en adapter publiceras väntar --wait-deps
+# tills versionen den kräver av sitecms-js (t.ex. ^0.1.0) går att installera från
+# npm. Misslyckas ett paket hoppar packages/scripts/publish-packages.sh över alla
+# som beror på det (oberoende paket publiceras ändå) och jobbet blir rött.
+#
+# Kräver secret NPM_TOKEN (granular access token med publish-rätt till alla paketen).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/**"
+      - ".github/workflows/publish-packages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm provenance (repot är publikt)
+
+concurrency:
+  group: publish-npm-packages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Vilka versioner saknas på npm? (i beroendeordning)
+        id: plan
+        run: |
+          set -euo pipefail
+          todo=""
+          for dir in $(node scripts/publish-order.mjs); do
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name@$version finns redan på npm — inget att publicera."
+            else
+              echo "Publicerar $name@$version."
+              todo="$todo $dir"
+            fi
+          done
+          echo "packages=${todo# }" >> "$GITHUB_OUTPUT"
+      - if: steps.plan.outputs.packages != ''
+        run: npm ci --no-audit --no-fund
+      - if: steps.plan.outputs.packages != ''
+        name: Kontrollera att NPM_TOKEN finns
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          [ -n "$NODE_AUTH_TOKEN" ] || { echo "::error::Secret NPM_TOKEN saknas. Lägg den under Settings → Secrets and variables → Actions → Repository secrets."; exit 1; }
+      - if: steps.plan.outputs.packages != ''
+        name: Publiceringsskriptets egna tester
+        run: node --test scripts/publish-order.test.mjs
+      - if: steps.plan.outputs.packages != ''
+        name: Typkontroll, test och publicering, ett paket i taget
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          PACKAGES: ${{ steps.plan.outputs.packages }}
+        run: bash scripts/publish-packages.sh

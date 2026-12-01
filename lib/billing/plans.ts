@@ -7,6 +7,8 @@
  * inte momsregistrerat, docs/BILLING.md "Moms"). Årspris = 10 × månadspris.
  * Kontrakt: docs/BILLING.md.
  */
+import { MAX_LOCALES } from "../i18n/locales";
+
 export const TRIAL_DAYS = 30;
 
 export const PLAN_IDS = ["solo", "studio", "byra"] as const;
@@ -56,11 +58,14 @@ export const TRIAL_MAX_SITES = 20;
 /** Allt ingår i alla planer — planerna skiljer sig bara i antal sajter. */
 export const INCLUDED_FEATURES: readonly string[] = [
   "Texter, bilder, inlägg, tjänster och priser",
-  "Live-förhandsgranskning",
+  "Egna innehållstyper (samlingar), till exempel medarbetare och referenser",
+  "Utkast och publicering, schemalagd publicering och versionshistorik",
+  `Flera språk, upp till ${MAX_LOCALES} per sajt`,
+  "Egna roller med valbara behörigheter och obegränsat antal redaktörer",
+  "Live-förhandsgranskning av sidor",
   "Offertförfrågningar med bilagor",
   "SEO-poäng och cookiefri besöksstatistik",
-  "Obegränsat antal redaktörer",
-  "npm-paketet sitecms-next och öppet API",
+  "npm-paket för Next.js, Astro, Nuxt, SvelteKit och ren JavaScript, och öppet API",
 ];
 
 export function getPlan(id: string | null | undefined): Plan | null {

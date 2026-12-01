@@ -33,4 +33,7 @@ function createDb() {
 
 export const db = createDb();
 
+// Atomiska skrivningar (flera frågor i EN transaktion) går ALLTID via
+// `runAtomic` i lib/db/atomic.ts: `db.batch` på Neon, `db.transaction` med pg.
+
 export * from "./schema";

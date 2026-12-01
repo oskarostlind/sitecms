@@ -8,6 +8,8 @@ import RichTextEditor from "@/components/admin/RichTextEditor";
 import { markdownToHtml } from "@/lib/markdown";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { DraftBar, type DraftInfo } from "@/components/admin/DraftBar";
+import type { DraftAccess } from "@/lib/permissions/rules";
 import {
   Badge,
   Card,
@@ -39,10 +41,24 @@ type PostFormPost = {
   publishedAt?: Date | string | null;
 };
 
+/** Utkastläge (docs/RELEASE-1.0.md fas 1). Utelämnad = som före fas 1. */
+export type PostFormDrafts = {
+  draftMode: boolean;
+  baseRevisionId: string | null;
+  draft: DraftInfo;
+  locked: boolean;
+  historyHref?: string;
+  /** Inläggets publicerade läge (live) — formulärets värden kan komma från utkastet. */
+  livePublished: boolean;
+  /** Fas 4: rollens behörigheter i sparraden (utelämnad = allt). */
+  access?: DraftAccess;
+};
+
 type PostFormProps = {
   siteId: string;
   action: (formData: FormData) => void;
   post?: PostFormPost | null;
+  drafts?: PostFormDrafts;
 };
 
 /**
@@ -61,7 +77,8 @@ type PostFormProps = {
  * Formuläret har exakt en submit-knapp ("Spara"); E2E-skripten klickar på
  * `form:has(input[name=title]) button[type=submit]`.
  */
-export function PostForm({ siteId, action, post = null }: PostFormProps) {
+export function PostForm({ siteId, action, post = null, drafts }: PostFormProps) {
+  const draftMode = Boolean(drafts?.draftMode);
   const [title, setTitle] = useState(post?.title ?? "");
   const [slug, setSlug] = useState(post?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(Boolean(post?.slug));
@@ -118,6 +135,7 @@ export function PostForm({ siteId, action, post = null }: PostFormProps) {
     >
       <input type="hidden" name="siteId" value={siteId} />
       {post ? <input type="hidden" name="postId" value={post.id} /> : null}
+      {drafts?.baseRevisionId ? <input type="hidden" name="baseRevisionId" value={drafts.baseRevisionId} /> : null}
       {/* Fälten nedan styrs av editorn/bildfältet och skickas med som dolda fält. */}
       <input type="hidden" name="body" value={body} />
       <input type="hidden" name="coverImage" value={coverImage} />
@@ -247,6 +265,43 @@ export function PostForm({ siteId, action, post = null }: PostFormProps) {
 
         {/* Sidokolumn: publicering + omslagsbild */}
         <div className="space-y-6">
+          {draftMode || (drafts && drafts.draft) ? (
+            <Card>
+              <CardHeader
+                actions={
+                  <Badge tone={drafts!.livePublished ? "success" : "neutral"} dot data-testid="post-live-status">
+                    {drafts!.livePublished ? "Publicerad" : "Inte publicerad"}
+                  </Badge>
+                }
+              >
+                <CardTitle>Publicering</CardTitle>
+                <CardDescription>
+                  {post
+                    ? "Spara skriver ett utkast. Det syns på sajten först när du publicerar."
+                    : "Inlägget skapas opublicerat. Du publicerar det i nästa steg."}
+                </CardDescription>
+              </CardHeader>
+              {post ? (
+                <CardContent>
+                  <DraftBar
+                    layout="card"
+                    siteId={siteId}
+                    type="post"
+                    entityId={post.id}
+                    draft={drafts!.draft}
+                    locked={drafts!.locked}
+                    dirty={dirty}
+                    publishableWithoutDraft={!drafts!.livePublished}
+                    historyHref={drafts!.historyHref}
+                    access={drafts!.access}
+                  />
+                  {post.publishedAt ? (
+                    <p className="mt-3 text-xs text-neutral-500">Publicerad {formatDate(post.publishedAt)}</p>
+                  ) : null}
+                </CardContent>
+              ) : null}
+            </Card>
+          ) : (
           <Card>
             <CardHeader
               actions={
@@ -272,6 +327,7 @@ export function PostForm({ siteId, action, post = null }: PostFormProps) {
               ) : null}
             </CardContent>
           </Card>
+          )}
 
           <Card>
             <CardHeader>
@@ -304,7 +360,9 @@ export function PostForm({ siteId, action, post = null }: PostFormProps) {
             <span className={dirty ? "font-medium text-amber-800" : "text-neutral-500"}>
               {dirty ? "Osparade ändringar" : "Inga osparade ändringar"}
             </span>
-            {!published ? (
+            {draftMode && post ? (
+              <span className="hidden text-neutral-500 sm:inline">· sparas som utkast, publiceras separat</span>
+            ) : !published ? (
               <span className="hidden text-neutral-500 sm:inline">· sparas som utkast</span>
             ) : null}
           </p>

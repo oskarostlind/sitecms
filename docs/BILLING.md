@@ -9,7 +9,9 @@ grund av en obetald faktura.
 - **Per konto, nivåer.** Det är kontot (utvecklaren/ägaren) som betalar, inte sajten.
 - **Planer** (`lib/billing/plans.ts`, enda källan): Solo 1 sajt 149 kr/mån, Studio 5 sajter
   499 kr/mån, Byrå 20 sajter 1 490 kr/mån. Ingen moms (se "Moms"). Årsbetalning = 10 månader.
-  Alla funktioner ingår i alla planer; bara antal sajter skiljer.
+  Alla funktioner ingår i alla planer; bara antal sajter skiljer. Från release 1.0 gäller det även utkast, schemalagd
+  publicering, versionshistorik, flera språk, egna innehållstyper, egna roller och alla ramverkspaket, med samma gränser
+  per sajt i alla planer (`INCLUDED_FEATURES` i plans.ts, `LIMITS` i `lib/site-facts.ts`).
 - **30 dagar gratis**, fullt ut, utan kort. Upp till 20 sajter under provperioden.
 - **Efter provperioden utan betalning: panelen låses, API:t lever.** Kundsajten visar
   senast sparat innehåll. Ingen kan redigera förrän ägaren betalar.
@@ -232,7 +234,7 @@ Stripe Tax), och ändra texterna:
 - `lib/site-facts.ts` `PRICE_NOTE` (används av /fakta, llms.txt, llms-full.txt, jämförelser
   och guiden "Vad kostar ett CMS…")
 - `lib/pricing-content.ts` (`pricingAnswer` och FAQ "Ingår moms i priserna?")
-- `components/public/PricingCards.tsx`, `app/priser/page.tsx` (description), `app/page.tsx`
+- `components/public/PricingCards.tsx`, `app/(sv)/priser/page.tsx` (description), `app/(sv)/page.tsx`
   (FAQ och prislista), `lib/compare/us.ts` (`pricingShort`)
 - `lib/pages/content/{fakta,vad-ar-ett-cms,for-utvecklare,for-foretag,basta-cms-for-nextjs,basta-cms-for-smaforetag}.ts`
 - `lib/guides/content/{cms-for-nextjs-sa-valjer-du,vad-kostar-ett-cms-for-en-foretagssajt}.ts`

@@ -1,52 +1,78 @@
 "use server";
 
-import { and, asc, eq } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { db, services } from "@/lib/db";
-import { requireSiteWrite } from "@/lib/billing/guard";
+import { requireEntityAction } from "@/lib/permissions/content-guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
+import { getDraft, getDraftMode, loadLive, saveEntity, type LiveEntity } from "@/lib/content/store";
+import { servicesEntityId, type ServiceItem, type ServicesData } from "@/lib/content/model";
+import { hasPublishRight, type SiteAccessDetails } from "@/lib/permissions/guard";
+
+/**
+ * Tjänster & priser. Hela listan är en enhet (docs/RELEASE-1.0.md fas 1):
+ * varje åtgärd räknar fram den nya listan och sparar den via
+ * lib/content/store.ts — live (+ revision) när utkastläget är av, annars i
+ * utkastet, som då är utgångsläget för nästa åtgärd.
+ */
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value.trim() : "";
 }
 
-async function afterChange(siteId: string): Promise<void> {
-  revalidatePath(`/admin/sites/${siteId}/services`);
-  await triggerSiteRevalidation(siteId);
+function servicesRef(siteId: string) {
+  return { siteId, type: "services" as const, entityId: servicesEntityId(siteId) };
+}
+
+/** Listan som användaren ser: utkastet (i utkastläge) eller live. */
+async function currentList(siteId: string): Promise<{ draftMode: boolean; live: LiveEntity<"services">; items: ServiceItem[] }> {
+  const ref = servicesRef(siteId);
+  const [draftMode, live] = await Promise.all([getDraftMode(siteId), loadLive(ref)]);
+  if (!live) throw new Error("Tjänsterna kunde inte läsas.");
+  const draft = draftMode ? await getDraft(ref) : null;
+  return { draftMode, live, items: (draft?.data ?? live.data).items };
+}
+
+async function saveList(
+  siteId: string,
+  access: SiteAccessDetails,
+  current: { draftMode: boolean; live: LiveEntity<"services"> },
+  items: ServiceItem[],
+): Promise<void> {
+  const next: ServicesData = { items };
+  const result = await saveEntity(servicesRef(siteId), next, {
+    draftMode: current.draftMode,
+    actor: { userId: access.user.id, email: access.user.email },
+    canPublish: hasPublishRight(access),
+    live: current.live,
+  });
+  if (!result.ok) throw new Error(result.error);
+  revalidatePath(`/admin/sites/${siteId}`, "layout");
+  if (!current.draftMode) await triggerSiteRevalidation(siteId);
 }
 
 /** Adds a new blank service at the end of the list, ready for inline editing. */
 export async function createService(siteId: string): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const access = await requireEntityAction(siteId, { type: "services" }, "save");
+  const { user } = access;
+  const current = await currentList(siteId);
 
-  const existing = await db
-    .select({ sortOrder: services.sortOrder })
-    .from(services)
-    .where(eq(services.siteId, siteId));
+  await saveList(siteId, access, current, [
+    ...current.items,
+    { id: randomUUID(), title: "Ny tjänst", description: "", price: "", visible: true },
+  ]);
 
-  const nextSortOrder =
-    existing.length > 0 ? Math.max(...existing.map((row) => row.sortOrder)) + 1 : 0;
-
-  await db.insert(services).values({
-    siteId,
-    title: "Ny tjänst",
-    description: "",
-    price: "",
-    sortOrder: nextSortOrder,
-    visible: true,
-  });
-
-  await afterChange(siteId);
-  await logActivity({
-    userId: user.id,
-    userEmail: user.email,
-    siteId,
-    action: "services.create",
-    detail: "Lade till en ny tjänst",
-  });
+  if (!current.draftMode) {
+    await logActivity({
+      userId: user.id,
+      userEmail: user.email,
+      siteId,
+      action: "services.create",
+      detail: "Lade till en ny tjänst",
+    });
+  }
   redirect(`/admin/sites/${siteId}/services`);
 }
 
@@ -56,84 +82,78 @@ export async function updateService(
   serviceId: string,
   formData: FormData,
 ): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const access = await requireEntityAction(siteId, { type: "services" }, "save");
+  const { user } = access;
 
   const title = readString(formData, "title") || "Namnlös tjänst";
   const description = readString(formData, "description") || null;
   const price = readString(formData, "price") || null;
   const visible = formData.get("visible") === "on";
 
-  await db
-    .update(services)
-    .set({ title, description, price, visible, updatedAt: new Date() })
-    .where(and(eq(services.id, serviceId), eq(services.siteId, siteId)));
-
-  await afterChange(siteId);
-  await logActivity({
-    userId: user.id,
-    userEmail: user.email,
-    siteId,
-    action: "services.update",
-    detail: `Uppdaterade tjänsten "${title}"`,
-  });
-  redirect(`/admin/sites/${siteId}/services`);
-}
-
-export async function deleteService(siteId: string, serviceId: string): Promise<void> {
-  const user = await requireSiteWrite(siteId);
-
-  const [existing] = await db
-    .select({ title: services.title })
-    .from(services)
-    .where(and(eq(services.id, serviceId), eq(services.siteId, siteId)))
-    .limit(1);
-
-  await db.delete(services).where(and(eq(services.id, serviceId), eq(services.siteId, siteId)));
-
-  await afterChange(siteId);
-  if (existing) {
-    await logActivity({
-      userId: user.id,
-      userEmail: user.email,
+  const current = await currentList(siteId);
+  if (current.items.some((item) => item.id === serviceId)) {
+    await saveList(
       siteId,
-      action: "services.delete",
-      detail: `Tog bort tjänsten "${existing.title}"`,
-    });
+      access,
+      current,
+      current.items.map((item) => (item.id === serviceId ? { ...item, title, description, price, visible } : item)),
+    );
+    if (!current.draftMode) {
+      await logActivity({
+        userId: user.id,
+        userEmail: user.email,
+        siteId,
+        action: "services.update",
+        detail: `Uppdaterade tjänsten "${title}"`,
+      });
+    }
   }
   redirect(`/admin/sites/${siteId}/services`);
 }
 
-/** Swaps sortOrder with the previous/next service so the row moves up/down one step. */
+export async function deleteService(siteId: string, serviceId: string): Promise<void> {
+  const access = await requireEntityAction(siteId, { type: "services" }, "save");
+  const { user } = access;
+  const current = await currentList(siteId);
+  const existing = current.items.find((item) => item.id === serviceId);
+
+  if (existing) {
+    await saveList(
+      siteId,
+      access,
+      current,
+      current.items.filter((item) => item.id !== serviceId),
+    );
+    if (!current.draftMode) {
+      await logActivity({
+        userId: user.id,
+        userEmail: user.email,
+        siteId,
+        action: "services.delete",
+        detail: `Tog bort tjänsten "${existing.title}"`,
+      });
+    }
+  }
+  redirect(`/admin/sites/${siteId}/services`);
+}
+
+/** Swaps the service with the previous/next one so the row moves up/down one step. */
 export async function moveService(
   siteId: string,
   serviceId: string,
   direction: "up" | "down",
 ): Promise<void> {
-  await requireSiteWrite(siteId);
+  const access = await requireEntityAction(siteId, { type: "services" }, "save");
+  const { user } = access;
+  const current = await currentList(siteId);
 
-  const rows = await db
-    .select({ id: services.id, sortOrder: services.sortOrder })
-    .from(services)
-    .where(eq(services.siteId, siteId))
-    .orderBy(asc(services.sortOrder));
-
-  const index = rows.findIndex((row) => row.id === serviceId);
+  const index = current.items.findIndex((item) => item.id === serviceId);
   const swapIndex = direction === "up" ? index - 1 : index + 1;
 
-  if (index !== -1 && swapIndex >= 0 && swapIndex < rows.length) {
-    const current = rows[index];
-    const swap = rows[swapIndex];
-
-    await db
-      .update(services)
-      .set({ sortOrder: swap.sortOrder, updatedAt: new Date() })
-      .where(eq(services.id, current.id));
-    await db
-      .update(services)
-      .set({ sortOrder: current.sortOrder, updatedAt: new Date() })
-      .where(eq(services.id, swap.id));
-
-    await afterChange(siteId);
+  if (index !== -1 && swapIndex >= 0 && swapIndex < current.items.length) {
+    const items = [...current.items];
+    [items[index], items[swapIndex]] = [items[swapIndex], items[index]];
+    await saveList(siteId, access, current, items);
   }
 
   redirect(`/admin/sites/${siteId}/services`);

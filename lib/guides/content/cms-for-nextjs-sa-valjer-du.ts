@@ -1,5 +1,6 @@
 import type { Guide } from "../types";
 import { formatKr, PLANS, TRIAL_DAYS } from "../../billing/plans";
+import { LIMITS } from "../../site-facts";
 
 const solo = PLANS[0];
 
@@ -12,13 +13,14 @@ const guide: Guide = {
     "Så väljer du CMS till en Next.js-sajt: fem frågor om språk, drift, redigering, förhandsvisning och pris, och vilken typ av CMS som passar svaren.",
   primaryQuery: "cms för next.js",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   intro: [
     "Välj CMS efter fem saker: om sajten ska ha flera språk, om du vill drifta det själv, hur mycket redaktören ska få ändra, om redaktören behöver se ändringen i sajten medan hen skriver och vad det får kosta per sajt. Svaren pekar nästan alltid ut en typ av CMS, och först därefter är det värt att jämföra namn.",
     "Guiden går igenom frågorna i den ordningen, visar vilka typer som finns och vad som skiljer dem åt när sajten är byggd med Next.js App Router.",
   ],
   summary: [
-    "Behöver sajten **flera språk** eller egna innehållstyper? Då behöver du ett flexibelt headless CMS som Sanity, Payload, Contentful eller Storyblok.",
+    "Behöver innehållet **referenser mellan typer** eller fri modellering? Då behöver du ett flexibelt headless CMS som Sanity, Payload, Contentful eller Storyblok.",
+    "Flera språk, utkast och egna innehållstyper finns i dag även i enklare CMS. Kontrollera gränserna, till exempel antal språk och om routingen ingår.",
     "Vill du **slippa drifta** något? Välj en tjänst. Vill du **äga allt**? Välj öppen källkod som Payload eller Strapi.",
     "Ska kunden bara ändra texter, bilder och priser på en liten sajt räcker ett enkelt CMS med fasta fält.",
     "Jämför **totalpriset** per sajt, inte bara listpriset: användare, användning och din egen tid.",
@@ -31,7 +33,7 @@ const guide: Guide = {
         {
           type: "ol",
           items: [
-            "**Ska sajten ha flera språk?** Det är den fråga som oftast sorterar bort alternativ. Sanity, Payload, Strapi, Contentful och Storyblok har stöd för flera språk. Många enklare CMS har det inte.",
+            "**Ska sajten ha flera språk?** Det är den fråga som oftast sorterar bort alternativ. Sanity, Payload, Strapi, Contentful och Storyblok har stöd för flera språk. Enklare CMS har det ibland, men med gränser: fråga hur många språk som ingår, om bilder och val kan skilja sig per språk och vem som bygger routing och hreflang.",
             "**Vill du drifta CMS:et själv?** Öppen källkod som Payload och Strapi Community kostar ingen licens, men du ansvarar för server, databas, uppdateringar och backup. Tjänster tar hand om det åt dig mot en avgift.",
             "**Hur mycket ska redaktören få ändra?** Fasta fält ger trygghet: redaktören kan inte ha sönder layouten. Fria block ger frihet men också fler sätt att göra fel.",
             "**Behöver redaktören se ändringen i sajten medan hen skriver?** Då är live preview viktigt. Det finns i flera system, men uppsättningen varierar från ett par rader till en egen integration.",
@@ -71,7 +73,7 @@ const guide: Guide = {
               "Enkelt CMS med fasta fält",
               "sitecms",
               "Leverantören",
-              "Sajten är liten och kunden bara ska ändra texter, bilder, nyheter och priser.",
+              "Sajten är liten eller medelstor och kunden ska ändra texter, bilder, nyheter, priser och enkla listor, utan referenser mellan typer.",
             ],
           ],
         },
@@ -107,8 +109,8 @@ const guide: Guide = {
         {
           type: "ul",
           items: [
-            "**Liten företagssajt, kunden ändrar text och priser:** ett enkelt CMS med fasta fält. sitecms är ett svenskt alternativ byggt för det, men ett enklare upplägg med JSON-filer kan räcka om kunden aldrig loggar in.",
-            "**Flera språk eller egna innehållstyper:** Sanity, Payload, Strapi, Contentful eller Storyblok.",
+            `**Liten företagssajt, kunden ändrar text och priser:** ett enkelt CMS med fasta fält. sitecms är ett svenskt alternativ för det, med [utkast](/funktioner/utkast-och-publicering), [upp till ${LIMITS.locales} språk](/funktioner/flera-sprak) och [egna innehållstyper](/funktioner/egna-innehallstyper) men utan relationer mellan dem. Ett enklare upplägg med JSON-filer kan räcka om kunden aldrig loggar in.`,
+            "**Referenser mellan innehållstyper eller fri modellering:** Sanity, Payload, Strapi, Contentful eller Storyblok.",
             "**Redaktörer som bygger sidor visuellt:** Storyblok eller Sanity med visuell redigering.",
             "**CMS och sajt i samma repo, full kontroll:** Payload.",
             "**Stor organisation med flera team:** Contentful eller Sanity.",
@@ -156,7 +158,7 @@ const guide: Guide = {
     },
     {
       q: "Finns det ett svenskt CMS för Next.js?",
-      a: "sitecms är ett svenskt headless CMS för Next.js-sajter. Det är en ung produkt med en utvecklare bakom, och saknar stöd för flera språk. Läs [vad det inte gör](/for-utvecklare#begransningar).",
+      a: "sitecms är ett svenskt headless CMS med ett eget paket för Next.js och paket för Astro, Nuxt och SvelteKit. Det är en ung produkt med en utvecklare bakom, och har inga relationer mellan innehållstyper och inget GraphQL. Läs [vad det inte gör](/for-utvecklare#begransningar).",
     },
     {
       q: "Hur lång tid tar det att koppla ett CMS till Next.js?",

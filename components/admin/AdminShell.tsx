@@ -15,7 +15,9 @@ import {
   History,
   Inbox,
   Image as ImageIcon,
+  Languages,
   LayoutDashboard,
+  Library,
   LogOut,
   Menu,
   Newspaper,
@@ -23,6 +25,7 @@ import {
   Plus,
   Search,
   Settings,
+  ShieldCheck,
   TrendingUp,
   UserRound,
   Users,
@@ -32,6 +35,9 @@ import {
 import { Avatar, Logo, ToastProvider, buttonClassName } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { displayDomain, siteUrl } from "@/lib/site-url";
+import { hasMultipleLocales } from "@/lib/i18n/locales";
+import type { PermissionKey } from "@/lib/permissions";
+import { filterCollectionNav, type CustomRoleNavEntry } from "@/lib/permissions/rules";
 import type { Site } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -45,18 +51,34 @@ type SiteNavItem = {
   exact?: boolean;
   /** Visas bara för admin och sajtens ägare (inte för redaktörer). */
   ownerOnly?: boolean;
+  /** Visas bara när sajten har fler än ett språk (docs/RELEASE-1.0.md Fas 3). */
+  multiLocaleOnly?: boolean;
+  /**
+   * Fas 4: för medlemmar med egen roll visas raden bara om rollen har minst en
+   * av behörigheterna. Utelämnad = alla medlemmar (Översikt, Aktivitet).
+   * Menyn är bara bekvämlighet — varje sida och action kontrollerar själv.
+   */
+  permissions?: PermissionKey[];
 };
 
 const SITE_NAV: SiteNavItem[] = [
   { label: "Översikt", segment: "", icon: LayoutDashboard, exact: true },
-  { label: "Sidor", segment: "pages", icon: FileText },
-  { label: "Inlägg", segment: "posts", icon: Newspaper },
-  { label: "Tjänster & priser", segment: "services", icon: BriefcaseBusiness },
-  { label: "Förfrågningar", segment: "forfragningar", icon: Inbox },
-  { label: "SEO & Trafik", segment: "seo", icon: Search },
-  { label: "Media", segment: "media", icon: ImageIcon },
+  { label: "Sidor", segment: "pages", icon: FileText, permissions: ["pages.edit"] },
+  { label: "Inlägg", segment: "posts", icon: Newspaper, permissions: ["posts.edit"] },
+  { label: "Tjänster & priser", segment: "services", icon: BriefcaseBusiness, permissions: ["services.edit"] },
+  { label: "Förfrågningar", segment: "forfragningar", icon: Inbox, permissions: ["quotes.view"] },
+  { label: "SEO & Trafik", segment: "seo", icon: Search, permissions: ["seo.edit", "traffic.view"] },
+  {
+    label: "Översättningar",
+    segment: "oversattningar",
+    icon: Languages,
+    multiLocaleOnly: true,
+    permissions: ["pages.edit", "posts.edit", "services.edit", "seo.edit", "collections.edit"],
+  },
+  { label: "Media", segment: "media", icon: ImageIcon, permissions: ["media.manage"] },
   { label: "Aktivitet", segment: "aktivitet", icon: History },
   { label: "Medlemmar", segment: "medlemmar", icon: Users, ownerOnly: true },
+  { label: "Roller", segment: "roller", icon: ShieldCheck, ownerOnly: true },
   { label: "Integration", segment: "integration", icon: Plug, ownerOnly: true },
   { label: "Inställningar", segment: "installningar", icon: Settings, ownerOnly: true },
 ];
@@ -109,6 +131,13 @@ export type AdminShellProps = {
   sites: Site[];
   /** Sajter där användaren är ägare (alla sajter för admin). */
   ownedSiteIds: string[];
+  /** Fas 2: samlingar per sajt-id (menyrader under Innehåll). Utelämnad = inga. */
+  collectionNav?: Record<string, { key: string; label: string }[]>;
+  /**
+   * Fas 4: sajter där användaren har en egen roll → behörigheter som ger något.
+   * Sajter som saknas här visar menyn som för ägare/redaktör.
+   */
+  customRoleNav?: Record<string, CustomRoleNavEntry>;
   billing?: AdminShellBilling | null;
   logoutAction: () => Promise<void>;
   children: React.ReactNode;
@@ -130,11 +159,41 @@ function siteHref(siteId: string, segment: string) {
   return `/admin/sites/${siteId}${segment ? `/${segment}` : ""}`;
 }
 
+/**
+ * Fas 2: en menyrad per samling direkt efter "Inlägg". Har sajten inga
+ * samlingar ser ägaren raden "Samlingar" (tomläge med kodexempel).
+ */
+function withCollectionNav(
+  nav: SiteNavItem[],
+  items: { key: string; label: string }[],
+  isOwner: boolean,
+): SiteNavItem[] {
+  const extra: SiteNavItem[] =
+    items.length > 0
+      ? items.map((item) => ({ label: item.label, segment: `samlingar/${encodeURIComponent(item.key)}`, icon: Library }))
+      : isOwner
+        ? [{ label: "Samlingar", segment: "samlingar", icon: Library }]
+        : [];
+  if (extra.length === 0) return nav;
+  const at = nav.findIndex((item) => item.segment === "posts");
+  const index = at === -1 ? nav.length : at + 1;
+  return [...nav.slice(0, index), ...extra, ...nav.slice(index)];
+}
+
 // ---------------------------------------------------------------------------
 // Shell
 // ---------------------------------------------------------------------------
 
-export default function AdminShell({ user, sites, ownedSiteIds, billing, logoutAction, children }: AdminShellProps) {
+export default function AdminShell({
+  user,
+  sites,
+  ownedSiteIds,
+  collectionNav,
+  customRoleNav,
+  billing,
+  logoutAction,
+  children,
+}: AdminShellProps) {
   const pathname = usePathname() ?? "/admin";
   const isAdmin = user.role === "admin";
 
@@ -144,7 +203,23 @@ export default function AdminShell({ user, sites, ownedSiteIds, billing, logoutA
   const activeSite = activeSiteId ? (sites.find((s) => s.id === activeSiteId) ?? null) : null;
 
   const isOwnerOfActive = isAdmin || (activeSiteId ? ownedSiteIds.includes(activeSiteId) : false);
-  const siteNav = SITE_NAV.filter((item) => !item.ownerOnly || isOwnerOfActive);
+  const activeMultiLocale = activeSite ? hasMultipleLocales(activeSite) : false;
+  const granted = !isOwnerOfActive && activeSiteId ? customRoleNav?.[activeSiteId] : undefined;
+  const siteNav = withCollectionNav(
+    SITE_NAV.filter((item) => {
+      if (item.ownerOnly) return isOwnerOfActive;
+      if (item.multiLocaleOnly && !activeMultiLocale) return false;
+      if (granted && item.permissions) return item.permissions.some((p) => granted.keys.includes(p));
+      return true;
+    }),
+    // Fas 4: en egen roll ser bara samlingarna i sin mållista (collections.edit).
+    activeSiteId
+      ? granted
+        ? filterCollectionNav(collectionNav?.[activeSiteId] ?? [], granted.collections)
+        : (collectionNav?.[activeSiteId] ?? [])
+      : [],
+    isOwnerOfActive,
+  );
 
   // Etikett för aktiv sektion (brödsmulan i topbaren).
   const sectionLabel = (() => {

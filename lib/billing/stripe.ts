@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { e2eBillingEnforced } from "@/lib/e2e";
 
 /**
  * Stripe-klienten — bara för serverkod (server actions, route handlers,
@@ -19,6 +20,8 @@ if (typeof window !== "undefined") {
 
 /** Betalning är påslagen (och låsningen aktiv) först när båda hemligheterna finns. */
 export function billingEnforced(): boolean {
+  // Testläge (lib/e2e.ts): e2e-harnessen slår på låsningen utan Stripe-nycklar.
+  if (e2eBillingEnforced()) return true;
   return Boolean(process.env.STRIPE_SECRET_KEY?.trim() && process.env.STRIPE_WEBHOOK_SECRET?.trim());
 }
 

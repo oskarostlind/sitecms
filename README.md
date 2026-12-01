@@ -4,26 +4,60 @@ Se PROJECT.md for the project contract.
 
 ## Koppla en kundsajt
 
-En ny kundsajt (Next.js 14.2+ med App Router) kopplas med ett kommando och en miljövariabel:
+Release 1.0 har ett npm-paket per ramverk, och kärnan `sitecms-js` för ren JavaScript. Alla kopplas med ett kommando och en
+miljövariabel (`CMS_API_KEY`):
 
-```bash
-npx sitecms-next init <api-nyckel>
-```
+| Ramverk | Paket | Krav | Kommando |
+|---|---|---|---|
+| Next.js | `sitecms-next` 0.7.0 | Next.js 14.2+ med App Router, Node 18.17+ | `npx sitecms-next init <api-nyckel>` |
+| Astro | `sitecms-astro` 0.1.0 | Astro 5+, Node 18.17.1+ | `npx sitecms-astro init <api-nyckel>` |
+| Nuxt | `sitecms-nuxt` 0.1.0 | Nuxt 4, Node 20.19+ | `npx sitecms-nuxt init <api-nyckel>` |
+| SvelteKit | `sitecms-sveltekit` 0.1.0 | SvelteKit 2 eller 3 med Svelte 5, Node 18.17+ | `npx sitecms-sveltekit init <api-nyckel>` |
+| Ren JavaScript | `sitecms-js` 0.1.0 | inget ramverk, Node 18.17+ | `npx sitecms-js init <api-nyckel>` |
 
-`init` verifierar nyckeln, sparar `CMS_API_KEY` i `.env.local`, installerar `sitecms-next`, skapar
+Skriv aldrig `npx sitecms` utan suffix: npm avvisade namnet `sitecms`, så varje kommando har paketets namn. Versioner och krav
+står i `lib/site-facts.ts` (`FRAMEWORKS`) och är avskrivna från paketens `package.json`; `scripts/check-public.ts`
+kontrollerar att de stämmer. Alla paket har licensen MIT.
+
+För Next.js verifierar `init` nyckeln, sparar `CMS_API_KEY` i `.env.local`, installerar `sitecms-next`, skapar
 `app/api/sitecms/revalidate/route.ts` och `sitecms.config.ts`, lägger till `"prebuild": "sitecms-next sync"` och
-synkar fälten. Sedan läggs `CMS_API_KEY` hos webbhotellet (Vercel, Netlify, Cloudflare, Render, egen server) — det
-är den enda variabeln. `CMS_API_URL` är valfri (default `https://sitecms.se`).
+synkar fälten. De andra paketens `init` gör motsvarande för sitt ramverk (se respektive README under `packages/`). Sedan läggs
+`CMS_API_KEY` hos webbhotellet — det är den enda variabeln. `CMS_API_URL` är valfri (default `https://sitecms.se`).
 
-- Nyckelbaserade API-routes: `/api/v1/site/{content,posts,posts/<slug>,schema,health,quote-requests}` med `x-api-key`.
+- Nyckelbaserade API-routes: `/api/v1/site/{content,posts,posts/<slug>,collections,collections/<key>,collections/<key>/<slug>,schema,health,quote-requests,events}`
+  med `x-api-key`. `?locale=xx` på content, posts och collections lämnar ut ett språk (okänt språk: 400 `locale_unknown`).
+  Utan parametern är svaren desamma som före 1.0.
 - Webhooken till sajtens revalidate-URL är signerad (`x-sitecms-signature: v1=…`, HMAC-SHA256 med `sha256hex(apiKey)`
-  över `${timestamp}.${rawBody}`). Panelen visar status för senaste anropet.
-- Sajter som inte är Next.js: klistra in webbhotellets deploy hook som revalidate-URL.
+  över `${timestamp}.${rawBody}`). Den skickas när innehåll sparas, eller publiceras om sajten har utkastläge; ett sparat
+  utkast skickar ingen webhook. Panelen visar status för senaste anropet.
+- Statiska byggen (Astro i statiskt läge, Nuxt `generate`): klistra in webbhotellets deploy hook som revalidate-URL.
+- Kundsajtens routing och hreflang vid flera språk är utvecklarens ansvar; sitecms levererar innehållet per språk.
 - För AI-assistenter: `/llms.txt`, och en färdig prompt under Integration i panelen.
 - Äldre integrationer (sitecms-next 0.2 / copy-paste med `CMS_API_URL`, `CMS_SITE`, `CMS_API_KEY`,
   `CMS_REVALIDATE_SECRET` och slug-routes `/api/v1/sites/<slug>/…`) fortsätter fungera oförändrade.
 
-Utvecklardokumentation: `/docs` (källa `app/docs/page.tsx`, snuttar i `lib/integration-snippets.ts`).
+Utvecklardokumentation: `/docs` (källa `app/(sv)/docs/page.tsx`, snuttar i `lib/integration-snippets.ts`) och funktionssidorna under
+`/funktioner`. Kontrakt och status för release 1.0: `docs/RELEASE-1.0.md`.
+
+## Release 1.0
+
+Alla funktioner ingår i alla planer; planerna skiljer sig bara i antal sajter. Gränserna kommer ur koden och står i `LIMITS`
+i `lib/site-facts.ts`.
+
+- **Utkast och publicering:** valbart per sajt (`sites.draft_mode`), nya sajter på, befintliga av. Med utkastläge på sparas
+  ändringar som utkast och syns först vid Publicera. Utan utkastläge går Spara live direkt som före 1.0.
+- **Schemalagd publicering:** ett utkast publiceras vid vald tid (minst 2 minuter fram, högst ett år), med några minuters
+  fördröjning (`/api/cron/publish` var 5:e minut plus lat publicering).
+- **Versionshistorik:** varje publicering är en version som går att jämföra och återställa; de 50 senaste och allt yngre än 90 dagar
+  per innehåll sparas (dagliga cronen rensar).
+- **Flera språk:** upp till 10 per sajt, översättning fält för fält med fallback till standardspråket. Panelen är bara på svenska.
+- **Egna innehållstyper (samlingar):** deklareras i `sitecms.config`, högst 20 samlingar, 30 fält och 2 000 poster per samling,
+  fälttyperna text, richtext, image, number, boolean, date, select och url. Inga relationer mellan innehållstyper, och
+  select-alternativens etiketter översätts inte.
+- **Roller och behörigheter:** ägare, redaktör (alla 11 behörigheter) och upp till 20 egna roller per sajt. Roller utan
+  publiceringsrätt kan spara utkast och använda "Begär publicering", som mejlar dem som får publicera.
+- **Ramverk:** de fem paketen ovan.
+- **Inte med:** körning på egen server (sitecms erbjuds som tjänst), GraphQL, plugins och förhandsgranskning av inlägg på kundsajten.
 
 ## Betalning
 
@@ -50,3 +84,26 @@ Env (sitecms):
 
 Utan `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` låses ingenting, inga betalmejl skickas och abonnemangssidan visar
 "Betalning öppnar snart". Provperiodsmejlen går via den dagliga cronen och kräver `APP_URL`, `RESEND_API_KEY`, `MAIL_FROM`.
+
+## E2E
+
+`npm run e2e` kör hela kedjan i en ren container och städar efter sig: lokal Postgres → migrationer → seed → `next build` + `next start` av panelen → en minimal kundsajt (`e2e/fixtures/next`, Next.js med `packages/sitecms-next`) → Playwright-scenarier. Inga Stripe-nycklar, ingen extern mejl och inga hemligheter i repot (lösenord, `AUTH_SECRET` och API-nycklar slumpas per körning och ligger bara i `.tmp/e2e/`, som är gitignorerad).
+
+```bash
+npm run e2e                          # alla scenarier
+npm run e2e -- --only auth,blocks    # urval (delsträng av scenarionamn, kommaseparerat)
+npm run e2e -- --list                # lista scenarier
+npm run e2e -- --keep                # lämna miljön igång (adresser skrivs ut), Ctrl+C städar
+npm run e2e -- --attach --only posts # kör scenarier mot en miljö som startats med --keep
+npm run e2e -- --skip-build          # återanvänd .next/ från en tidigare build
+```
+
+Scenarier (en fil per område under `e2e/scenarios/`, delad hjälpmodul i `e2e/lib/test.mjs`): inloggning och tenant-isolering, content-API, redigera block → kundsajten efter revalidate, inlägg, tjänster, SEO, medlemsinbjudan, låst sajt, schema-sync via CLI och live-förhandsgranskning; release 1.0 (11–19): utkast/publicering/konflikt, versionshistorik, schemaläggning (`/api/cron/publish` med slumpad `CRON_SECRET`, lat publicering), samlingar, språk, egna roller, kopplingar mellan dem, låst sajt × nya vyer och mobil (375 px); 20 (`granskning`): granskningens rättningar i webbläsaren (sparning utan publiceringsrätt tar bort schemaläggningen, förhandsgranskning per behörighet, lat publicering i samlings-API:t, stoppad schemaläggning, Begär publicering på engelska + mejlkvot, översatta tjänster och SEO). Gemensamma UI-hjälpare i `e2e/lib/ui.mjs`.
+
+- **Postgres:** `embedded-postgres` (version pinnad) startar riktig PostgreSQL 18 från npm-binärer i en temp-katalog på en ledig port. Valt framför PGlite eftersom det är samma server som produktion (flera anslutningar och transaktioner fungerar med `pg`/`drizzle-orm/node-postgres`). Paketet är taggat beta av sina utgivare och ligger därför i `e2e/package.json` (eget lås, `e2e/package-lock.json`) — inte i rotens beroenden, så varken `npm ci` i roten eller Vercel drar in de ca 40 MB binärerna. `npm run e2e` kör `npm ci` i `e2e/` första gången (kräver npm-registret en gång). Som root använder det användaren `postgres` (skapas vid behov).
+- **Bas-schema:** produktionsdatabasen byggdes med `drizzle-kit push` och `drizzle-manual/` innehåller bara ändringar ovanpå. Harnessen genererar därför basen med `drizzle-kit export --sql` från `lib/db/schema.ts`, tillämpar den och kör sedan `scripts/migrate.ts` (idempotensen kontrolleras genom att tömma `_migrations` och köra om). Begränsning: schemat är redan komplett när migrationerna körs, så en migration som saknas i `drizzle-manual/` men finns i schemat upptäcks inte här.
+- **Testläge:** all testspecifik kod ligger bakom `lib/e2e.ts`. `e2eEnabled()` kräver `SITECMS_E2E=1`, `DATABASE_DRIVER=pg`, att `VERCEL*` saknas och en `DATABASE_URL` mot loopback, så den kan inte aktiveras på Vercel. Den slår på mejl-utkorg (JSON-filer i `SITECMS_E2E_OUTBOX`, så inbjudningslänkar kan läsas), billing-spärr utan Stripe (`SITECMS_E2E_BILLING=1`) och webhook-mål på loopback. `NODE_ENV` används medvetet inte (`next start` är production).
+- **pg-stöd:** `scripts/migrate.ts` och `lib/db` använder `pg` när `DATABASE_DRIVER=pg`; annars är beteendet (Neon) oförändrat. Alla atomiska skrivningar (innehåll, poster, schema-sync) går via `runAtomic()` i `lib/db/atomic.ts`: `db.batch` på Neon, en transaktion (`db.transaction`) på pg.
+- **Webbläsare:** scenarierna kör riktig headless Chromium via Playwright (`npx playwright install chromium`). Kedjan är medföljande Chromium → `playwright install chromium` → systemets Chrome → tydligt fel. Rena HTTP-steg (API, mejl, DB) körs utan webbläsare.
+- **Live-förhandsgranskning:** cookies gäller per värd och SameSite=Lax följer inte med i en iframe mellan `localhost` och `127.0.0.1`, så scenariot öppnar panelen på `panel.e2e.localhost` och sajten på `site.e2e.localhost` (same-site, olika värdar; Chromium löser `*.localhost` utan DNS).
+- Kör inte `next dev` samtidigt: bygget använder `.next/`.

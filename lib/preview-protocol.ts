@@ -13,6 +13,14 @@ export const PREVIEW_TOKEN_PREFIX = "scp_";
 /** Sökvägen på kundsajten som startar förhandsgranskningen (sitecms-next 0.4+). */
 export const PREVIEW_ROUTE_PATH = "/api/sitecms/preview";
 
+/**
+ * Query-parametern i start-URL:en som bär språket panelen förhandsgranskar
+ * (release 1.0). sitecms-js/sitecms-next ≥ 1.0-paketen sparar det i cookien
+ * `sitecms_preview_locale` och hämtar innehållet med `?locale=`; äldre paket
+ * ignorerar parametern och visar standardspråket (bakåtkompatibelt).
+ */
+export const PREVIEW_LOCALE_PARAM = "locale";
+
 /** Sessionens livslängd; glidande vid varje setPreviewOverrides. */
 export const PREVIEW_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -98,10 +106,15 @@ export function previewPathForPage(slug: string): string {
   return slug === "home" ? "/" : `/${slug}`;
 }
 
-/** iframe-adressen som startar förhandsgranskningen på kundsajten. */
-export function previewStartUrl(baseUrl: string, token: string, path: string): string {
+/**
+ * iframe-adressen som startar förhandsgranskningen på kundsajten. `locale` =
+ * översättningsspråket som ska visas (riktig kod, t.ex. "en"); utelämnat =
+ * standardspråket och URL:en är exakt som tidigare.
+ */
+export function previewStartUrl(baseUrl: string, token: string, path: string, locale?: string | null): string {
   const url = new URL(`${baseUrl.replace(/\/+$/, "")}${PREVIEW_ROUTE_PATH}`);
   url.searchParams.set("token", token);
   url.searchParams.set("path", path.startsWith("/") && !path.startsWith("//") ? path : "/");
+  if (locale) url.searchParams.set(PREVIEW_LOCALE_PARAM, locale);
   return url.toString();
 }

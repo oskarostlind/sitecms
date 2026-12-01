@@ -10,9 +10,14 @@ import {
   uniqueIndex,
   index,
   primaryKey,
+  foreignKey,
+  check,
+  unique,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
+import type { PermissionSet } from "../permissions";
 import type { UndoData } from "@/lib/undo-data";
+import type { CollectionField, EntryData } from "@/lib/collections/types";
 import type { Finding, LighthouseResult } from "@/lib/seo-score/types";
 import { BILLING_INTERVALS, PLAN_IDS } from "../billing/plans";
 
@@ -57,6 +62,14 @@ export const sites = pgTable("sites", {
   // gången sajten får en betalansvarig (dennes trial_ends_at) och ändras
   // aldrig — en provperiod kan inte förlängas genom att byta ägare.
   billingTrialEndsAt: timestamp("billing_trial_ends_at", { withTimezone: true }),
+  // Utkastläge (docs/RELEASE-1.0.md fas 1): true = Spara skriver ett utkast som
+  // publiceras separat. Av för befintliga sajter, på för nya (createSite).
+  draftMode: boolean("draft_mode").notNull().default(false),
+  // Flera språk (docs/RELEASE-1.0.md Fas 3, migration 0015). Standardspråkets
+  // innehåll ligger i live-tabellerna; övriga språk i content_translations.
+  // Regler (BCP-47, högst 10, standardspråket ingår): lib/i18n/locales.ts.
+  defaultLocale: text("default_locale").notNull().default("sv"),
+  locales: text("locales").array().notNull().default(sql`'{sv}'::text[]`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
@@ -89,6 +102,33 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("users_email_idx").on(table.email),
+  // drizzle-manual/0003 (registreringsstatistik) — deklareras så att `db:push` inte tar bort det.
+  index("users_created_at_idx").on(table.createdAt),
+]);
+
+// ---------------------------------------------------------------------------
+// site_roles (fas 4 — sajtens egna roller, docs/RELEASE-1.0.md)
+// ---------------------------------------------------------------------------
+/** Högst så här många egna roller per sajt. */
+export const MAX_SITE_ROLES = 20;
+
+export const siteRoles = pgTable("site_roles", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description"),
+  // Normaliserat behörighetsobjekt (lib/permissions). Läs alltid via
+  // parsePermissions — okända nycklar och ägarsaker ignoreras.
+  permissions: jsonb("permissions").$type<PermissionSet>().notNull().default({}),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("site_roles_site_name_idx").on(table.siteId, sql`lower(${table.name})`),
+  // Mål för de sammansatta främmande nycklarna (custom_role_id, site_id) i
+  // memberships/auth_tokens. En UNIQUE-constraint (inte ett index) så att den
+  // skapas i CREATE TABLE före nycklarna även i `drizzle-kit export/push`.
+  unique("site_roles_id_site_unique").on(table.id, table.siteId),
+  check("site_roles_permissions_object", sql`jsonb_typeof(${table.permissions}) = 'object'`),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -103,10 +143,60 @@ export const memberships = pgTable("memberships", {
   siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
   // 'owner' manages settings, integration, members and structure; 'editor' edits content.
   role: text("role", { enum: membershipRoleEnumValues }).notNull().default("editor"),
+  // Fas 4: egen roll (bara när role = 'editor'). Null = fasta rollen gäller.
+  // Sammansatt FK (custom_role_id, site_id) → site_roles(id, site_id) i
+  // migration 0016: rollen måste tillhöra samma sajt, och en roll som
+  // används går inte att radera.
+  customRoleId: uuid("custom_role_id"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("memberships_user_site_idx").on(table.userId, table.siteId),
+  foreignKey({
+    name: "memberships_custom_role_site_fk",
+    columns: [table.customRoleId, table.siteId],
+    foreignColumns: [siteRoles.id, siteRoles.siteId],
+  }),
+  index("memberships_custom_role_idx").on(table.customRoleId),
+  check("memberships_custom_role_editor_only", sql`${table.customRoleId} IS NULL OR ${table.role} = 'editor'`),
+]);
+
+// ---------------------------------------------------------------------------
+// publish_requests (fas 4 — "Begär publicering")
+// ---------------------------------------------------------------------------
+/**
+ * En medlem utan content.publish har bett om publicering av ett utkast.
+ * Samma nyckel som content_drafts (fas 1); locale '' = standardspråket.
+ * Raden tas bort när utkastet publiceras eller förkastas (integrationen).
+ */
+export const publishRequests = pgTable("publish_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  entityType: text("entity_type").notNull(),
+  entityId: text("entity_id").notNull(),
+  locale: text("locale").notNull().default(""),
+  requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
+  requestedByEmail: text("requested_by_email").notNull(),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  // Senaste mejlet till publicerare — högst ett per enhet och timme.
+  lastNotifiedAt: timestamp("last_notified_at", { withTimezone: true }),
+}, (table) => [
+  uniqueIndex("publish_requests_entity_idx").on(table.siteId, table.entityType, table.entityId, table.locale),
+]);
+
+/**
+ * "Begär publicering": mejlkvot per användare och sajt (granskningen, fynd 8,
+ * drizzle-manual/0017). Fast fönster: `window_start` + `count`, uppräknat
+ * atomiskt i lib/permissions/publish-request.ts.
+ */
+export const publishRequestQuota = pgTable("publish_request_quota", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull().default(0),
+}, (table) => [
+  uniqueIndex("publish_request_quota_site_user_idx").on(table.siteId, table.userId),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -254,12 +344,24 @@ export const authTokens = pgTable("auth_tokens", {
   // For invites: which site and which membership role is granted on accept.
   siteId: uuid("site_id").references(() => sites.id, { onDelete: "cascade" }),
   membershipRole: text("membership_role", { enum: membershipRoleEnumValues }),
+  // Fas 4: egen roll som följer med vid accept (membershipRole är då 'editor').
+  // Sammansatt FK mot site_roles(id, site_id) i migration 0016.
+  customRoleId: uuid("custom_role_id"),
   invitedByUserId: uuid("invited_by_user_id"),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("auth_tokens_hash_idx").on(table.tokenHash),
+  // drizzle-manual/0002 — deklareras så att `db:push` inte tar bort det.
+  index("auth_tokens_user_idx").on(table.userId),
+  index("auth_tokens_custom_role_idx").on(table.customRoleId),
+  foreignKey({
+    name: "auth_tokens_custom_role_site_fk",
+    columns: [table.customRoleId, table.siteId],
+    foreignColumns: [siteRoles.id, siteRoles.siteId],
+  }),
+  check("auth_tokens_custom_role_editor_only", sql`${table.customRoleId} IS NULL OR ${table.membershipRole} = 'editor'`),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -287,6 +389,72 @@ export const previewSessions = pgTable("preview_sessions", {
 }, (table) => [
   uniqueIndex("preview_sessions_token_hash_idx").on(table.tokenHash),
   index("preview_sessions_site_expires_idx").on(table.siteId, table.expiresAt),
+]);
+
+// ---------------------------------------------------------------------------
+// content_drafts + content_revisions (docs/RELEASE-1.0.md fas 1, lib/content/)
+// ---------------------------------------------------------------------------
+export const contentEntityTypeValues = ["page", "post", "services", "seo", "entry"] as const;
+export const contentRevisionKindValues = ["publish", "direct", "scheduled", "restore", "import"] as const;
+
+/**
+ * Ett opublicerat utkast per enhet och språk. `data` har samma form som
+ * revisionens (lib/content/model.ts). `base_revision_id` = den revision
+ * utkastet utgick från — publiceringen jämför den mot senaste revisionen.
+ */
+export const contentDrafts = pgTable("content_drafts", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  entityType: text("entity_type", { enum: contentEntityTypeValues }).notNull(),
+  entityId: text("entity_id").notNull(),
+  locale: text("locale").notNull().default(""),
+  data: jsonb("data").$type<unknown>().notNull(),
+  baseRevisionId: uuid("base_revision_id"),
+  updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // UTC. Publiceras av /api/cron/publish och lat publicering (lib/content/store.ts).
+  scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+  scheduledBy: uuid("scheduled_by").references(() => users.id, { onDelete: "set null" }),
+  // Senaste content.draft_saved i aktivitetsloggen (högst en per enhet och 10 min).
+  loggedAt: timestamp("logged_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("content_drafts_entity_idx").on(table.siteId, table.entityType, table.entityId, table.locale),
+  // Lat publicering (hasDueDrafts per sajt) och cronen (publishDue, äldst först) — drizzle-manual/0013.
+  index("content_drafts_site_scheduled_idx").on(table.siteId, table.scheduledAt).where(sql`${table.scheduledAt} IS NOT NULL`),
+  index("content_drafts_scheduled_idx").on(table.scheduledAt).where(sql`${table.scheduledAt} IS NOT NULL`),
+]);
+
+/**
+ * Ögonblicksbild av enhetens publicerade läge EFTER en händelse.
+ * `parent_revision_id` = föregående revision för enheten; unikt index på
+ * (enhet, coalesce(parent)) i migrationen gör publiceringen konfliktsäker.
+ */
+export const contentRevisions = pgTable("content_revisions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  entityType: text("entity_type", { enum: contentEntityTypeValues }).notNull(),
+  entityId: text("entity_id").notNull(),
+  locale: text("locale").notNull().default(""),
+  data: jsonb("data").$type<unknown>().notNull(),
+  kind: text("kind", { enum: contentRevisionKindValues }).notNull(),
+  parentRevisionId: uuid("parent_revision_id"),
+  createdBy: uuid("created_by"),
+  createdByEmail: text("created_by_email"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  index("content_revisions_entity_created_idx").on(table.siteId, table.entityType, table.entityId, table.locale, table.createdAt),
+  // Konfliktskyddet: högst en revision per föregångare och enhet (drizzle-manual/0013). Deklareras
+  // här så att `db:push` inte tar bort det — publiceringens samtidighetsskydd vilar på det.
+  uniqueIndex("content_revisions_parent_idx").on(
+    table.siteId,
+    table.entityType,
+    table.entityId,
+    table.locale,
+    sql`(coalesce(${table.parentRevisionId}, '00000000-0000-0000-0000-000000000000'::uuid))`,
+  ),
+  // Rensningen i dagliga cronen (drizzle-manual/0013).
+  index("content_revisions_created_idx").on(table.createdAt),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -502,6 +670,81 @@ export const stripeEvents = pgTable("stripe_events", {
 });
 
 // ---------------------------------------------------------------------------
+// collections + entries (egna innehållstyper, docs/RELEASE-1.0.md Fas 2, migration 0014)
+// ---------------------------------------------------------------------------
+/**
+ * En samling per (sajt, nyckel), skapad/uppdaterad av schema-sync från
+ * kundsajtens `collections`. `fields` = deklarationen i ordning; fält som
+ * försvunnit ur configen ligger kvar med `hidden: true` (lib/collections/types.ts).
+ */
+export const collections = pgTable("collections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
+  label: text("label").notNull(),
+  singular: text("singular").notNull(),
+  description: text("description"),
+  titleField: text("title_field").notNull(),
+  hasSlug: boolean("has_slug").notNull().default(false),
+  sortable: boolean("sortable").notNull().default(false),
+  fields: jsonb("fields").$type<CollectionField[]>().notNull().default([]),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("collections_site_key_idx").on(table.siteId, table.key),
+]);
+
+/**
+ * En post i en samling. `data` = fältnyckel → värde (lib/collections/types.ts
+ * EntryData). Skrivs bara via lib/collections/store.ts.
+ */
+export const entries = pgTable("entries", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  collectionId: uuid("collection_id").notNull().references(() => collections.id, { onDelete: "cascade" }),
+  // Null när samlingen inte har slug. Unik per samling när den finns.
+  slug: text("slug"),
+  data: jsonb("data").$type<EntryData>().notNull().default({}),
+  sortOrder: integer("sort_order").notNull().default(0),
+  published: boolean("published").notNull().default(false),
+  publishedAt: timestamp("published_at", { withTimezone: true }),
+  createdBy: uuid("created_by"),
+  updatedBy: uuid("updated_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("entries_collection_slug_idx").on(table.collectionId, table.slug).where(sql`${table.slug} IS NOT NULL`),
+  index("entries_collection_sort_idx").on(table.collectionId, table.sortOrder),
+  index("entries_collection_published_idx").on(table.collectionId, table.published, table.publishedAt),
+  index("entries_site_idx").on(table.siteId),
+]);
+
+// ---------------------------------------------------------------------------
+// content_translations (flera språk, docs/RELEASE-1.0.md Fas 3, migration 0015)
+// ---------------------------------------------------------------------------
+/**
+ * Publicerad översättning av en enhet till ett annat språk än sajtens
+ * standardspråk. `data` har formen i lib/i18n/shapes.ts (samma som Fas 1:s
+ * utkast/revisioner för enhetstypen). Läs/skriv via lib/i18n/store.ts.
+ */
+export const contentTranslations = pgTable("content_translations", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  // 'page' | 'post' | 'services' | 'seo' | 'entry' (lib/i18n/shapes.ts TranslatableEntityType)
+  entityType: text("entity_type").notNull(),
+  // page/post/entry: radens uuid som text · services: sajtens id · seo: page_slug
+  entityId: text("entity_id").notNull(),
+  locale: text("locale").notNull(),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull().default({}),
+  updatedBy: uuid("updated_by"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("content_translations_entity_locale_idx").on(table.siteId, table.entityType, table.entityId, table.locale),
+  index("content_translations_site_locale_idx").on(table.siteId, table.locale, table.entityType),
+]);
+
+// ---------------------------------------------------------------------------
 // relations
 // ---------------------------------------------------------------------------
 export const sitesRelations = relations(sites, ({ many }) => ({
@@ -516,6 +759,7 @@ export const sitesRelations = relations(sites, ({ many }) => ({
   auditLogs: many(auditLogs),
   quoteRequests: many(quoteRequests),
   previewSessions: many(previewSessions),
+  siteRoles: many(siteRoles),
 }));
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -537,6 +781,12 @@ export const authTokensRelations = relations(authTokens, ({ one }) => ({
 export const membershipsRelations = relations(memberships, ({ one }) => ({
   user: one(users, { fields: [memberships.userId], references: [users.id] }),
   site: one(sites, { fields: [memberships.siteId], references: [sites.id] }),
+  customRole: one(siteRoles, { fields: [memberships.customRoleId], references: [siteRoles.id] }),
+}));
+
+export const siteRolesRelations = relations(siteRoles, ({ one, many }) => ({
+  site: one(sites, { fields: [siteRoles.siteId], references: [sites.id] }),
+  memberships: many(memberships),
 }));
 
 export const pagesRelations = relations(pages, ({ one, many }) => ({
@@ -575,4 +825,14 @@ export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
 
 export const quoteRequestsRelations = relations(quoteRequests, ({ one }) => ({
   site: one(sites, { fields: [quoteRequests.siteId], references: [sites.id] }),
+}));
+
+export const collectionsRelations = relations(collections, ({ one, many }) => ({
+  site: one(sites, { fields: [collections.siteId], references: [sites.id] }),
+  entries: many(entries),
+}));
+
+export const entriesRelations = relations(entries, ({ one }) => ({
+  site: one(sites, { fields: [entries.siteId], references: [sites.id] }),
+  collection: one(collections, { fields: [entries.collectionId], references: [collections.id] }),
 }));

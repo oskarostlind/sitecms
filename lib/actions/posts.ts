@@ -5,11 +5,14 @@ import { nanoid } from "nanoid";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, posts } from "@/lib/db";
-import { requireSiteWrite } from "@/lib/billing/guard";
+import { requireEntityAction, requirePostDelete } from "@/lib/permissions/content-guard";
+import { hasPublishRight } from "@/lib/permissions/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { slugify } from "@/components/content/slugify";
 import { logActivity } from "@/lib/audit";
 import type { PostSnapshot } from "@/lib/undo-data";
+import { deleteEntityContent, recordRevision, saveEntity } from "@/lib/content/store";
+import { postDraftFromForm, serializePost, type PostData } from "@/lib/content/model";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -59,11 +62,22 @@ async function uniqueSlug(siteId: string, base: string, excludeId?: string): Pro
  * Creates or updates a post depending on whether the hidden "postId" field is
  * present in the submitted form. Used directly as a <form action> from both
  * the "new post" and "edit post" pages.
+ *
+ * Utkastläge (docs/RELEASE-1.0.md fas 1, lib/content/store.ts):
+ * - av: som förut — inlägget skrivs live (+ revision) och man hamnar i listan.
+ * - på: ett befintligt inlägg sparas som utkast (det publicerade ändras inte
+ *   förrän Publicera; kryssrutan Publicerad används inte), ett nytt inlägg
+ *   skapas opublicerat. Man stannar på inlägget för att kunna publicera.
  */
 export async function savePost(formData: FormData): Promise<void> {
   const siteId = readString(formData, "siteId");
   const postId = readString(formData, "postId");
-  const user = await requireSiteWrite(siteId);
+  const access = await requireEntityAction(siteId, { type: "post" }, "save");
+  const { user } = access;
+  const actor = { userId: user.id, email: user.email };
+  const canPublish = hasPublishRight(access);
+  // Samma utkastläge som guarden bedömde (granskningen, fynd 13b).
+  const draftMode = access.draftMode;
 
   const title = readString(formData, "title") || "Namnlöst inlägg";
   const slugInput = readString(formData, "slug");
@@ -76,7 +90,8 @@ export async function savePost(formData: FormData): Promise<void> {
   const body = readString(formData, "body").replace(/\r\n?/g, "\n") || null;
   const coverImage = readString(formData, "coverImage") || null;
   const coverImageAlt = readString(formData, "coverImageAlt") || null;
-  const published = formData.get("published") === "on";
+  const published = !draftMode && formData.get("published") === "on";
+  const baseRevisionId = readString(formData, "baseRevisionId") || null;
 
   let postIdForRevalidate = postId;
   let justPublished = false;
@@ -92,22 +107,36 @@ export async function savePost(formData: FormData): Promise<void> {
       throw new Error("Inlägget hittades inte.");
     }
 
-    justPublished = published && !existing.published;
+    const ref = { siteId, type: "post" as const, entityId: postId };
+    const live = { data: serializePost(existing), title: existing.title };
 
-    await db
-      .update(posts)
-      .set({
-        title,
-        slug,
-        excerpt,
-        body,
-        coverImage,
-        coverImageAlt,
-        published,
-        publishedAt: published && !existing.publishedAt ? new Date() : existing.publishedAt,
-        updatedAt: new Date(),
-      })
-      .where(eq(posts.id, postId));
+    if (draftMode) {
+      const next = postDraftFromForm(live.data, { title, slug, excerpt, body, coverImage, coverImageAlt });
+      const result = await saveEntity(ref, next, { draftMode: true, actor, canPublish, baseRevisionId, live });
+      revalidatePath(`/admin/sites/${siteId}`, "layout");
+      redirect(`/admin/sites/${siteId}/posts/${postId}?${result.ok ? "draftsaved=1" : "error=save"}`);
+    }
+
+    justPublished = published && !existing.published;
+    const next: PostData = {
+      title,
+      slug,
+      excerpt,
+      body,
+      coverImage,
+      coverImageAlt,
+      published,
+      publishedAt:
+        published && !existing.publishedAt
+          ? new Date().toISOString()
+          : existing.publishedAt
+            ? new Date(existing.publishedAt).toISOString()
+            : null,
+    };
+    const result = await saveEntity(ref, next, { draftMode: false, actor, canPublish, live });
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
 
     await logActivity({
       userId: user.id,
@@ -138,6 +167,7 @@ export async function savePost(formData: FormData): Promise<void> {
       .returning({ id: posts.id });
 
     postIdForRevalidate = created.id;
+    await recordRevision({ siteId, type: "post", entityId: created.id }, "direct", actor);
 
     await logActivity({
       userId: user.id,
@@ -148,6 +178,12 @@ export async function savePost(formData: FormData): Promise<void> {
         ? `Skapade och publicerade inlägget "${title}"`
         : `Skapade inlägget "${title}"`,
     });
+
+    if (draftMode) {
+      // Nytt inlägg i utkastläge: opublicerat, och man stannar på det för att kunna publicera.
+      revalidatePath(`/admin/sites/${siteId}`, "layout");
+      redirect(`/admin/sites/${siteId}/posts/${created.id}?draftcreated=1`);
+    }
   }
 
   revalidatePath(`/admin/sites/${siteId}/posts`);
@@ -159,19 +195,63 @@ export async function savePost(formData: FormData): Promise<void> {
   redirect(`/admin/sites/${siteId}/posts`);
 }
 
-/** Deletes a post. Bound to (siteId, postId) as a <form action> on the edit page. */
-export async function deletePost(siteId: string, postId: string): Promise<void> {
-  const user = await requireSiteWrite(siteId);
-
+/**
+ * "Avpublicera" i utkastläge (där kryssrutan Publicerad inte finns): tar bort
+ * inlägget från sajten direkt, med revision och Ångra i aktivitetsloggen.
+ * Ett eventuellt utkast ligger kvar.
+ */
+export async function unpublishPost(siteId: string, postId: string): Promise<void> {
+  const access = await requireEntityAction(siteId, { type: "post" }, "publish");
+  const { user } = access;
   const [existing] = await db
     .select()
     .from(posts)
     .where(and(eq(posts.id, postId), eq(posts.siteId, siteId)))
     .limit(1);
+  if (!existing) throw new Error("Inlägget hittades inte.");
 
-  await db.delete(posts).where(and(eq(posts.id, postId), eq(posts.siteId, siteId)));
+  if (existing.published) {
+    const live = { data: serializePost(existing), title: existing.title };
+    const result = await saveEntity(
+      { siteId, type: "post", entityId: postId },
+      { ...live.data, published: false },
+      { draftMode: false, actor: { userId: user.id, email: user.email }, canPublish: hasPublishRight(access), live },
+    );
+    if (!result.ok) throw new Error(result.error);
+    await logActivity({
+      userId: user.id,
+      userEmail: user.email,
+      siteId,
+      action: "posts.update",
+      detail: `Avpublicerade inlägget "${existing.title}"`,
+      undoData: { kind: "post.update", post: snapshotPost(existing) },
+    });
+    await triggerSiteRevalidation(siteId);
+  }
+
+  revalidatePath(`/admin/sites/${siteId}`, "layout");
+  redirect(`/admin/sites/${siteId}/posts/${postId}?unpublished=1`);
+}
+
+/** Deletes a post. Bound to (siteId, postId) as a <form action> on the edit page. */
+export async function deletePost(siteId: string, postId: string): Promise<void> {
+  const { user, onlyUnpublished } = await requirePostDelete(siteId, postId);
+
+  // Kontroll och radering i en sats: utan publiceringsrätt raderas bara ett
+  // inlägg som fortfarande är opublicerat (granskningen, fynd 9).
+  const [existing] = await db
+    .delete(posts)
+    .where(and(eq(posts.id, postId), eq(posts.siteId, siteId), ...(onlyUnpublished ? [eq(posts.published, false)] : [])))
+    .returning();
+
+  if (!existing && onlyUnpublished) {
+    const [still] = await db.select({ id: posts.id }).from(posts).where(and(eq(posts.id, postId), eq(posts.siteId, siteId))).limit(1);
+    // Publicerades medan vi raderade → kräver publiceringsrätt.
+    if (still) redirect(`/admin/sites/${siteId}?error=forbidden-permission`);
+  }
 
   if (existing) {
+    await deleteEntityContent({ siteId, type: "post", entityId: postId });
     await logActivity({
       userId: user.id,
       userEmail: user.email,

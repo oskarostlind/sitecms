@@ -1,0 +1,89 @@
+{
+  "name": "sitecms-nuxt",
+  "version": "0.1.0",
+  "description": "Connect a Nuxt site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-nuxt init): Nuxt module, typed composables, live preview, cookie-free analytics, schema sync CLI. Built on sitecms-js. Koppla en Nuxt-sajt till sitecms med en nyckel och ett kommando: Nuxt-modul, composables, live-förhandsgranskning, cookiefri trafikmätning och CLI för schema-sync.",
+  "type": "module",
+  "main": "./dist/module.js",
+  "types": "./dist/module.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/module.d.ts",
+      "import": "./dist/module.js",
+      "default": "./dist/module.js"
+    },
+    "./helpers": {
+      "types": "./dist/runtime/helpers.d.ts",
+      "import": "./dist/runtime/helpers.js",
+      "default": "./dist/runtime/helpers.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@nuxt/kit": "^4.0.0",
+    "sitecms-js": "^0.1.0"
+  },
+  "peerDependencies": {
+    "nuxt": "^4.0.0"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "keywords": [
+    "sitecms",
+    "cms",
+    "nuxt",
+    "nuxt-module",
+    "nuxt4",
+    "headless",
+    "headless-cms",
+    "vue",
+    "nitro",
+    "preview",
+    "live-preview",
+    "analytics",
+    "privacy-friendly",
+    "swedish",
+    "small-business",
+    "content-management"
+  ],
+  "scripts": {
+    "build:core": "npm run build --prefix ../sitecms-js",
+    "build": "npm run build:core && tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "prepublishOnly": "npm run clean && npm run build",
+    "typecheck": "npm run build:core && tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "h3": "^1.15.0",
+    "nitropack": "^2.12.0",
+    "nuxt": "^4.7.0",
+    "typescript": "^5.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oskarostlind/sitecms.git",
+    "directory": "packages/sitecms-nuxt"
+  },
+  "homepage": "https://sitecms.se",
+  "bugs": {
+    "url": "https://github.com/oskarostlind/sitecms/issues"
+  },
+  "author": "Oskar Östlind",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "bin": {
+    "sitecms-nuxt": "./dist/cli.js"
+  }
+}

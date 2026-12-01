@@ -1,14 +1,30 @@
 "use server";
 
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { auditLogs, blocks, posts } from "@/lib/db/schema";
-import { requireSiteAccess } from "@/lib/guard";
-import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { checkUndoAction } from "@/lib/permissions/content-guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { isUndoData, type PostSnapshot, type UndoData } from "@/lib/undo-data";
+import { recordRevision, restoreRevision, type EntityRef } from "@/lib/content/store";
+
+/** Enheterna som en ångring skrev live — de får en revision (docs/RELEASE-1.0.md fas 1). */
+async function undoneEntities(siteId: string, data: UndoData): Promise<EntityRef[]> {
+  // Återställningen av en revision skriver själv en revision (`restore`).
+  if (data.kind === "revision") return [];
+  if (data.kind === "blocks") {
+    const ids = data.blocks.map((b) => b.blockId);
+    if (ids.length === 0) return [];
+    const rows = await db
+      .selectDistinct({ pageId: blocks.pageId })
+      .from(blocks)
+      .where(and(eq(blocks.siteId, siteId), inArray(blocks.id, ids)));
+    return rows.map((row) => ({ siteId, type: "page" as const, entityId: row.pageId }));
+  }
+  return [{ siteId, type: "post", entityId: data.post.id }];
+}
 
 export type UndoResult =
   | { ok: true; detail: string }
@@ -76,8 +92,16 @@ async function restorePost(siteId: string, snapshot: PostSnapshot): Promise<stri
   return snapshot.title;
 }
 
-async function applyUndo(siteId: string, data: UndoData): Promise<string> {
+async function applyUndo(siteId: string, data: UndoData, actor: { userId: string; email: string }): Promise<string> {
   switch (data.kind) {
+    case "revision": {
+      // Samma upplevelse som för block: ändringen tas tillbaka direkt på sajten
+      // (revision `restore`), oavsett utkastläge.
+      const result = await restoreRevision(siteId, data.revisionId, { actor, draftMode: false });
+      if (!result.ok) throw new Error(result.error);
+      return `"${result.title}" återställdes`;
+    }
+
     case "blocks": {
       for (const snapshot of data.blocks) {
         await db
@@ -103,7 +127,8 @@ async function applyUndo(siteId: string, data: UndoData): Promise<string> {
 /**
  * Ångrar en ändring utifrån ögonblicksbilden i aktivitetsloggen.
  *
- * Varje post kan bara ångras en gång (undoneAt sätts), och åtkomsten
+ * Varje post kan bara ångras en gång (undoneAt sätts atomiskt innan
+ * ångringen görs — villkorad UPDATE … WHERE undone_at IS NULL), och åtkomsten
  * kontrolleras mot sajten som posten hör till — en kund kan aldrig ångra
  * något på någon annans sajt. Själva ångrandet loggas i sin tur, så
  * historiken förblir komplett.
@@ -123,10 +148,10 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
     return { ok: false, error: "Den här händelsen går inte att ångra." };
   }
 
-  const user = await requireSiteAccess(entry.siteId);
-  if (await isSiteLocked(entry.siteId)) {
-    return { ok: false, error: SITE_LOCKED_MESSAGE };
-  }
+  // Fas 4: history.restore + redigera + publicera för enheten/sidorna i undo_data, och billing.
+  const check = await checkUndoAction(entry.siteId, entry.undoData);
+  if (!check.ok) return { ok: false, error: check.error };
+  const user = check.access.user;
 
   if (entry.undoneAt) {
     return { ok: false, error: "Ändringen är redan ångrad." };
@@ -136,22 +161,42 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
     return { ok: false, error: "Den här händelsen går inte att ångra." };
   }
 
+  // Markera posten som ångrad FÖRST, atomiskt: bara den som flyttar undone_at
+  // från NULL får ångra (två samtidiga klick ångrar aldrig två gånger).
+  const undoneAt = new Date();
+  const claimed = await db
+    .update(auditLogs)
+    .set({ undoneAt })
+    .where(and(eq(auditLogs.id, logId), isNull(auditLogs.undoneAt)))
+    .returning({ id: auditLogs.id });
+  if (claimed.length !== 1) {
+    return { ok: false, error: "Ändringen är redan ångrad." };
+  }
+
   let detail: string;
 
   try {
-    detail = await applyUndo(entry.siteId, entry.undoData);
+    detail = await applyUndo(entry.siteId, entry.undoData, { userId: user.id, email: user.email });
   } catch (err) {
     console.error("undoActivity: kunde inte återställa", err);
+    // Ångringen gick inte igenom — släpp markeringen så att den kan provas igen.
+    try {
+      await db
+        .update(auditLogs)
+        .set({ undoneAt: null })
+        .where(and(eq(auditLogs.id, logId), eq(auditLogs.undoneAt, undoneAt)));
+    } catch (releaseErr) {
+      console.error("undoActivity: kunde inte släppa markeringen", releaseErr);
+    }
     return { ok: false, error: "Kunde inte ångra ändringen. Försök igen." };
   }
 
   try {
-    await db
-      .update(auditLogs)
-      .set({ undoneAt: new Date() })
-      .where(eq(auditLogs.id, logId));
+    for (const ref of await undoneEntities(entry.siteId, entry.undoData)) {
+      await recordRevision(ref, "direct", { userId: user.id, email: user.email });
+    }
   } catch (err) {
-    console.error("undoActivity: kunde inte markera posten som ångrad", err);
+    console.error("undoActivity: kunde inte skriva revision", err);
   }
 
   await logActivity({

@@ -1,5 +1,5 @@
 import { formatKr, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "./billing/plans";
-import { AFTER_TRIAL } from "./site-facts";
+import { AFTER_TRIAL, LIMITS } from "./site-facts";
 import type { GuideFaq } from "./guides/types";
 
 const [solo, studio, byra] = PLANS;
@@ -13,6 +13,10 @@ export const PRICING_FAQ: GuideFaq[] = [
   {
     q: "Vad kostar sitecms?",
     a: `${pricingAnswer().split(". ").slice(0, 1).join("")}. Det är priset per konto, inte per redaktör: antalet redaktörer är obegränsat.`,
+  },
+  {
+    q: "Ingår utkast, flera språk och egna roller i alla planer?",
+    a: `Ja. Utkast och publicering, schemalagd publicering, versionshistorik, upp till ${LIMITS.locales} språk per sajt, egna innehållstyper, upp till ${LIMITS.roles} egna roller per sajt och alla ramverkspaketen ingår i Solo, Studio och Byrå. Planerna skiljer sig bara i antal sajter, och gränserna per sajt är desamma i alla planer.`,
   },
   {
     q: "Ingår moms i priserna?",

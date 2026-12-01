@@ -4,7 +4,7 @@
  * och sitecms-zeta.vercel.app ska 308-redirecta hit.
  */
 import { PLANS, TRIAL_DAYS } from "./billing/plans";
-import { AUTHOR, ENTITY_DESCRIPTION, GITHUB_URL, NPM_URL } from "./site-facts";
+import { AUTHOR, ENTITY_DESCRIPTION, FRAMEWORKS, GITHUB_URL, NPM_URL, RELEASE_FEATURES } from "./site-facts";
 
 export const SITE_URL = "https://sitecms.se";
 export const SITE_NAME = "sitecms";
@@ -87,6 +87,20 @@ export function aggregateOfferJsonLd(): JsonLd {
   };
 }
 
+/**
+ * Funktionerna som ingår i alla planer, för SoftwareApplication.featureList.
+ * Samma lista på startsidan, /priser och i JSON-LD:n på de engelska sidorna.
+ */
+export const SOFTWARE_FEATURE_LIST: readonly string[] = [
+  "Redigera texter, bilder, inlägg, tjänster och priser",
+  ...RELEASE_FEATURES.map((f) => f.name),
+  "Live-förhandsgranskning",
+  "Offertförfrågningar med bilagor",
+  "SEO-poäng och cookiefri besöksstatistik",
+  `npm-paket för ${FRAMEWORKS.map((f) => (f.key === "js" ? "ren JavaScript" : f.name)).join(", ")}`,
+  "Öppet REST-API",
+];
+
 export const softwareJsonLd: JsonLd = {
   "@type": "SoftwareApplication",
   "@id": `${SITE_URL}/#software`,
@@ -96,6 +110,7 @@ export const softwareJsonLd: JsonLd = {
   operatingSystem: "Webb",
   inLanguage: "sv-SE",
   description: ENTITY_DESCRIPTION,
+  featureList: [...SOFTWARE_FEATURE_LIST],
   offers: aggregateOfferJsonLd(),
   publisher: { "@id": `${SITE_URL}/#organization` },
 };
@@ -120,6 +135,8 @@ export function articleJsonLd(opts: {
   published: string;
   modified: string;
   type?: "Article" | "AboutPage" | "WebPage";
+  /** Språk för inLanguage. Standard svenska. */
+  lang?: "sv" | "en";
 }): JsonLd {
   const url = absoluteUrl(opts.path);
   return {
@@ -128,7 +145,7 @@ export function articleJsonLd(opts: {
     headline: opts.headline,
     name: opts.headline,
     description: opts.description,
-    inLanguage: "sv-SE",
+    inLanguage: opts.lang === "en" ? "en" : "sv-SE",
     datePublished: opts.published,
     dateModified: opts.modified,
     url,
@@ -154,4 +171,13 @@ export function faqJsonLd(path: string, faq: { q: string; a: string }[], plain: 
 /** Serialiserar en eller flera noder som ett @graph-dokument för <script type="application/ld+json">. */
 export function jsonLdScript(...nodes: JsonLd[]): string {
   return JSON.stringify({ "@context": "https://schema.org", "@graph": nodes }).replace(/</g, "\\u003c");
+}
+
+/**
+ * hreflang-par mellan svenska och engelska sidor (Next metadata: alternates.languages).
+ * Båda sidorna i ett par måste ange båda, annars ignorerar Google länkarna.
+ * x-default pekar på den svenska sidan: sitecms är byggt för svenska småföretag.
+ */
+export function hreflangAlternates(sv: string, en: string): Record<string, string> {
+  return { sv, en, "x-default": sv };
 }

@@ -1,5 +1,39 @@
 # Ändringar i sitecms-next
 
+## 0.7.0
+
+Byggt ovanpå den nya ramverksoberoende kärnan `sitecms-js` (0.1), med
+oförändrat publikt API: samma exporter från alla subpaths, samma svar från
+routerna och samma CLI-utskrifter. Allt nytt är additivt.
+
+- Förhandsgranskning på valt språk (sitecms 1.0): preview-routen sparar
+  panelens `?locale=` i cookien `sitecms_preview_locale`; i draft mode läser
+  `getContent()` den (option `previewLocale` för att ersätta eller stänga av)
+  och hämtar innehållet på det språket, inklusive utkast på språket. Anropets
+  egen `locale` vinner. Äldre paket ignorerar parametern.
+- Nytt beroende: `sitecms-js@^0.1.0` (samma repo, inga egna beroenden). Klienten,
+  hjälparna, webhook-verifieringen, `hashIp`, preview-protokollet, overlayn i
+  `<SitecmsPreview />`, trafikpixelns regler och CLI-motorn kommer därifrån;
+  kvar här är det Next-specifika (cache-taggar, draft mode, React-komponenterna,
+  `revalidateTag`, routerna som `init` skapar).
+- Trafikpixeln skickar fortfarande `text/plain` (uttryckligen; kärnans standard är
+  `application/json`), så befintliga sajter ser exakt samma anrop.
+- `locale`: `createSitecms({ locale: "en" })` eller per anrop
+  `getContent({ locale })`, `getPosts({ locale })`, `getPost(slug, { locale })`.
+  Skickas som `?locale=` bara när det är satt.
+- Samlingar: `getEntries(key, { limit, offset, locale })`, `getEntry(key, slugOrId)`
+  (null vid 404), `getCollections()`, och på klienten även `getEntriesPage()`.
+  Nya typer `Entry`, `EntryValue`, `EntryList`, `Collection`, `CollectionField`, …
+- `sitecms.config`: `collections` och `locales`/`defaultLocale` i `SitecmsConfig`
+  (`version?: 1 | 2`). `sync` skickar schemaversion 2 när `collections` används,
+  annars 1 som förut.
+- `Content` kan ha `locale`, `locales`, `defaultLocale`; `Block` kan ha `fallback`.
+- Nytt kommando `sitecms-next doctor`: Node, paketet, nyckeln, configen,
+  anslutningen och webhooken i ett svep.
+- Kräver en sitecms-server med stöd för språk/samlingar för att de nya anropen
+  ska ge svar; befintliga anrop påverkas inte.
+- Dokumentation: README:n beskriver att sajten uppdateras när innehåll sparas eller publiceras (sajter med utkastläge skickar signalen vid publicering, inte vid sparat utkast).
+
 ## 0.6.1
 
 Patch: tydlig varning när sajtens panel är låst, pris i README och bättre metadata på npm. Inga API-ändringar.

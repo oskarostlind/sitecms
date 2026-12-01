@@ -19,6 +19,9 @@ import LivePreview, {
 } from "@/components/admin/LivePreview";
 import { useLivePreviewPrefs } from "@/components/admin/live-preview-prefs";
 import { previewPathForPage } from "@/lib/preview-protocol";
+import { DraftBar, type DraftInfo } from "@/components/admin/DraftBar";
+import type { DraftAccess } from "@/lib/permissions/rules";
+import type { PageData } from "@/lib/content/model";
 import {
   Alert,
   Badge,
@@ -74,6 +77,19 @@ export type PageEditorPreviewConfig = {
   sitePages: { id: string; slug: string; title: string }[];
 };
 
+/** Utkastläge (docs/RELEASE-1.0.md fas 1). Utelämnad = som före fas 1. */
+export type PageEditorDraftConfig = {
+  draftMode: boolean;
+  /** Revisionen editorn laddades mot (skickas med vid Spara). */
+  baseRevisionId: string | null;
+  draft: DraftInfo;
+  /** Sajten är låst — schemalagt väntar, inget publiceras. */
+  locked: boolean;
+  historyHref: string;
+  /** Fas 4: rollens behörigheter i sparraden (utelämnad = allt). */
+  access?: DraftAccess;
+};
+
 /** Delad vy från 1024 px (lg) — samma brytpunkt som Tailwinds lg. */
 const SPLIT_VIEW_QUERY = "(min-width: 1024px)";
 
@@ -87,6 +103,7 @@ export default function PageBlockEditor({
   structureSlot,
   topSlot,
   preview,
+  drafts,
 }: {
   siteId: string;
   groups: BlockGroupDTO[];
@@ -103,6 +120,8 @@ export default function PageBlockEditor({
   topSlot?: React.ReactNode;
   /** Slår på live-förhandsgranskningen (knappen "Förhandsgranska" i sidhuvudet styr den). */
   preview?: PageEditorPreviewConfig;
+  /** Utkast/publicering/historik (fas 1). */
+  drafts?: PageEditorDraftConfig;
 }) {
   const manage = canManageStructure && pageId ? { pageId } : null;
   const { toast } = useToast();
@@ -135,6 +154,16 @@ export default function PageBlockEditor({
   const savingAllRef = useRef(false);
   const [undoNotice, setUndoNotice] = useState<string | null>(null);
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+  // --- Utkast (fas 1) -----------------------------------------------------
+  const draftMode = Boolean(drafts?.draftMode);
+  const [draftInfo, setDraftInfo] = useState<DraftInfo>(drafts?.draft ?? null);
+  const serverDraftKey = drafts?.draft ? `${drafts.draft.updatedAt}|${drafts.draft.scheduledAt ?? ""}` : "none";
+  // Servern renderar om efter publicera/schemalägg/förkasta — följ dess läge.
+  useEffect(() => {
+    setDraftInfo(drafts?.draft ?? null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [serverDraftKey]);
 
   const [activeGroup, setActiveGroup] = useState<string | null>(groups[0]?.key ?? null);
   const [isMac, setIsMac] = useState(false);
@@ -395,6 +424,45 @@ export default function PageBlockEditor({
     });
   }
 
+  /** Utkastläge: sparningen gick till utkastet, inte till sajten. */
+  function afterDraftSave(next: DraftInfo) {
+    setDraftInfo(next);
+    rememberLastSave(null);
+    toast({
+      title: next ? "Utkast sparat" : "Sparat – inga ändringar kvar att publicera",
+      description: next
+        ? "Ändringen syns inte på sajten förrän du klickar på Publicera."
+        : "Sidan är likadan som den publicerade versionen, så utkastet togs bort.",
+    });
+  }
+
+  /** Förkasta: visa det publicerade läget i fälten igen. */
+  function resetToLive(live: PageData) {
+    const nextValues: Record<string, string> = {};
+    const nextAlts: Record<string, string> = {};
+    for (const group of groups) {
+      for (const block of group.blocks) {
+        const data = live.blocks[block.key];
+        nextValues[block.id] = data?.value ?? "";
+        nextAlts[block.id] = data?.alt ?? "";
+      }
+    }
+    setValues(nextValues);
+    setAlts(nextAlts);
+    originalValues.current = { ...nextValues };
+    originalAlts.current = { ...nextAlts };
+    syncPreviewAfterSave();
+  }
+
+  /** Etikett för en blocknyckel i konfliktdialogens skillnadslista. */
+  function changeLabel(field: string): string {
+    const isAlt = field.endsWith(".alt") && !blockByKey.has(field);
+    const key = isAlt ? field.slice(0, -4) : field;
+    const block = blockByKey.get(key);
+    const base = block ? (block.label ?? fieldLabel(block.key)) : key;
+    return isAlt ? `${base} (alt-text)` : base;
+  }
+
   function announceError(error: string) {
     toast({ tone: "danger", title: "Kunde inte spara", description: error });
   }
@@ -407,7 +475,7 @@ export default function PageBlockEditor({
     setStatus(group.key, "saving");
     setUndoNotice(null);
 
-    const result = await updateBlocks(siteId, changed);
+    const result = await updateBlocks(siteId, changed, { baseRevisionId: drafts?.baseRevisionId ?? null });
 
     if (!result.ok) {
       setStatus(group.key, "error", result.error);
@@ -418,6 +486,10 @@ export default function PageBlockEditor({
     commit(changed);
     syncPreviewAfterSave();
     setStatus(group.key, "saved");
+    if (result.mode === "draft") {
+      afterDraftSave(result.draft ?? null);
+      return;
+    }
     const snapshot: SavedSnapshot = { undoId: result.undoId, blocks: before, groupKeys: [group.key] };
     rememberLastSave(snapshot);
     announceSaved(snapshot);
@@ -437,7 +509,7 @@ export default function PageBlockEditor({
     savingAllRef.current = true;
     setSavingAll(true);
     setUndoNotice(null);
-    const result = await updateBlocks(siteId, allChanged);
+    const result = await updateBlocks(siteId, allChanged, { baseRevisionId: drafts?.baseRevisionId ?? null });
     savingAllRef.current = false;
     setSavingAll(false);
 
@@ -454,6 +526,10 @@ export default function PageBlockEditor({
     syncPreviewAfterSave();
     for (const key of dirtyGroups) {
       setStatus(key, "saved");
+    }
+    if (result.mode === "draft") {
+      afterDraftSave(result.draft ?? null);
+      return;
     }
     const snapshot: SavedSnapshot = { undoId: result.undoId, blocks: before, groupKeys: dirtyGroups };
     rememberLastSave(snapshot);
@@ -716,6 +792,25 @@ export default function PageBlockEditor({
           previewOpen && "lg:-mx-6 lg:mb-0 lg:px-6",
         )}
       >
+        {(draftMode || draftInfo) && drafts ? (
+          <div className="mb-2 border-b border-neutral-200 pb-2">
+            <DraftBar
+              siteId={siteId}
+              type="page"
+              entityId={pageId ?? ""}
+              draft={draftInfo}
+              locked={drafts.locked}
+              access={drafts.access}
+              dirty={anyDirty}
+              fieldLabel={changeLabel}
+              onChanged={(event) => {
+                setDraftInfo(event.draft);
+                if (event.kind === "discarded" && event.live) resetToLive(event.live as PageData);
+                if (event.kind === "published") syncPreviewAfterSave();
+              }}
+            />
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div aria-live="polite" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             {undoNotice && !anyDirty ? (
