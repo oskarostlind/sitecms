@@ -107,3 +107,19 @@ Scenarier (en fil per område under `e2e/scenarios/`, delad hjälpmodul i `e2e/l
 - **Webbläsare:** scenarierna kör riktig headless Chromium via Playwright (`npx playwright install chromium`). Kedjan är medföljande Chromium → `playwright install chromium` → systemets Chrome → tydligt fel. Rena HTTP-steg (API, mejl, DB) körs utan webbläsare.
 - **Live-förhandsgranskning:** cookies gäller per värd och SameSite=Lax följer inte med i en iframe mellan `localhost` och `127.0.0.1`, så scenariot öppnar panelen på `panel.e2e.localhost` och sajten på `site.e2e.localhost` (same-site, olika värdar; Chromium löser `*.localhost` utan DNS).
 - Kör inte `next dev` samtidigt: bygget använder `.next/`.
+
+## Drift
+
+### Röktest i produktion
+
+`scripts/smoke-prod.mjs` provar content-API:t med en riktig API-nyckel, t.ex. efter en release. Det körs manuellt av ägaren (ingen del av CI) och gör bara GET-anrop:
+
+```bash
+SITECMS_API_KEY=… SITECMS_SITE=<sajtens slug> node scripts/smoke-prod.mjs [--base https://sitecms.se] [--locales sv,en]
+```
+
+- Kontroller: `health` (slug-routen och `/api/v1/site/health`, nyckeln ska höra till sajten), `content`, `content?locale=xx` → 400 `locale_unknown`, `content?locale=<varje språk>` (språken läses ur 400-svaret om `--locales` inte anges; `locale`/`locales`/`defaultLocale` ska ligga sist), `posts` + första inlägget, `collections` + första samlingen + dess första post, `content` utan nyckel → 401, och att alla svar har `Cache-Control: private, no-store`.
+- Resultatet skrivs som en tabell med ✔/✘; exit-kod 1 om något är rött, 2 om miljövariabler saknas.
+- Nyckeln läses bara från miljön och skrivs aldrig ut (text från servern rensas från den). Använd en nyckel för en testsajt, t.ex. "E2E Test (kan raderas)".
+- Som alla GET mot content-API:t kan anropen publicera förfallna schemalagda utkast (lat publicering).
+- `--base` pekar mot en annan miljö, t.ex. `http://localhost:3000` eller en miljö som startats med `npm run e2e -- --keep`.
