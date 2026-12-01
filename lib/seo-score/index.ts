@@ -5,7 +5,9 @@
  *   runSeoScore(siteId)            — cron och "Räkna om"-knappen
  *   getLatestSeoScore(siteId)      — poängkortet
  *   getSeoScoreSeries(siteId, 30)  — trend
- *   getLatestScoresForSites(ids)   — "Dina sajter" (en query)
+ *   getLatestScoresForSites(ids)   — en query, bara sparade rader
+ *   getSeoScoreOrLive(siteId)      — översikten (sparad rad, annars innehållspoäng direkt)
+ *   getScoresForSitesOrLive(ids)   — "Dina sajter" med samma reserv
  */
 
 import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
@@ -17,6 +19,7 @@ import { scoreContent } from "./content";
 import { loadContentInput } from "./content-load";
 import { fetchPageSpeed } from "./pagespeed";
 import { sanitizeFindings, sanitizeLighthouse } from "./sanitize";
+import { scoresForSitesOrLive, seoScoreOrLive, type OrLiveSources, type ScoreOrLive } from "./or-live";
 import type { LighthouseResult, SeoScore } from "./types";
 
 export { combineScore, lighthouseSubScore } from "./combine";
@@ -25,6 +28,8 @@ export { scoreContent } from "./content";
 export type { ContentInput, ContentBlockInput, ContentPageInput, ContentPostInput, ContentSeoMetaInput } from "./content";
 export { loadContentInput } from "./content-load";
 export { fetchPageSpeed } from "./pagespeed";
+export { scoresForSitesOrLive, seoScoreOrLive } from "./or-live";
+export type { OrLiveSources, ScoreOrLive } from "./or-live";
 export type { ContentResult, Finding, FindingSeverity, LighthouseResult, SeoScore } from "./types";
 
 /** Dagens datum i UTC som YYYY-MM-DD (matchar `day`-kolumnen). */
@@ -152,6 +157,22 @@ export async function getLatestScoresForSites(siteIds: string[]): Promise<Map<st
 
   for (const row of rows) result.set(row.siteId, row.score);
   return result;
+}
+
+const orLiveSources: OrLiveSources = {
+  latest: getLatestSeoScore,
+  latestMany: getLatestScoresForSites,
+  live: async (siteId) => scoreContent(await loadContentInput(siteId)),
+};
+
+/** Översiktens poäng: sparad rad, annars innehållspoängen räknad direkt (`stored: false`). */
+export function getSeoScoreOrLive(siteId: string): Promise<ScoreOrLive> {
+  return seoScoreOrLive(siteId, orLiveSources);
+}
+
+/** Som getLatestScoresForSites, men med innehållspoängen direkt för sajter utan sparad rad. */
+export function getScoresForSitesOrLive(siteIds: string[]): Promise<Map<string, number>> {
+  return scoresForSitesOrLive(siteIds, orLiveSources);
 }
 
 /** Dagens rad (används av runSeoScoreNow för 10-minutersspärren). */

@@ -2,6 +2,7 @@
   "name": "sitecms",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "scripts": {
     "dev": "next dev",
     "build": "npm run db:migrate && next build",
@@ -31,6 +32,8 @@
     "test:permissions": "tsx scripts/permissions-test.ts",
     "test:permissions:db": "tsx scripts/permissions-db-test.ts",
     "test:public": "tsx scripts/check-public.ts",
+    "openapi": "node scripts/openapi.mjs",
+    "test:openapi": "node scripts/openapi.mjs --check && tsx scripts/openapi-test.ts",
     "test:not-found": "tsx scripts/not-found-lang-test.ts",
     "stripe:setup": "tsx scripts/stripe-setup.ts",
     "e2e": "node e2e/run.mjs"

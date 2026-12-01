@@ -1,0 +1,48 @@
+sitecms – licens
+
+Copyright © 2026 Oskar Östlind. Alla rättigheter förbehållna.
+
+Det här gäller allt i repot utanför katalogen packages/: panelen, API:t,
+webbplatsen sitecms.se och tillhörande skript och dokumentation
+("appen"). Appen är upphovsrättsskyddad och proprietär.
+
+Källkoden är synlig för insyn och för att den som vill ska kunna följa
+utvecklingen. Det ger ingen licens. Utan skriftligt tillstånd från
+upphovsrättsinnehavaren får du inte kopiera, ändra, distribuera,
+sälja, underlicensiera eller driva appen eller delar av den som tjänst,
+vare sig gratis eller mot betalning.
+
+Säkerhetsrapporter och förslag är välkomna, via GitHub eller
+info@oskarostlind.se.
+
+Paketen under packages/ (sitecms-js, sitecms-next, sitecms-astro,
+sitecms-nuxt och sitecms-sveltekit) omfattas inte av det här. De är
+licensierade under MIT enligt sina egna LICENSE-filer.
+
+-----------------------------------------------------------------------
+
+sitecms – licence (English version)
+
+Copyright © 2026 Oskar Östlind. All rights reserved.
+
+This applies to everything in this repository outside the packages/
+directory: the editing panel, the API, the sitecms.se website and the
+related scripts and documentation (the "app"). The app is protected by
+copyright and is proprietary.
+
+The source code is visible for transparency and so that anyone can
+follow its development. This grants no licence. Without written
+permission from the copyright holder you may not copy, modify,
+distribute, sell, sublicense or run the app, or any part of it, as a
+service, whether free of charge or for a fee.
+
+Security reports and suggestions are welcome, via GitHub or
+info@oskarostlind.se.
+
+The packages under packages/ (sitecms-js, sitecms-next, sitecms-astro,
+sitecms-nuxt and sitecms-sveltekit) are not covered by this notice.
+They are licensed under the MIT licence according to their own LICENSE
+files.
+
+If the Swedish and English versions differ, the Swedish version
+applies.

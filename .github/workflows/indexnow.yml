@@ -1,0 +1,76 @@
+name: IndexNow efter deploy
+
+# Pingar IndexNow (Bing, Yandex, Seznam m.fl.) med alla URL:er i sitemapen när
+# Vercel har deployat till produktion, och kan köras manuellt från Actions-fliken.
+#
+# - deployment_status: Vercel skapar en GitHub-deployment per deploy. Jobbet körs
+#   bara när statusen är "success" och miljön är "Production", och checkar ut
+#   exakt den commit som deployades.
+# - Skickar bara när innehållet kan ha ändrats: fingeravtrycket av sitemapen
+#   (URL:er + lastModified, sha256) sparas i actions/cache efter varje lyckad
+#   körning. Är det identiskt med förra gången skickas ingenting; annars skickas
+#   alla URL:er. Manuell körning med "force" skickar oavsett.
+# - Nyckeln är publik (den serveras på https://sitecms.se/<nyckel>.txt). Den läses
+#   från repo-variabeln INDEXNOW_KEY (Settings → Secrets and variables → Actions →
+#   Variables), med nyckeln nedan som reservvärde. Byts nyckeln i Vercel måste
+#   variabeln (eller reservvärdet) bytas samtidigt.
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Skicka även om sitemapen är oförändrad"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+jobs:
+  indexnow:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      INDEXNOW_KEY: ${{ vars.INDEXNOW_KEY || 'c856a3c8e3c915a6dbd022cbf279a0eb' }}
+      STATE_FILE: .indexnow/state.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Hämta förra lyckade körningens fingeravtryck
+        if: github.event_name != 'workflow_dispatch' || !inputs.force
+        uses: actions/cache/restore@v4
+        with:
+          path: .indexnow
+          key: indexnow-state-${{ github.run_id }}
+          restore-keys: indexnow-state-
+      - name: Kontrollera att nyckelfilen är publicerad
+        run: |
+          set -euo pipefail
+          served=$(curl -fsS --retry 3 --retry-delay 5 "https://sitecms.se/${INDEXNOW_KEY}.txt" || true)
+          if [ "$served" != "$INDEXNOW_KEY" ]; then
+            echo "::error::https://sitecms.se/<nyckel>.txt visar inte nyckeln. Kontrollera INDEXNOW_KEY i Vercel och repo-variabeln INDEXNOW_KEY."
+            exit 1
+          fi
+      - name: Skicka till IndexNow
+        id: send
+        run: npm run indexnow -- --state "$STATE_FILE"
+      - name: Spara fingeravtrycket
+        if: steps.send.outputs.sent == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .indexnow
+          key: indexnow-state-${{ github.run_id }}

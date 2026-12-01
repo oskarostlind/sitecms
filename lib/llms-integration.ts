@@ -21,6 +21,7 @@ import {
   DEFAULT_CMS_URL,
   DEPLOY_HOOK_HOSTS,
   DOCS_URL,
+  OPENAPI_URL,
   entriesUsageSnippet,
   INIT_COMMAND,
   INIT_STEPS,
@@ -325,6 +326,8 @@ Varje paket har ett kommando med samma underkommandon: \`sitecms-next\`, \`sitec
 
 ## REST-API
 
+Maskinläsbar specifikation: ${OPENAPI_URL} (OpenAPI 3.1, alla routes nedan med scheman och exempel).
+
 Bas-URL: \`${API}\`. Autentisering: headern \`x-api-key: <CMS_API_KEY>\` — nyckeln avgör sajten. Använd bara på serversidan. Svaren är JSON med \`Cache-Control: private, no-store\`; cacha på din sida. Bara publicerat innehåll lämnas ut. \`content\`, \`posts\` och \`collections\` tar \`?locale=\` (se ovan).
 
 - \`GET ${SITE_API_PATH}/content\` → \`{ "site": { "name", "domain" }, "pages": [{ "slug", "title", "description", "blocks": [{ "key", "type", "value", "alt", "html", "label", "help" }] }], "services": [{ "title", "description", "price" }], "seo": [{ "pageSlug", "title", "description", "ogImage" }] }\`
@@ -382,6 +385,7 @@ ${aiPromptSnippet()}
 - [Roller och behörigheter](${DOCS_URL}/roller-och-behorigheter)
 - [Schema-format](${DOCS_URL}#schema)
 - [API-referens](${DOCS_URL}#api)
+- [OpenAPI-specifikation](${OPENAPI_URL}) (OpenAPI 3.1, JSON)
 - [Webhook-signaturen](${DOCS_URL}#api-webhook)
 - [Deploy hooks](${DOCS_URL}#deploy-hooks)
 - [Live-förhandsgranskning](${DOCS_URL}#forhandsgranskning)

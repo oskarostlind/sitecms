@@ -27,6 +27,10 @@ synkar fälten. De andra paketens `init` gör motsvarande för sitt ramverk (se 
 - Nyckelbaserade API-routes: `/api/v1/site/{content,posts,posts/<slug>,collections,collections/<key>,collections/<key>/<slug>,schema,health,quote-requests,events}`
   med `x-api-key`. `?locale=xx` på content, posts och collections lämnar ut ett språk (okänt språk: 400 `locale_unknown`).
   Utan parametern är svaren desamma som före 1.0.
+- OpenAPI 3.1-specifikation för hela API:t: `public/openapi.json`, serveras på `https://sitecms.se/openapi.json` och länkas från
+  `/docs#api-openapi` och `/llms.txt`. Den skrivs av `npm run openapi` (`scripts/openapi.mjs`; ändra där, inte i JSON-filen).
+  `npm run test:openapi` faller om filen inte är uppdaterad, om en route under `app/api/v1` saknas i specen eller tvärtom,
+  om ett exempel inte stämmer med sitt schema eller om golden-svaren i `scripts/fixtures/*golden*.json` inte validerar.
 - Webhooken till sajtens revalidate-URL är signerad (`x-sitecms-signature: v1=…`, HMAC-SHA256 med `sha256hex(apiKey)`
   över `${timestamp}.${rawBody}`). Den skickas när innehåll sparas, eller publiceras om sajten har utkastläge; ett sparat
   utkast skickar ingen webhook. Panelen visar status för senaste anropet.
@@ -123,3 +127,25 @@ SITECMS_API_KEY=… SITECMS_SITE=<sajtens slug> node scripts/smoke-prod.mjs [--b
 - Nyckeln läses bara från miljön och skrivs aldrig ut (text från servern rensas från den). Använd en nyckel för en testsajt, t.ex. "E2E Test (kan raderas)".
 - Som alla GET mot content-API:t kan anropen publicera förfallna schemalagda utkast (lat publicering).
 - `--base` pekar mot en annan miljö, t.ex. `http://localhost:3000` eller en miljö som startats med `npm run e2e -- --keep`.
+
+### IndexNow efter deploy
+
+`.github/workflows/indexnow.yml` pingar IndexNow med alla URL:er i sitemapen efter varje lyckad produktionsdeploy
+(`deployment_status`, state `success`, miljö `Production`) och kan köras manuellt från Actions (`workflow_dispatch`, valet
+"force" skickar oavsett). Nyckeln är publik (`https://sitecms.se/<nyckel>.txt`) och läses från repo-variabeln
+`vars.INDEXNOW_KEY`, med den nuvarande nyckeln som reservvärde i workflow-filen.
+
+- Skickar bara när sitemapen ändrats: fingeravtrycket av URL:er + `lastModified` sparas i `actions/cache` efter svar 200/202
+  och jämförs nästa gång.
+- `npm run indexnow -- --dry-run` visar vad som skulle skickas utan att skicka. `--state <fil>` styr jämförelsen.
+- Exit-kod 0 = skickat, oförändrat eller torrkörning; 1 = felsvar från IndexNow; 2 = `INDEXNOW_KEY` saknas.
+
+## Licens
+
+Appen (allt i repot utanför `packages/`: panelen, API:t, sajten sitecms.se, skript och dokumentation) är upphovsrättsskyddad
+och proprietär, se [`LICENSE`](LICENSE). Källkoden är synlig för insyn och för att följa utvecklingen, men får inte kopieras,
+drivas som tjänst, säljas eller distribueras utan skriftligt tillstånd. Säkerhetsrapporter och förslag är välkomna.
+Rotens `package.json` har `"license": "UNLICENSED"` och `"private": true`.
+
+npm-paketen under `packages/` (`sitecms-js`, `sitecms-next`, `sitecms-astro`, `sitecms-nuxt`, `sitecms-sveltekit`) är
+MIT-licensierade enligt sina egna `LICENSE`-filer.

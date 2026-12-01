@@ -18,7 +18,14 @@ export function keyFileUrl(key: string): string {
   return `${SITE_URL}/${key}.txt`;
 }
 
-export type IndexNowResult = { skipped: true; reason: string } | { skipped: false; status: number; submitted: number };
+export type IndexNowResult =
+  | { skipped: true; reason: string }
+  | { skipped: false; status: number; ok: boolean; submitted: number; body: string };
+
+/** IndexNow svarar 200 (mottaget) eller 202 (mottaget, nyckeln kontrolleras senare); allt annat är fel. */
+export function isIndexNowOk(status: number): boolean {
+  return status === 200 || status === 202;
+}
 
 /** Skickar alla URL:er (max 10 000 per anrop) i ett POST-anrop. */
 export async function submitToIndexNow(urls: string[], fetchImpl: typeof fetch = fetch): Promise<IndexNowResult> {
@@ -31,5 +38,6 @@ export async function submitToIndexNow(urls: string[], fetchImpl: typeof fetch =
     headers: { "content-type": "application/json; charset=utf-8" },
     body: JSON.stringify({ host: new URL(SITE_URL).host, key, keyLocation: keyFileUrl(key), urlList: list }),
   });
-  return { skipped: false, status: res.status, submitted: list.length };
+  const body = res.ok ? "" : (await res.text().catch(() => "")).slice(0, 500);
+  return { skipped: false, status: res.status, ok: isIndexNowOk(res.status), submitted: list.length, body };
 }
