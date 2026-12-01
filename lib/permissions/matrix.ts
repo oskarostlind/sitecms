@@ -183,6 +183,7 @@ export const PAGE_MATRIX: readonly MatrixRow[] = [
   { file: "app/(sv)/admin/layout.tsx", name: "layout", access: "läser", requirement: { kind: "user" }, guard: "requireUser(); menyn filtreras med getCustomRoleNav (nycklar + samlingsmål)", verify: "getCustomRoleNav(user)", billing: "nej (läser)" },
   { file: "app/(sv)/admin/page.tsx", name: "page", access: "läser", requirement: { kind: "user" }, guard: "requireUser(); trafik/SEO-poäng per sajt via sitesWithPermission", verify: "sitesWithPermission(user, siteIds", billing: "nej (läser)" },
   { file: "app/(sv)/admin/abonnemang/page.tsx", name: "page", access: "läser", requirement: { kind: "user" }, guard: "requireUser() (eget konto)", verify: "requireUser()", billing: "nej (läser)" },
+  { file: "app/(sv)/admin/[...saknas]/page.tsx", name: "page", access: "läser", requirement: { kind: "user" }, guard: "requireUser(); okänd adress → notFound() (panelens 404)", verify: "requireUser()", billing: "nej (läser)" },
   { file: "app/(sv)/admin/konto/page.tsx", name: "page", access: "läser", requirement: { kind: "user" }, guard: "requireUser() (eget konto)", verify: "requireUser()", billing: "nej (läser)" },
   { file: "app/(sv)/admin/aktivitet/page.tsx", name: "page", access: "läser", requirement: { kind: "admin" }, guard: 'requireUser() + role === "admin"', verify: 'user.role !== "admin"', billing: "nej (läser)" },
   { file: "app/(sv)/admin/anvandare/page.tsx", name: "page", access: "läser", requirement: { kind: "admin" }, guard: "requireAdmin()", verify: "requireAdmin()", billing: "nej (läser)" },

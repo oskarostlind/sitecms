@@ -822,13 +822,14 @@ testsajterna har språken sv + en. Sidornas vägar provas genom att anropa samma
 | `quotes.ts` | `setQuoteStatus` | skriver | quotes.manage | requirePermission(siteId, "quotes.manage") | medvetet öppet — BILLING.md: förfrågningar ska aldrig tappas; att markera/radera en förfrågan rör inte sajtens innehåll (som före fas 4). |
 | `quotes.ts` | `deleteQuote` | skriver | quotes.manage | requirePermission(siteId, "quotes.manage") | medvetet öppet — Som setQuoteStatus. |
 
-**Sidor, layouter och routes** (40 rader)
+**Sidor, layouter och routes** (41 rader)
 
 | Fil | Export/sida | Läser/skriver | Krävd behörighet + mål | Guard | Billing |
 |---|---|---|---|---|---|
 | `admin/layout.tsx` | `layout` | läser | inloggad (eget konto) | requireUser(); menyn filtreras med getCustomRoleNav (nycklar + samlingsmål) | nej (läser) |
 | `admin/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser(); trafik/SEO-poäng per sajt via sitesWithPermission | nej (läser) |
 | `admin/abonnemang/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser() (eget konto) | nej (läser) |
+| `admin/[...saknas]/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser(); okänd adress → notFound() (panelens 404) | nej (läser) |
 | `admin/konto/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser() (eget konto) | nej (läser) |
 | `admin/aktivitet/page.tsx` | `page` | läser | admin | requireUser() + role === "admin" | nej (läser) |
 | `admin/anvandare/page.tsx` | `page` | läser | admin | requireAdmin() | nej (läser) |
