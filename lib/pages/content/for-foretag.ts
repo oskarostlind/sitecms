@@ -1,5 +1,5 @@
 import { PLANS, TRIAL_DAYS } from "../../billing/plans";
-import { AFTER_TRIAL, planSummary, TRIAL_PHRASE } from "../../site-facts";
+import { AFTER_TRIAL, frameworkList, LIMITS, planSummary, TRIAL_PHRASE } from "../../site-facts";
 import type { ContentPage } from "../types";
 
 const page: ContentPage = {
@@ -7,12 +7,11 @@ const page: ContentPage = {
   title: "sitecms för företag",
   h1: "Hur ändrar jag min hemsida själv med sitecms?",
   description:
-    "Med sitecms loggar du in, ändrar texter, bilder, nyheter och priser och sparar. Se vad du kan ändra, hur det kommer igång, vad det kostar och om det passar din sajt.",
+    "Med sitecms loggar du in och ändrar texter, bilder, nyheter och priser själv. Se vad du kan ändra, hur du kommer igång, vad det kostar och om det passar dig.",
   eyebrow: "Jag har ett företag",
-  answer:
-    "Med sitecms loggar du in i en panel, ändrar texter, bilder, nyheter, tjänster och priser, och sparar. Ändringen syns på hemsidan inom några sekunder. Det fungerar om din sajt är byggd i Next.js och din utvecklare kopplar den en gång. Du kan inte ha sönder layouten och du kan ångra den senaste ändringen.",
+  answer: `Med sitecms loggar du in i en panel och ändrar texter, bilder, nyheter, tjänster och priser. Ändringen syns på hemsidan när du sparar, eller när du publicerar om sajten har utkastläge. Det fungerar om din sajt är byggd i ${frameworkList()} och din utvecklare kopplar den en gång. Du kan inte ha sönder layouten, och tidigare versioner går att återställa.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "vad-kan-jag-andra",
@@ -27,6 +26,8 @@ const page: ContentPage = {
             "**SEO per sida.** Titel och beskrivning som visas i Google.",
             "**Offertförfrågningar** från sajtens formulär, med bilagor.",
             "**Besöksstatistik** utan cookies.",
+            "**Egna listor** som utvecklaren lägger till, till exempel medarbetare, referensprojekt eller en meny. Läs om [egna innehållstyper](/funktioner/egna-innehallstyper).",
+            `**Flera språk**, upp till ${LIMITS.locales} per sajt, där du översätter fält för fält. Läs om [flera språk](/funktioner/flera-sprak).`,
           ],
         },
         {
@@ -45,7 +46,7 @@ const page: ContentPage = {
             "Din utvecklare skapar sajten i sitecms och kopplar den med ett kommando. Det tar ungefär tio minuter.",
             "Du får en inbjudan på e-post som redaktör.",
             "Du loggar in och ser sidorna och fälten som utvecklaren har släppt fram.",
-            "Du ändrar och sparar. Sajten uppdateras inom några sekunder.",
+            "Du ändrar och sparar. Utan utkastläge syns ändringen på sajten inom några sekunder. Med utkastläge sparas ett utkast, och sajten uppdateras när du klickar på Publicera.",
           ],
         },
         {
@@ -55,17 +56,31 @@ const page: ContentPage = {
       ],
     },
     {
+      id: "utkast-och-historik",
+      heading: "Kan jag granska en ändring innan den syns, och ångra den efteråt?",
+      blocks: [
+        {
+          type: "p",
+          text: "Ja. Med [utkastläge](/funktioner/utkast-och-publicering) sparas det du skriver som ett utkast. Du ser det i förhandsgranskningen, och besökarna ser det först när du eller en kollega klickar på Publicera. Ett utkast kan också [schemaläggas](/funktioner/schemalagd-publicering), till exempel så att nya öppettider går ut en viss morgon.",
+        },
+        {
+          type: "p",
+          text: `Varje publicering sparas som en version i [versionshistoriken](/funktioner/versionshistorik). Där jämför du fält för fält med det som syns nu och återställer en äldre version med ett klick. De ${LIMITS.revisionCount} senaste versionerna och alla från de senaste ${LIMITS.revisionDays} dagarna sparas. Nya sajter har utkastläget på, och ägaren kan slå av och på det under Inställningar.`,
+        },
+      ],
+    },
+    {
       id: "fungerar-det-for-min-sajt",
       heading: "Fungerar sitecms för min sajt?",
       blocks: [
         {
           type: "p",
-          text: "Bara om sajten är byggd i Next.js. Har du en sajt i WordPress, Wix eller Squarespace redigerar du den redan i det systemets egen panel, och sitecms passar inte. Den vanliga situationen där sitecms passar är att en webbyrå eller en frilansare har byggt en skräddarsydd sajt åt dig.",
+          text: `Om sajten är byggd i kod med ${frameworkList()}. Har du en sajt i WordPress, Wix eller Squarespace redigerar du den redan i det systemets egen panel, och sitecms passar inte. Den vanliga situationen där sitecms passar är att en webbyrå eller en frilansare har byggt en skräddarsydd sajt åt dig.`,
         },
         {
           type: "tip",
           title: "Snabbt sätt att se",
-          text: "Fråga den som byggde sajten: är den byggd i Next.js? Ett webbläsartillägg som Wappalyzer kan också visa det. Mer om det i guiden [ändra text på hemsidan](/guider/andra-text-pa-hemsidan).",
+          text: "Fråga den som byggde sajten vilket ramverk den är byggd i. Ett webbläsartillägg som Wappalyzer kan också visa det. Mer om det i guiden [ändra text på hemsidan](/guider/andra-text-pa-hemsidan) och på sidan om [ramverk](/funktioner/ramverk).",
         },
       ],
     },
@@ -96,15 +111,15 @@ const page: ContentPage = {
     },
     {
       q: "Kan jag ha sönder hemsidan?",
-      a: "Det är svårt. Du ändrar bara i färdiga fält, och layouten ligger i sajtens kod. Du kan dessutom ångra den senaste ändringen, och en aktivitetslogg visar vem som ändrade vad och när.",
+      a: "Det är svårt. Du ändrar bara i färdiga fält, och layouten ligger i sajtens kod. Varje publicering sparas dessutom som en version som går att återställa, och en aktivitetslogg visar vem som ändrade vad och när.",
     },
     {
       q: "Hur snabbt syns en ändring på sajten?",
-      a: "Inom några sekunder. När du sparar meddelar sitecms sajten att innehållet har ändrats, och sajten hämtar det nya.",
+      a: "Inom några sekunder efter att du har sparat, eller publicerat om sajten har utkastläge. sitecms meddelar då sajten att innehållet har ändrats, och sajten hämtar det nya. Är sajten statiskt byggd tar det så lång tid som ett nytt bygge.",
     },
     {
       q: "Kan flera personer i företaget redigera?",
-      a: "Ja. Antalet redaktörer är obegränsat och kostar inget extra. Varje redaktör får en egen inloggning.",
+      a: "Ja. Antalet redaktörer är obegränsat och kostar inget extra. Varje person får en egen inloggning, och ägaren kan ge någon en [egen roll](/funktioner/roller-och-behorigheter), till exempel bara inlägg utan rätt att publicera.",
     },
     {
       q: "Vad händer när gratisperioden är slut?",
@@ -121,6 +136,7 @@ const page: ContentPage = {
     { href: "/guider", label: "Guider", note: "Steg för steg: texter, bilder, priser, öppettider." },
     { href: "/for-utvecklare", label: "Information till din utvecklare", note: "Så kopplas sajten." },
     { href: "/for/byggforetag", label: "För byggföretag", note: "Typiska ändringar och exempel på fält." },
+    { href: "/funktioner", label: "Alla funktioner", note: "Utkast, historik, språk och roller." },
   ],
   cta: {
     title: "Skicka länken till din utvecklare",
