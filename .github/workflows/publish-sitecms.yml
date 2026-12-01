@@ -1,0 +1,52 @@
+name: Publicera sitecms (platshållare) till npm
+
+# Reserverar paketnamnet "sitecms" på npm. Publicerar när packages/sitecms ändras på
+# main och versionen ännu inte finns. Kräver secret NPM_TOKEN med rätt att skapa nya paket.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/sitecms/**"
+      - ".github/workflows/publish-sitecms.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm provenance (repot är publikt)
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/sitecms
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Finns versionen redan på npm?
+        id: check
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "$name@$version finns redan på npm — inget att publicera."
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "Publicerar $name@$version."
+          fi
+      - if: steps.check.outputs.publish == 'true'
+        run: npm test
+      - if: steps.check.outputs.publish == 'true'
+        name: Kontrollera att NPM_TOKEN finns
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          [ -n "$NODE_AUTH_TOKEN" ] || { echo "::error::Secret NPM_TOKEN saknas."; exit 1; }
+      - if: steps.check.outputs.publish == 'true'
+        run: npm publish --access public --provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
