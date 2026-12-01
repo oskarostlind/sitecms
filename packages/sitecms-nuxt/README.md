@@ -5,12 +5,14 @@ sitecms is a Swedish headless CMS for small businesses: the business owner edits
 texts, images, news, services and prices on their own website, and the developer
 connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
 `sitecms-astro` (Astro 5 or later), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit`
-(SvelteKit 2 and 3) or the framework-agnostic core `sitecms-js`, each a typed client
-plus a one-command setup with live preview. The admin panel and support are in
+(SvelteKit 2 with Svelte 5) or the framework-agnostic core `sitecms-js`, each a typed
+client plus a one-command setup with live preview. Drafts, scheduled publishing,
+version history, multiple languages, custom content types and custom roles are
+included in every plan. The admin panel and support are in
 Swedish, and prices are in SEK. There are 30 days free without a card. More at
 [sitecms.se](https://sitecms.se).
 
-sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar sajten med ett npm-paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.
 <!-- /sitecms:intro -->
 
 **This package:** a Nuxt 4 module with composables, server utils and routes. Set up with `npx sitecms-nuxt init`.
