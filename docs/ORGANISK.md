@@ -1,6 +1,6 @@
 # Organisk synlighet: SEO och GEO för sitecms.se
 
-Senast uppdaterad 2026-12-01 (release 1.0). Det här dokumentet beskriver vad som är byggt, vad som bara Oskar kan göra och hur vi mäter om det fungerar.
+Senast uppdaterad 2026-12-01 (release 1.0, SEO/GEO-runda 3). Det här dokumentet beskriver vad som är byggt, vad som bara Oskar kan göra och hur vi mäter om det fungerar.
 
 ## Hur GEO fungerar (och vad vi inte kan lova)
 
@@ -25,26 +25,30 @@ Allt innehåll är serverrenderat (verifierat med curl utan JavaScript). Priser 
 | `/priser` | Plankort med månad/år-växel (ren CSS), allt-ingår (inklusive utkast, språk, roller och alla ramverkspaket), provperiod, 12 frågor. JSON-LD: SoftwareApplication med `featureList` (`SOFTWARE_FEATURE_LIST` i `lib/seo.ts`), AggregateOffer och en Offer per plan, FAQPage, BreadcrumbList |
 | `/jamfor`, `/jamfor/[slug]` | 16 jämförelser (WordPress, Sanity, Strapi, Payload, Contentful, Storyblok, Prismic, DatoCMS, Directus, TinaCMS, Decap CMS, Wix, Squarespace, Webflow, Framer, bygga eget). Direkt svar, tabell, "välj X om / välj sitecms om", FAQ, källor, synligt "Senast granskad". Data i `lib/compare/` |
 | `/basta-cms-for-nextjs`, `/basta-cms-for-smaforetag` | Ärliga översikter där sitecms är ett av flera alternativ |
+| `/basta-cms-for-astro`, `/basta-cms-for-nuxt`, `/basta-cms-for-sveltekit` | Ramverkssidor (runda 3, 2026-12-01) med samma mönster som Next.js-sidan: direkt svar, hur du väljer, tabell över alternativen med källor (Astros och Nuxts dokumentation, leverantörernas egna sidor), statiskt kontra server, "passar inte när", körbar snabbstart ur `FRAMEWORKS` och `lib/integration-snippets.ts`. Egna routes, listade i `FRAMEWORK_PAGES`. `pair` mot `/en/astro-cms`, `/en/nuxt-cms` och `/en/sveltekit-cms`, som byggs av den engelska agenten (står i `PENDING_EN_PAIRS` i `scripts/check-public.ts` tills de finns) |
 | `/vad-ar-ett-cms` | Hörnstensida för nybörjare: definition, liknelse, illustration, jämförelse av vägar, beslutsstöd, prismodeller, ordlista. JSON-LD: Article, FAQPage, DefinedTermSet, BreadcrumbList |
-| `/ordlista` | 21 termer med DefinedTerm, bland annat utkast, schemalagd publicering, versionshistorik, språkversion, samling, roll och sitecms-js |
+| `/ordlista` | 22 termer med DefinedTerm, bland annat utkast, schemalagd publicering, versionshistorik, språkversion, hreflang, samling, roll och sitecms-js. Termerna för de nya funktionerna länkar både till funktionssidan och till guiden (`guide` i `lib/glossary.ts`) |
 | `/funktioner`, `/funktioner/[slug]` | Funktionerna i release 1.0, en sida per funktion: utkast och publicering, schemalagd publicering, versionshistorik, flera språk, egna innehållstyper, roller och behörigheter, ramverk. Gränserna kommer ur koden (`LIMITS` i `lib/site-facts.ts`) |
 | `/for-foretag`, `/for-utvecklare` | Ingångar med eget språk och egna frågor |
 | `/en`, `/en/pricing`, `/en/features`, `/en/frameworks`, `/en/what-is-sitecms`, `/en/docs`, `/en/compare`, `/en/compare/[slug]` | Engelska sidor (Sanity, Payload, Strapi, Contentful) med hreflang sv/en/x-default åt båda håll. Säger rakt ut att panel och support är på svenska och att priserna är i SEK. Data i `lib/en/` och `lib/compare/en.ts`. `/en/llms.txt` finns, och `/llms.txt` har ett engelskt avsnitt |
 | `/byta`, `/byta/[slug]` | Tre byta-guider: WordPress till Next.js, Sanity till sitecms, hårdkodad Next.js till redigerbar. Utan löfte om automatisk import |
 | `/docs/[slug]` | Tekniska steg-för-steg, en fråga per sida: lägg till CMS i befintlig sajt (Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript), revalidera utan deploy, live-förhandsgranskning, offertförfrågningar, cookiefri statistik, SEO-fält i `generateMetadata`, hämta egna innehållstyper, flera språk med `?locale=`, utkast och förhandsgranskning, roller och behörigheter. Koden kommer från `lib/integration-snippets.ts` |
+| `/for` | Branschöversikt (runda 3): tabell över vad som ändras per bransch, vilken sida du ska läsa, när sitecms inte passar. Kort per branschsida och ItemList i JSON-LD. Länkas från startsidans och läsytornas sidfot och från brödsmulorna på varje branschsida |
 | `/for/[slug]` | Branschsidor: byggföretag, hantverkare, redovisningsbyrå, frisör och skönhet, restaurang. Typiska ändringar, exempel på fält, FAQ. Enda kundcaset som nämns är JJ Bygg & Entreprenad, med samma formulering som startsidan |
 | `/for-byraer` | En plan för flera kundsajter, kunden som redaktör, vidarefakturering, vad som händer om kontot slutar betala (panelen låses, sajterna lever). Följer `docs/BILLING.md`. Priser kommer från `PLANS` |
 | `/om`, `/fakta` | Entitetssignal: vem som står bakom, nyckelfakta i tabell. Person-JSON-LD för Oskar Östlind |
 | 6 nya guider | Tre köpintention (CMS för Next.js, headless för småföretag, vad kostar ett CMS) och tre nybörjare (vad är headless, CMS eller hemsidebyggare, måste jag kunna koda) |
+| 6 guider, våg 3 (2026-12-01) | Frågor som release 1.0 gör att sitecms kan besvara, skrivna så att de hjälper även den som aldrig väljer sitecms: flerspråkig hemsida (hreflang enligt Google), schemalägga inlägg och kampanjer, låta flera anställda redigera, ångra en ändring (versionshistorik i WordPress, Wix och sitecms), egna innehållstyper utan egen databas, CMS åt kunden i Astro, Nuxt eller SvelteKit. Varje guide har ett direkt svar på 40–60 ord, en "sitecms passar inte när"-ruta, källor och länkar till rätt `/funktioner`- och `/docs`-sida. Funktionssidorna har "Läs mer"-länkar tillbaka |
 
 **Maskinläsbart**
 
 - `robots.ts`: explicita grupper för Googlebot, Bingbot, OAI-SearchBot, GPTBot, ChatGPT-User, ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User, Google-Extended, Applebot, Applebot-Extended och DuckAssistBot, med samma disallow-lista som `*` (en namngiven grupp ersätter `*`-gruppen hos både Google och Anthropic). Källorna står som kommentar i filen.
-- `/llms.txt`: entitetsbeskrivning, priser och provperiod, nyckelfakta, länklista över alla sidor, därefter integrationsdokumentationen som förut.
+- `/llms.txt`: entitetsbeskrivning, priser och provperiod, nyckelfakta, länklista över alla sidor (med rubriken "Välja CMS per ramverk" för de fyra ramverkssidorna och `/for` under branscher), därefter integrationsdokumentationen som förut.
 - `/llms-full.txt`: priser, fakta, hörnstenssidor, ordlista, jämförelser, guider och utvecklardokumentation som ren Markdown.
 - `/guider/<slug>.md` och `/jamfor/<slug>.md`: Markdown-varianter (rewrite i `next.config.ts`), med `Link: rel="canonical"` till HTML-sidan. Sidorna har `<link rel="alternate" type="text/markdown">`.
+- `scripts/check-public.ts` kontrollerar sedan runda 3 även GEO-kraven för sidorna i `GEO_PAGES`: direkt svar på 40–60 ord, en "passar inte"-del, minst 4 FAQ, minst 3 inkommande interna länkar och högst två klick från startsidan.
 - `sitemap.ts`: alla nya sidor med `lastModified` ur datat. `/signup` är borttagen ur sitemapen eftersom den skickar `X-Robots-Tag: noindex` (en noindex-sida ska inte ligga i en sitemap).
-- IndexNow: `lib/indexnow.ts`, nyckelfil på `/<INDEXNOW_KEY>.txt` och `npm run indexnow`. Utan `INDEXNOW_KEY` händer ingenting.
+- IndexNow: `lib/indexnow.ts`, nyckelfil på `/<INDEXNOW_KEY>.txt` (rewrite i `next.config.ts` till `app/api/indexnow-key/[key]`) och `npm run indexnow` (`scripts/indexnow.ts`, postar alla URL:er i sitemapen till api.indexnow.org). Nyckeln ligger i miljön i stället för som fil i `public/`, så att den kan bytas utan commit. Utan `INDEXNOW_KEY` händer ingenting. Kör manuellt efter varje deploy med nytt innehåll, se checklistan nedan.
 - Verifieringstaggar: `GOOGLE_SITE_VERIFICATION` och `BING_SITE_VERIFICATION` via `metadata.verification`. Utan env skrivs inget ut.
 
 **Beslut att känna till**
@@ -78,7 +82,7 @@ Gör i den här ordningen. Bocka av.
 
 - [ ] Skapa en domänegenskap för `sitecms.se` på [search.google.com/search-console](https://search.google.com/search-console). Verifiera med DNS TXT, eller sätt `GOOGLE_SITE_VERIFICATION` (innehållet i `content`-attributet) i Vercel och verifiera med HTML-tagg.
 - [ ] Skicka in `https://sitecms.se/sitemap.xml`.
-- [ ] Begär indexering av `/`, `/priser`, `/vad-ar-ett-cms`, `/jamfor` och `/basta-cms-for-nextjs`.
+- [ ] Begär indexering av `/`, `/priser`, `/vad-ar-ett-cms`, `/jamfor`, `/basta-cms-for-nextjs`, `/basta-cms-for-astro`, `/basta-cms-for-nuxt` och `/basta-cms-for-sveltekit`.
 
 ### 3. Bing Webmaster Tools
 
@@ -219,8 +223,18 @@ Kör varje prompt i ChatGPT (med sök), Claude (med webbsök) och Perplexity, i 
 22. Headless CMS för Nuxt eller SvelteKit med enkel redigering för kunden
 23. CMS för flerspråkig företagssajt där kunden översätter själv
 24. CMS med utkast och schemalagd publicering för en liten företagssajt
+25. Vilket är det bästa CMS:et för Astro?
+26. Vilket CMS ska jag välja till en Nuxt-sajt?
+27. Bästa headless CMS för SvelteKit
+28. Hur gör jag min hemsida flerspråkig på svenska och engelska?
+29. Hur schemalägger jag ett inlägg eller en kampanj på hemsidan?
+30. Hur låter jag flera anställda redigera hemsidan utan att någon publicerar fel?
+31. Hur ångrar jag en ändring på hemsidan och återställer en tidigare version?
+32. Hur låter jag kunden redigera medarbetare och referensprojekt utan att bygga en databas?
+33. Vilket CMS ska jag välja till en Astro-, Nuxt- eller SvelteKit-sajt som jag bygger åt en kund?
+34. Vilka CMS fungerar för restauranger, frisörer och hantverkare med egen kodad sajt?
 
-Poäng per månad: antal prompter där sitecms nämns (av 24), och antal där det nämns bland de tre första. Kontrollera också att de fakta som AI:n återger stämmer (pris, 30 dagar, antal sajter, ramverk och versionskrav, vilka funktioner som ingår) och rätta felen på källan, inte genom att be AI:n.
+Poäng per månad: antal prompter där sitecms nämns (av 34), och antal där det nämns bland de tre första. Kontrollera också att de fakta som AI:n återger stämmer (pris, 30 dagar, antal sajter, ramverk och versionskrav, vilka funktioner som ingår) och rätta felen på källan, inte genom att be AI:n.
 
 ## Underhåll
 

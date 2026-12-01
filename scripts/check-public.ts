@@ -29,6 +29,9 @@
  *   - statiska sidors metadata: title + " | sitecms" ≤ 60 och description 110–160 tecken
  *   - featureList i SoftwareApplication har lika många punkter på svenska och engelska
  *   - begränsningslistorna US_LIMITS och EN_LIMITS har lika många punkter
+ *   - par mot engelska sidor som inte finns än: tillåtna bara om de står i PENDING_EN_PAIRS (skrivs ut som notis)
+ *   - GEO för sidorna i GEO_PAGES: direkt svar (answer eller första intro-stycket) på 40–60 ord, en "passar inte"-del,
+ *     minst 4 FAQ, minst 3 inkommande interna länkar från andra sidor och högst två klick från startsidan
  *
  * Varje träff skrivs som `grupp  fil:rad  [regel] text`. Exit 1 om någon träff finns i de valda grupperna.
  */
@@ -44,11 +47,12 @@ import { EN_ENTITY_DESCRIPTION, EN_INCLUDED, EN_LIMITS, enFeatureList } from "..
 import { US_LIMITS } from "../lib/compare/us";
 import { buildEnLlmsTxt } from "../lib/en/llms";
 import { EN_DOCS, EN_PAGES } from "../lib/en/pages";
-import { GUIDES } from "../lib/guides";
+import { GUIDES, relatedGuides } from "../lib/guides";
+import { GLOSSARY } from "../lib/glossary";
 import type { Guide } from "../lib/guides/types";
 import { INTEGRATION_DOCS } from "../lib/llms-integration";
 import { buildLlmsFull, buildLlmsTxt } from "../lib/llms-text";
-import { BYTA_PAGES, DOCS_PAGES, FEATURE_PAGES, FOR_PAGES, PAGES } from "../lib/pages";
+import { BYTA_PAGES, DOCS_PAGES, FEATURE_PAGES, FOR_PAGES, FRAMEWORK_PAGES, PAGES } from "../lib/pages";
 import type { ContentPage } from "../lib/pages/types";
 import { absoluteUrl, softwareJsonLd } from "../lib/seo";
 import { ENTITY_DESCRIPTION, FRAMEWORKS } from "../lib/site-facts";
@@ -429,6 +433,19 @@ function literalPairs(): Set<string> {
   return set;
 }
 
+/**
+ * Svenska sidor vars engelska motsvarighet byggs av en annan agent och inte finns
+ * i det här trädet än. Paret får peka på en sida som saknas bara om det står här.
+ * Ta bort raden när den engelska sidan finns: då gäller den vanliga kontrollen
+ * (sidan finns och har samma pair tillbaka).
+ */
+const PENDING_EN_PAIRS: Record<string, string> = {
+  "/basta-cms-for-astro": "/en/astro-cms",
+  "/basta-cms-for-nuxt": "/en/nuxt-cms",
+  "/basta-cms-for-sveltekit": "/en/sveltekit-cms",
+};
+const pendingNotes: string[] = [];
+
 function checkPairs(routes: Set<string>) {
   const literal = literalPairs();
   const pages = [...PAGES, ...EN_PAGES];
@@ -443,7 +460,8 @@ function checkPairs(routes: Set<string>) {
     const otherLang = lang === "sv" ? "en" : "sv";
     const other = p.pair[otherLang];
     if (!routes.has(other)) {
-      hit(where, "pair-okand-sida", `${own} → ${other}`);
+      if (PENDING_EN_PAIRS[own] === other) pendingNotes.push(`${own} → ${other} (väntar på engelsk sida)`);
+      else hit(where, "pair-okand-sida", `${own} → ${other}`);
       continue;
     }
     const counterpart = byPath.get(other);
@@ -688,6 +706,98 @@ function checkUnique() {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// 11. GEO för nya sidor: direkt svar, ärliga begränsningar, inlänkar, klickdjup
+// ---------------------------------------------------------------------------
+
+/**
+ * Sidor som måste klara GEO-kraven fullt ut (SEO/GEO-runda 3). Lägg till nya
+ * sidor här. Äldre sidor är skrivna mot andra regler och kontrolleras inte.
+ */
+const GEO_PAGES = [
+  "/basta-cms-for-astro",
+  "/basta-cms-for-nuxt",
+  "/basta-cms-for-sveltekit",
+  "/for",
+  "/guider/flersprakig-hemsida",
+  "/guider/schemalagga-inlagg-pa-hemsidan",
+  "/guider/lata-flera-redigera-hemsidan",
+  "/guider/angra-andring-pa-hemsidan",
+  "/guider/egna-innehallstyper-utan-databas",
+  "/guider/valja-cms-at-kund-astro-nuxt-sveltekit",
+];
+
+/** Länkar ut från varje sida (data, relaterade guider, listsidor, sidfoten och startsidan). */
+function linkGraph(): Map<string, Set<string>> {
+  const graph = new Map<string, Set<string>>();
+  const add = (from: string, to: string) => {
+    const p = cleanPath(to);
+    if (p === from) return;
+    if (!graph.has(from)) graph.set(from, new Set());
+    graph.get(from)!.add(p);
+  };
+  const hrefsIn = (file: string) => [...readFileSync(join(ROOT, file), "utf8").matchAll(/href[=:]\s*[{"`]*["`](\/[^"`#?\s]*)/g)].map((m) => m[1]);
+  const footer = hrefsIn("components/guides/GuideShell.tsx");
+  for (const d of allDocs()) {
+    for (const href of linksIn(d.obj)) add(d.path, href);
+    if (d.kind === "guide") for (const g of relatedGuides(d.obj as Guide)) add(d.path, `/guider/${g.slug}`);
+    if (d.kind === "page" || d.kind === "guide" || d.kind === "compare") for (const f of footer) add(d.path, f);
+  }
+  // Listsidor som renderar kort för varje undersida.
+  for (const g of GUIDES) add("/guider", `/guider/${g.slug}`);
+  for (const p of FEATURE_PAGES) add("/funktioner", `/${p.slug}`);
+  for (const p of FOR_PAGES) add("/for", `/${p.slug}`);
+  for (const c of COMPARISONS) add("/jamfor", `/jamfor/${c.slug}`);
+  for (const p of BYTA_PAGES) add("/byta", `/${p.slug}`);
+  for (const t of GLOSSARY) for (const l of [t.more, t.guide]) if (l) add("/ordlista", l.href);
+  for (const f of [...footer, ...hrefsIn("app/(sv)/guider/page.tsx"), ...hrefsIn("app/(sv)/ordlista/page.tsx")]) {
+    add("/guider", f);
+    add("/ordlista", f);
+  }
+  for (const href of hrefsIn("app/(sv)/page.tsx")) add("/", href);
+  return graph;
+}
+
+function checkGeo() {
+  const graph = linkGraph();
+  const docs = new Map(allDocs().map((d) => [d.path, d]));
+  const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  // Klickdjup från startsidan (bredden först).
+  const depth = new Map<string, number>([["/", 0]]);
+  const queue = ["/"];
+  while (queue.length) {
+    const from = queue.shift()!;
+    for (const to of graph.get(from) ?? []) {
+      if (depth.has(to)) continue;
+      depth.set(to, depth.get(from)! + 1);
+      queue.push(to);
+    }
+  }
+  for (const path of GEO_PAGES) {
+    const d = docs.get(path);
+    if (!d) {
+      hit("scripts/check-public.ts", "geo-okand-sida", `${path} finns inte bland sidorna eller guiderna`, "shared");
+      continue;
+    }
+    const o = d.obj as ContentPage & Guide;
+    const where = locate(d.files, "slug:");
+    const answer = d.kind === "guide" ? o.intro[0] : o.answer;
+    const n = words(answer ?? "");
+    if (n < 40 || n > 60) hit(where, "geo-svar-langd", `${path}: direkt svar ${n} ord (40–60)`);
+    if (!/passar (sitecms )?inte/i.test(JSON.stringify(o))) hit(where, "geo-passar-inte", `${path}: saknar en "passar inte"-del`);
+    if ((o.faq ?? []).length < 4) hit(where, "geo-faq", `${path}: ${(o.faq ?? []).length} FAQ (minst 4, ger FAQPage)`);
+    const inbound = [...graph].filter(([from, tos]) => from !== path && tos.has(path)).map(([from]) => from);
+    if (inbound.length < 3) hit(where, "geo-inlankar", `${path}: ${inbound.length} inkommande interna länkar (minst 3)`);
+    const dist = depth.get(path);
+    if (process.env.GEO_DEBUG) console.log(`geo ${path}: ${inbound.length} inlänkar (${inbound.slice(0, 6).join(", ")}${inbound.length > 6 ? " …" : ""}), ${dist} klick`);
+    if (dist === undefined || dist > 2) hit(where, "geo-klickdjup", `${path}: ${dist === undefined ? "nås inte" : `${dist} klick`} från startsidan (högst 2)`);
+  }
+  // Ramverkssidorna ska finnas i FRAMEWORK_PAGES (egen route och rubrik i llms.txt).
+  for (const p of ["/basta-cms-for-astro", "/basta-cms-for-nuxt", "/basta-cms-for-sveltekit"])
+    if (!FRAMEWORK_PAGES.some((f) => `/${f.slug}` === p)) hit("lib/pages/index.ts", "geo-ramverkssida", `${p} saknas i FRAMEWORK_PAGES`, "shared");
+}
+
 // ---------------------------------------------------------------------------
 // Körning
 // ---------------------------------------------------------------------------
@@ -720,6 +830,7 @@ async function main() {
   checkDocsCoverage();
   checkAnchors();
   checkUnique();
+  checkGeo();
 
   const seen = new Set<string>();
   const shown = hits.filter((h) => {
@@ -730,6 +841,7 @@ async function main() {
   });
   shown.sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || a.where.localeCompare(b.where, "sv", { numeric: true }));
   for (const h of shown) console.log(`${h.group.padEnd(7)}  ${h.where}  [${h.rule}] ${h.text}`);
+  for (const n of pendingNotes) console.log(`notis    [pair-vantar] ${n}`);
   console.log("");
   for (const g of only) {
     const n = shown.filter((h) => h.group === g).length;
