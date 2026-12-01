@@ -1,11 +1,11 @@
 import type { Guide, GuideAudience } from "./types";
-import { WAVE_1, WAVE_2 } from "./content";
+import { WAVE_1, WAVE_2, WAVE_3 } from "./content";
 
 /**
  * Alla publicerade guider. Släpps i vågor — lägg nya guider i content/ och i
  * listan i content/index.ts. Ordningen styr ordningen på /guider.
  */
-export const GUIDES: Guide[] = [...WAVE_1, ...WAVE_2];
+export const GUIDES: Guide[] = [...WAVE_1, ...WAVE_2, ...WAVE_3];
 
 const bySlug = new Map(GUIDES.map((g) => [g.slug, g]));
 
