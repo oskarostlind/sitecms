@@ -17,7 +17,8 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import assert from "node:assert/strict";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, is, sql } from "drizzle-orm";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
 import { Client as PgClient } from "pg";
 import { db } from "../lib/db";
 import {
@@ -789,6 +790,26 @@ async function main() {
     assert.equal(pruned, 10);
     const left = await db.select().from(contentRevisions).where(and(eq(contentRevisions.siteId, siteA.id), eq(contentRevisions.entityId, "gammal")));
     assert.equal(left.length, 50);
+  });
+
+  console.log("schema");
+  await test("granskning 5: varje index som migreringarna skapar finns deklarerat i lib/db/schema.ts (db:push tar inte bort det)", async () => {
+    const schema = await import("../lib/db/schema");
+    const declared = new Set<string>();
+    const tables = new Set<string>();
+    for (const value of Object.values(schema)) {
+      if (!is(value, PgTable)) continue;
+      const config = getTableConfig(value);
+      tables.add(config.name);
+      for (const index of config.indexes) if (index.config.name) declared.add(`${config.name}.${index.config.name}`);
+    }
+    // Index som inte bär upp en constraint (primärnycklar/unika constraints hanteras av drizzle som constraints).
+    const result = await db.execute<{ tablename: string; indexname: string }>(
+      sql`select tablename, indexname from pg_indexes where schemaname = 'public' and indexname not in (select conname from pg_constraint) order by 1, 2`,
+    );
+    const rows = (Array.isArray(result) ? result : (result as unknown as { rows: { tablename: string; indexname: string }[] }).rows);
+    const missing = rows.filter((r) => tables.has(r.tablename) && !declared.has(`${r.tablename}.${r.indexname}`)).map((r) => `${r.tablename}.${r.indexname}`);
+    assert.deepEqual(missing, [], `index som bara finns i SQL: ${missing.join(", ")}`);
   });
 
   await cleanup();

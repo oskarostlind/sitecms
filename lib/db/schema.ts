@@ -102,6 +102,8 @@ export const users = pgTable("users", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("users_email_idx").on(table.email),
+  // drizzle-manual/0003 (registreringsstatistik) — deklareras så att `db:push` inte tar bort det.
+  index("users_created_at_idx").on(table.createdAt),
 ]);
 
 // ---------------------------------------------------------------------------
@@ -336,6 +338,8 @@ export const authTokens = pgTable("auth_tokens", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("auth_tokens_hash_idx").on(table.tokenHash),
+  // drizzle-manual/0002 — deklareras så att `db:push` inte tar bort det.
+  index("auth_tokens_user_idx").on(table.userId),
   index("auth_tokens_custom_role_idx").on(table.customRoleId),
   foreignKey({
     name: "auth_tokens_custom_role_site_fk",
@@ -401,6 +405,9 @@ export const contentDrafts = pgTable("content_drafts", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   uniqueIndex("content_drafts_entity_idx").on(table.siteId, table.entityType, table.entityId, table.locale),
+  // Lat publicering (hasDueDrafts per sajt) och cronen (publishDue, äldst först) — drizzle-manual/0013.
+  index("content_drafts_site_scheduled_idx").on(table.siteId, table.scheduledAt).where(sql`${table.scheduledAt} IS NOT NULL`),
+  index("content_drafts_scheduled_idx").on(table.scheduledAt).where(sql`${table.scheduledAt} IS NOT NULL`),
 ]);
 
 /**
@@ -422,6 +429,17 @@ export const contentRevisions = pgTable("content_revisions", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [
   index("content_revisions_entity_created_idx").on(table.siteId, table.entityType, table.entityId, table.locale, table.createdAt),
+  // Konfliktskyddet: högst en revision per föregångare och enhet (drizzle-manual/0013). Deklareras
+  // här så att `db:push` inte tar bort det — publiceringens samtidighetsskydd vilar på det.
+  uniqueIndex("content_revisions_parent_idx").on(
+    table.siteId,
+    table.entityType,
+    table.entityId,
+    table.locale,
+    sql`(coalesce(${table.parentRevisionId}, '00000000-0000-0000-0000-000000000000'::uuid))`,
+  ),
+  // Rensningen i dagliga cronen (drizzle-manual/0013).
+  index("content_revisions_created_idx").on(table.createdAt),
 ]);
 
 // ---------------------------------------------------------------------------
