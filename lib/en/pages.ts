@@ -166,7 +166,7 @@ export const EN_HOME: ContentPage = {
     { q: "What is sitecms?", a: EN_ENTITY_DESCRIPTION },
     {
       q: "Is there an English interface?",
-      a: "No. The editing panel, the emails and support are in Swedish. The documentation and the comparisons on this site are available in English, and the npm packages and the API are language-neutral.",
+      a: "No. The editing panel, the emails and support are in Swedish. This site has an English integration guide, feature and framework pages and four comparisons (Sanity, Payload, Strapi and Contentful); the full documentation and the guides are in Swedish. The npm packages and the API are language-neutral.",
     },
     {
       q: "What does sitecms cost?",
@@ -277,7 +277,7 @@ export const EN_WHAT_IS: ContentPage = {
         { type: "p", text: EN_LANGUAGE_NOTE },
         {
           type: "p",
-          text: `This English section covers the product, pricing, documentation and comparisons. The sign-up and the panel are in Swedish. The npm packages, the REST API and the documentation work the same regardless of language. Do not confuse this with the multiple-language feature: a site can serve up to ${LIMITS.locales} languages to its visitors, but the panel the customer edits in is Swedish.`,
+          text: `This English section covers the product, pricing, an integration guide and four comparisons. The full documentation at /docs, the guides, the sign-up and the panel are in Swedish. The npm packages, the REST API and the documentation work the same regardless of language. Do not confuse this with the multiple-language feature: a site can serve up to ${LIMITS.locales} languages to its visitors, but the panel the customer edits in is Swedish.`,
         },
       ],
     },
@@ -919,7 +919,7 @@ export const EN_FEATURES: ContentPage = {
           items: [
             "The customer translates by hand, field by field. sitecms does not translate automatically. A language switcher in the editor shows the default-language text beside each field, and the overview counts how many fields are translated.",
             "Translated: text and image alt text in page fields, titles, excerpts, body text and cover image alt text of posts, titles, descriptions and prices of services, SEO titles and descriptions, and text and rich text fields in content entries.",
-            "Shared between languages: image files, numbers, dates, yes/no values, slugs, order and visibility. The option labels of select fields are not translated.",
+            "Shared between languages: image files, numbers, dates, yes/no values, select values, links, slugs, order and visibility. Page titles, collection names, field labels and the option labels of select fields are not translated.",
             "Drafts, scheduling, history and live preview all work per language.",
             "The API returns one language at a time with `?locale=`. A missing translation is filled from the default language and marked `fallback`. An unknown language gives 400 with the code `locale_unknown`. Without the parameter nothing changes.",
           ],
@@ -1032,7 +1032,7 @@ export const EN_FEATURES: ContentPage = {
     },
     {
       q: "Can a team member be limited to writing posts?",
-      a: "Yes. Create a role with only `posts.edit`. It can write posts and save drafts. Add `content.publish` if it should also be allowed to publish.",
+      a: "Yes, on a site with draft mode. Create a role with only `posts.edit`. It can write posts, save drafts and request publishing. Add `content.publish` if it should also be allowed to publish; without draft mode the role needs it to save at all.",
     },
     {
       q: "Is there an English interface?",

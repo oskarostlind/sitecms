@@ -153,6 +153,7 @@ const page: ContentPage = {
     { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering", note: "Granska innan det syns." },
     { href: "/funktioner/schemalagd-publicering", label: "Schemalagd publicering", note: "Publicera vid vald tid." },
     { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter", note: "Vem som får återställa." },
+    { href: "/docs/utkast-och-forhandsgranskning", label: "Utkast och versionshistorik för utvecklaren", note: "Vad en återställning betyder för kundsajten." },
     { href: "/funktioner", label: "Alla funktioner" },
   ],
   cta: {

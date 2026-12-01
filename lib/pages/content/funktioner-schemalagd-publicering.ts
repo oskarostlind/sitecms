@@ -158,6 +158,7 @@ const page: ContentPage = {
     { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering", note: "Grunden för schemaläggning." },
     { href: "/funktioner/versionshistorik", label: "Versionshistorik", note: "Se och återställ det som publicerades." },
     { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter", note: "Vem som får publicera." },
+    { href: "/docs/utkast-och-forhandsgranskning", label: "Utkast och schemaläggning för utvecklaren", note: "När jobbet körs och vad API:t lämnar ut." },
     { href: "/docs/revalidera-innehall-utan-deploy", label: "Revalidera innehåll utan deploy", note: "För utvecklaren." },
     { href: "/funktioner", label: "Alla funktioner" },
   ],
