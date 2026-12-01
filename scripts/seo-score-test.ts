@@ -11,6 +11,7 @@ import {
 import { combineScore, lighthouseSubScore } from "../lib/seo-score/combine";
 import { fetchPageSpeed, pageSpeedUrl, parsePageSpeed } from "../lib/seo-score/pagespeed";
 import { sanitizeFindings, sanitizeLighthouse } from "../lib/seo-score/sanitize";
+import { scoresForSitesOrLive, seoScoreOrLive, type OrLiveSources } from "../lib/seo-score/or-live";
 
 const NOW = new Date("2026-10-22T12:00:00.000Z");
 
@@ -634,6 +635,54 @@ assert.equal(lighthouseSubScore({ seo: 85, performance: 43, accessibility: 97 })
     assert.equal(result?.lcpMs, null);
   } finally {
     console.warn = originalWarn;
+  }
+
+  // --- reserven för översikten och "Dina sajter" (getSeoScoreOrLive m.fl.) ---
+  // En ny sajt utan rad i seo_scores ska få innehållspoängen direkt, inte "–".
+  {
+    const newSite = scoreContent({ pages: [page("p1", "")], seoMeta: [], posts: [], now: NOW });
+    const storedFindings = [{ id: "x", severity: "low" as const, title: "Sparad", points: 1 }];
+    const calls: string[] = [];
+    const sources: OrLiveSources = {
+      latest: async (id) => (id === "gammal" ? { score: 77, findings: storedFindings } : null),
+      latestMany: async (ids) => new Map(ids.filter((id) => id === "gammal").map((id) => [id, 77] as const)),
+      live: async (id) => {
+        calls.push(id);
+        if (id === "trasig") throw new Error("db nere");
+        return newSite;
+      },
+    };
+
+    // Sparad rad vinner och räknas inte om.
+    assert.deepEqual(await seoScoreOrLive("gammal", sources), { score: 77, findings: storedFindings, stored: true });
+    assert.deepEqual(calls, []);
+
+    // Ny sajt: innehållspoängen direkt, markerad som ej sparad ("Bara innehåll · Google mäts i natt").
+    const fresh = await seoScoreOrLive("ny", sources);
+    assert.equal(fresh.stored, false);
+    assert.equal(fresh.score, newSite.score);
+    assert.ok(fresh.score > 0 && fresh.score < 100, `rimlig poäng för en tom sajt, fick ${fresh.score}`);
+    assert.ok(fresh.findings.some((f) => f.id.startsWith("seo.")), "fynden följer med");
+
+    // Fel i live-beräkningen bubblar upp (översiktens safe() gör null → "Kunde inte räknas just nu").
+    await assert.rejects(seoScoreOrLive("trasig", sources), /db nere/);
+
+    // "Dina sajter": sparade rader + live för resten; en trasig sajt saknas bara.
+    calls.length = 0;
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      const map = await scoresForSitesOrLive(["gammal", "ny", "trasig"], sources);
+      assert.deepEqual([...map.entries()].sort(), [["gammal", 77], ["ny", newSite.score]]);
+      assert.deepEqual(calls.sort(), ["ny", "trasig"], "bara sajter utan sparad rad räknas live");
+    } finally {
+      console.error = originalError;
+    }
+
+    // Tom lista: inga anrop alls utöver latestMany.
+    calls.length = 0;
+    assert.equal((await scoresForSitesOrLive([], sources)).size, 0);
+    assert.deepEqual(calls, []);
   }
 })().then(
   () => console.log("seo-score: alla tester gick igenom"),

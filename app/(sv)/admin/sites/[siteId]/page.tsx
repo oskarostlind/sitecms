@@ -27,7 +27,7 @@ import { describeActivity } from "@/lib/audit-labels";
 import { formatDateTime, formatNumber, relativeTime } from "@/lib/format";
 import { displayDomain, siteUrl } from "@/lib/site-url";
 import { getTrafficSummary, type TrafficSummary } from "@/lib/traffic";
-import { getLatestSeoScore, type SeoScore } from "@/lib/seo-score";
+import { getLatestSeoScore, getSeoScoreOrLive, type ScoreOrLive } from "@/lib/seo-score";
 import { Sparkline } from "@/components/admin/Sparkline";
 import { scoreTextClass } from "@/components/admin/ScoreRing";
 import { DraftBadge } from "@/components/admin/DraftBadge";
@@ -158,7 +158,14 @@ export default async function SiteOverviewPage({
       // Egna roller filtreras efteråt (fas 4) — hämta fler så att det blir fem kvar.
       .limit(access.isOwner ? RECENT_ACTIVITY : 50),
     canTraffic ? safe<TrafficSummary>("getTrafficSummary", getTrafficSummary(siteId, 7)) : Promise.resolve(null),
-    safe<SeoScore | null>("getLatestSeoScore", getLatestSeoScore(siteId)),
+    // Med seo.edit: sparad rad, annars innehållspoängen direkt. Utan seo.edit som förut bara
+    // sparad rad (poängen och fynden visas inte för rollen, se visibleStats/visibleTodos).
+    canSeo
+      ? safe<ScoreOrLive>("getSeoScoreOrLive", getSeoScoreOrLive(siteId))
+      : safe<ScoreOrLive | null>(
+          "getLatestSeoScore",
+          getLatestSeoScore(siteId).then((s) => (s ? { score: s.score, findings: s.findings, stored: true } : null)),
+        ),
   ]);
 
   if (!site) notFound();
@@ -250,7 +257,12 @@ export default async function SiteOverviewPage({
             <span className="text-base font-normal text-neutral-400"> / 100</span>
           </span>
         ),
-      hint: score === null ? "Beräknas i natt" : undefined,
+      hint:
+        score === null
+          ? "Kunde inte räknas just nu"
+          : seoScore && !seoScore.stored
+            ? "Bara innehåll · Google mäts i natt"
+            : undefined,
       href: `${base}/seo`,
       icon: Gauge,
     },

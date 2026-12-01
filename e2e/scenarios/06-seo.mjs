@@ -47,4 +47,28 @@ export async function run(t) {
     const foreign = await session.fetch(`/admin/sites/${t.fixtures.annan.id}/seo`);
     t.assert(foreign.status >= 300, `annans SEO-sida ska nekas (fick ${foreign.status})`);
   });
+
+  await t.step("ny sajt utan sparad poäng: översikten och Dina sajter visar innehållspoängen direkt", async () => {
+    // Som createSite: sajt + ägarskap + startsida, ingen rad i seo_scores.
+    const [owner] = await t.sql("select id from users where email = $1", [accounts.owner.email]);
+    const [site] = await t.sql(
+      "insert into sites (name, slug, created_by_user_id, draft_mode) values ($1, $2, $3, true) returning id",
+      [`Ny SEO ${stamp}`, `ny-seo-${stamp}`, owner.id],
+    );
+    try {
+      await t.sql("insert into memberships (user_id, site_id, role) values ($1, $2, 'owner')", [owner.id, site.id]);
+      await t.sql("insert into pages (site_id, slug, title, sort_order) values ($1, 'home', 'Startsida', 0)", [site.id]);
+      const session = await t.login(accounts.owner);
+      const overview = (await session.text(`/admin/sites/${site.id}`)).text;
+      t.includes(overview, "Bara innehåll · Google mäts i natt", "översiktens poängkort");
+      t.excludes(overview, "Beräknas i natt", "inget streck i väntan på cronen");
+      const list = (await session.text("/admin?list=1")).text;
+      t.assert(/SEO-poäng \d+ av 100/.test(list), "Dina sajter visar poäng");
+      t.excludes(list, "Ingen SEO-poäng beräknad ännu", "ingen av ägarens sajter visar SEO –");
+      const rows = await t.sql("select count(*)::int as n from seo_scores where site_id = $1", [site.id]);
+      t.equal(rows[0].n, 0, "ingen rad skrevs (poängen räknas direkt)");
+    } finally {
+      await t.sql("delete from sites where id = $1", [site.id]);
+    }
+  });
 }

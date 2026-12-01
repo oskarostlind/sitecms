@@ -7,7 +7,7 @@ import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, PageHeader } from "
 import { formatDateTime, formatNumber, relativeTime } from "@/lib/format";
 import { displayDomain } from "@/lib/site-url";
 import { getVisitorSeriesForSites, type DayPoint } from "@/lib/traffic";
-import { getLatestScoresForSites } from "@/lib/seo-score";
+import { getScoresForSitesOrLive } from "@/lib/seo-score";
 import { Sparkline } from "@/components/admin/Sparkline";
 import { scoreTone } from "@/components/admin/ScoreRing";
 
@@ -47,7 +47,8 @@ export default async function AdminHomePage({
   ]);
   const [visitorSeries, scores] = await Promise.all([
     safeMap<string, DayPoint[]>("getVisitorSeriesForSites", getVisitorSeriesForSites(trafficSiteIds, 7)),
-    safeMap<string, number>("getLatestScoresForSites", getLatestScoresForSites(seoSiteIds)),
+    // Sparad poäng, annars innehållspoängen direkt (en ny sajt får ett tal i stället för "–").
+    safeMap<string, number>("getScoresForSitesOrLive", getScoresForSitesOrLive(seoSiteIds)),
   ]);
 
   return (
