@@ -646,6 +646,29 @@ async function withFreeSlug<T extends EntityType>(ref: EntityRef<T>, live: LiveE
 }
 
 /**
+ * Första satsen i en publicering: tar bort utkastraden och kastar (22012,
+ * division med noll) om den redan är borta, så att resten av transaktionen
+ * rullas tillbaka. Fungerar likadant i neon-http-batchen och i pg-transaktionen
+ * (runAtomic): radlåset från DELETE gör att en samtidig publicering väntar och
+ * sedan ser att raden är borta (READ COMMITTED läser om raden efter låset).
+ */
+function claimDraft(q: Q, ref: EntityRef, draftId: string): BatchItem<"pg"> {
+  return q.execute(
+    sql`with claimed as (delete from ${contentDrafts} where ${contentDrafts.id} = ${draftId} and ${contentDrafts.siteId} = ${ref.siteId} returning 1) select 1 / (select count(*)::int from claimed) as claimed`,
+  ) as unknown as BatchItem<"pg">;
+}
+
+/** Postgres division_by_zero (22012), även när drivrutinen lindat in felet i `cause`. */
+function isDivisionByZero(err: unknown): boolean {
+  let current: unknown = err;
+  for (let depth = 0; current && depth < 4; depth += 1) {
+    if ((current as { code?: unknown }).code === "22012") return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
  * Skriver `next` live + en revision, atomiskt. Byggs på senaste revisionen;
  * om någon annan hann skriva emellan (unique violation på föregångaren)
  * försöker vi en gång till mot det nya läget när `retry` är satt.
@@ -662,29 +685,33 @@ async function writeLive<T extends EntityType>(
     /** Poster: sätt published/published_at i samma transaktion. */
     publish?: boolean;
   },
-): Promise<{ ok: true; revisionId: string; previousRevisionId: string | null } | { ok: false; conflict: true }> {
+): Promise<
+  { ok: true; revisionId: string; previousRevisionId: string | null } | { ok: false; conflict: true } | { ok: false; alreadyPublished: true }
+> {
   let live = input.live;
   for (let attempt = 0; attempt < (input.retry ? 2 : 1); attempt += 1) {
     const parent = await ensureBaseline(ref, live);
     const revisionId = randomUUID();
     try {
       await runAtomic((q) => [
+        // Utkastet tas bort FÖRST i transaktionen och satsen fäller hela batchen
+        // om raden redan är borta. En samtidig publicering av samma utkast väntar
+        // på radlåset och får sedan 0 rader → division med noll → rollback, så
+        // samma utkast kan aldrig publiceras två gånger — inte heller när den
+        // andra läste senaste revisionen efter att den första skrivit.
+        ...(input.deleteDraftId ? [claimDraft(q, ref, input.deleteDraftId)] : []),
         ...applyQueries(q, ref, live.data, input.next, {
           publish: input.publish,
           actorId: input.actor?.userId ?? null,
           blockTypes: live.blockTypes,
         }),
         revisionInsert(q, ref, { id: revisionId, data: input.next, kind: input.kind, parent, actor: input.actor }),
-        ...(input.deleteDraftId
-          ? [
-              q.delete(contentDrafts).where(and(eq(contentDrafts.id, input.deleteDraftId), eq(contentDrafts.siteId, ref.siteId))),
-              // "Begär publicering" (fas 4) är besvarad när utkastet publiceras.
-              publishRequestDelete(q, ref),
-            ]
-          : []),
+        // "Begär publicering" (fas 4) är besvarad när utkastet publiceras.
+        ...(input.deleteDraftId ? [publishRequestDelete(q, ref)] : []),
       ]);
       return { ok: true, revisionId, previousRevisionId: parent };
     } catch (err) {
+      if (input.deleteDraftId && isDivisionByZero(err)) return { ok: false, alreadyPublished: true };
       if (!isUniqueViolation(err)) throw err;
       const fresh = await loadLive(ref);
       if (!fresh) return { ok: false, conflict: true };
@@ -907,6 +934,10 @@ export async function publishDraft<T extends EntityType>(
     retry: false,
     publish: ref.type === "entry" && !isTranslationRef(ref),
   });
+  if (!result.ok && "alreadyPublished" in result) {
+    // En samtidig publicering (cron + lat, två flikar) hann före med samma utkast.
+    return { ok: false, code: "no-draft", error: "Utkastet har redan publicerats." };
+  }
   if (!result.ok) {
     return {
       ok: false,

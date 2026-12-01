@@ -110,7 +110,12 @@ Avvikelser och preciseringar:
   publiceras/schemaläggas direkt. "Avpublicera" (utkastläge) skriver live direkt med
   revision och Ångra. Ta bort inlägg/sida/SEO-post är fortfarande direkt och tar bort utkastet.
 - **Schemalagd publicering vinner över konflikt** (`force`): användaren bad uttryckligen
-  om den. Två samtidiga körningar (cron + lat) kan ändå aldrig publicera samma utkast två gånger.
+  om den. Två samtidiga körningar (cron + lat) kan ändå aldrig publicera samma utkast två gånger:
+  publiceringens transaktion börjar med att ta bort utkastraden och fäller hela batchen
+  (division med noll, 22012) om den redan är borta (`claimDraft` i lib/content/store.ts).
+  Radlåset gör att den andra väntar och sedan ser att raden är borta — även när den läste
+  senaste revisionen efter att den första skrivit (rättat i release-final; tidigare räckte inte
+  det unika indexet på föregångaren i det fallet). Den andra får `code: "no-draft"`.
 - **Återställ i utkastläge** ersätter ett befintligt utkast och tar bort dess schemaläggning.
 - **Slå av utkastläget** med utkast kvar: ägaren väljer "Publicera alla" eller "Förkasta
   alla"; misslyckas någon publicering förblir utkastläget på.

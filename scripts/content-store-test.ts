@@ -194,6 +194,25 @@ async function main() {
     const parents = await db.select({ parent: contentRevisions.parentRevisionId }).from(contentRevisions).where(eq(contentRevisions.entityId, pageA.id));
     assert.equal(new Set(parents.map((p) => p.parent ?? "null")).size, revs.length, "kedjan har inga grenar");
   });
+  await test("samtidiga publiceringar av samma utkast: aldrig två revisioner, även när den andra läser efter den första (10 rundor × 3)", async () => {
+    for (let round = 0; round < 10; round += 1) {
+      const live = (await loadLive(pageRef))!;
+      await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: `Runda ${round}` }]), { draftMode: true, actor });
+      const before = (await listRevisions(pageRef)).length;
+      // Förskjutna starter: den sista startar ofta efter att den första redan har skrivit.
+      const results = await Promise.all(
+        [0, 1, 2].map(async (i) => {
+          if (i > 0) await new Promise((resolve) => setTimeout(resolve, i * 3));
+          return publishDraft(pageRef, { actor, force: true, skipRevalidate: true });
+        }),
+      );
+      assert.equal(results.filter((r) => r.ok).length, 1, `runda ${round}: ${JSON.stringify(results)}`);
+      for (const r of results) if (!r.ok) assert.ok(r.code === "no-draft" || r.code === "conflict", `runda ${round}: ${JSON.stringify(r)}`);
+      assert.equal((await listRevisions(pageRef)).length, before + 1, `runda ${round}: exakt en ny revision`);
+      assert.equal(await getDraft(pageRef), null, `runda ${round}: utkastet är borta`);
+      assert.equal(await blockValue("hero.title"), `Runda ${round}`);
+    }
+  });
 
   console.log("schemaläggning");
   await test("schemalägg kräver utkast och minst 2 min fram", async () => {
