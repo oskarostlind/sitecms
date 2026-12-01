@@ -81,7 +81,14 @@ export function addIntegrationToAstroConfig(text: string): AstroConfigEdit {
     // Indrag från nästa egenskap om det finns, annars två mellanslag.
     const next = /^[ \t]*\r?\n([ \t]+)\S/.exec(body.slice(open));
     const indent = next?.[1] ?? "  ";
-    body = `${body.slice(0, open)}${eol}${indent}integrations: [sitecms()],${body.slice(open)}`;
+    const empty = /^\s*\}/.exec(body.slice(open));
+    if (empty) {
+      // Tomt objekt (`defineConfig({})`, Astros minimal-mall): egen rad och `})` på nästa rad.
+      const ws = empty[0].length - 1;
+      body = `${body.slice(0, open)}${eol}${indent}integrations: [sitecms()],${eol}${body.slice(open + ws)}`;
+    } else {
+      body = `${body.slice(0, open)}${eol}${indent}integrations: [sitecms()],${body.slice(open)}`;
+    }
   }
 
   // Importen läggs in sist så att positionerna ovan stämde.
