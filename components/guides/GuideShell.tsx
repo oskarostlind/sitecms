@@ -234,6 +234,10 @@ export function GuideShell({
                   { href: "/en/what-is-sitecms", label: "What is sitecms?" },
                   { href: "/en/compare/sanity", label: "sitecms or Sanity" },
                   { href: "/en/compare/payload", label: "sitecms or Payload" },
+                  { href: "/en/nextjs-cms", label: "CMS for Next.js" },
+                  { href: "/en/astro-cms", label: "CMS for Astro" },
+                  { href: "/en/nuxt-cms", label: "CMS for Nuxt" },
+                  { href: "/en/sveltekit-cms", label: "CMS for SvelteKit" },
                 ]}
               />
               <FooterCol

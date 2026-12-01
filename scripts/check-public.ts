@@ -439,11 +439,7 @@ function literalPairs(): Set<string> {
  * Ta bort raden när den engelska sidan finns: då gäller den vanliga kontrollen
  * (sidan finns och har samma pair tillbaka).
  */
-const PENDING_EN_PAIRS: Record<string, string> = {
-  "/basta-cms-for-astro": "/en/astro-cms",
-  "/basta-cms-for-nuxt": "/en/nuxt-cms",
-  "/basta-cms-for-sveltekit": "/en/sveltekit-cms",
-};
+const PENDING_EN_PAIRS: Record<string, string> = {};
 const pendingNotes: string[] = [];
 
 function checkPairs(routes: Set<string>) {

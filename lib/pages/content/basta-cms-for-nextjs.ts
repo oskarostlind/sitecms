@@ -9,6 +9,7 @@ const page: ContentPage = {
   description:
     "Ingen enskild vinnare, men en ärlig översikt: Payload, Sanity, Strapi, Contentful, Storyblok, WordPress och sitecms, med när vart och ett passar.",
   eyebrow: "Översikt",
+  pair: { sv: "/basta-cms-for-nextjs", en: "/en/nextjs-cms" },
   answer:
     "Det finns inget CMS som är bäst för alla Next.js-sajter. Payload passar om CMS och sajt ska ligga i samma app, Sanity om du vill modellera fritt och ha visuell redigering, Storyblok för visuell sidbyggnad och sitecms för småföretagssajter där kunden ändrar texter, bilder, listor och priser. Valet beror på innehållsmodell, drift och hur mycket redaktören ska få ändra.",
   published: "2026-11-30",
