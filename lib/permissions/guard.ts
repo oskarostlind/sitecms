@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { collections, memberships, pages, siteRoles, sites } from "@/lib/db/schema";
@@ -208,7 +208,11 @@ export async function requirePageEditById(siteId: string, pageId: string): Promi
   return { ...details, pageSlug: page.slug };
 }
 
-/** Läs-varianten (sideditorns sida): får öppna sidan med id. */
+/**
+ * Läs-varianten (sideditorns sida): får öppna sidan med id. Finns sidan inte
+ * på sajten (t.ex. ett id från en annan sajt) svarar den 404 för den som får
+ * redigera någon sida — som före fas 4 — och forbidden för övriga roller.
+ */
 export async function requirePageViewById(siteId: string, pageId: string): Promise<SiteAccessDetails & { pageSlug: string }> {
   const details = await requireSiteAccessDetails(siteId);
   const [page] = await db
@@ -216,7 +220,11 @@ export async function requirePageViewById(siteId: string, pageId: string): Promi
     .from(pages)
     .where(and(eq(pages.id, pageId), eq(pages.siteId, siteId)))
     .limit(1);
-  if (!page || !can(asAccess(details), "pages.edit", page.slug)) forbidden(siteId);
+  if (!page) {
+    if (can(asAccess(details), "pages.edit")) notFound();
+    forbidden(siteId);
+  }
+  if (!can(asAccess(details), "pages.edit", page.slug)) forbidden(siteId);
   return { ...details, pageSlug: page.slug };
 }
 

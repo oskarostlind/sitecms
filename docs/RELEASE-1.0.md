@@ -667,7 +667,8 @@ behörigheten — inte via menyn, direkt-URL eller direkt POST till en server ac
   npx drizzle-kit push --force` och `psql -f` på varje `drizzle-manual/*.sql` i ordning;
   testerna körs med `DATABASE_DRIVER=pg DATABASE_URL=postgres://postgres@localhost:5561/<db>`.
 - **Kvar/risker:** loggfiltreringen sker efter `LIMIT 100` (en egen roll kan se färre än 100 rader);
-  `requirePageViewById` svarar `forbidden-permission` även när sidan inte finns (även för ägaren).
+  `requirePageViewById` svarar 404 när sidan inte finns på sajten för den som får redigera någon
+  sida (rättat i release-final, e2e "tenant-isolering"), annars `forbidden-permission`.
 
 **Vägar genom samma action/sida (release-final, efterarbete b).** Integrationen B–D utökade
 befintliga actions och sidor med nya vägar (poster, översättningar, Ångra via revision, `?locale=`,
