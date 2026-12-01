@@ -25,7 +25,7 @@ test("repots egna paket: alla fem, sitecms-js först", () => {
     if (p.name === "sitecms-js") continue;
     assert.deepEqual(p.internal.map((d) => d.name), ["sitecms-js"], `${p.name} beror på kärnan`);
   }
-  assert.ok(!dirs.includes("sitecms"), "platshållaren packages/sitecms är ingen workspace");
+  assert.ok(!dirs.includes("sitecms"), "inget paket heter sitecms (npm avvisade namnet; CLI:t heter sitecms-js)");
 });
 
 test("ordning: beroenden först oavsett ordningen i workspaces; cirkel kastar", () => {

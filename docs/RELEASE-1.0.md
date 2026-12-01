@@ -469,8 +469,8 @@ skrivande rad ska gå via `requireWritePermission`/`requireEntityWrite` så bill
 > (Astros egen cache, Nuxts .env-kod, SvelteKits panel-origin), Nuxt sätter `frame-ancestors` vid
 > körning och SvelteKit använder `refreshAll` när den finns. README:ernas intro och prisavsnitt
 > genereras av `packages/scripts/readmes.mjs`. Publicering: `scripts/publish-packages.sh` hoppar bara
-> över paket som beror på ett misslyckat. **Vid sammanslagning med main:** radera `packages/sitecms/`
-> (platshållaren) och `.github/workflows/publish-sitecms.yml`. Exkludera `e2e/fixtures` i rotens
+> över paket som beror på ett misslyckat. Platshållaren `packages/sitecms/` och
+> `.github/workflows/publish-sitecms.yml` från main är raderade i `release-final`. Exkludera `e2e/fixtures` i rotens
 > tsconfig (fixturerna har `@ts-nocheck` tills dess). Ej provat mot riktiga Vercel/Netlify/Cloudflare.
 
 ## Integration (branch `integ`, 2026-11-30)
