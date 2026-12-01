@@ -3,9 +3,20 @@ import { EN_COMPARISONS, US_LIMITS_EN } from "../compare/en";
 import type { CompareEntry } from "../compare/types";
 import { faqMd, join, md, sectionsMd, sourcesMd } from "../markdown-export";
 import type { ContentPage } from "../pages/types";
-import { AUTHOR } from "../site-facts";
+import { AUTHOR, FRAMEWORKS, LIMITS } from "../site-facts";
 import { absoluteUrl } from "../seo";
-import { EN_AFTER_TRIAL, EN_ENTITY_DESCRIPTION, EN_INCLUDED, EN_LANGUAGE_NOTE, EN_PRICE_NOTE, enKeyFacts, sek } from "./facts";
+import {
+  EN_AFTER_TRIAL,
+  EN_ENTITY_DESCRIPTION,
+  EN_FRAMEWORK_NAMES,
+  EN_FRAMEWORK_REQUIRES,
+  EN_INCLUDED,
+  EN_LANGUAGE_NOTE,
+  EN_LIMITS,
+  EN_PRICE_NOTE,
+  enKeyFacts,
+  sek,
+} from "./facts";
 import { EN_DOCS, EN_FEATURES, EN_FRAMEWORKS, EN_HOME, EN_WHAT_IS } from "./pages";
 import { EN_PRICING_FAQ, enPricingAnswer } from "./pricing";
 
@@ -58,6 +69,14 @@ export function enPricingToMarkdown(): string {
   );
 }
 
+function frameworkTable(): string {
+  return [
+    "| Framework | Package | Version | Requirements | Set up with |",
+    "| --- | --- | --- | --- | --- |",
+    ...FRAMEWORKS.map((f) => `| ${EN_FRAMEWORK_NAMES[f.key]} | ${f.pkg} | ${f.version} | ${EN_FRAMEWORK_REQUIRES[f.key]}, Node ${f.node} or later | \`${f.init}\` |`),
+  ].join("\n");
+}
+
 function enLinks(): string {
   const line = (url: string, title: string, note: string) => `- [${title}](${absoluteUrl(url)}): ${note}`;
   return `## English pages
@@ -100,6 +119,20 @@ ${EN_PRICE_NOTE} Trial: ${TRIAL_DAYS} days free, every feature, up to ${TRIAL_MA
 ## Key facts
 
 ${enKeyFacts().map(([k, v]) => `- **${k}:** ${v}`).join("\n")}
+
+## Frameworks
+
+${frameworkTable()}
+
+Use the command of your package, never \`npx sitecms\` on its own: the package \`sitecms\` does not exist on npm. Details: ${absoluteUrl("/en/frameworks")}
+
+## Features and limits
+
+Drafts and publishing (draft mode is chosen per site), scheduled publishing, version history (the ${LIMITS.revisionCount} latest versions and everything from the last ${LIMITS.revisionDays} days), up to ${LIMITS.locales} languages per site, custom content types (up to ${LIMITS.collections} collections, ${LIMITS.fields} fields each, ${LIMITS.entries.toLocaleString("en-US")} entries per collection) and up to ${LIMITS.roles} custom roles built from ${LIMITS.permissions} permissions. Every feature is in every plan. More: ${absoluteUrl("/en/features")}
+
+What sitecms does not do:
+
+${EN_LIMITS.map((l) => `- ${l}`).join("\n")}
 
 ${enLinks()}
 
