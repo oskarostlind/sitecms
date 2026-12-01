@@ -387,7 +387,8 @@ Byggt i den här grenen; det som kräver fas 1:s nya spar-actions kopplas in vid
 - Utan utkastläge kräver Spara även `content.publish` (`canSaveEntity`) — annars vore
   "får inte publicera" verkningslöst. Rollformuläret varnar.
 - Aktivitetsloggen (sidan och översiktens "Senaste aktivitet") visas för alla medlemmar som förut;
-  `detail` kan nämna namn från förfrågningar.
+  `detail` kan nämna namn från förfrågningar. *(Ändrat i punkt A nedan: egna roller ser bara rader
+  för delar de får se.)*
 
 **Integration med fas 1/2 — action/sida → behörighet** (lägg in vid sammanslagningen; varje
 skrivande rad ska gå via `requireWritePermission`/`requireEntityWrite` så billing följer med):
@@ -561,6 +562,207 @@ text (inte ett ev. standardspråksutkast). Samlings-API:t har ingen förhandsgra
 förut). Översättningsformuläret är ett vanligt server-formulär (ingen live-patch av
 förhandsgranskningen medan man skriver; den laddas om efter Spara). Toasten nere till höger
 täcker sparradens knapp i ~5 s efter en sparning (befintligt beteende, inte ändrat här).
+
+### Behörighetsmatrisen — punkt A (branch `integ-perm`, 2026-11-30)
+
+**Så blev det.** Ingen action, sida eller route i panelen går att nå med en roll som saknar
+behörigheten — inte via menyn, direkt-URL eller direkt POST till en server action.
+
+- **Källan är kod:** `lib/permissions/matrix.ts` (ren data, en rad per export/fil, tabellerna nedan
+  är genererade ur den). `npm run test:permissions` läser varje `"use server"`-fil i `lib/actions/`
+  (+ `lib/auth-actions.ts`) och varje `page.tsx`/`layout.tsx`/`route.ts` under `app/admin/` och
+  `app/api/` (utom `app/api/v1`, `stripe`, `cron`) och **faller** om en export/fil saknar rad, om
+  radens guard (`verify`) inte står i funktionens kropp, om en rad pekar på något som inte finns,
+  eller om `requireSiteAccess*`/`requireSiteWrite*` används i `lib/actions/` (de kontrollerar ingen
+  behörighet). En ny action (t.ex. publicera/schemalägg för poster och översättningar) behöver
+  alltså en matrisrad **och** en fixture i `scripts/permissions-db-test.ts`.
+- **Rena regler** (`lib/permissions/rules.ts`): `canEntityAction(access, entity, action, { draftMode,
+  published })` med `save | publish | restore | discard | delete | undo | request | edit | view`,
+  `contentEntityFromRef` (typ + id → enhet), `requirementAllows` (matrisens krav),
+  `activityRequirement`/`canSeeActivityForRole` (loggen), `filterCollectionNav` (menyn), `DraftAccess`.
+- **Guards** (`lib/permissions/content-guard.ts`, bygger på `guard.ts`): `requireEntityAction`
+  (redirect, via `requireEntityWrite`), `checkEntityAction`/`checkContentTarget`/`checkBlocksAction`/
+  `checkUndoAction`/`checkEntryAction`/`checkEntrySave` (resultat-actions; icke-medlem redirectas som
+  förut), `requirePostDelete`, `requireEntryDelete`, `requireRevisionRestore`, `requireTranslationSave`,
+  `requireEntityView`/`requireHistoryView`/`requireCollectionView` (sidor). Enheten slås alltid upp med
+  `site_id` (sidans slug via `pages.id`, postens samling via `entries.collection_id`); ett id från en
+  annan sajt ger ingen behörighet (ägaren släpps vidare till actionens egen "finns inte").
+- **Preciseringar mot Fas 4-tabellen:**
+  - `updateBlocks`: `pages.edit` krävs för **varje** sida vars block ändras (ett anrop kan röra flera sidor).
+  - Ta bort inlägg/post: publicerad → kräver även `content.publish` (borttagningen syns direkt);
+    opublicerad → redigeringsrätt räcker. `deleteSeoMeta`, `unpublishPost`, sortering av poster och
+    `setEntryPublishedAction` skriver live → `content.publish`.
+  - Ångra (aktivitetsloggen) skriver alltid live → `history.restore` + redigera + `content.publish`
+    för varje enhet i `undo_data`, oavsett utkastläge. Knappen visas bara med de behörigheterna.
+  - Förhandsgranskningen: `pages.edit` (start), redigeringsrätt för varje berörd sida (overrides) —
+    ingen publicering, den syns bara för användaren själv. `endPreviewSession`: alla medlemmar.
+  - **Översättningar och poster sparas i dag live** (`lib/i18n/save.ts`, `lib/collections/store.ts`):
+    därför räknas spara som "utan utkastläge" (`TRANSLATIONS_SAVE_AS_DRAFT = false`,
+    `ENTRIES_SAVE_AS_DRAFT = false` i `content-guard.ts`; för poster bara när posten är publicerad).
+    **Sätt flaggorna till `true` när sammanslagningen med utkast för poster/översättningar är klar.**
+- **Begär publicering:** `requestPublishAction` (`lib/actions/publish-request.ts`): redigeringsrätt,
+  utkastläge, rollen saknar `content.publish`, utkastet finns → `notifyPublishRequest` (mejl högst
+  en gång per enhet och timme). Sparraden (`DraftBar` prop `access` från `draftAccessFor`) döljer
+  Publicera/Schemalägg/Avbryt och visar "Begär publicering"/"Påminn om publicering" + märket
+  "Publicering begärd av <namn>". Publicera/Förkasta anropar `clearPublishRequestFor`. Översikten
+  visar "Väntar på publicering" (`listPendingPublishRequests`: bara begäranden vars utkast finns
+  kvar — schemalagd publicering via cron lämnar alltså ingen spökrad — och som användaren själv
+  får publicera, `canPublishEntity`). **Konvention:** `publish_requests.locale = ''` för
+  standardspråket (`requestLocale()` översätter Fas 1:s `DEFAULT_LOCALE`), `entity_id` = samma som
+  `content_drafts` (tjänster: det id store:n använder; efter bytet sajtens id).
+- **Menyn och listorna:** `getCustomRoleNav` → `{ keys, collections }`; AdminShell visar bara rollens
+  samlingar. Sidlistan per slug, samlingslistan per nyckel, översättningsöversikten per enhet.
+  Översikten: "Opublicerade ändringar" per enhet (`filterEntityItems`), "Redigera startsidan" = första
+  sidan rollen får redigera, alt-text-förslag bara för de sidorna. `/admin`: trafik/SEO-poäng per
+  sajt bara med `traffic.view`/`seo.edit` (`sitesWithPermission`). Historiksidan visar
+  "Återställ" bara för den som får återställa.
+- **Aktivitetsloggen:** ägare och redaktörer utan egen roll ser allt som förut. Egna roller ser
+  rader efter `activityRequirement(action)`: `blocks.update` → `pages.edit`, `posts.*`, `services.*`,
+  `seo.*`, `media.*`, `quotes.*` (förfrågningarnas namn!), `entries.*`/`collections.*` → respektive
+  behörighet; `content.*`, `translations.*`, `activity.undo` → någon innehållsbehörighet; struktur,
+  medlemmar, roller, nycklar, inställningar och okända nycklar → aldrig (fail closed).
+- **Billing:** varje skrivning går via en kombinerad guard. Säkerhetsventilen (ta bort medlem,
+  återkalla inbjudan, radera API-nyckel, radera sajt) är oförändrad och provas i DB-testet.
+  Förfrågningar (status/radera) är medvetet öppna på låst sajt som före fas 4.
+- **Tester:** `npm run test:permissions` (76, varav matrisens statiska kontroller och rena regler),
+  `npm run test:permissions:db` (Postgres: varje sajt-skrivning × {ägare, redaktör, Skribent
+  `posts.edit`+`pages.edit:[home]`, Säljare `quotes.view`, medlem i annan sajt} i utkastläge på och
+  av = 944 anrop, låst sajt, Begär publicering hela vägen, tenant, logg/meny). Webbläsare:
+  `scripts/e2e-permissions-fixtures.ts` + `scripts/e2e-permissions-browser.cjs` (Playwright +
+  systemets Chrome mot `next start`).
+- **Lokal Postgres** (som i den här grenen): `mkdir /tmp/pg && chown postgres /tmp/pg && su postgres
+  -c "/usr/lib/postgresql/16/bin/initdb -D /tmp/pg/data -A trust && /usr/lib/postgresql/16/bin/pg_ctl
+  -D /tmp/pg/data -o '-p 5561 -k /tmp/pg' start"`, `createdb`, sedan `DATABASE_URL_UNPOOLED=…
+  npx drizzle-kit push --force` och `psql -f` på varje `drizzle-manual/*.sql` i ordning;
+  testerna körs med `DATABASE_DRIVER=pg DATABASE_URL=postgres://postgres@localhost:5561/<db>`.
+- **Kvar/risker:** loggfiltreringen sker efter `LIMIT 100` (en egen roll kan se färre än 100 rader);
+  `requirePageViewById` svarar `forbidden-permission` även när sidan inte finns (även för ägaren).
+
+**Server actions** (76 rader)
+
+| Fil | Export/sida | Läser/skriver | Krävd behörighet + mål | Guard | Billing |
+|---|---|---|---|---|---|
+| `account.ts` | `changePasswordAction` | skriver | inloggad (eget konto) | requireUser() | ingen sajt |
+| `account.ts` | `closeAccountAction` | skriver | inloggad (eget konto) | requireUser() | ingen sajt |
+| `auth.ts` | `signupAction` | skriver | ingen inloggning | publik (registrering) | ingen sajt |
+| `auth.ts` | `verifyEmailAction` | skriver | ingen inloggning | engångstoken | ingen sajt |
+| `auth.ts` | `resendVerificationAction` | skriver | ingen inloggning | publik (avslöjar inget) | ingen sajt |
+| `auth.ts` | `forgotPasswordAction` | skriver | ingen inloggning | publik (avslöjar inget) | ingen sajt |
+| `auth.ts` | `resetPasswordWithTokenAction` | skriver | ingen inloggning | engångstoken | ingen sajt |
+| `lib/auth-actions.ts` | `loginAction` | skriver | ingen inloggning | Auth.js signIn | ingen sajt |
+| `lib/auth-actions.ts` | `loginWithGoogleAction` | skriver | ingen inloggning | Auth.js signIn | ingen sajt |
+| `lib/auth-actions.ts` | `logoutAction` | skriver | ingen inloggning | Auth.js signOut | ingen sajt |
+| `billing.ts` | `startCheckout` | skriver | inloggad (eget konto) | requireUser() (eget konto) | ingen sajt |
+| `billing.ts` | `openBillingPortal` | skriver | inloggad (eget konto) | requireUser() (eget konto) | ingen sajt |
+| `billing-admin.ts` | `grantExemptAction` | skriver | admin | requireAdmin() | ingen sajt |
+| `billing-admin.ts` | `revokeExemptAction` | skriver | admin | requireAdmin() | ingen sajt |
+| `billing-admin.ts` | `changeTrialAction` | skriver | admin | requireAdmin() | ingen sajt |
+| `users.ts` | `inviteUserAction` | skriver | admin | requireAdmin() | ingen sajt |
+| `users.ts` | `deleteUserAction` | skriver | admin | requireAdmin() | ingen sajt |
+| `users.ts` | `resetPasswordAction` | skriver | admin | requireAdmin() | ingen sajt |
+| `members.ts` | `acceptInviteWithPasswordAction` | skriver | ingen inloggning | inbjudningstoken | ingen sajt |
+| `members.ts` | `acceptInviteAction` | skriver | inloggad (eget konto) | requireUser() + inbjudningstoken (rätt e-post) | ingen sajt |
+| `members.ts` | `switchAccountForInviteAction` | skriver | ingen inloggning | Auth.js signOut | ingen sajt |
+| `sites.ts` | `createSite` | skriver | inloggad (eget konto) | requireUser() + canCreateSite (billing) | ja — Billing via canCreateSite (låst konto/gräns). |
+| `sites.ts` | `updateSiteSettings` | skriver | ägare (settings) | requireSiteOwnerWrite(siteId) | ja |
+| `sites.ts` | `regenerateRevalidateSecret` | skriver | ägare (integration) | requireSiteOwnerWrite(siteId) | ja |
+| `sites.ts` | `createApiKey` | skriver | ägare (integration) | requireSiteOwnerWrite(siteId) | ja |
+| `sites.ts` | `deleteApiKey` | skriver | ägare (integration) | requireSiteOwner(siteId) | säkerhetsventil |
+| `sites.ts` | `removeSite` | skriver | ägare (settings) | requireSiteOwner(siteId) | säkerhetsventil |
+| `members.ts` | `inviteMember` | skriver | ägare (members) | requireSiteOwnerWrite(siteId) | ja |
+| `members.ts` | `resendInvite` | skriver | ägare (members) | requireSiteOwnerWrite(siteId) | ja |
+| `members.ts` | `revokeInvite` | skriver | ägare (members) | requireSiteOwner(siteId) | säkerhetsventil |
+| `members.ts` | `changeMemberRole` | skriver | ägare (members) | requireSiteOwnerWrite(siteId) | ja |
+| `members.ts` | `removeMember` | skriver | ägare (members) | requireSiteOwner(siteId) | säkerhetsventil |
+| `roles.ts` | `createRole` | skriver | ägare (roles) | requireSiteOwnerWrite(siteId) | ja |
+| `roles.ts` | `updateRole` | skriver | ägare (roles) | requireSiteOwnerWrite(siteId) | ja |
+| `roles.ts` | `deleteRole` | skriver | ägare (roles) | requireSiteOwnerWrite(siteId) | ja |
+| `structure.ts` | `createPage` | skriver | ägare (structure) | requireSiteOwnerWrite(siteId) | ja |
+| `structure.ts` | `renamePage` | skriver | ägare (structure) | requireSiteOwnerWrite(siteId) | ja |
+| `structure.ts` | `deletePage` | skriver | ägare (structure) | requireSiteOwnerWrite(siteId) | ja |
+| `structure.ts` | `createBlock` | skriver | ägare (structure) | requireSiteOwnerWrite(siteId) | ja |
+| `structure.ts` | `deleteBlock` | skriver | ägare (structure) | requireSiteOwnerWrite(siteId) | ja |
+| `locales.ts` | `addSiteLocale` | skriver | ägare (settings) | requireSiteOwnerWrite(siteId) | ja |
+| `locales.ts` | `removeSiteLocale` | skriver | ägare (settings) | requireSiteOwnerWrite(siteId) | ja |
+| `locales.ts` | `setSiteDefaultLocale` | skriver | ägare (settings) | requireSiteOwnerWrite(siteId) | ja |
+| `integration.ts` | `checkConnection` | skriver | ägare (integration) | requireSiteOwnerWrite(siteId) | ja |
+| `seo.ts` | `runSeoScoreNow` | skriver | ägare (settings) | requireSiteOwnerWrite(siteId) | ja — Oförändrat enligt Fas 4-tabellen (PageSpeed-kostnad). |
+| `content.ts` | `setDraftMode` | skriver | ägare (settings) | requireSiteOwnerWrite(siteId) | ja |
+| `pages.ts` | `updateBlocks` | skriver | pages.edit[slug] · spara (utkastläge: redigera; annars + content.publish) | checkBlocksAction(siteId, blockIds, "save") — varje berörd sidas slug | ja |
+| `preview.ts` | `startPreviewSession` | skriver | pages.edit | checkBlocksAction(siteId, [], "edit") — pages.edit (någon sida) | ja |
+| `preview.ts` | `setPreviewOverrides` | skriver | pages.edit[slug] · redigera | checkBlocksAction(siteId, blockIds, "edit") — varje berörd sida | ja — Bara användarens egen förhandsgranskning — redigeringsrätt räcker, ingen publicering. |
+| `preview.ts` | `endPreviewSession` | skriver | medlem (alla roller) | requireSiteAccessDetails(siteId) | nej (läser) — Tar bara bort användarens egen session (städning). |
+| `posts.ts` | `savePost` | skriver | posts.edit · spara (utkastläge: redigera; annars + content.publish) | requireEntityAction(siteId, { type: "post" }, "save") | ja |
+| `posts.ts` | `unpublishPost` | skriver | posts.edit · + content.publish | requireEntityAction(siteId, { type: "post" }, "publish") | ja |
+| `posts.ts` | `deletePost` | skriver | posts.edit · publicerad: + content.publish, annars redigera | requirePostDelete(siteId, postId) — publicerat: + content.publish | ja |
+| `services.ts` | `createService` | skriver | services.edit · spara (utkastläge: redigera; annars + content.publish) | requireEntityAction(siteId, { type: "services" }, "save") | ja |
+| `services.ts` | `updateService` | skriver | services.edit · spara (utkastläge: redigera; annars + content.publish) | requireEntityAction(siteId, { type: "services" }, "save") | ja |
+| `services.ts` | `deleteService` | skriver | services.edit · spara (utkastläge: redigera; annars + content.publish) | requireEntityAction(siteId, { type: "services" }, "save") | ja |
+| `services.ts` | `moveService` | skriver | services.edit · spara (utkastläge: redigera; annars + content.publish) | requireEntityAction(siteId, { type: "services" }, "save") | ja |
+| `seo.ts` | `createSeoMeta` | skriver | seo.edit · spara (utkastläge: redigera; annars + content.publish) | requireEntityAction(siteId, { type: "seo" }, "save") | ja |
+| `seo.ts` | `updateSeoMeta` | skriver | seo.edit · spara (utkastläge: redigera; annars + content.publish) | requireEntityAction(siteId, { type: "seo" }, "save") | ja |
+| `seo.ts` | `deleteSeoMeta` | skriver | seo.edit · + content.publish | requireEntityAction(siteId, { type: "seo" }, "publish") — tas bort live | ja |
+| `collections.ts` | `saveEntryAction` | skriver | collections.edit[nyckel] · spara (utkastläge: redigera; annars + content.publish) | checkEntrySave(siteId, collectionKey, entryId) — collections.edit[nyckel]; publicerad post: + content.publish (sparas live tills poster får utkast) | ja |
+| `collections.ts` | `setEntryPublishedAction` | skriver | collections.edit[nyckel] · + content.publish | writableActor(siteId, collectionKey, "publish") → checkEntryAction | ja |
+| `collections.ts` | `deleteEntryAction` | skriver | collections.edit[nyckel] · publicerad: + content.publish, annars redigera | requireEntryDelete(siteId, collectionKey, entryId) — publicerad: + content.publish | ja |
+| `collections.ts` | `moveEntryAction` | skriver | collections.edit[nyckel] · + content.publish | writableActor(siteId, collectionKey, "publish") — ordningen skrivs live | ja |
+| `collections.ts` | `reorderVisibleEntriesAction` | skriver | collections.edit[nyckel] · + content.publish | writableActor(siteId, collectionKey, "publish") — ordningen skrivs live | ja |
+| `content.ts` | `publishContent` | skriver | pages.edit[slug] · + content.publish | guard(target, "publish") → checkContentTarget; sedan clearPublishRequestFor | ja — Alla enhetstyper; page som exempel i testet. |
+| `content.ts` | `discardContentDraft` | skriver | pages.edit[slug] · redigera | guard(target, "discard") → checkContentTarget; sedan clearPublishRequestFor | ja |
+| `content.ts` | `scheduleContent` | skriver | pages.edit[slug] · + content.publish | guard(target, "publish") → checkContentTarget | ja |
+| `content.ts` | `cancelContentSchedule` | skriver | pages.edit[slug] · + content.publish | guard(target, "publish") → checkContentTarget | ja |
+| `content.ts` | `restoreContentRevision` | skriver | pages.edit[slug] · + history.restore (utan utkastläge + content.publish) | requireRevisionRestore(siteId, revisionId) — enheten ur revisionen | ja |
+| `undo.ts` | `undoActivity` | skriver | pages.edit[slug] · + history.restore + content.publish | checkUndoAction(entry.siteId, entry.undoData) — history.restore + redigera + content.publish per enhet | ja |
+| `translations.ts` | `saveTranslationAction` | skriver | pages.edit[slug] · spara (utkastläge: redigera; annars + content.publish) | requireTranslationSave(siteId, entityType, entityId) — samma behörighet som enheten; skrivs live tills översättningar får utkast | ja |
+| `publish-request.ts` | `requestPublishAction` | skriver | pages.edit[slug] · redigera, utkastläge, saknar content.publish | checkContentTarget(target, "request") + notifyPublishRequest | ja |
+| `media.ts` | `deleteMedia` | skriver | media.manage | checkWritePermission(user, siteId, "media.manage") | ja |
+| `quotes.ts` | `setQuoteStatus` | skriver | quotes.manage | requirePermission(siteId, "quotes.manage") | medvetet öppet — BILLING.md: förfrågningar ska aldrig tappas; att markera/radera en förfrågan rör inte sajtens innehåll (som före fas 4). |
+| `quotes.ts` | `deleteQuote` | skriver | quotes.manage | requirePermission(siteId, "quotes.manage") | medvetet öppet — Som setQuoteStatus. |
+
+**Sidor, layouter och routes** (40 rader)
+
+| Fil | Export/sida | Läser/skriver | Krävd behörighet + mål | Guard | Billing |
+|---|---|---|---|---|---|
+| `admin/layout.tsx` | `layout` | läser | inloggad (eget konto) | requireUser(); menyn filtreras med getCustomRoleNav (nycklar + samlingsmål) | nej (läser) |
+| `admin/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser(); trafik/SEO-poäng per sajt via sitesWithPermission | nej (läser) |
+| `admin/abonnemang/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser() (eget konto) | nej (läser) |
+| `admin/konto/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser() (eget konto) | nej (läser) |
+| `admin/aktivitet/page.tsx` | `page` | läser | admin | requireUser() + role === "admin" | nej (läser) |
+| `admin/anvandare/page.tsx` | `page` | läser | admin | requireAdmin() | nej (läser) |
+| `admin/tillvaxt/page.tsx` | `page` | läser | admin | requireAdmin() | nej (läser) |
+| `admin/sites/new/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser() | nej (läser) |
+| `admin/reveal/consume/route.ts` | `POST` | skriver | ingen inloggning | ingen — raderar bara den egna engångscookien | ingen sajt |
+| `admin/sites/[siteId]/layout.tsx` | `layout` | läser | ingen inloggning | ingen behörighet (lat publicering av förfallna utkast); varje sida kontrollerar själv | nej (läser) |
+| `admin/sites/[siteId]/page.tsx` | `page` | läser | medlem (alla roller) | requireSiteAccessDetails; kort, genvägar, utkast (filterEntityItems), Väntar på publicering (listPendingPublishRequests) och logg (filterActivityRows) per behörighet | nej (läser) |
+| `admin/sites/[siteId]/aktivitet/page.tsx` | `page` | läser | medlem (alla roller) | requireSiteAccessDetails + filterActivityRows; Ångra bara med history.restore + content.publish | nej (läser) |
+| `admin/sites/[siteId]/forfragningar/page.tsx` | `page` | läser | quotes.view | requirePermission(siteId, "quotes.view") | nej (läser) |
+| `admin/sites/[siteId]/forfragningar/[quoteId]/page.tsx` | `page` | läser | quotes.view | requirePermission(siteId, "quotes.view") | nej (läser) |
+| `admin/sites/[siteId]/historik/page.tsx` | `page` | läser | pages.edit[slug] · redigera (läsa) | requireHistoryView(siteId, searchParams) — enhetens behörighet; Återställ visas med canEntityAction restore | nej (läser) |
+| `admin/sites/[siteId]/installningar/page.tsx` | `page` | läser | ägare (settings) | requireSiteOwner(siteId) | nej (läser) |
+| `admin/sites/[siteId]/integration/page.tsx` | `page` | läser | ägare (integration) | requireSiteOwner(siteId) | nej (läser) |
+| `admin/sites/[siteId]/medlemmar/page.tsx` | `page` | läser | ägare (members) | requireSiteOwner(siteId) | nej (läser) |
+| `admin/sites/[siteId]/roller/page.tsx` | `page` | läser | ägare (roles) | requireSiteOwner(siteId) | nej (läser) |
+| `admin/sites/[siteId]/roller/ny/page.tsx` | `page` | läser | ägare (roles) | requireSiteOwner(siteId) | nej (läser) |
+| `admin/sites/[siteId]/roller/[roleId]/page.tsx` | `page` | läser | ägare (roles) | requireSiteOwner(siteId) | nej (läser) |
+| `admin/sites/[siteId]/media/page.tsx` | `page` | läser | media.manage | requirePermission(siteId, "media.manage") | nej (läser) |
+| `admin/sites/[siteId]/oversattningar/page.tsx` | `page` | läser | pages.edit eller posts.edit eller services.edit eller seo.edit eller collections.edit | requireAnyPermission(CONTENT_EDIT_KEYS) + filterTranslationOverview | nej (läser) |
+| `admin/sites/[siteId]/oversattningar/redigera/page.tsx` | `page` | läser | pages.edit[slug] · redigera (läsa) | requireEntityView(siteId, type, id) — enhetens behörighet | nej (läser) |
+| `admin/sites/[siteId]/pages/page.tsx` | `page` | läser | pages.edit | requirePermission(siteId, "pages.edit"); listan filtreras per slug | nej (läser) |
+| `admin/sites/[siteId]/pages/[pageId]/page.tsx` | `page` | läser | pages.edit[slug] · redigera (läsa) | requirePageViewById(siteId, pageId) + draftAccessFor (sparraden) | nej (läser) |
+| `admin/sites/[siteId]/posts/page.tsx` | `page` | läser | posts.edit | requirePermission(siteId, "posts.edit") | nej (läser) |
+| `admin/sites/[siteId]/posts/new/page.tsx` | `page` | läser | posts.edit | requirePermission(siteId, "posts.edit") | nej (läser) |
+| `admin/sites/[siteId]/posts/[postId]/page.tsx` | `page` | läser | posts.edit | requirePermission(siteId, "posts.edit") + draftAccessFor | nej (läser) |
+| `admin/sites/[siteId]/samlingar/page.tsx` | `page` | läser | collections.edit | requirePermission(siteId, "collections.edit"); listan filtreras per nyckel | nej (läser) |
+| `admin/sites/[siteId]/samlingar/[key]/page.tsx` | `page` | läser | collections.edit[nyckel] · redigera (läsa) | requireCollectionView(siteId, key) | nej (läser) |
+| `admin/sites/[siteId]/samlingar/[key]/ny/page.tsx` | `page` | läser | collections.edit[nyckel] · redigera (läsa) | requireCollectionView(siteId, key) | nej (läser) |
+| `admin/sites/[siteId]/samlingar/[key]/[entryId]/page.tsx` | `page` | läser | collections.edit[nyckel] · redigera (läsa) | requireCollectionView(siteId, key) | nej (läser) |
+| `admin/sites/[siteId]/seo/page.tsx` | `page` | läser | seo.edit eller traffic.view | requireAnyPermission(siteId, ["seo.edit", "traffic.view"]); delarna per behörighet | nej (läser) |
+| `admin/sites/[siteId]/seo/[seoId]/page.tsx` | `page` | läser | seo.edit | requirePermission(siteId, "seo.edit") + draftAccessFor | nej (läser) |
+| `admin/sites/[siteId]/services/page.tsx` | `page` | läser | services.edit | requirePermission(siteId, "services.edit") + draftAccessFor | nej (läser) |
+| `api/auth/[...nextauth]/route.ts` | `GET/POST` | skriver | ingen inloggning | Auth.js-handlers | ingen sajt |
+| `api/indexnow-key/[key]/route.ts` | `GET` | läser | ingen inloggning | publik nyckelfil (IndexNow) | ingen sajt |
+| `api/stats/route.ts` | `GET` | läser | ingen inloggning | Bearer STATS_TOKEN (timingSafeEqual), inga personuppgifter | ingen sajt |
+| `api/upload/route.ts` | `POST` | skriver | media.manage eller pages.edit eller posts.edit eller services.edit eller seo.edit eller collections.edit | requireUser + checkUploadPermission (media.manage eller någon innehållsbehörighet) + billing | ja |
 
 ## Fas 6 — dokumentation och marknadssidor
 

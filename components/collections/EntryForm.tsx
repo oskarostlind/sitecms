@@ -7,6 +7,7 @@ import { slugify } from "@/components/content/slugify";
 import { saveEntryAction, setEntryPublishedAction, type EntryActionResult } from "@/lib/actions/collections";
 import { undoActivity } from "@/lib/actions/undo";
 import { DraftBar, type DraftInfo } from "@/components/admin/DraftBar";
+import type { DraftAccess } from "@/lib/permissions/rules";
 import type { EditorValue, EditorValues } from "@/lib/collections/serialize";
 import type { CollectionField } from "@/lib/collections/types";
 import { formatDate } from "@/lib/format";
@@ -53,6 +54,8 @@ export type EntryFormDrafts = {
   historyHref?: string;
   /** Det publicerade läget (formuläret visar utkastet när det finns). */
   livePublished: boolean;
+  /** Fas 4: rollens behörigheter i sparraden (utelämnad = allt). */
+  access?: DraftAccess;
 };
 
 type EntryFormProps = {
@@ -364,6 +367,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
                   entityId={entry.id}
                   draft={draftInfo}
                   locked={drafts?.locked}
+                  access={drafts?.access}
                   dirty={dirty}
                   publishableWithoutDraft={!published}
                   fieldLabel={fieldLabelFor}
@@ -377,7 +381,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
               {entry?.publishedAt ? (
                 <p className="text-xs text-neutral-500">Först publicerad {formatDate(entry.publishedAt)}</p>
               ) : null}
-              {entry && published ? (
+              {entry && published && (drafts?.access?.canPublish ?? true) ? (
                 <Button
                   type="button"
                   variant="ghost"

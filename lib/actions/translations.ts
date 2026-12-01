@@ -2,17 +2,17 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireSiteWrite } from "@/lib/billing/guard";
+import { requireTranslationSave } from "@/lib/permissions/content-guard";
 import { isViewEntityType } from "@/lib/i18n/entities";
 import { saveTranslation } from "@/lib/i18n/save";
 
 /**
  * Sparar en översättning — från språkväljaren i redigeringsvyerna (sida,
- * inlägg, tjänster, SEO-rad, post) och från översättningsvyn. Redaktörer får
- * översätta (innehåll, som övriga innehållsvyer); stängt på en låst sajt
- * (requireSiteWrite). Själva sparningen — språkkontroll, tenant-kontroll,
- * utkast eller publicering (+ revision), audit och revalidate-webhook — sker
- * i lib/i18n/save.ts.
+ * inlägg, tjänster, SEO-rad, post) och från översättningsvyn. Kräver samma
+ * behörighet som enheten som översätts och är stängt på en låst sajt
+ * (requireTranslationSave, fas 4). Själva sparningen — språkkontroll,
+ * tenant-kontroll, utkast eller publicering (+ revision), audit och
+ * revalidate-webhook — sker i lib/i18n/save.ts.
  *
  * Formulärfält utöver översättningen: `baseRevisionId` (utkastets bas) och
  * `returnTo` (sökväg i panelen för sajten att gå tillbaka till; annat ignoreras).
@@ -24,7 +24,8 @@ export async function saveTranslationAction(
   entityId: string,
   formData: FormData,
 ): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  // Fas 4: samma behörighet som enheten som översätts (sidans slug, inlägg, tjänster, SEO, postens samling) + billing.
+  const { user } = await requireTranslationSave(siteId, entityType, entityId);
   const base = `/admin/sites/${siteId}/oversattningar`;
   const returnTo = safeReturnTo(siteId, formData.get("returnTo"));
   if (!isViewEntityType(entityType)) redirect(`${base}?error=not-found`);

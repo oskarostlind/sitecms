@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireSiteAccess } from "@/lib/guard";
+import { requireCollectionView } from "@/lib/permissions/content-guard";
 import { getCollectionByKey } from "@/lib/collections/queries";
 import { editorValuesFromData } from "@/lib/collections/serialize";
 import { EntryForm } from "@/components/collections/EntryForm";
@@ -9,7 +9,7 @@ import { getDraftMode } from "@/lib/content/store";
 
 export default async function NewEntryPage({ params }: { params: Promise<{ siteId: string; key: string }> }) {
   const { siteId, key: rawKey } = await params;
-  await requireSiteAccess(siteId);
+  await requireCollectionView(siteId, rawKey);
 
   const collection = await getCollectionByKey(siteId, decodeURIComponent(rawKey));
   if (!collection) notFound();

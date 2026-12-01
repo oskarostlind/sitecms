@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, Building2, Globe, Plus } from "lucide-react";
 import { requireUser, getUserSites } from "@/lib/guard";
+import { sitesWithPermission } from "@/lib/permissions/content-guard";
 import { Alert, Avatar, Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { formatDateTime, formatNumber, relativeTime } from "@/lib/format";
 import { displayDomain } from "@/lib/site-url";
@@ -39,9 +40,14 @@ export default async function AdminHomePage({
   const siteIds = sorted.map((site) => site.id);
 
   // En query för alla sajter per källa (docs/SEO-TRAFIK.md §8).
+  // Fas 4: trafik bara för sajter med traffic.view, poäng bara med seo.edit.
+  const [trafficSiteIds, seoSiteIds] = await Promise.all([
+    sitesWithPermission(user, siteIds, "traffic.view"),
+    sitesWithPermission(user, siteIds, "seo.edit"),
+  ]);
   const [visitorSeries, scores] = await Promise.all([
-    safeMap<string, DayPoint[]>("getVisitorSeriesForSites", getVisitorSeriesForSites(siteIds, 7)),
-    safeMap<string, number>("getLatestScoresForSites", getLatestScoresForSites(siteIds)),
+    safeMap<string, DayPoint[]>("getVisitorSeriesForSites", getVisitorSeriesForSites(trafficSiteIds, 7)),
+    safeMap<string, number>("getLatestScoresForSites", getLatestScoresForSites(seoSiteIds)),
   ]);
 
   return (

@@ -4,6 +4,8 @@ import { saveTranslationAction } from "@/lib/actions/translations";
 import { getEditorState } from "@/lib/content/store";
 import { historyHref } from "@/lib/content/links";
 import { isSiteLocked } from "@/lib/billing/guard";
+import { draftAccessFor } from "@/lib/permissions/content-guard";
+import type { SiteAccessDetails } from "@/lib/permissions/guard";
 import { loadEntity, type SharedField, type ViewEntityType } from "@/lib/i18n/entities";
 import { progressText, translationProgress, type TranslatableField } from "@/lib/i18n/fields";
 import { localeLabel } from "@/lib/i18n/locales";
@@ -43,6 +45,7 @@ export async function TranslationPanel({
   returnTo,
   error,
   preview,
+  permission,
 }: {
   siteId: string;
   entityType: ViewEntityType;
@@ -52,12 +55,15 @@ export async function TranslationPanel({
   returnTo: string;
   error?: string;
   preview?: { pageSlug: string; isOwner: boolean } | null;
+  /** Fas 4: sidans behörighetskontroll — ger sparraden rollens publiceringsrätt för enheten. */
+  permission?: SiteAccessDetails;
 }) {
   const entity = await loadEntity(siteId, entityType, entityId);
   if (!entity) return null;
   const ref = { siteId, type: entityType, entityId: entity.entityId, locale: locale.stored };
   const [translation, editor] = await Promise.all([readTranslation(siteId, entityType, entity.entityId, locale.code), getEditorState(ref)]);
   const locked = editor.state.draftMode || editor.state.draft ? await isSiteLocked(siteId) : false;
+  const access = permission ? await draftAccessFor(siteId, permission, ref, editor.state.draftMode) : undefined;
   const fields = entity.fields(translation);
   const progress = translationProgress(fields);
   const sourceName = localeLabel(locale.settings.defaultLocale);
@@ -111,6 +117,7 @@ export async function TranslationPanel({
         draftMode={editor.state.draftMode}
         draft={editor.state.draft}
         locked={locked}
+        access={access}
         historyHref={historyHref(siteId, entityType, entity.entityId, undefined, locale.code)}
         preview={preview}
         empty={fields.length === 0}

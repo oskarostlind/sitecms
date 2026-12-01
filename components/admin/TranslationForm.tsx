@@ -7,6 +7,7 @@ import LivePreview from "@/components/admin/LivePreview";
 import { useLivePreviewPrefs } from "@/components/admin/live-preview-prefs";
 import { previewPathForPage } from "@/lib/preview-protocol";
 import type { EntityType } from "@/lib/content/model";
+import type { DraftAccess } from "@/lib/permissions/rules";
 import { SubmitButton } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
@@ -27,6 +28,8 @@ export type TranslationFormProps = {
   draftMode: boolean;
   draft: DraftInfo;
   locked: boolean;
+  /** Fas 4: rollens publiceringsrätt för enheten (samma på alla språk). Utelämnad = allt som förut. */
+  access?: DraftAccess;
   historyHref: string;
   /** Sidor: förhandsgranskningen på valt språk (samma växel som standardspråkets redigerare). */
   preview?: { pageSlug: string; isOwner: boolean } | null;
@@ -43,7 +46,7 @@ export type TranslationFormProps = {
  * Osparade ändringar spåras så att Publicera kräver att man sparar först.
  */
 export function TranslationForm(props: TranslationFormProps) {
-  const { action, siteId, type, entityId, locale, localeName, sourceName, returnTo, baseRevisionId, draftMode, draft, locked, historyHref, preview, empty, children } = props;
+  const { action, siteId, type, entityId, locale, localeName, sourceName, returnTo, baseRevisionId, draftMode, draft, locked, access, historyHref, preview, empty, children } = props;
   const [dirty, setDirty] = useState(false);
   const [prefs, setPrefs] = useLivePreviewPrefs();
   const previewOpen = Boolean(preview) && prefs.open;
@@ -80,6 +83,7 @@ export function TranslationForm(props: TranslationFormProps) {
             locale={locale}
             draft={draft}
             locked={locked}
+            access={access}
             dirty={dirty}
             historyHref={historyHref}
           />

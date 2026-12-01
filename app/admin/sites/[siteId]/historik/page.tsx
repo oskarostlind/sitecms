@@ -6,7 +6,8 @@ import { db, blocks, seoMeta, services } from "@/lib/db";
 import { isDefaultLocale, toStoredLocale } from "@/lib/i18n/locale-key";
 import { localeLabel } from "@/lib/i18n/locales";
 import { getSiteLocaleSettings } from "@/lib/i18n/store";
-import { requireSiteAccess } from "@/lib/guard";
+import { requireHistoryView, resolveContentEntity } from "@/lib/permissions/content-guard";
+import { canEntityAction } from "@/lib/permissions/rules";
 import { restoreContentRevision } from "@/lib/actions/content";
 import { getDraft, getDraftMode, getRevision, listRevisions, loadLive, publishDueLazily } from "@/lib/content/store";
 import {
@@ -48,7 +49,9 @@ export default async function HistoryPage({
   searchParams: Promise<{ typ?: string; id?: string; version?: string; restored?: string; error?: string; locale?: string }>;
 }) {
   const { siteId } = await params;
-  await requireSiteAccess(siteId);
+  // Fas 4: behörigheten för enheten (sidans slug via pages.id + site_id, inlägg, tjänster, SEO, post)
+  // — samma för alla språk (`?locale=` ger ingen egen behörighet).
+  const viewer = await requireHistoryView(siteId, await searchParams);
   const { typ, id, version, restored, error, locale: rawLocale } = await searchParams;
   if (!isEntityType(typ) || !id) notFound();
   const type: EntityType = typ;
@@ -122,6 +125,11 @@ export default async function HistoryPage({
   }
   const back = editorHref(siteId, type, id, { seoId, collectionKey: live.collection?.key ?? null, locale: localeCode });
   const isLatest = selected?.id === revisions[0]?.id;
+  // Fas 4: knappen visas bara för den som får återställa (actionen kontrollerar ändå själv).
+  const restoreEntity = await resolveContentEntity(siteId, type, id);
+  const mayRestore = restoreEntity
+    ? canEntityAction({ isOwner: viewer.isOwner, permissions: viewer.permissions }, restoreEntity, "restore", { draftMode })
+    : viewer.isOwner;
 
   return (
     <div className="max-w-5xl">
@@ -201,7 +209,7 @@ export default async function HistoryPage({
             <Card>
               <CardHeader
                 actions={
-                  isLatest ? null : (
+                  isLatest || !mayRestore ? null : (
                     <form action={restoreContentRevision.bind(null, siteId, selected.id)}>
                       <ConfirmButton
                         variant="secondary"

@@ -20,6 +20,7 @@ import LivePreview, {
 import { useLivePreviewPrefs } from "@/components/admin/live-preview-prefs";
 import { previewPathForPage } from "@/lib/preview-protocol";
 import { DraftBar, type DraftInfo } from "@/components/admin/DraftBar";
+import type { DraftAccess } from "@/lib/permissions/rules";
 import type { PageData } from "@/lib/content/model";
 import {
   Alert,
@@ -85,6 +86,8 @@ export type PageEditorDraftConfig = {
   /** Sajten är låst — schemalagt väntar, inget publiceras. */
   locked: boolean;
   historyHref: string;
+  /** Fas 4: rollens behörigheter i sparraden (utelämnad = allt). */
+  access?: DraftAccess;
 };
 
 /** Delad vy från 1024 px (lg) — samma brytpunkt som Tailwinds lg. */
@@ -797,6 +800,7 @@ export default function PageBlockEditor({
               entityId={pageId ?? ""}
               draft={draftInfo}
               locked={drafts.locked}
+              access={drafts.access}
               dirty={anyDirty}
               fieldLabel={changeLabel}
               onChanged={(event) => {

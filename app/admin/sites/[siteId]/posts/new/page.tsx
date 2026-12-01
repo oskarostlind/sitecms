@@ -1,4 +1,4 @@
-import { requireSiteAccess } from "@/lib/guard";
+import { requirePermission } from "@/lib/permissions/guard";
 import { savePost } from "@/lib/actions/posts";
 import { PostForm } from "@/components/content/PostForm";
 import { PageHeader } from "@/components/ui";
@@ -10,7 +10,7 @@ export default async function NewPostPage({
   params: Promise<{ siteId: string }>;
 }) {
   const { siteId } = await params;
-  await requireSiteAccess(siteId);
+  await requirePermission(siteId, "posts.edit");
   const draftMode = await getDraftMode(siteId);
 
   return (

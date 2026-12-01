@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireSiteAccess } from "@/lib/guard";
+import { draftAccessFor, requireCollectionView } from "@/lib/permissions/content-guard";
 import { deleteEntryAction } from "@/lib/actions/collections";
 import { getCollectionByKey, getEntry } from "@/lib/collections/queries";
 import { editorValuesFromData } from "@/lib/collections/serialize";
@@ -24,7 +24,8 @@ export default async function EditEntryPage({
   searchParams: Promise<{ locale?: string; error?: string }>;
 }) {
   const { siteId, key: rawKey, entryId } = await params;
-  await requireSiteAccess(siteId);
+  // Fas 4: collections.edit för samlingens nyckel — samma på alla språk.
+  const permission = await requireCollectionView(siteId, rawKey);
   const { locale: requestedLocale, error } = await searchParams;
 
   const collection = await getCollectionByKey(siteId, decodeURIComponent(rawKey));
@@ -54,6 +55,7 @@ export default async function EditEntryPage({
           locale={editorLocale}
           returnTo={withLocaleParam(basePath, editorLocale.code)}
           error={error}
+          permission={permission}
         />
       </div>
     );
@@ -66,6 +68,7 @@ export default async function EditEntryPage({
   const formSlug = draftData ? draftData.slug : entry.slug;
   const title = entryTitle(collection.titleField, formData);
   const history = historyHref(siteId, "entry", entry.id);
+  const draftAccess = await draftAccessFor(siteId, permission, { type: "entry", entityId: entry.id }, state.draftMode);
 
   return (
     <div>
@@ -111,6 +114,7 @@ export default async function EditEntryPage({
           locked,
           historyHref: history,
           livePublished: entry.published,
+          access: draftAccess,
         }}
       />
     </div>

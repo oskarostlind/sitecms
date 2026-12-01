@@ -1,0 +1,754 @@
+/**
+ * npm run test:permissions:db — behörighetsmatrisen mot en riktig Postgres.
+ *
+ *   DATABASE_DRIVER=pg DATABASE_URL=postgres://… npm run test:permissions:db
+ *
+ * Anropar VARJE skrivande server action som gäller en sajt (raderna i
+ * lib/permissions/matrix.ts) som var och en av rollerna
+ *   ägare · redaktör · "Skribent" (posts.edit + pages.edit:[home]) ·
+ *   "Säljare" (quotes.view) · medlem i en annan sajt
+ * i utkastläge och utan utkastläge, och jämför tillåtet/nekat med matrisens
+ * krav (requirementAllows). Därefter: alla skrivningar på en låst sajt
+ * (billing) som ägare — bara säkerhetsventilen och det som medvetet är
+ * öppet får gå igenom. Sist "Begär publicering" hela vägen och
+ * filtreringen av loggen/menyn.
+ *
+ * En skrivande action utan fixture här får testet att falla (en ny action
+ * ska både ha en matrisrad och provas här). Auth, next/cache och
+ * next/headers byts ut i ./fixtures/permissions-db/stubs.ts; nätverk är avstängt.
+ */
+import "./fixtures/permissions-db/stubs";
+import { config } from "dotenv";
+config({ path: ".env.local" });
+// Engångsvärden (API-nyckel, hemlighet) krypteras med AUTH_SECRET.
+process.env.AUTH_SECRET ||= "permissions-db-test";
+
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { and, eq, inArray, like } from "drizzle-orm";
+import { db } from "../lib/db";
+import {
+  apiKeys,
+  auditLogs,
+  blocks,
+  collections,
+  entries,
+  media,
+  memberships,
+  pages,
+  posts,
+  publishRequests,
+  quoteRequests,
+  seoMeta,
+  services,
+  siteRoles,
+  sites,
+  users,
+} from "../lib/db/schema";
+import { apiKeyColumns, generateApiKey } from "../lib/api-keys";
+import { resolveAccess, type Access, type ContentEntity, type PermissionSet } from "../lib/permissions";
+import { requirementAllows } from "../lib/permissions/rules";
+import { ACTION_MATRIX, type MatrixRow } from "../lib/permissions/matrix";
+import { FORBIDDEN_PERMISSION_MESSAGE, getCustomRoleNav, getSiteAccess } from "../lib/permissions/guard";
+import { filterActivityRows, listPendingPublishRequests } from "../lib/permissions/content-guard";
+import { SITE_LOCKED_MESSAGE, isSiteLocked } from "../lib/billing/guard";
+import { recordRevision, saveEntity, getDraft, loadLive } from "../lib/content/store";
+import { servicesEntityId, applyPagePatch, type PageData } from "../lib/content/model";
+import type { AuthUser } from "../lib/guard";
+
+import * as accountActions from "../lib/actions/account";
+import * as collectionActions from "../lib/actions/collections";
+import * as contentActions from "../lib/actions/content";
+import * as integrationActions from "../lib/actions/integration";
+import * as localeActions from "../lib/actions/locales";
+import * as mediaActions from "../lib/actions/media";
+import * as memberActions from "../lib/actions/members";
+import * as pageActions from "../lib/actions/pages";
+import * as postActions from "../lib/actions/posts";
+import * as previewActions from "../lib/actions/preview";
+import * as publishRequestActions from "../lib/actions/publish-request";
+import * as quoteActions from "../lib/actions/quotes";
+import * as roleActions from "../lib/actions/roles";
+import * as seoActions from "../lib/actions/seo";
+import * as serviceActions from "../lib/actions/services";
+import * as siteActions from "../lib/actions/sites";
+import * as structureActions from "../lib/actions/structure";
+import * as translationActions from "../lib/actions/translations";
+import * as undoActions from "../lib/actions/undo";
+
+void accountActions;
+
+const SLUG_PREFIX = "perm-db-test-";
+const EMAIL_DOMAIN = "@perm-db-test.local";
+
+type RoleName = "ägare" | "redaktör" | "Skribent" | "Säljare" | "annan sajt";
+const ROLES: RoleName[] = ["ägare", "redaktör", "Skribent", "Säljare", "annan sajt"];
+
+const WRITER_PERMISSIONS: PermissionSet = { "posts.edit": true, "pages.edit": ["home"] };
+const SELLER_PERMISSIONS: PermissionSet = { "quotes.view": true };
+
+type User = AuthUser;
+
+function asUser(row: typeof users.$inferSelect): User {
+  return { id: row.id, email: row.email, name: row.name ?? "", role: row.role === "admin" ? "admin" : "customer" };
+}
+
+function setUser(user: User | null) {
+  globalThis.__permTestUser = user;
+}
+
+// ---------------------------------------------------------------------------
+// Fixture-sajt
+// ---------------------------------------------------------------------------
+
+type FreshSite = {
+  id: string;
+  name: string;
+  draftMode: boolean;
+  writerRoleId: string;
+  sellerRoleId: string;
+  homeId: string;
+  aboutId: string;
+  homeBlockId: string;
+  aboutBlockId: string;
+  publishedPostId: string;
+  draftPostId: string;
+  serviceId: string;
+  seoId: string;
+  publishedEntryId: string;
+  draftEntryId: string;
+  mediaId: string;
+  quoteId: string;
+  apiKeyId: string;
+  extraMembershipId: string;
+};
+
+let counter = 0;
+let people: Record<Exclude<RoleName, "annan sajt">, User> & { outsider: User; extra: User; lockedOwner: User };
+let otherSiteId = "";
+
+async function freshSite(draftMode: boolean, owner: User = people["ägare"]): Promise<FreshSite> {
+  counter += 1;
+  const name = `Behörighetstest ${counter}`;
+  const [site] = await db
+    .insert(sites)
+    .values({ name, slug: `${SLUG_PREFIX}${counter}-${randomUUID().slice(0, 8)}`, draftMode, createdByUserId: owner.id })
+    .returning({ id: sites.id });
+  const siteId = site.id;
+  const [writerRole] = await db.insert(siteRoles).values({ siteId, name: "Skribent", permissions: WRITER_PERMISSIONS }).returning({ id: siteRoles.id });
+  const [sellerRole] = await db.insert(siteRoles).values({ siteId, name: "Säljare", permissions: SELLER_PERMISSIONS }).returning({ id: siteRoles.id });
+  const memberRows = await db
+    .insert(memberships)
+    .values([
+      { userId: owner.id, siteId, role: "owner" },
+      { userId: people["redaktör"].id, siteId, role: "editor" },
+      { userId: people["Skribent"].id, siteId, role: "editor", customRoleId: writerRole.id },
+      { userId: people["Säljare"].id, siteId, role: "editor", customRoleId: sellerRole.id },
+      { userId: people.extra.id, siteId, role: "editor" },
+    ])
+    .returning({ id: memberships.id, userId: memberships.userId });
+  const extraMembershipId = memberRows.find((m) => m.userId === people.extra.id)!.id;
+
+  const [home] = await db.insert(pages).values({ siteId, slug: "home", title: "Startsida", sortOrder: 0 }).returning({ id: pages.id });
+  const [about] = await db.insert(pages).values({ siteId, slug: "om-oss", title: "Om oss", sortOrder: 1 }).returning({ id: pages.id });
+  const [homeBlock] = await db.insert(blocks).values({ siteId, pageId: home.id, key: "hero.title", type: "text", value: "Hej" }).returning({ id: blocks.id });
+  const [aboutBlock] = await db.insert(blocks).values({ siteId, pageId: about.id, key: "hero.title", type: "text", value: "Om" }).returning({ id: blocks.id });
+  const [publishedPost] = await db
+    .insert(posts)
+    .values({ siteId, slug: "publicerat", title: "Publicerat", published: true, publishedAt: new Date() })
+    .returning({ id: posts.id });
+  const [draftPost] = await db.insert(posts).values({ siteId, slug: "utkast", title: "Utkast", published: false }).returning({ id: posts.id });
+  const [service] = await db.insert(services).values({ siteId, title: "Tjänst", sortOrder: 0 }).returning({ id: services.id });
+  const [seo] = await db.insert(seoMeta).values({ siteId, pageSlug: "home", title: "Hem", description: "", ogImage: "" }).returning({ id: seoMeta.id });
+  const [collection] = await db
+    .insert(collections)
+    .values({
+      siteId,
+      key: "medarbetare",
+      label: "Medarbetare",
+      singular: "Medarbetare",
+      titleField: "namn",
+      hasSlug: true,
+      sortable: true,
+      fields: [{ key: "namn", type: "text", label: "Namn", help: null, required: true }],
+    })
+    .returning({ id: collections.id });
+  const [publishedEntry] = await db
+    .insert(entries)
+    .values({ siteId, collectionId: collection.id, slug: "anna", data: { namn: "Anna" }, sortOrder: 0, published: true, publishedAt: new Date() })
+    .returning({ id: entries.id });
+  const [draftEntry] = await db
+    .insert(entries)
+    .values({ siteId, collectionId: collection.id, slug: "bo", data: { namn: "Bo" }, sortOrder: 1, published: false })
+    .returning({ id: entries.id });
+  const [mediaRow] = await db.insert(media).values({ siteId, url: "https://example.invalid/a.jpg", filename: "a.jpg" }).returning({ id: media.id });
+  const [quote] = await db
+    .insert(quoteRequests)
+    .values({ siteId, name: "Kund Kundsson", phone: "070", email: "kund@example.invalid", jobType: "Bygg", description: "Hej" })
+    .returning({ id: quoteRequests.id });
+  const [key] = await db.insert(apiKeys).values({ siteId, name: "nyckel", ...apiKeyColumns(generateApiKey()) }).returning({ id: apiKeys.id });
+
+  return {
+    id: siteId,
+    name,
+    draftMode,
+    writerRoleId: writerRole.id,
+    sellerRoleId: sellerRole.id,
+    homeId: home.id,
+    aboutId: about.id,
+    homeBlockId: homeBlock.id,
+    aboutBlockId: aboutBlock.id,
+    publishedPostId: publishedPost.id,
+    draftPostId: draftPost.id,
+    serviceId: service.id,
+    seoId: seo.id,
+    publishedEntryId: publishedEntry.id,
+    draftEntryId: draftEntry.id,
+    mediaId: mediaRow.id,
+    quoteId: quote.id,
+    apiKeyId: key.id,
+    extraMembershipId,
+  };
+}
+
+function fd(values: Record<string, string>): FormData {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(values)) form.set(k, v);
+  return form;
+}
+
+// ---------------------------------------------------------------------------
+// Fixtures: en per skrivande action (minst en variant)
+// ---------------------------------------------------------------------------
+
+type Prepared = {
+  call: () => Promise<unknown>;
+  /** Enheterna anropet gäller (för entity-krav). */
+  entities?: ContentEntity[];
+  published?: boolean;
+  /** Ersätter sajtens utkastläge i förväntan (t.ex. översättningar som skrivs live). */
+  draftMode?: boolean;
+};
+type Variant = { label: string; prepare: (s: FreshSite) => Promise<Prepared> | Prepared };
+
+const HOME: ContentEntity = { type: "page", pageSlug: "home" };
+const ABOUT: ContentEntity = { type: "page", pageSlug: "om-oss" };
+const POST: ContentEntity = { type: "post" };
+const SERVICES: ContentEntity = { type: "services" };
+const SEO: ContentEntity = { type: "seo" };
+const ENTRY: ContentEntity = { type: "entry", collectionKey: "medarbetare" };
+
+const tomorrow = (() => {
+  const d = new Date(Date.now() + 2 * 24 * 3600 * 1000);
+  return d.toISOString().slice(0, 10);
+})();
+
+const contentTargets = (s: FreshSite): { label: string; target: { siteId: string; type: "page" | "post" | "services" | "seo"; entityId: string }; entity: ContentEntity }[] => [
+  { label: "home", target: { siteId: s.id, type: "page", entityId: s.homeId }, entity: HOME },
+  { label: "om-oss", target: { siteId: s.id, type: "page", entityId: s.aboutId }, entity: ABOUT },
+  { label: "inlägg", target: { siteId: s.id, type: "post", entityId: s.publishedPostId }, entity: POST },
+  { label: "tjänster", target: { siteId: s.id, type: "services", entityId: servicesEntityId(s.id) }, entity: SERVICES },
+  { label: "seo", target: { siteId: s.id, type: "seo", entityId: "home" }, entity: SEO },
+];
+
+function contentVariants(run: (target: ReturnType<typeof contentTargets>[number]["target"]) => Promise<unknown>): Variant[] {
+  return ["home", "om-oss", "inlägg", "tjänster", "seo"].map((label) => ({
+    label,
+    prepare: (s: FreshSite) => {
+      const t = contentTargets(s).find((x) => x.label === label)!;
+      return { call: () => run(t.target), entities: [t.entity] };
+    },
+  }));
+}
+
+const FIXTURES: Record<string, Variant[]> = {
+  // ägarsaker
+  "lib/actions/sites.ts#updateSiteSettings": [{ label: "", prepare: (s) => ({ call: () => siteActions.updateSiteSettings(s.id, fd({ name: s.name })) }) }],
+  "lib/actions/sites.ts#regenerateRevalidateSecret": [{ label: "", prepare: (s) => ({ call: () => siteActions.regenerateRevalidateSecret(s.id) }) }],
+  "lib/actions/sites.ts#createApiKey": [{ label: "", prepare: (s) => ({ call: () => siteActions.createApiKey(s.id, fd({ name: "ny" })) }) }],
+  "lib/actions/sites.ts#deleteApiKey": [{ label: "", prepare: (s) => ({ call: () => siteActions.deleteApiKey(s.id, s.apiKeyId) }) }],
+  "lib/actions/sites.ts#removeSite": [{ label: "", prepare: (s) => ({ call: () => siteActions.removeSite(s.id, fd({ confirmName: s.name })) }) }],
+  "lib/actions/members.ts#inviteMember": [{ label: "", prepare: (s) => ({ call: () => memberActions.inviteMember(s.id, fd({ email: `ny-${s.id.slice(0, 6)}${EMAIL_DOMAIN}`, role: "editor" })) }) }],
+  "lib/actions/members.ts#resendInvite": [{ label: "", prepare: (s) => ({ call: () => memberActions.resendInvite(s.id, randomUUID()) }) }],
+  "lib/actions/members.ts#revokeInvite": [{ label: "", prepare: (s) => ({ call: () => memberActions.revokeInvite(s.id, randomUUID()) }) }],
+  "lib/actions/members.ts#changeMemberRole": [{ label: "", prepare: (s) => ({ call: () => memberActions.changeMemberRole(s.id, s.extraMembershipId, fd({ role: "editor" })) }) }],
+  "lib/actions/members.ts#removeMember": [{ label: "", prepare: (s) => ({ call: () => memberActions.removeMember(s.id, s.extraMembershipId) }) }],
+  "lib/actions/roles.ts#createRole": [{ label: "", prepare: (s) => ({ call: () => roleActions.createRole(s.id, fd({ name: "Ny roll", "perm.posts.edit": "on" })) }) }],
+  "lib/actions/roles.ts#updateRole": [{ label: "", prepare: (s) => ({ call: () => roleActions.updateRole(s.id, s.sellerRoleId, fd({ name: "Säljare", "perm.quotes.view": "on" })) }) }],
+  "lib/actions/roles.ts#deleteRole": [{ label: "", prepare: (s) => ({ call: () => roleActions.deleteRole(s.id, randomUUID()) }) }],
+  "lib/actions/structure.ts#createPage": [{ label: "", prepare: (s) => ({ call: () => structureActions.createPage(s.id, fd({ title: "Ny sida", slug: "ny-sida" })) }) }],
+  "lib/actions/structure.ts#renamePage": [{ label: "", prepare: (s) => ({ call: () => structureActions.renamePage(s.id, s.aboutId, fd({ title: "Om", slug: "om-oss" })) }) }],
+  "lib/actions/structure.ts#deletePage": [{ label: "", prepare: (s) => ({ call: () => structureActions.deletePage(s.id, s.aboutId) }) }],
+  "lib/actions/structure.ts#createBlock": [{ label: "", prepare: (s) => ({ call: () => structureActions.createBlock(s.id, s.homeId, fd({ key: "nytt.falt", type: "text" })) }) }],
+  "lib/actions/structure.ts#deleteBlock": [{ label: "", prepare: (s) => ({ call: () => structureActions.deleteBlock(s.id, s.homeId, s.homeBlockId) }) }],
+  "lib/actions/locales.ts#addSiteLocale": [{ label: "", prepare: (s) => ({ call: () => localeActions.addSiteLocale(s.id, fd({ locale: "en" })) }) }],
+  "lib/actions/locales.ts#removeSiteLocale": [{ label: "", prepare: (s) => ({ call: () => localeActions.removeSiteLocale(s.id, "en", fd({})) }) }],
+  "lib/actions/locales.ts#setSiteDefaultLocale": [{ label: "", prepare: (s) => ({ call: () => localeActions.setSiteDefaultLocale(s.id, fd({ locale: "sv" })) }) }],
+  "lib/actions/integration.ts#checkConnection": [{ label: "", prepare: (s) => ({ call: () => integrationActions.checkConnection(s.id) }) }],
+  "lib/actions/seo.ts#runSeoScoreNow": [{ label: "", prepare: (s) => ({ call: () => seoActions.runSeoScoreNow(s.id) }) }],
+  "lib/actions/content.ts#setDraftMode": [{ label: "", prepare: (s) => ({ call: () => contentActions.setDraftMode(s.id, fd({ draftMode: "on" })) }) }],
+
+  // innehåll
+  "lib/actions/pages.ts#updateBlocks": [
+    { label: "home", prepare: (s) => ({ call: () => pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "Nytt" }]), entities: [HOME] }) },
+    { label: "om-oss", prepare: (s) => ({ call: () => pageActions.updateBlocks(s.id, [{ blockId: s.aboutBlockId, value: "Nytt" }]), entities: [ABOUT] }) },
+    {
+      label: "home+om-oss",
+      prepare: (s) => ({
+        call: () => pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "A" }, { blockId: s.aboutBlockId, value: "B" }]),
+        entities: [HOME, ABOUT],
+      }),
+    },
+  ],
+  "lib/actions/preview.ts#startPreviewSession": [{ label: "", prepare: (s) => ({ call: () => previewActions.startPreviewSession(s.id) }) }],
+  "lib/actions/preview.ts#setPreviewOverrides": [
+    { label: "home", prepare: (s) => ({ call: () => previewActions.setPreviewOverrides(s.id, "x".repeat(32), [{ blockId: s.homeBlockId, value: "P" }]), entities: [HOME] }) },
+    { label: "om-oss", prepare: (s) => ({ call: () => previewActions.setPreviewOverrides(s.id, "x".repeat(32), [{ blockId: s.aboutBlockId, value: "P" }]), entities: [ABOUT] }) },
+  ],
+  "lib/actions/preview.ts#endPreviewSession": [{ label: "", prepare: (s) => ({ call: () => previewActions.endPreviewSession(s.id, "x".repeat(32)) }) }],
+  "lib/actions/posts.ts#savePost": [
+    { label: "nytt", prepare: (s) => ({ call: () => postActions.savePost(fd({ siteId: s.id, title: "Nytt inlägg" })), entities: [POST] }) },
+    { label: "befintligt", prepare: (s) => ({ call: () => postActions.savePost(fd({ siteId: s.id, postId: s.publishedPostId, title: "Ändrat" })), entities: [POST] }) },
+  ],
+  "lib/actions/posts.ts#unpublishPost": [{ label: "", prepare: (s) => ({ call: () => postActions.unpublishPost(s.id, s.publishedPostId), entities: [POST] }) }],
+  "lib/actions/posts.ts#deletePost": [
+    { label: "publicerat", prepare: (s) => ({ call: () => postActions.deletePost(s.id, s.publishedPostId), entities: [POST], published: true }) },
+    { label: "opublicerat", prepare: (s) => ({ call: () => postActions.deletePost(s.id, s.draftPostId), entities: [POST], published: false }) },
+  ],
+  "lib/actions/services.ts#createService": [{ label: "", prepare: (s) => ({ call: () => serviceActions.createService(s.id), entities: [SERVICES] }) }],
+  "lib/actions/services.ts#updateService": [{ label: "", prepare: (s) => ({ call: () => serviceActions.updateService(s.id, s.serviceId, fd({ title: "Ändrad" })), entities: [SERVICES] }) }],
+  "lib/actions/services.ts#deleteService": [{ label: "", prepare: (s) => ({ call: () => serviceActions.deleteService(s.id, s.serviceId), entities: [SERVICES] }) }],
+  "lib/actions/services.ts#moveService": [{ label: "", prepare: (s) => ({ call: () => serviceActions.moveService(s.id, s.serviceId, "down"), entities: [SERVICES] }) }],
+  "lib/actions/seo.ts#createSeoMeta": [{ label: "", prepare: (s) => ({ call: () => seoActions.createSeoMeta(s.id, fd({ pageSlug: "om-oss" })), entities: [SEO] }) }],
+  "lib/actions/seo.ts#updateSeoMeta": [{ label: "", prepare: (s) => ({ call: () => seoActions.updateSeoMeta(s.id, s.seoId, fd({ title: "Ny" })), entities: [SEO] }) }],
+  "lib/actions/seo.ts#deleteSeoMeta": [{ label: "", prepare: (s) => ({ call: () => seoActions.deleteSeoMeta(s.id, s.seoId), entities: [SEO] }) }],
+  "lib/actions/collections.ts#saveEntryAction": [
+    { label: "ny", prepare: (s) => ({ call: () => collectionActions.saveEntryAction(s.id, "medarbetare", null, { values: { namn: "Cia" } }), entities: [ENTRY] }) },
+    { label: "opublicerad", prepare: (s) => ({ call: () => collectionActions.saveEntryAction(s.id, "medarbetare", s.draftEntryId, { values: { namn: "Bo 2" } }), entities: [ENTRY] }) },
+    {
+      label: "publicerad (live)",
+      prepare: (s) => ({
+        call: () => collectionActions.saveEntryAction(s.id, "medarbetare", s.publishedEntryId, { values: { namn: "Anna 2" } }),
+        entities: [ENTRY],
+        draftMode: false,
+      }),
+    },
+  ],
+  "lib/actions/collections.ts#setEntryPublishedAction": [
+    { label: "", prepare: (s) => ({ call: () => collectionActions.setEntryPublishedAction(s.id, "medarbetare", s.draftEntryId, true), entities: [ENTRY] }) },
+  ],
+  "lib/actions/collections.ts#deleteEntryAction": [
+    { label: "publicerad", prepare: (s) => ({ call: () => collectionActions.deleteEntryAction(s.id, "medarbetare", s.publishedEntryId), entities: [ENTRY], published: true }) },
+    { label: "opublicerad", prepare: (s) => ({ call: () => collectionActions.deleteEntryAction(s.id, "medarbetare", s.draftEntryId), entities: [ENTRY], published: false }) },
+  ],
+  "lib/actions/collections.ts#moveEntryAction": [{ label: "", prepare: (s) => ({ call: () => collectionActions.moveEntryAction(s.id, "medarbetare", s.draftEntryId, "up"), entities: [ENTRY] }) }],
+  "lib/actions/collections.ts#reorderVisibleEntriesAction": [
+    { label: "", prepare: (s) => ({ call: () => collectionActions.reorderVisibleEntriesAction(s.id, "medarbetare", [s.draftEntryId, s.publishedEntryId]), entities: [ENTRY] }) },
+  ],
+  "lib/actions/content.ts#publishContent": contentVariants((t) => contentActions.publishContent(t)),
+  "lib/actions/content.ts#discardContentDraft": contentVariants((t) => contentActions.discardContentDraft(t)),
+  "lib/actions/content.ts#scheduleContent": contentVariants((t) => contentActions.scheduleContent(t, tomorrow, "08:00")),
+  "lib/actions/content.ts#cancelContentSchedule": contentVariants((t) => contentActions.cancelContentSchedule(t)),
+  "lib/actions/content.ts#restoreContentRevision": [
+    {
+      label: "home",
+      prepare: async (s) => {
+        const revisionId = await recordRevision({ siteId: s.id, type: "page", entityId: s.homeId }, "direct", { userId: people["ägare"].id, email: people["ägare"].email });
+        assert.ok(revisionId, "revision för home");
+        return { call: () => contentActions.restoreContentRevision(s.id, revisionId!), entities: [HOME] };
+      },
+    },
+    {
+      label: "om-oss",
+      prepare: async (s) => {
+        const revisionId = await recordRevision({ siteId: s.id, type: "page", entityId: s.aboutId }, "direct", { userId: people["ägare"].id, email: people["ägare"].email });
+        return { call: () => contentActions.restoreContentRevision(s.id, revisionId!), entities: [ABOUT] };
+      },
+    },
+    {
+      label: "inlägg",
+      prepare: async (s) => {
+        const revisionId = await recordRevision({ siteId: s.id, type: "post", entityId: s.publishedPostId }, "direct", { userId: people["ägare"].id, email: people["ägare"].email });
+        return { call: () => contentActions.restoreContentRevision(s.id, revisionId!), entities: [POST] };
+      },
+    },
+  ],
+  "lib/actions/undo.ts#undoActivity": [
+    {
+      label: "block på home",
+      prepare: async (s) => {
+        const [row] = await db
+          .insert(auditLogs)
+          .values({ userId: people["ägare"].id, userEmail: people["ägare"].email, siteId: s.id, action: "blocks.update", detail: "x", undoData: { kind: "blocks", blocks: [{ blockId: s.homeBlockId, value: "Gammalt", alt: null }] } })
+          .returning({ id: auditLogs.id });
+        return { call: () => undoActions.undoActivity(row.id), entities: [HOME] };
+      },
+    },
+    {
+      label: "block på om-oss",
+      prepare: async (s) => {
+        const [row] = await db
+          .insert(auditLogs)
+          .values({ userId: people["ägare"].id, userEmail: people["ägare"].email, siteId: s.id, action: "blocks.update", detail: "x", undoData: { kind: "blocks", blocks: [{ blockId: s.aboutBlockId, value: "Gammalt", alt: null }] } })
+          .returning({ id: auditLogs.id });
+        return { call: () => undoActions.undoActivity(row.id), entities: [ABOUT] };
+      },
+    },
+    {
+      label: "inlägg",
+      prepare: async (s) => {
+        const [post] = await db.select().from(posts).where(eq(posts.id, s.publishedPostId));
+        const snapshot = {
+          id: post.id, siteId: s.id, slug: post.slug, title: "Gammal titel", excerpt: null, body: null,
+          coverImage: null, coverImageAlt: null, published: true, publishedAt: new Date().toISOString(),
+        };
+        const [row] = await db
+          .insert(auditLogs)
+          .values({ userId: people["ägare"].id, userEmail: people["ägare"].email, siteId: s.id, action: "posts.update", detail: "x", undoData: { kind: "post.update", post: snapshot } })
+          .returning({ id: auditLogs.id });
+        return { call: () => undoActions.undoActivity(row.id), entities: [POST] };
+      },
+    },
+  ],
+  "lib/actions/translations.ts#saveTranslationAction": [
+    { label: "home", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.homeId, fd({})), entities: [HOME], draftMode: false }) },
+    { label: "om-oss", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.aboutId, fd({})), entities: [ABOUT], draftMode: false }) },
+    { label: "inlägg", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "post", s.publishedPostId, fd({})), entities: [POST], draftMode: false }) },
+    { label: "tjänster", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "services", s.id, fd({})), entities: [SERVICES], draftMode: false }) },
+  ],
+  "lib/actions/publish-request.ts#requestPublishAction": contentVariants((t) => publishRequestActions.requestPublishAction(t)),
+  "lib/actions/media.ts#deleteMedia": [{ label: "", prepare: (s) => ({ call: () => mediaActions.deleteMedia(s.id, s.mediaId) }) }],
+  "lib/actions/quotes.ts#setQuoteStatus": [{ label: "", prepare: (s) => ({ call: () => quoteActions.setQuoteStatus(s.id, s.quoteId, fd({ status: "answered" })) }) }],
+  "lib/actions/quotes.ts#deleteQuote": [{ label: "", prepare: (s) => ({ call: () => quoteActions.deleteQuote(s.id, s.quoteId) }) }],
+};
+
+// ---------------------------------------------------------------------------
+// Utfall
+// ---------------------------------------------------------------------------
+
+type Outcome = "tillåten" | "nekad" | "låst";
+const NO_ACCESS_MESSAGE = "Du har inte åtkomst till den här sajten.";
+let errorsAfterGuard = 0;
+const errorSamples = new Map<string, string>();
+
+function redirectUrl(err: unknown): string | null {
+  const digest = (err as { digest?: unknown })?.digest;
+  if (typeof digest !== "string" || !digest.startsWith("NEXT_REDIRECT")) return null;
+  return digest.split(";")[2] ?? "";
+}
+
+function classifyRedirect(url: string): Outcome {
+  if (url.includes("error=locked")) return "låst";
+  if (url.includes("error=forbidden-permission") || url.includes("error=owner-only") || url.startsWith("/admin?error=forbidden") || url.startsWith("/login")) {
+    return "nekad";
+  }
+  return "tillåten";
+}
+
+async function run(key: string, call: () => Promise<unknown>): Promise<Outcome> {
+  // Actions loggar fel de själva hanterar (blob utan nyckel, mejl utan Resend) — tysta dem här.
+  const quiet = { error: console.error, log: console.log };
+  console.error = () => {};
+  console.log = () => {};
+  try {
+    return await runLoud(key, call);
+  } finally {
+    console.error = quiet.error;
+    console.log = quiet.log;
+  }
+}
+
+async function runLoud(key: string, call: () => Promise<unknown>): Promise<Outcome> {
+  try {
+    const result = await call();
+    if (result && typeof result === "object" && "ok" in result && (result as { ok: unknown }).ok === false) {
+      const r = result as { error?: string; code?: string };
+      if (r.code === "forbidden" || r.error === FORBIDDEN_PERMISSION_MESSAGE || r.error === NO_ACCESS_MESSAGE) return "nekad";
+      if (r.code === "locked" || r.error === SITE_LOCKED_MESSAGE) return "låst";
+    }
+    return "tillåten";
+  } catch (err) {
+    const url = redirectUrl(err);
+    if (url !== null) return classifyRedirect(url);
+    // Ett fel EFTER guarden (t.ex. ogiltig testdata) — guarden släppte igenom.
+    errorsAfterGuard += 1;
+    if (!errorSamples.has(key)) errorSamples.set(key, err instanceof Error ? err.message.slice(0, 120) : String(err));
+    return "tillåten";
+  }
+}
+
+function userFor(role: RoleName): User {
+  return role === "annan sajt" ? people.outsider : people[role];
+}
+
+function accessFor(role: RoleName): Access | null {
+  switch (role) {
+    case "ägare":
+      return resolveAccess({ isAdmin: false, membershipRole: "owner" });
+    case "redaktör":
+      return resolveAccess({ isAdmin: false, membershipRole: "editor" });
+    case "Skribent":
+      return resolveAccess({ isAdmin: false, membershipRole: "editor", customRolePermissions: WRITER_PERMISSIONS });
+    case "Säljare":
+      return resolveAccess({ isAdmin: false, membershipRole: "editor", customRolePermissions: SELLER_PERMISSIONS });
+    case "annan sajt":
+      return null;
+  }
+}
+
+function siteBoundWrites(): MatrixRow[] {
+  return ACTION_MATRIX.filter((row) => row.access === "skriver" && !["public", "user", "admin"].includes(row.requirement.kind));
+}
+
+// ---------------------------------------------------------------------------
+
+let passed = 0;
+async function test(name: string, fn: () => Promise<void>) {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}`);
+    throw err;
+  }
+}
+
+async function cleanup() {
+  const old = await db.select({ id: sites.id }).from(sites).where(like(sites.slug, `${SLUG_PREFIX}%`));
+  if (old.length) {
+    const ids = old.map((s) => s.id);
+    // Roller är NO ACTION mot medlemskap: ta medlemskapen först.
+    await db.delete(memberships).where(inArray(memberships.siteId, ids));
+    await db.delete(sites).where(inArray(sites.id, ids));
+  }
+  await db.delete(users).where(like(users.email, `%${EMAIL_DOMAIN}`));
+}
+
+async function sweep(draftMode: boolean) {
+  const rows = siteBoundWrites();
+  const mismatches: string[] = [];
+  let calls = 0;
+  for (const row of rows) {
+    const key = `${row.file}#${row.name}`;
+    for (const variant of FIXTURES[key] ?? []) {
+      for (const role of ROLES) {
+        const site = await freshSite(draftMode);
+        setUser(people["ägare"]);
+        const prepared = await variant.prepare(site);
+        setUser(userFor(role));
+        const outcome = await run(key, prepared.call);
+        setUser(null);
+        calls += 1;
+        const expectedAllowed = requirementAllows(row.requirement, {
+          loggedIn: true,
+          isAdmin: false,
+          access: accessFor(role),
+          draftMode: prepared.draftMode ?? draftMode,
+          entities: prepared.entities,
+          published: prepared.published,
+        });
+        const expected: Outcome = expectedAllowed ? "tillåten" : "nekad";
+        if (outcome !== expected) {
+          mismatches.push(`${row.name}${variant.label ? ` [${variant.label}]` : ""} som ${role}: väntade ${expected}, fick ${outcome}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(mismatches, [], `avvikelser mot matrisen (utkastläge ${draftMode ? "på" : "av"}):\n${mismatches.join("\n")}`);
+  return calls;
+}
+
+async function main() {
+  if (process.env.DATABASE_DRIVER !== "pg") {
+    console.log("Hoppar över: kräver DATABASE_DRIVER=pg och en lokal Postgres (se docs/RELEASE-1.0.md).");
+    return;
+  }
+  await cleanup();
+
+  const mk = async (name: string, local: string, createdAt?: Date) =>
+    asUser(
+      (
+        await db
+          .insert(users)
+          .values({ email: `${local}${EMAIL_DOMAIN}`, name, role: "customer", emailVerifiedAt: new Date(), ...(createdAt ? { createdAt } : {}) })
+          .returning()
+      )[0],
+    );
+  people = {
+    "ägare": await mk("Ägare Ägarsson", "agare"),
+    "redaktör": await mk("Redaktör Redaktörsson", "redaktor"),
+    Skribent: await mk("Sara Skribent", "skribent"),
+    "Säljare": await mk("Sam Säljare", "saljare"),
+    outsider: await mk("Annan Annansson", "annan"),
+    extra: await mk("Extra Medlem", "extra"),
+    lockedOwner: await mk("Låst Ägare", "last", new Date(Date.now() - 400 * 24 * 3600 * 1000)),
+  };
+  const [other] = await db.insert(sites).values({ name: "Annan sajt", slug: `${SLUG_PREFIX}annan`, createdByUserId: people.outsider.id }).returning({ id: sites.id });
+  otherSiteId = other.id;
+  await db.insert(memberships).values({ userId: people.outsider.id, siteId: otherSiteId, role: "owner" });
+
+  await test("varje skrivande action som gäller en sajt har en fixture här (ny action → lägg till)", async () => {
+    const missing = siteBoundWrites()
+      .map((row) => `${row.file}#${row.name}`)
+      .filter((key) => !FIXTURES[key] || FIXTURES[key].length === 0);
+    assert.deepEqual(missing, []);
+    const stale = Object.keys(FIXTURES).filter((key) => !ACTION_MATRIX.some((row) => `${row.file}#${row.name}` === key));
+    assert.deepEqual(stale, []);
+  });
+
+  let total = 0;
+  await test("alla skrivande actions × 5 roller stämmer med matrisen — utkastläge PÅ", async () => {
+    total += await sweep(true);
+  });
+  await test("alla skrivande actions × 5 roller stämmer med matrisen — utkastläge AV", async () => {
+    total += await sweep(false);
+  });
+
+  await test("låst sajt (billing): varje skrivning nekas ägaren utom säkerhetsventilen och det medvetet öppna", async () => {
+    process.env.STRIPE_SECRET_KEY = "sk_test_permissions_db";
+    process.env.STRIPE_WEBHOOK_SECRET = "whsec_permissions_db";
+    try {
+      const probe = await freshSite(true, people.lockedOwner);
+      assert.equal(await isSiteLocked(probe.id), true, "fixture-sajten ska vara låst");
+      const wrong: string[] = [];
+      for (const row of siteBoundWrites()) {
+        const key = `${row.file}#${row.name}`;
+        const variant = FIXTURES[key][0];
+        const site = await freshSite(true, people.lockedOwner);
+        setUser(people.lockedOwner);
+        const prepared = await variant.prepare(site);
+        // requestPublishAction: ägaren får inte begära (kan publicera själv) → prova som Skribent.
+        const actor = row.name === "requestPublishAction" ? people.Skribent : people.lockedOwner;
+        setUser(actor);
+        const outcome = await run(key, prepared.call);
+        setUser(null);
+        total += 1;
+        const expected: Outcome = row.billing === "ja" ? "låst" : "tillåten";
+        if (outcome !== expected) wrong.push(`${row.name}: väntade ${expected}, fick ${outcome}`);
+      }
+      assert.deepEqual(wrong, [], wrong.join("\n"));
+    } finally {
+      delete process.env.STRIPE_SECRET_KEY;
+      delete process.env.STRIPE_WEBHOOK_SECRET;
+    }
+  });
+
+  await test("Begär publicering: Skribent sparar utkast på home → begär → ägaren ser den → publicerar → borta", async () => {
+    const s = await freshSite(true);
+    setUser(people.Skribent);
+    const saved = await pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "Utkast från Skribent" }]);
+    assert.equal(saved.ok, true);
+    assert.equal(saved.ok && saved.mode, "draft");
+    const requested = await publishRequestActions.requestPublishAction({ siteId: s.id, type: "page", entityId: s.homeId });
+    assert.equal(requested.ok, true, JSON.stringify(requested));
+    // Skribent kan inte publicera själv.
+    const selfPublish = await contentActions.publishContent({ siteId: s.id, type: "page", entityId: s.homeId });
+    assert.equal(selfPublish.ok, false);
+    assert.equal(!selfPublish.ok && selfPublish.code, "forbidden");
+
+    const ownerAccess = (await getSiteAccess(people["ägare"], s.id))!;
+    const writerAccess = (await getSiteAccess(people.Skribent, s.id))!;
+    const sellerAccess = (await getSiteAccess(people["Säljare"], s.id))!;
+    const pending = await listPendingPublishRequests(s.id, ownerAccess);
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].requestedBy, "Sara Skribent");
+    assert.equal(pending[0].title, "Startsida");
+    assert.equal(pending[0].locale, "", "standardspråket lagras som ''");
+    assert.equal((await listPendingPublishRequests(s.id, writerAccess)).length, 0);
+    assert.equal((await listPendingPublishRequests(s.id, sellerAccess)).length, 0);
+
+    setUser(people["ägare"]);
+    const published = await contentActions.publishContent({ siteId: s.id, type: "page", entityId: s.homeId });
+    assert.equal(published.ok, true, JSON.stringify(published));
+    setUser(null);
+    assert.equal((await listPendingPublishRequests(s.id, ownerAccess)).length, 0);
+    const left = await db.select().from(publishRequests).where(eq(publishRequests.siteId, s.id));
+    assert.equal(left.length, 0, "clearPublishRequest efter publicering");
+    const [block] = await db.select({ value: blocks.value }).from(blocks).where(eq(blocks.id, s.homeBlockId));
+    assert.equal(block.value, "Utkast från Skribent");
+  });
+
+  await test("Begär publicering: Förkasta tar bort begäran; utan utkast → no-draft; om-oss → nekad", async () => {
+    const s = await freshSite(true);
+    setUser(people.Skribent);
+    const none = await publishRequestActions.requestPublishAction({ siteId: s.id, type: "page", entityId: s.homeId });
+    assert.equal(!none.ok && none.code, "no-draft");
+    const about = await publishRequestActions.requestPublishAction({ siteId: s.id, type: "page", entityId: s.aboutId });
+    assert.equal(!about.ok && about.code, "forbidden");
+    await pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "Ett till utkast" }]);
+    assert.equal((await publishRequestActions.requestPublishAction({ siteId: s.id, type: "page", entityId: s.homeId })).ok, true);
+    const discarded = await contentActions.discardContentDraft({ siteId: s.id, type: "page", entityId: s.homeId });
+    assert.equal(discarded.ok, true);
+    setUser(null);
+    assert.equal((await db.select().from(publishRequests).where(eq(publishRequests.siteId, s.id))).length, 0);
+  });
+
+  await test("tenant: block, sidor och poster från en annan sajt ger ingen behörighet", async () => {
+    const a = await freshSite(true);
+    const b = await freshSite(true);
+    setUser(people.Skribent);
+    // Block från sajt B skickat till sajt A: ignoreras (ingen känd sida på A) — inget skrivs på B.
+    await pageActions.updateBlocks(a.id, [{ blockId: b.homeBlockId, value: "Intrång" }]);
+    const draftB = await getDraft({ siteId: b.id, type: "page", entityId: b.homeId });
+    assert.equal(draftB, null);
+    // Sida från B som mål på A → finns inte på A → nekad för egen roll.
+    const cross = await contentActions.discardContentDraft({ siteId: a.id, type: "page", entityId: b.homeId });
+    assert.equal(!cross.ok && cross.code, "forbidden");
+    setUser(people.outsider);
+    const outsider = await run("tenant", () => pageActions.updateBlocks(a.id, [{ blockId: a.homeBlockId, value: "x" }]));
+    assert.equal(outsider, "nekad");
+    setUser(null);
+  });
+
+  await test("aktivitetsloggen och menyn: Säljare ser förfrågningar, inte inlägg/medlemmar; menyn har samlingsmålen", async () => {
+    const s = await freshSite(true);
+    const rows = [
+      { action: "quotes.status", detail: "Markerade Kund Kundssons förfrågan" },
+      { action: "posts.update", detail: "Uppdaterade inlägget" },
+      { action: "members.invite", detail: "Bjöd in x@y" },
+      { action: "content.published", detail: "Publicerade: Startsida" },
+    ];
+    const seller = (await getSiteAccess(people["Säljare"], s.id))!;
+    const writer = (await getSiteAccess(people.Skribent, s.id))!;
+    const editor = (await getSiteAccess(people["redaktör"], s.id))!;
+    assert.deepEqual(filterActivityRows(seller, rows).map((r) => r.action), ["quotes.status"]);
+    assert.deepEqual(filterActivityRows(writer, rows).map((r) => r.action), ["posts.update", "content.published"]);
+    assert.equal(filterActivityRows(editor, rows).length, 4);
+    const nav = await getCustomRoleNav(people.Skribent);
+    assert.deepEqual(nav[s.id]?.keys, ["pages.edit", "posts.edit"]);
+    assert.equal(nav[s.id]?.collections, null);
+    assert.equal((await getCustomRoleNav(people["redaktör"]))[s.id], undefined, "redaktör utan egen roll: menyn som idag");
+  });
+
+  await test("live-läget: Skribent kan inte ändra det publicerade (utkastläge AV)", async () => {
+    const s = await freshSite(false);
+    setUser(people.Skribent);
+    const result = await pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "Direkt" }]);
+    setUser(null);
+    assert.equal(result.ok, false);
+    const live = await loadLive({ siteId: s.id, type: "page", entityId: s.homeId });
+    assert.equal((live?.data as PageData).blocks["hero.title"].value, "Hej");
+    void applyPagePatch;
+    void saveEntity;
+  });
+
+  console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);
+  if (errorSamples.size) {
+    console.log("Fel efter guarden (guarden släppte igenom, testdatan räckte inte hela vägen — förväntat för vissa):");
+    for (const [key, msg] of errorSamples) console.log(`  · ${key}: ${msg}`);
+  }
+  await cleanup();
+}
+
+main()
+  .then(() => process.exit(0))
+  .catch(async (err) => {
+    console.error(err);
+    try {
+      await cleanup();
+    } catch {
+      // ignorera
+    }
+    process.exit(1);
+  });

@@ -9,6 +9,7 @@ import { markdownToHtml } from "@/lib/markdown";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { DraftBar, type DraftInfo } from "@/components/admin/DraftBar";
+import type { DraftAccess } from "@/lib/permissions/rules";
 import {
   Badge,
   Card,
@@ -49,6 +50,8 @@ export type PostFormDrafts = {
   historyHref?: string;
   /** Inläggets publicerade läge (live) — formulärets värden kan komma från utkastet. */
   livePublished: boolean;
+  /** Fas 4: rollens behörigheter i sparraden (utelämnad = allt). */
+  access?: DraftAccess;
 };
 
 type PostFormProps = {
@@ -290,6 +293,7 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
                     dirty={dirty}
                     publishableWithoutDraft={!drafts!.livePublished}
                     historyHref={drafts!.historyHref}
+                    access={drafts!.access}
                   />
                   {post.publishedAt ? (
                     <p className="mt-3 text-xs text-neutral-500">Publicerad {formatDate(post.publishedAt)}</p>

@@ -4,7 +4,8 @@ import { and, asc, eq } from "drizzle-orm";
 import { History, Plus } from "lucide-react";
 import { db } from "@/lib/db";
 import { pages, blocks, sites } from "@/lib/db/schema";
-import { requireSiteAccessWithRole } from "@/lib/guard";
+import { requirePageViewById } from "@/lib/permissions/guard";
+import { draftAccessFor } from "@/lib/permissions/content-guard";
 import { createBlock } from "@/lib/actions/structure";
 import PageBlockEditor from "@/components/admin/PageBlockEditor";
 import { PreviewToggleButton } from "@/components/admin/PreviewToggleButton";
@@ -55,7 +56,9 @@ export default async function PageEditorPage({
   searchParams: Promise<{ error?: string; locale?: string }>;
 }) {
   const { siteId, pageId } = await params;
-  const { isOwner } = await requireSiteAccessWithRole(siteId);
+  // Fas 4: pages.edit för just den här sidans slug (slugen slås upp med site_id) — samma på alla språk.
+  const permission = await requirePageViewById(siteId, pageId);
+  const { isOwner } = permission;
   const { error, locale: requestedLocale } = await searchParams;
 
   const [page] = await db
@@ -93,6 +96,7 @@ export default async function PageEditorPage({
           returnTo={withLocaleParam(basePath, editorLocale.code)}
           error={error}
           preview={{ pageSlug: page.slug, isOwner }}
+          permission={permission}
         />
       </div>
     );
@@ -100,6 +104,7 @@ export default async function PageEditorPage({
 
   const { state: draftState, draftData } = await getEditorState({ siteId, type: "page", entityId: page.id });
   const locked = draftState.draftMode || draftState.draft ? await isSiteLocked(siteId) : false;
+  const draftAccess = await draftAccessFor(siteId, permission, { type: "page", entityId: page.id }, draftState.draftMode);
 
   const [site] = await db
     .select({ domain: sites.domain })
@@ -230,6 +235,7 @@ export default async function PageEditorPage({
           draft: draftState.draft,
           locked,
           historyHref: historyHref(siteId, "page", page.id),
+          access: draftAccess,
         }}
         structureSlot={isOwner ? <AddFieldCard siteId={siteId} pageId={page.id} /> : undefined}
       />

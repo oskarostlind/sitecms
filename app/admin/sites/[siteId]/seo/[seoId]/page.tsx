@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { History, Trash2 } from "lucide-react";
 import { db, seoMeta, sites } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { requirePermission } from "@/lib/permissions/guard";
+import { draftAccessFor } from "@/lib/permissions/content-guard";
 import { updateSeoMeta, deleteSeoMeta } from "@/lib/actions/seo";
 import { displayDomain } from "@/lib/site-url";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
@@ -30,7 +31,7 @@ export default async function EditSeoPage({
   searchParams: Promise<{ locale?: string; error?: string }>;
 }) {
   const { siteId, seoId } = await params;
-  await requireSiteAccess(siteId);
+  const permission = await requirePermission(siteId, "seo.edit");
   await publishDueLazily(siteId);
   const { locale: requestedLocale, error } = await searchParams;
 
@@ -68,6 +69,7 @@ export default async function EditSeoPage({
           locale={editorLocale}
           returnTo={withLocaleParam(basePath, editorLocale.code)}
           error={error}
+          permission={permission}
         />
       </div>
     );
@@ -77,6 +79,7 @@ export default async function EditSeoPage({
   const locked = state.draftMode || state.draft ? await isSiteLocked(siteId) : false;
   const values = draftData ?? { title: entry.title, description: entry.description, ogImage: entry.ogImage };
   const history = historyHref(siteId, "seo", entry.pageSlug);
+  const draftAccess = await draftAccessFor(siteId, permission, { type: "seo", entityId: entry.pageSlug }, state.draftMode);
 
   return (
     <div className="max-w-3xl">
@@ -114,7 +117,7 @@ export default async function EditSeoPage({
       {state.draftMode || state.draft ? (
         <Card className="mb-6">
           <CardContent className="pt-5 sm:pt-6">
-            <DraftBar siteId={siteId} type="seo" entityId={entry.pageSlug} draft={state.draft} locked={locked} />
+            <DraftBar siteId={siteId} type="seo" entityId={entry.pageSlug} draft={state.draft} locked={locked} access={draftAccess} />
           </CardContent>
         </Card>
       ) : null}

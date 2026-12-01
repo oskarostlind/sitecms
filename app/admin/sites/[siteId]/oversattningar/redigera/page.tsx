@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db, seoMeta } from "@/lib/db";
-import { requireSiteAccess } from "@/lib/guard";
+import { requireEntityView } from "@/lib/permissions/content-guard";
 import { normalizeLocale } from "@/lib/i18n/locales";
 import { isTranslationLocale } from "@/lib/i18n/locale-key";
 import { isViewEntityType, loadEntity } from "@/lib/i18n/entities";
@@ -23,7 +23,9 @@ export default async function EditTranslationPage({
   searchParams: Promise<{ locale?: string; type?: string; id?: string; error?: string }>;
 }) {
   const { siteId } = await params;
-  await requireSiteAccess(siteId);
+  // Fas 4: samma behörighet som enheten som översätts.
+  const query = await searchParams;
+  await requireEntityView(siteId, query.type, query.id);
   const { locale: rawLocale, type, id, error } = await searchParams;
   const base = `/admin/sites/${siteId}/oversattningar`;
 

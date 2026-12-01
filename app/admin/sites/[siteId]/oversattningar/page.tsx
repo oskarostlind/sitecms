@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Languages } from "lucide-react";
-import { requireSiteAccessWithRole } from "@/lib/guard";
+import { requireAnyPermission } from "@/lib/permissions/guard";
+import { filterTranslationOverview } from "@/lib/permissions/content-guard";
+import { CONTENT_EDIT_KEYS } from "@/lib/permissions";
 import { localeLabel, normalizeLocale } from "@/lib/i18n/locales";
 import { translationLocales } from "@/lib/i18n/locale-key";
 import { editorHref } from "@/lib/content/links";
@@ -61,7 +63,8 @@ export default async function TranslationsPage({
   searchParams: Promise<{ locale?: string; error?: string }>;
 }) {
   const { siteId } = await params;
-  const access = await requireSiteAccessWithRole(siteId);
+  // Fas 4: någon innehållsbehörighet; listan visar bara enheter rollen får redigera.
+  const access = await requireAnyPermission(siteId, CONTENT_EDIT_KEYS);
   const { locale: requested, error } = await searchParams;
 
   const settings = await getSiteLocaleSettings(siteId);
@@ -95,7 +98,8 @@ export default async function TranslationsPage({
 
   const normalized = normalizeLocale(requested);
   const locale = normalized && otherLocales.includes(normalized) ? normalized : otherLocales[0];
-  const overview = await loadTranslationOverview(siteId, locale);
+  // Fas 4: bara enheter (och samlingar) rollen får redigera.
+  const overview = await filterTranslationOverview(siteId, access, await loadTranslationOverview(siteId, locale));
   const all = [...overview.pages, ...overview.posts, ...(overview.services ? [overview.services] : []), ...overview.seo, ...overview.entries];
   // Poster grupperade per samling, i samlingarnas ordning.
   const entryGroups = new Map<string, { label: string; items: typeof overview.entries }>();

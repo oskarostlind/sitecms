@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp, History, Plus, Tags, Trash2 } from "lucide-react";
-import { requireSiteAccess } from "@/lib/guard";
+import { requirePermission } from "@/lib/permissions/guard";
+import { draftAccessFor } from "@/lib/permissions/content-guard";
 import { getEditorState, loadLive, publishDueLazily } from "@/lib/content/store";
 import { servicesEntityId } from "@/lib/content/model";
 import { historyHref } from "@/lib/content/links";
@@ -34,7 +35,8 @@ export default async function ServicesPage({
   searchParams: Promise<{ locale?: string; error?: string }>;
 }) {
   const { siteId } = await params;
-  await requireSiteAccess(siteId);
+  // Fas 4: services.edit — samma behörighet på alla språk (språkväljaren har ingen egen).
+  const permission = await requirePermission(siteId, "services.edit");
   await publishDueLazily(siteId);
   const { locale: requestedLocale, error } = await searchParams;
 
@@ -56,6 +58,7 @@ export default async function ServicesPage({
           locale={editorLocale}
           returnTo={withLocaleParam(basePath, editorLocale.code)}
           error={error}
+          permission={permission}
         />
       </div>
     );
@@ -67,6 +70,7 @@ export default async function ServicesPage({
   const rows = (draftData ?? live?.data)?.items ?? [];
   const locked = state.draftMode || state.draft ? await isSiteLocked(siteId) : false;
   const history = historyHref(siteId, "services", servicesEntityId(siteId));
+  const draftAccess = await draftAccessFor(siteId, permission, ref, state.draftMode);
 
   const addServiceForm = (
     <form action={createService.bind(null, siteId)}>
@@ -99,7 +103,7 @@ export default async function ServicesPage({
       {state.draftMode || state.draft ? (
         <Card className="mb-6">
           <CardContent className="pt-5 sm:pt-6">
-            <DraftBar siteId={siteId} type="services" entityId={servicesEntityId(siteId)} draft={state.draft} locked={locked} />
+            <DraftBar siteId={siteId} type="services" entityId={servicesEntityId(siteId)} draft={state.draft} locked={locked} access={draftAccess} />
           </CardContent>
         </Card>
       ) : null}

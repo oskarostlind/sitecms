@@ -32,6 +32,7 @@ import { Sparkline } from "@/components/admin/Sparkline";
 import { scoreTextClass } from "@/components/admin/ScoreRing";
 import { DraftBadge } from "@/components/admin/DraftBadge";
 import { getDraftOverview } from "@/lib/content/badges";
+import { filterActivityRows, filterEntityItems, firstEditablePage, listPendingPublishRequests } from "@/lib/permissions/content-guard";
 import {
   Alert,
   Avatar,
@@ -86,30 +87,31 @@ export default async function SiteOverviewPage({
   const canTraffic = hasPermission(access, "traffic.view");
   const canSeo = hasPermission(access, "seo.edit");
   // Publicerar förfallna schemalagda utkast först (lat publicering, fas 1).
-  const unpublished = await getDraftOverview(siteId);
+  // Fas 4: bara utkast för enheter rollen får redigera, och begäranden den får publicera.
+  const unpublished = await filterEntityItems(siteId, access, await getDraftOverview(siteId));
+  const pendingRequests = await listPendingPublishRequests(siteId, access);
 
   const [
     [site],
     [pagesCountRow],
-    [firstPage],
+    pageList,
     [postsCountRow],
     [servicesCountRow],
     [mediaCountRow],
-    missingAltRows,
+    missingAltRowsAll,
     [seoMissingRow],
     [lastBlockUpdateRow],
-    recentActivity,
+    recentActivityAll,
     traffic,
     seoScore,
   ] = await Promise.all([
     db.select().from(sites).where(eq(sites.id, siteId)).limit(1),
     db.select({ count: countSql }).from(pages).where(eq(pages.siteId, siteId)),
     db
-      .select({ id: pages.id, title: pages.title })
+      .select({ id: pages.id, title: pages.title, slug: pages.slug })
       .from(pages)
       .where(eq(pages.siteId, siteId))
-      .orderBy(asc(pages.sortOrder), asc(pages.createdAt))
-      .limit(1),
+      .orderBy(asc(pages.sortOrder), asc(pages.createdAt)),
     db
       .select({
         published: sql<number>`count(*) filter (where ${posts.published})::int`,
@@ -153,12 +155,18 @@ export default async function SiteOverviewPage({
       .leftJoin(users, eq(auditLogs.userId, users.id))
       .where(eq(auditLogs.siteId, siteId))
       .orderBy(desc(auditLogs.createdAt))
-      .limit(RECENT_ACTIVITY),
+      // Egna roller filtreras efteråt (fas 4) — hämta fler så att det blir fem kvar.
+      .limit(access.isOwner ? RECENT_ACTIVITY : 50),
     canTraffic ? safe<TrafficSummary>("getTrafficSummary", getTrafficSummary(siteId, 7)) : Promise.resolve(null),
     safe<SeoScore | null>("getLatestSeoScore", getLatestSeoScore(siteId)),
   ]);
 
   if (!site) notFound();
+  // Fas 4: första sidan rollen får redigera, alt-text-förslag bara för de sidorna, filtrerad logg.
+  const firstPage = firstEditablePage(access, pageList);
+  const editablePageIds = new Set(pageList.filter((p) => hasPermission(access, "pages.edit", p.slug)).map((p) => p.id));
+  const missingAltRows = missingAltRowsAll.filter((row) => editablePageIds.has(row.pageId));
+  const recentActivity = filterActivityRows(access, recentActivityAll).slice(0, RECENT_ACTIVITY);
 
   const lastUpdated =
     lastBlockUpdateRow?.max && new Date(lastBlockUpdateRow.max) > new Date(site.updatedAt)
@@ -367,6 +375,39 @@ export default async function SiteOverviewPage({
           <Info aria-hidden className="size-4 shrink-0 text-neutral-400" />
           Det kan dröja innan ändringar syns på sajten.
         </p>
+      ) : null}
+
+      {pendingRequests.length > 0 ? (
+        <Card data-testid="publish-requests">
+          <CardHeader>
+            <CardTitle>Väntar på publicering</CardTitle>
+            <CardDescription>Utkast som någon utan publiceringsrätt har bett dig granska och publicera.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y divide-neutral-100">
+              {pendingRequests.map((item) => (
+                <li
+                  key={`${item.entityType}:${item.entityId}:${item.locale}`}
+                  data-testid="publish-request-row"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-neutral-800">{item.title}</span>
+                    <span className="block text-xs text-neutral-500">
+                      Begärd av {item.requestedBy} ·{" "}
+                      <time dateTime={item.requestedAt.toISOString()} title={formatDateTime(item.requestedAt)}>
+                        {relativeTime(item.requestedAt)}
+                      </time>
+                    </span>
+                  </span>
+                  <ButtonLink href={item.href} variant="secondary" size="sm">
+                    Granska
+                  </ButtonLink>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       ) : null}
 
       {unpublished.length > 0 ? (

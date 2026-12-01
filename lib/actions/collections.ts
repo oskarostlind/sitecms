@@ -2,8 +2,8 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { requireSiteAccess } from "@/lib/guard";
-import { isSiteLocked, requireSiteWrite, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { checkEntryAction, checkEntrySave, requireEntryDelete } from "@/lib/permissions/content-guard";
+import type { EntityAction } from "@/lib/permissions/rules";
 import { getCollectionByKey } from "@/lib/collections/queries";
 import {
   deleteEntry,
@@ -17,8 +17,8 @@ import {
 
 /**
  * Server actions för poster i samlingar (docs/RELEASE-1.0.md Fas 2).
- * Skrivguard: requireSiteAccess + isSiteLocked (actions som returnerar ett
- * resultat) eller requireSiteWrite (form-actions som redirectar). All
+ * Skrivguard (fas 4): collections.edit för samlingens nyckel + billing via
+ * checkEntryAction/checkEntrySave (resultat) eller requireEntryDelete (redirect). All
  * spar-logik ligger i lib/collections/store.ts.
  */
 
@@ -41,9 +41,11 @@ function listPath(siteId: string, key: string) {
   return `/admin/sites/${siteId}/samlingar/${encodeURIComponent(key)}`;
 }
 
-async function writableActor(siteId: string): Promise<StoreActor | { error: string }> {
-  const user = await requireSiteAccess(siteId);
-  if (await isSiteLocked(siteId)) return { error: SITE_LOCKED_MESSAGE };
+async function writableActor(siteId: string, collectionKey: string, action: EntityAction): Promise<StoreActor | { error: string }> {
+  // Fas 4: collections.edit för just den här samlingen (+ publicera där det krävs) och billing.
+  const check = await checkEntryAction(siteId, collectionKey, action);
+  if (!check.ok) return { error: check.error };
+  const user = check.access.user;
   return { userId: user.id, userEmail: user.email };
 }
 
@@ -67,7 +69,9 @@ export async function saveEntryAction(
   entryId: string | null,
   payload: SaveEntryPayload,
 ): Promise<EntryActionResult> {
-  const actor = await writableActor(siteId);
+  const check = await checkEntrySave(siteId, collectionKey, entryId);
+  if (!check.ok) return { ok: false, error: check.error };
+  const actor = { userId: check.access.user.id, userEmail: check.access.user.email } as StoreActor | { error: string };
   if ("error" in actor) return { ok: false, error: actor.error };
 
   const collection = await getCollectionByKey(siteId, collectionKey);
@@ -108,7 +112,7 @@ export async function setEntryPublishedAction(
   entryId: string,
   published: boolean,
 ): Promise<EntryActionResult> {
-  const actor = await writableActor(siteId);
+  const actor = await writableActor(siteId, collectionKey, "publish");
   if ("error" in actor) return { ok: false, error: actor.error };
 
   const collection = await getCollectionByKey(siteId, collectionKey);
@@ -128,7 +132,7 @@ export async function setEntryPublishedAction(
 
 /** <form action> på redigeringssidan (efter bekräftelse). Redirectar till listan. */
 export async function deleteEntryAction(siteId: string, collectionKey: string, entryId: string): Promise<void> {
-  const user = await requireSiteWrite(siteId);
+  const { user } = await requireEntryDelete(siteId, collectionKey, entryId);
   const collection = await getCollectionByKey(siteId, collectionKey);
   if (!collection) redirect(`/admin/sites/${siteId}`);
 
@@ -146,7 +150,8 @@ export async function moveEntryAction(
   entryId: string,
   direction: "up" | "down",
 ): Promise<ReorderActionResult> {
-  const actor = await writableActor(siteId);
+  // Ordningen skrivs direkt till sajten (inget utkast) → kräver publicering.
+  const actor = await writableActor(siteId, collectionKey, "publish");
   if ("error" in actor) return { ok: false, error: actor.error };
   const collection = await getCollectionByKey(siteId, collectionKey);
   if (!collection) return { ok: false, error: "Samlingen finns inte längre." };
@@ -171,7 +176,7 @@ export async function reorderVisibleEntriesAction(
   collectionKey: string,
   visibleIds: string[],
 ): Promise<ReorderActionResult> {
-  const actor = await writableActor(siteId);
+  const actor = await writableActor(siteId, collectionKey, "publish");
   if ("error" in actor) return { ok: false, error: actor.error };
   const collection = await getCollectionByKey(siteId, collectionKey);
   if (!collection) return { ok: false, error: "Samlingen finns inte längre." };
