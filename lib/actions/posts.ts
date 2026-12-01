@@ -234,18 +234,23 @@ export async function unpublishPost(siteId: string, postId: string): Promise<voi
 
 /** Deletes a post. Bound to (siteId, postId) as a <form action> on the edit page. */
 export async function deletePost(siteId: string, postId: string): Promise<void> {
-  const { user } = await requirePostDelete(siteId, postId);
+  const { user, onlyUnpublished } = await requirePostDelete(siteId, postId);
 
+  // Kontroll och radering i en sats: utan publiceringsrätt raderas bara ett
+  // inlägg som fortfarande är opublicerat (granskningen, fynd 9).
   const [existing] = await db
-    .select()
-    .from(posts)
-    .where(and(eq(posts.id, postId), eq(posts.siteId, siteId)))
-    .limit(1);
+    .delete(posts)
+    .where(and(eq(posts.id, postId), eq(posts.siteId, siteId), ...(onlyUnpublished ? [eq(posts.published, false)] : [])))
+    .returning();
 
-  await db.delete(posts).where(and(eq(posts.id, postId), eq(posts.siteId, siteId)));
-  await deleteEntityContent({ siteId, type: "post", entityId: postId });
+  if (!existing && onlyUnpublished) {
+    const [still] = await db.select({ id: posts.id }).from(posts).where(and(eq(posts.id, postId), eq(posts.siteId, siteId))).limit(1);
+    // Publicerades medan vi raderade → kräver publiceringsrätt.
+    if (still) redirect(`/admin/sites/${siteId}?error=forbidden-permission`);
+  }
 
   if (existing) {
+    await deleteEntityContent({ siteId, type: "post", entityId: postId });
     await logActivity({
       userId: user.id,
       userEmail: user.email,

@@ -338,13 +338,39 @@ export async function unpublishEntry({ siteId, collection, entryId, actor }: Ent
   return { ok: true, entry };
 }
 
-export async function deleteEntry({ siteId, collection, entryId, actor }: EntryTarget): Promise<{ ok: true } | StoreFailure> {
+/**
+ * Tar bort en post. `onlyUnpublished` (rollen saknar publiceringsrätt): bara
+ * en post som fortfarande är opublicerad raderas — villkoret ligger i själva
+ * DELETE:n, så en publicering emellan aldrig raderas av misstag (granskningen,
+ * fynd 9). Då svarar funktionen `code: "published"`.
+ */
+export async function deleteEntry({
+  siteId,
+  collection,
+  entryId,
+  actor,
+  onlyUnpublished = false,
+}: EntryTarget & { onlyUnpublished?: boolean }): Promise<{ ok: true } | (StoreFailure & { code?: "published" })> {
   const existing = await loadEntry(siteId, collection.id, entryId);
   if (!existing) return { ok: false, error: NOT_FOUND };
 
-  await db
+  const deleted = await db
     .delete(entries)
-    .where(and(eq(entries.id, existing.id), eq(entries.siteId, siteId), eq(entries.collectionId, collection.id)));
+    .where(
+      and(
+        eq(entries.id, existing.id),
+        eq(entries.siteId, siteId),
+        eq(entries.collectionId, collection.id),
+        ...(onlyUnpublished ? [eq(entries.published, false)] : []),
+      ),
+    )
+    .returning({ id: entries.id, published: entries.published });
+  if (deleted.length === 0) {
+    if (onlyUnpublished && (await loadEntry(siteId, collection.id, entryId))) {
+      return { ok: false, code: "published", error: "Posten har publicerats och kan inte tas bort utan publiceringsrätt." };
+    }
+    return { ok: false, error: NOT_FOUND };
+  }
 
   // Utkast (alla språk), översättningar och begäran om publicering; revisionerna ligger kvar.
   await deleteEntityContent({ siteId, type: "entry", entityId: existing.id });
@@ -355,7 +381,7 @@ export async function deleteEntry({ siteId, collection, entryId, actor }: EntryT
     action: "entries.delete",
     detail: `Tog bort ${quoteTitle(entryTitle(collection.titleField, existing.data))} ur ${collection.label}`,
   });
-  if (existing.published) await triggerSiteRevalidation(siteId);
+  if (deleted[0].published) await triggerSiteRevalidation(siteId);
   return { ok: true };
 }
 

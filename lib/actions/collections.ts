@@ -134,11 +134,13 @@ export async function setEntryPublishedAction(
 
 /** <form action> på redigeringssidan (efter bekräftelse). Redirectar till listan. */
 export async function deleteEntryAction(siteId: string, collectionKey: string, entryId: string): Promise<void> {
-  const { user } = await requireEntryDelete(siteId, collectionKey, entryId);
+  const { user, onlyUnpublished } = await requireEntryDelete(siteId, collectionKey, entryId);
   const collection = await getCollectionByKey(siteId, collectionKey);
   if (!collection) redirect(`/admin/sites/${siteId}`);
 
-  const result = await deleteEntry({ siteId, collection, entryId, actor: { userId: user.id, userEmail: user.email } });
+  const result = await deleteEntry({ siteId, collection, entryId, actor: { userId: user.id, userEmail: user.email }, onlyUnpublished });
+  // Publicerades medan vi raderade → kräver publiceringsrätt (granskningen, fynd 9).
+  if (!result.ok && result.code === "published") redirect(`/admin/sites/${siteId}?error=forbidden-permission`);
   refresh(siteId);
   redirect(`${listPath(siteId, collectionKey)}${result.ok ? "?deleted=1" : "?error=not-found"}`);
 }

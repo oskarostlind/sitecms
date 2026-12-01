@@ -26,6 +26,7 @@ process.env.AUTH_SECRET ||= "permissions-db-test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, like } from "drizzle-orm";
+import { Client as PgClient } from "pg";
 import { db } from "../lib/db";
 import {
   apiKeys,
@@ -998,6 +999,46 @@ async function main() {
     } finally {
       console.error = quiet;
     }
+  });
+
+  await test("granskning 9: radera utan publiceringsrätt — publiceras posten/inlägget under tiden raderas ingenting", async () => {
+    const s = await freshSite(true);
+    // En annan anslutning publicerar och håller radlåset tills raderingen (som har
+    // passerat guarden med "opublicerad") står och väntar på låset.
+    async function publishDuring(table: "posts" | "entries", id: string, action: () => Promise<unknown>): Promise<Outcome> {
+      const other = new PgClient({ connectionString: process.env.DATABASE_URL });
+      await other.connect();
+      try {
+        await other.query("begin");
+        await other.query(`update ${table} set published = true, published_at = now() where id = $1`, [id]);
+        const pending = run(`radera ${table}`, action);
+        for (let i = 0; i < 300; i += 1) {
+          const { rows } = await other.query("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
+          if (rows[0].n > 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await other.query("commit");
+        return await pending;
+      } finally {
+        await other.end();
+      }
+    }
+    setUser(people.Skribent);
+    const post = await publishDuring("posts", s.draftPostId, () => postActions.deletePost(s.id, s.draftPostId));
+    const entry = await publishDuring("entries", s.draftEntryId, () => collectionActions.deleteEntryAction(s.id, "medarbetare", s.draftEntryId));
+    setUser(null);
+    assert.equal(post, "nekad", "inlägget publicerades under tiden → nekad");
+    assert.equal(entry, "nekad", "posten publicerades under tiden → nekad");
+    assert.equal((await db.select().from(posts).where(eq(posts.id, s.draftPostId))).length, 1, "det publicerade inlägget finns kvar");
+    assert.equal((await db.select().from(entries).where(eq(entries.id, s.draftEntryId))).length, 1, "den publicerade posten finns kvar");
+    // Utan kapplöpning: Skribent tar bort ett opublicerat inlägg som förut; ägaren tar bort det publicerade.
+    const [extra] = await db.insert(posts).values({ siteId: s.id, slug: "extra", title: "Extra", published: false }).returning({ id: posts.id });
+    setUser(people.Skribent);
+    await run("deletePost", () => postActions.deletePost(s.id, extra.id));
+    setUser(people["ägare"]);
+    await run("deletePost", () => postActions.deletePost(s.id, s.draftPostId));
+    setUser(null);
+    assert.equal((await db.select().from(posts).where(inArray(posts.id, [extra.id, s.draftPostId]))).length, 0);
   });
 
   console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);

@@ -202,12 +202,22 @@ export async function requireRevisionRestore(siteId: string, revisionId: string)
   return requireEntityAction(siteId, entity, "restore");
 }
 
+/**
+ * Resultatet av en radera-guard. `onlyUnpublished` = rollen saknar
+ * publiceringsrätt och släpptes igenom för att enheten var opublicerad när den
+ * lästes: själva DELETE:n MÅSTE då villkoras på `published = false` (kontroll
+ * och radering atomiskt — publiceras enheten emellan raderas ingenting).
+ */
+export type DeleteGuardResult = SiteAccessDetails & { draftMode: boolean; onlyUnpublished: boolean };
+
 /** Inlägg: ta bort (publicerat → kräver publicering). */
-export async function requirePostDelete(siteId: string, postId: string): Promise<SiteAccessDetails & { draftMode: boolean }> {
+export async function requirePostDelete(siteId: string, postId: string): Promise<DeleteGuardResult> {
   const [row] = UUID.test(String(postId))
     ? await db.select({ published: posts.published }).from(posts).where(and(eq(posts.id, postId), eq(posts.siteId, siteId))).limit(1)
     : [];
-  return requireEntityAction(siteId, { type: "post" }, "delete", { published: row ? row.published : false });
+  const entity: ContentEntity = { type: "post" };
+  const details = await requireEntityAction(siteId, entity, "delete", { published: row ? row.published : false });
+  return { ...details, onlyUnpublished: !canPublishEntity(asAccess(details), entity) };
 }
 
 /** Post i en samling: ta bort (publicerad → kräver publicering). */
@@ -215,7 +225,7 @@ export async function requireEntryDelete(
   siteId: string,
   collectionKey: string,
   entryId: string,
-): Promise<SiteAccessDetails & { draftMode: boolean }> {
+): Promise<DeleteGuardResult> {
   const [row] = UUID.test(String(entryId))
     ? await db
         .select({ published: entries.published })
@@ -223,9 +233,9 @@ export async function requireEntryDelete(
         .where(and(eq(entries.id, entryId), eq(entries.siteId, siteId)))
         .limit(1)
     : [];
-  return requireEntityAction(siteId, { type: "entry", collectionKey: String(collectionKey) }, "delete", {
-    published: row ? row.published : false,
-  });
+  const entity: ContentEntity = { type: "entry", collectionKey: String(collectionKey) };
+  const details = await requireEntityAction(siteId, entity, "delete", { published: row ? row.published : false });
+  return { ...details, onlyUnpublished: !canPublishEntity(asAccess(details), entity) };
 }
 
 /** Samlingar (resultat-actions): enheten är samlingens nyckel. */
