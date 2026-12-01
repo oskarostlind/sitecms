@@ -18,6 +18,7 @@ import {
   sek,
 } from "./facts";
 import { EN_DOCS, EN_FEATURES, EN_FRAMEWORKS, EN_HOME, EN_WHAT_IS } from "./pages";
+import { EN_FRAMEWORK_PAGES } from "./framework-pages";
 import { EN_PRICING_FAQ, enPricingAnswer } from "./pricing";
 
 const cell = (t: string) => md(t).replace(/\|/g, "\\|").replace(/\n/g, " ");
@@ -84,6 +85,7 @@ function enLinks(): string {
 ${line("/en", EN_HOME.h1, EN_HOME.description)}
 ${line("/en/features", EN_FEATURES.h1, EN_FEATURES.description)}
 ${line("/en/frameworks", EN_FRAMEWORKS.h1, EN_FRAMEWORKS.description)}
+${EN_FRAMEWORK_PAGES.map((p) => line(`/${p.slug}`, p.h1, p.description)).join("\n")}
 ${line("/en/pricing", "Pricing", "Plans in SEK, what is included and the trial.")}
 ${line("/en/what-is-sitecms", EN_WHAT_IS.h1, EN_WHAT_IS.description)}
 ${line("/en/docs", EN_DOCS.h1, EN_DOCS.description)}
@@ -128,7 +130,7 @@ ${enKeyFacts()
 
 ${frameworkTable()}
 
-Use the command of your package, never \`npx sitecms\` on its own: the package \`sitecms\` does not exist on npm. Details: ${absoluteUrl("/en/frameworks")}
+Use the command of your package, never \`npx sitecms\` on its own: the package \`sitecms\` does not exist on npm. Details: ${absoluteUrl("/en/frameworks")} Per framework, with who it fits, limits and pricing: ${EN_FRAMEWORK_PAGES.map((p) => absoluteUrl(`/${p.slug}`)).join(", ")}
 
 ## Features and limits
 

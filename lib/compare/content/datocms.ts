@@ -55,7 +55,7 @@ const entry: CompareEntry = {
     {
       aspect: "Rabatter",
       them: "Lärare, studenter och ideella får 50 procent rabatt, och byråpartners 30 procent, enligt deras prissida.",
-      us: "Inga rabatter. Alla funktioner ingår i alla planer.",
+      us: "Inga särskilda rabatter. Årsbetalning kostar tio månader i stället för tolv. Alla funktioner ingår i alla planer.",
     },
   ],
   chooseThem: [

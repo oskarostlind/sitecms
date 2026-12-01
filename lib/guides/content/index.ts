@@ -15,6 +15,12 @@ import vadKostarEttCms from "./vad-kostar-ett-cms-for-en-foretagssajt";
 import vadArEttHeadlessCms from "./vad-ar-ett-headless-cms";
 import cmsEllerHemsidebyggare from "./cms-eller-hemsidebyggare";
 import masteJagKunnaKoda from "./maste-jag-kunna-koda-for-att-andra-min-hemsida";
+import flersprakigHemsida from "./flersprakig-hemsida";
+import schemalaggaInlagg from "./schemalagga-inlagg-pa-hemsidan";
+import lataFleraRedigera from "./lata-flera-redigera-hemsidan";
+import angraAndring from "./angra-andring-pa-hemsidan";
+import egnaInnehallstyper from "./egna-innehallstyper-utan-databas";
+import valjaCmsAtKund from "./valja-cms-at-kund-astro-nuxt-sveltekit";
 
 /** Våg 1 (18 oktober 2026). Ordningen styr ordningen på /guider. */
 export const WAVE_1: Guide[] = [
@@ -38,4 +44,14 @@ export const WAVE_2: Guide[] = [
   vadArEttHeadlessCms,
   cmsEllerHemsidebyggare,
   masteJagKunnaKoda,
+];
+
+/** Våg 3 (1 december 2026): frågor som funktionerna i release 1.0 gör att sitecms kan besvara. */
+export const WAVE_3: Guide[] = [
+  flersprakigHemsida,
+  schemalaggaInlagg,
+  lataFleraRedigera,
+  angraAndring,
+  egnaInnehallstyper,
+  valjaCmsAtKund,
 ];

@@ -24,6 +24,8 @@ import {
 } from "../integration-snippets";
 import { AUTHOR, COLLECTION_FIELD_TYPE_KEYS, FRAMEWORKS, LIMITS, NEXT_MIN_VERSION, RELEASE_DATE } from "../site-facts";
 import type { ContentPage } from "../pages/types";
+import { EN_COMPARISONS } from "../compare/en";
+import { EN_FRAMEWORK_PAGE_PATH, EN_FRAMEWORK_PAGES } from "./framework-pages";
 import {
   EN_AFTER_TRIAL,
   EN_ENTITY_DESCRIPTION,
@@ -49,6 +51,17 @@ const cta = {
 const planRows = () => PLANS.map((p) => [p.name, String(p.maxSites), sek(p.monthly), sek(p.yearly)]);
 const [solo, , byra] = PLANS;
 const entries = LIMITS.entries.toLocaleString("en-US");
+
+const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+/** "ten comparisons (Sanity, Payload, …)" ur EN_COMPARISONS, så att texten aldrig blir inaktuell. */
+const comparisonsPhrase = () =>
+  `${NUMBER_WORDS[EN_COMPARISONS.length] ?? EN_COMPARISONS.length} comparisons (${EN_COMPARISONS.map((c) => c.name).join(", ").replace(/, ([^,]+)$/, " and $1")})`;
+/** "[Next.js](/en/nextjs-cms), [Astro](/en/astro-cms), [Nuxt](/en/nuxt-cms) and [SvelteKit](/en/sveltekit-cms)" */
+const frameworkPageLinks = () =>
+  FRAMEWORKS.filter((f) => f.key !== "js")
+    .map((f) => `[${EN_FRAMEWORK_NAMES[f.key]}](${EN_FRAMEWORK_PAGE_PATH[f.key as keyof typeof EN_FRAMEWORK_PAGE_PATH]})`)
+    .join(", ")
+    .replace(/, ([^,]+)$/, " and $1");
 
 export const EN_HOME: ContentPage = {
   slug: "en",
@@ -115,7 +128,7 @@ export const EN_HOME: ContentPage = {
         { type: "code", lang: "tsx", filename: "app/page.tsx", code: npmUsageSnippet() },
         {
           type: "p",
-          text: "The example is Next.js. The other packages work the same way, with their own init command and a few framework-specific files, and are listed on the [frameworks page](/en/frameworks). The full walkthrough, with revalidation, live preview, analytics and quote requests, is in the [documentation](/en/docs). The snippets there are the same ones used in the Swedish documentation, so labels and comments inside them are in Swedish.",
+          text: `The example is Next.js. The other packages work the same way, with their own init command and a few framework-specific files, and are listed on the [frameworks page](/en/frameworks). Each framework also has its own page with a quick start, what the package covers and its limits: ${frameworkPageLinks()}. The full walkthrough, with revalidation, live preview, analytics and quote requests, is in the [documentation](/en/docs). The snippets there are the same ones used in the Swedish documentation, so labels and comments inside them are in Swedish.`,
         },
       ],
     },
@@ -166,7 +179,7 @@ export const EN_HOME: ContentPage = {
     { q: "What is sitecms?", a: EN_ENTITY_DESCRIPTION },
     {
       q: "Is there an English interface?",
-      a: "No. The editing panel, the emails and support are in Swedish. This site has an English integration guide, feature and framework pages and four comparisons (Sanity, Payload, Strapi and Contentful); the full documentation and the guides are in Swedish. The npm packages and the API are language-neutral.",
+      a: `No. The editing panel, the emails and support are in Swedish. This site has an English integration guide, feature pages, a page per framework and ${comparisonsPhrase()}; the full documentation and the guides are in Swedish. The npm packages and the API are language-neutral.`,
     },
     {
       q: "What does sitecms cost?",
@@ -198,6 +211,7 @@ export const EN_HOME: ContentPage = {
   related: [
     { href: "/en/features", label: "Every feature", note: "Drafts, scheduling, history, languages, content types and roles." },
     { href: "/en/frameworks", label: "Frameworks", note: "Five packages and a quick start for each." },
+    ...EN_FRAMEWORK_PAGES.map((p) => ({ href: `/${p.slug}`, label: p.h1 })),
     { href: "/en/what-is-sitecms", label: "What is sitecms? Key facts", note: "The facts in one table." },
     { href: "/en/docs", label: "Documentation", note: "Install, configure, preview, analytics." },
     { href: "/en/compare", label: "Compare with other CMSs", note: "Honest comparisons, including when others fit better." },
@@ -277,7 +291,7 @@ export const EN_WHAT_IS: ContentPage = {
         { type: "p", text: EN_LANGUAGE_NOTE },
         {
           type: "p",
-          text: `This English section covers the product, pricing, an integration guide and four comparisons. The full documentation at /docs, the guides, the sign-up and the panel are in Swedish. The npm packages, the REST API and the documentation work the same regardless of language. Do not confuse this with the multiple-language feature: a site can serve up to ${LIMITS.locales} languages to its visitors, but the panel the customer edits in is Swedish.`,
+          text: `This English section covers the product, pricing, an integration guide, a page per framework and ${comparisonsPhrase()}. The full documentation at /docs, the guides, the sign-up and the panel are in Swedish. The npm packages, the REST API and the documentation work the same regardless of language. Do not confuse this with the multiple-language feature: a site can serve up to ${LIMITS.locales} languages to its visitors, but the panel the customer edits in is Swedish.`,
         },
       ],
     },
@@ -1113,6 +1127,7 @@ export default async function Home() {
 }`,
         },
         { type: "p", text: "Read content in server components only. Saving in the panel, or publishing on a site with draft mode, clears the cache tag `sitecms`, so the page updates without a deploy." },
+        { type: "p", text: "Who it fits, what the package covers, limits and pricing: [headless CMS for Next.js](/en/nextjs-cms)." },
       ],
     },
     {
@@ -1138,6 +1153,7 @@ const content = await getContent({ request: Astro });
           type: "p",
           text: "Astro builds statically by default. Live preview, visitor statistics and the instant refresh need an adapter so that pages and routes render on request. A fully static site without an adapter is rebuilt through a deploy hook that you paste in as the revalidate URL in the panel.",
         },
+        { type: "p", text: "Who it fits, static versus server output, limits and pricing: [headless CMS for Astro](/en/astro-cms)." },
       ],
     },
     {
@@ -1163,6 +1179,7 @@ const { data: content } = await useSitecmsContent();
 </template>`,
         },
         { type: "p", text: "The content is fetched on the server through a route of the module itself, so the API key never reaches the browser." },
+        { type: "p", text: "Who it fits, caching on serverless, limits and pricing: [headless CMS for Nuxt](/en/nuxt-cms)." },
       ],
     },
     {
@@ -1197,6 +1214,7 @@ export const load = async (event) => ({ content: await sitecms(event).getContent
           type: "p",
           text: "A page that renders on every request shows a change as soon as it is saved or published. A prerendered page is baked in at build time and needs a deploy hook (`SITECMS_DEPLOY_HOOK_URL`) to be rebuilt.",
         },
+        { type: "p", text: "Who it fits, each adapter, limits and pricing: [headless CMS for SvelteKit](/en/sveltekit-cms)." },
       ],
     },
     {
@@ -1261,6 +1279,7 @@ console.log(text(content, "home", "hero.title"));`,
   ],
   sources: FRAMEWORKS.map((f) => ({ title: `${f.pkg} on npm`, url: `https://www.npmjs.com/package/${f.pkg}` })),
   related: [
+    ...EN_FRAMEWORK_PAGES.map((p) => ({ href: `/${p.slug}`, label: p.h1 })),
     { href: "/en/features", label: "Every feature" },
     { href: "/en/docs", label: "Documentation" },
     { href: "/en/pricing", label: "Pricing" },
@@ -1268,4 +1287,4 @@ console.log(text(content, "home", "hero.title"));`,
   cta,
 };
 
-export const EN_PAGES: ContentPage[] = [EN_HOME, EN_WHAT_IS, EN_DOCS, EN_FEATURES, EN_FRAMEWORKS];
+export const EN_PAGES: ContentPage[] = [EN_HOME, EN_WHAT_IS, EN_DOCS, EN_FEATURES, EN_FRAMEWORKS, ...EN_FRAMEWORK_PAGES];

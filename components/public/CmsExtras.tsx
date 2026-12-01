@@ -55,6 +55,12 @@ export function GlossaryList({ terms, headingLevel = 3 }: { terms: GlossaryTerm[
                 <a href={t.more.href}>{t.more.label}</a>
               </>
             ) : null}
+            {t.guide ? (
+              <>
+                {" "}
+                <a href={t.guide.href}>{t.guide.label}</a>
+              </>
+            ) : null}
           </dd>
         </div>
       ))}

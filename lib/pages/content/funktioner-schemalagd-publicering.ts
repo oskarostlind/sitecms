@@ -155,6 +155,7 @@ const page: ContentPage = {
     },
   ],
   related: [
+    { href: "/guider/schemalagga-inlagg-pa-hemsidan", label: "Läs mer: schemalägga inlägg och kampanjer", note: "Guide med kampanjplanering, oavsett system." },
     { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering", note: "Grunden för schemaläggning." },
     { href: "/funktioner/versionshistorik", label: "Versionshistorik", note: "Se och återställ det som publicerades." },
     { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter", note: "Vem som får publicera." },

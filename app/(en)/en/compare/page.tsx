@@ -9,10 +9,13 @@ import { absoluteUrl, breadcrumbJsonLd, hreflangAlternates, personJsonLd } from 
 
 export const dynamic = "force-static";
 
+const NUMBER_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+const COMPARISON_COUNT = NUMBER_WORDS[EN_COMPARISONS.length] ?? String(EN_COMPARISONS.length);
+
 export const metadata: Metadata = {
   title: "Compare sitecms with other CMSs",
   description:
-    "Honest comparisons between sitecms and Sanity, Payload, Strapi and Contentful, including when each alternative fits better and what sitecms does not do.",
+    "Honest comparisons of sitecms with Sanity, Payload, Strapi, Contentful, Storyblok, Prismic, DatoCMS, Directus, TinaCMS and Decap CMS, and when each fits better.",
   alternates: { canonical: "/en/compare", languages: hreflangAlternates("/jamfor", "/en/compare") },
   openGraph: { locale: "en_US" },
 };
@@ -55,7 +58,7 @@ export default function CompareIndex() {
             sitecms compared with other CMSs
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-muted">
-            Four honest comparisons. We say plainly when another option is better, for example for relations between content types, GraphQL, self-hosting, large editorial teams or an English editing panel.
+            {COMPARISON_COUNT} honest comparisons. We say plainly when another option is better, for example for relations between content types, GraphQL, self-hosting, large editorial teams or an English editing panel.
           </p>
           <div className="mt-6">
             <ByLine published="2026-11-30" modified={modified} reviewedLabel="Last reviewed" lang="en" />

@@ -181,6 +181,7 @@ const page: ContentPage = {
     },
   ],
   related: [
+    { href: "/guider/lata-flera-redigera-hemsidan", label: "Läs mer: låta flera anställda redigera hemsidan", note: "Guide om roller och godkännande, oavsett system." },
     { href: "/funktioner/schemalagd-publicering", label: "Schemalagd publicering", note: "Publicera ett utkast vid vald tid." },
     { href: "/funktioner/versionshistorik", label: "Versionshistorik", note: "Jämför och återställ tidigare versioner." },
     { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter", note: "Låt någon skriva utan att publicera." },

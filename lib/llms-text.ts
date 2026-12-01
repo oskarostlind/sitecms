@@ -2,7 +2,7 @@ import { DEFAULT_CMS_URL } from "@/lib/integration-snippets";
 import { INTEGRATION_DOCS } from "@/lib/llms-integration";
 import { COMPARISONS } from "@/lib/compare";
 import { GUIDES } from "@/lib/guides";
-import { BYTA_PAGES, DOCS_PAGES, FEATURE_PAGES, FEATURES_INDEX, FOR_PAGES, PAGES } from "@/lib/pages";
+import { BYTA_PAGES, DOCS_PAGES, FEATURE_PAGES, FEATURES_INDEX, FOR_INDEX, FOR_PAGES, FRAMEWORK_PAGES, PAGES } from "@/lib/pages";
 import { EN_COMPARISONS } from "@/lib/compare/en";
 import { EN_PAGES } from "@/lib/en/pages";
 import { enCompareToMarkdown, enPageToMarkdown, enPricingToMarkdown, enSectionForSwedishLlms } from "@/lib/en/llms";
@@ -67,7 +67,7 @@ Läs gärna Markdown-varianterna (lägg till .md efter adressen för guider och 
 
 ### Grunderna
 ${["vad-ar-ett-cms", "for-foretag", "for-utvecklare"].map((s) => line(`/${s}`, page(s).h1, page(s).description)).join("\n")}
-${line("/ordlista", "Ordlista", "Korta definitioner av CMS, headless CMS, API, deploy, redaktör, block, publicera och SEO.")}
+${line("/ordlista", "Ordlista", "Korta definitioner av CMS, headless CMS, API, deploy, redaktör, utkast, versionshistorik, hreflang, samling, roll och SEO.")}
 
 ### Pris
 ${line("/priser", "Priser", "Planer, vad som ingår, provperioden och vanliga frågor.")}
@@ -76,9 +76,13 @@ ${line("/fakta", "Fakta om sitecms", "Nyckelfakta i en tabell.")}
 ### Jämförelser
 ${line("/jamfor", "Alla jämförelser", "sitecms mot andra CMS.")}
 ${COMPARISONS.map((c) => line(`/jamfor/${c.slug}`, c.h1, c.description)).join("\n")}
-${["basta-cms-for-nextjs", "basta-cms-for-smaforetag"].map((s) => line(`/${s}`, page(s).h1, page(s).description)).join("\n")}
+${line("/basta-cms-for-smaforetag", page("basta-cms-for-smaforetag").h1, page("basta-cms-for-smaforetag").description)}
+
+### Välja CMS per ramverk
+${FRAMEWORK_PAGES.map((p) => line(`/${p.slug}`, p.h1, p.description)).join("\n")}
 
 ### För olika branscher och byråer
+${line("/for", FOR_INDEX.h1, FOR_INDEX.description)}
 ${line("/for-byraer", page("for-byraer").h1, page("for-byraer").description)}
 ${FOR_PAGES.map((p) => line(`/${p.slug}`, p.h1, p.description)).join("\n")}
 

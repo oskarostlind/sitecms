@@ -135,7 +135,8 @@ const page: ContentPage = {
     { href: "/priser", label: "Priser", note: `${TRIAL_PHRASE}. ${PLANS.length} planer efter antal sajter.` },
     { href: "/guider", label: "Guider", note: "Steg för steg: texter, bilder, priser, öppettider." },
     { href: "/for-utvecklare", label: "Information till din utvecklare", note: "Så kopplas sajten." },
-    { href: "/for/byggforetag", label: "För byggföretag", note: "Typiska ändringar och exempel på fält." },
+    { href: "/for", label: "sitecms för olika branscher", note: "Bygg, hantverk, redovisning, frisör och restaurang." },
+    { href: "/guider/lata-flera-redigera-hemsidan", label: "Låta flera anställda redigera hemsidan", note: "Roller och godkännande." },
     { href: "/funktioner", label: "Alla funktioner", note: "Utkast, historik, språk och roller." },
   ],
   cta: {

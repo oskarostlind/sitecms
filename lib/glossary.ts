@@ -12,6 +12,8 @@ export type GlossaryTerm = {
   core?: boolean;
   /** Valfri länk för den som vill läsa mer. */
   more?: { href: string; label: string };
+  /** Valfri guide som visar hur det går till i praktiken, oavsett system. */
+  guide?: { href: string; label: string };
 };
 
 export const GLOSSARY: GlossaryTerm[] = [
@@ -52,6 +54,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     definition:
       "En redaktör är en person som får ändra innehållet i ett CMS, men inte sajtens uppbyggnad. Det är oftast företagaren eller någon på företaget. I sitecms får en redaktör redigera och publicera allt innehåll; vill du begränsa vad någon får göra skapar ägaren i stället en egen roll.",
     more: { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter i sitecms" },
+    guide: { href: "/guider/lata-flera-redigera-hemsidan", label: "Guide: låta flera anställda redigera hemsidan" },
   },
   {
     id: "block",
@@ -124,30 +127,42 @@ export const GLOSSARY: GlossaryTerm[] = [
     definition:
       "Schemalagd publicering betyder att ett utkast publiceras av sig självt vid en vald tid. I sitecms sker det med några minuters fördröjning, och tiden kan sättas upp till ett år fram.",
     more: { href: "/funktioner/schemalagd-publicering", label: "Schemalagd publicering" },
+    guide: { href: "/guider/schemalagga-inlagg-pa-hemsidan", label: "Guide: schemalägga inlägg och kampanjer" },
   },
   {
     id: "versionshistorik",
     term: "Versionshistorik",
     definition: `Versionshistorik är en lista över tidigare versioner av ett innehåll som går att jämföra och återställa. I sitecms sparas de ${LIMITS.revisionCount} senaste versionerna och alla från de senaste ${LIMITS.revisionDays} dagarna per innehåll.`,
     more: { href: "/funktioner/versionshistorik", label: "Versionshistorik" },
+    guide: { href: "/guider/angra-andring-pa-hemsidan", label: "Guide: ångra en ändring på hemsidan" },
   },
   {
     id: "sprakversion",
     term: "Språkversion (lokalisering)",
     definition: `En språkversion är en översättning av en sajts innehåll, och att göra sajten flerspråkig kallas lokalisering. I sitecms översätts texterna fält för fält, upp till ${LIMITS.locales} språk per sajt, och ett saknat fält faller tillbaka på standardspråket. Hur sajten väljer språk i adressen avgör utvecklaren.`,
     more: { href: "/funktioner/flera-sprak", label: "Flera språk" },
+    guide: { href: "/guider/flersprakig-hemsida", label: "Guide: flerspråkig hemsida" },
+  },
+  {
+    id: "hreflang",
+    term: "hreflang",
+    definition:
+      "hreflang är en uppmärkning som berättar för sökmotorer vilka sidor som är översättningar av varandra. Enligt Google ska varje språkversion lista sig själv och alla andra versioner, annars ignoreras taggarna.",
+    guide: { href: "/guider/flersprakig-hemsida", label: "Guide: flerspråkig hemsida" },
   },
   {
     id: "samling",
     term: "Samling (innehållstyp)",
     definition: `En samling, eller innehållstyp, är en egen sorts innehåll med egna fält, till exempel medarbetare eller referenser. Utvecklaren deklarerar samlingen i koden; i sitecms får en sajt högst ${LIMITS.collections} samlingar med upp till ${LIMITS.fields} fält var och ${LIMITS.entries} poster per samling.`,
     more: { href: "/funktioner/egna-innehallstyper", label: "Egna innehållstyper" },
+    guide: { href: "/guider/egna-innehallstyper-utan-databas", label: "Guide: egna innehållstyper utan egen databas" },
   },
   {
     id: "roll-behorighet",
     term: "Roll och behörighet",
     definition: `En roll är en uppsättning behörigheter som bestämmer vad en person får göra i panelen. I sitecms finns ägare och redaktör, och ägaren kan skapa upp till ${LIMITS.roles} egna roller per sajt av ${LIMITS.permissions} behörigheter, till exempel en roll som bara får skriva inlägg och spara utkast.`,
     more: { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter" },
+    guide: { href: "/guider/lata-flera-redigera-hemsidan", label: "Guide: låta flera anställda redigera hemsidan" },
   },
   {
     id: "sitecms-js",
