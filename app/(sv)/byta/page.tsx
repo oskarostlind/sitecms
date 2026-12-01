@@ -60,7 +60,8 @@ export default function BytaIndex() {
       <div className="mx-auto max-w-4xl space-y-10 px-4 pb-16 pt-10 sm:px-6 sm:pt-12">
         <DirectAnswer label="Kort svar">
           <p>
-            Det finns ingen import som flyttar en sajt åt dig. Du bygger sidorna i Next.js, deklarerar fälten i en konfigurationsfil, kopplar sajten med ett kommando och lägger in innehållet. Välj var du kommer ifrån nedan. Är du osäker på om du ska byta alls, läs{" "}
+            Det finns ingen import som flyttar en sajt åt dig. Du bygger sidorna i Next.js, deklarerar fälten i en konfigurationsfil, kopplar sajten med ett kommando och lägger in innehållet. Guiderna utgår från Next.js, men stegen är desamma med paketen för Astro, Nuxt och SvelteKit, se{" "}
+            <Link href="/funktioner/ramverk">ramverk</Link>. Välj var du kommer ifrån nedan. Är du osäker på om du ska byta alls, läs{" "}
             <Link href="/jamfor">jämförelserna</Link>.
           </p>
         </DirectAnswer>
@@ -80,6 +81,7 @@ export default function BytaIndex() {
         <RelatedList
           links={[
             { href: "/jamfor", label: "Jämför sitecms med andra CMS" },
+            { href: "/funktioner", label: "Funktioner i sitecms" },
             { href: "/docs", label: "Dokumentation" },
             { href: "/priser", label: "Priser" },
           ]}

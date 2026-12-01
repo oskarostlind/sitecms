@@ -1,4 +1,5 @@
-import { INIT_CMD } from "../../site-facts";
+import { TRIAL_DAYS } from "../../billing/plans";
+import { INIT_CMD, LIMITS, NEXT_MIN_VERSION, TRIAL_PHRASE } from "../../site-facts";
 import { npmConfigSnippet, npmUsageSnippet } from "../../integration-snippets";
 import type { ContentPage } from "../types";
 
@@ -12,7 +13,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Du gör en hårdkodad Next.js-sajt redigerbar utan att bygga om den: kör \`${INIT_CMD}\`, flytta texterna till fält i \`sitecms.config.ts\` med dagens text som \`default\`, byt strängarna i JSX mot \`text()\` och \`image()\` och bjud in kunden. Sidorna ser likadana ut, men innehållet kommer nu från panelen.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "fore-och-efter",
@@ -52,7 +53,7 @@ const page: ContentPage = {
             "**Lägg nyheter och tjänster i panelen.** Nyheter hämtas med `getPosts()` och `getPost(slug)`. Tjänster med priser finns i `content.services`.",
             "**Läs SEO-fälten** per sida i `generateMetadata` med `seo()`.",
             "**Lägg `CMS_API_KEY` hos webbhotellet** och deploya. Kontrollera med `npx sitecms-next check`.",
-            "**Bjud in kunden** som redaktör via e-post och låt hen ändra en rubrik. Ändringen syns på sajten inom sekunder.",
+            "**Bjud in kunden** som redaktör via e-post och låt hen ändra en rubrik. Ändringen syns på sajten inom sekunder när hen sparar, eller publicerar om sajten har utkastläge (nya sajter har det på).",
           ],
         },
         { type: "code", lang: "ts", filename: "sitecms.config.ts", code: npmConfigSnippet({ domain: null }) },
@@ -64,7 +65,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Kunden fyller i fält och kan inte ändra layouten. Synken skriver aldrig över det kunden har skrivit, och ett fält som tas bort ur configen ligger kvar tills du kör `sitecms-next sync --prune`. Kunden kan ångra den senaste ändringen, och aktivitetsloggen visar vem som ändrade vad och när.",
+          text: "Kunden fyller i fält och kan inte ändra layouten. Synken skriver aldrig över det kunden har skrivit, och ett fält som tas bort ur configen ligger kvar tills du kör `sitecms-next sync --prune`. Med [utkastläge](/funktioner/utkast-och-publicering) syns ingenting förrän kunden klickar på Publicera, varje publicering sparas i [versionshistoriken](/funktioner/versionshistorik) så att den går att återställa, och aktivitetsloggen visar vem som ändrade vad och när.",
         },
         {
           type: "tip",
@@ -81,7 +82,8 @@ const page: ContentPage = {
           type: "ul",
           items: [
             "Det lägger inte till nya sidor åt dig. Nya sidor och fält deklarerar du i koden.",
-            "Det ger inga flera språk, ingen sidbyggare och inga egna innehållstyper.",
+            "Det ger ingen sidbyggare. Kunden fyller i fält, du äger layouten.",
+            `Det gör inte listor redigerbara av sig själv. Hårdkodade listor som medarbetare eller referenser flyttar du till en [samling](/funktioner/egna-innehallstyper) (upp till ${LIMITS.collections} per sajt), och en sajt på flera språk får [översättningar](/funktioner/flera-sprak) först när du hämtar dem med \`locale\` och bygger routingen.`,
             "Det flyttar inget innehåll från andra system. Kommer innehållet från WordPress eller Sanity, se [WordPress till Next.js](/byta/wordpress-till-nextjs) och [Sanity till sitecms](/byta/sanity-till-sitecms).",
           ],
         },
@@ -95,7 +97,7 @@ const page: ContentPage = {
     },
     {
       q: "Vilka Next.js-versioner fungerar?",
-      a: "Next.js 14.2 eller senare med App Router. Paketet har inga egna beroenden.",
+      a: `Next.js ${NEXT_MIN_VERSION} eller senare med App Router. sitecms-next bygger på kärnpaketet sitecms-js, som inte har några beroenden. Är sajten byggd i Astro, Nuxt eller SvelteKit finns egna paket, se [ramverk](/funktioner/ramverk).`,
     },
     {
       q: "Märker besökarna att något ändrats?",
@@ -103,7 +105,7 @@ const page: ContentPage = {
     },
     {
       q: "Behöver jag en ny deploy varje gång kunden ändrar något?",
-      a: "Nej. När kunden sparar anropar sitecms sajtens revalidate-route, och sajten visar ändringen inom sekunder. Deployen behövs bara när du ändrar koden. Se [revalidera innehåll utan ny deploy](/docs/revalidera-innehall-utan-deploy).",
+      a: "Nej. När kunden sparar, eller publicerar om sajten har utkastläge, anropar sitecms sajtens revalidate-route, och sajten visar ändringen inom sekunder. Deployen behövs bara när du ändrar koden. Se [revalidera innehåll utan ny deploy](/docs/revalidera-innehall-utan-deploy).",
     },
   ],
   related: [
@@ -114,8 +116,8 @@ const page: ContentPage = {
   ],
   cta: {
     title: "Gör nästa kundsajt redigerbar",
-    text: "30 dagar gratis och inget kort. Ett kommando kopplar sajten.",
-    primary: { href: "/signup", label: "Prova 30 dagar gratis" },
+    text: `${TRIAL_PHRASE}. Ett kommando kopplar sajten.`,
+    primary: { href: "/signup", label: `Prova ${TRIAL_DAYS} dagar gratis` },
     secondary: { href: "/docs", label: "Läs dokumentationen" },
   },
 };
