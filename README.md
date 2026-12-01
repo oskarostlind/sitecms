@@ -124,6 +124,18 @@ SITECMS_API_KEY=… SITECMS_SITE=<sajtens slug> node scripts/smoke-prod.mjs [--b
 - Som alla GET mot content-API:t kan anropen publicera förfallna schemalagda utkast (lat publicering).
 - `--base` pekar mot en annan miljö, t.ex. `http://localhost:3000` eller en miljö som startats med `npm run e2e -- --keep`.
 
+### IndexNow efter deploy
+
+`.github/workflows/indexnow.yml` pingar IndexNow med alla URL:er i sitemapen efter varje lyckad produktionsdeploy
+(`deployment_status`, state `success`, miljö `Production`) och kan köras manuellt från Actions (`workflow_dispatch`, valet
+"force" skickar oavsett). Nyckeln är publik (`https://sitecms.se/<nyckel>.txt`) och läses från repo-variabeln
+`vars.INDEXNOW_KEY`, med den nuvarande nyckeln som reservvärde i workflow-filen.
+
+- Skickar bara när sitemapen ändrats: fingeravtrycket av URL:er + `lastModified` sparas i `actions/cache` efter svar 200/202
+  och jämförs nästa gång.
+- `npm run indexnow -- --dry-run` visar vad som skulle skickas utan att skicka. `--state <fil>` styr jämförelsen.
+- Exit-kod 0 = skickat, oförändrat eller torrkörning; 1 = felsvar från IndexNow; 2 = `INDEXNOW_KEY` saknas.
+
 ## Licens
 
 Appen (allt i repot utanför `packages/`: panelen, API:t, sajten sitecms.se, skript och dokumentation) är upphovsrättsskyddad

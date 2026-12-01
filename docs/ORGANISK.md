@@ -48,7 +48,7 @@ Allt innehåll är serverrenderat (verifierat med curl utan JavaScript). Priser 
 - `/guider/<slug>.md` och `/jamfor/<slug>.md`: Markdown-varianter (rewrite i `next.config.ts`), med `Link: rel="canonical"` till HTML-sidan. Sidorna har `<link rel="alternate" type="text/markdown">`.
 - `scripts/check-public.ts` kontrollerar sedan runda 3 även GEO-kraven för sidorna i `GEO_PAGES`: direkt svar på 40–60 ord, en "passar inte"-del, minst 4 FAQ, minst 3 inkommande interna länkar och högst två klick från startsidan.
 - `sitemap.ts`: alla nya sidor med `lastModified` ur datat. `/signup` är borttagen ur sitemapen eftersom den skickar `X-Robots-Tag: noindex` (en noindex-sida ska inte ligga i en sitemap).
-- IndexNow: `lib/indexnow.ts`, nyckelfil på `/<INDEXNOW_KEY>.txt` (rewrite i `next.config.ts` till `app/api/indexnow-key/[key]`) och `npm run indexnow` (`scripts/indexnow.ts`, postar alla URL:er i sitemapen till api.indexnow.org). Nyckeln ligger i miljön i stället för som fil i `public/`, så att den kan bytas utan commit. Utan `INDEXNOW_KEY` händer ingenting. Kör manuellt efter varje deploy med nytt innehåll, se checklistan nedan.
+- IndexNow: `lib/indexnow.ts`, nyckelfil på `/<INDEXNOW_KEY>.txt` (rewrite i `next.config.ts` till `app/api/indexnow-key/[key]`) och `npm run indexnow` (`scripts/indexnow.ts`, postar alla URL:er i sitemapen till api.indexnow.org). Nyckeln ligger i miljön i stället för som fil i `public/`, så att den kan bytas utan commit. Utan `INDEXNOW_KEY` skickas ingenting (exit-kod 2). Körs automatiskt efter varje produktionsdeploy av `.github/workflows/indexnow.yml`, se checklistan nedan.
 - Verifieringstaggar: `GOOGLE_SITE_VERIFICATION` och `BING_SITE_VERIFICATION` via `metadata.verification`. Utan env skrivs inget ut.
 
 **Beslut att känna till**
@@ -91,9 +91,14 @@ Gör i den här ordningen. Bocka av.
 
 ### 4. IndexNow
 
-- [ ] Skapa en nyckel (8 till 128 tecken, a-z, A-Z, 0-9 och bindestreck), till exempel med `node -e "console.log(require('crypto').randomUUID())"`.
-- [ ] Lägg `INDEXNOW_KEY=<nyckel>` i Vercel och deploya. Kontrollera att `https://sitecms.se/<nyckel>.txt` visar nyckeln.
-- [ ] Kör `INDEXNOW_KEY=<nyckel> npm run indexnow` efter varje deploy med nytt innehåll. Svar 200 eller 202 är OK. Protokollet beskrivs i [indexnow.org/documentation](https://www.indexnow.org/documentation). Google använder inte IndexNow, så Search Console behövs ändå.
+- [x] Nyckeln finns: `INDEXNOW_KEY` ligger i Vercel och `https://sitecms.se/c856a3c8e3c915a6dbd022cbf279a0eb.txt` visar den. Nyckeln är publik per definition (sökmotorerna hämtar filen).
+- [ ] Lägg repo-variabeln `INDEXNOW_KEY` (samma värde) under Settings → Secrets and variables → Actions → **Variables** (inte Secrets). Valfritt: workflowen har nyckeln ovan som reservvärde, men variabeln gör att den kan bytas utan commit. Byts nyckeln i Vercel måste variabeln bytas samtidigt.
+- [ ] Efter nästa produktionsdeploy: öppna Actions → "IndexNow efter deploy" och kontrollera att körningen är grön och att loggen säger `Svar 200` eller `Svar 202` (eller "oförändrad").
+
+**Så fungerar det automatiskt:** `.github/workflows/indexnow.yml` körs på `deployment_status` (Vercel skapar en GitHub-deployment per deploy) när statusen är `success` och miljön är `Production`, och manuellt (`workflow_dispatch`, med valet "force" för att skicka oavsett). Den checkar ut den deployade commiten, kör `npm ci`, kontrollerar att `https://sitecms.se/<nyckel>.txt` visar nyckeln och kör `npm run indexnow -- --state .indexnow/state.json`. Skriptet räknar ett fingeravtryck (sha256) av sitemapens URL:er och `lastModified`; är det identiskt med förra lyckade körningen (sparat i `actions/cache`) skickas ingenting, annars skickas alla URL:er. Fingeravtrycket sparas bara efter svar 200 eller 202. Exit-koder: 0 skickat/oförändrat/torrkörning, 1 felsvar från IndexNow, 2 nyckel saknas.
+
+- Lokalt: `npm run indexnow -- --dry-run` visar antal URL:er och fingeravtryck utan att skicka något. `INDEXNOW_KEY=<nyckel> npm run indexnow` skickar för hand.
+- Protokollet beskrivs i [indexnow.org/documentation](https://www.indexnow.org/documentation). Google använder inte IndexNow, så Search Console behövs ändå.
 
 ### 5. npm och GitHub
 
@@ -242,4 +247,4 @@ Poäng per månad: antal prompter där sitecms nämns (av 34), och antal där de
 - När priser eller planer ändras i `lib/billing/plans.ts` följer allt med automatiskt (sidor, JSON-LD, llms.txt, Markdown). Kontrollera `/priser` efteråt.
 - Granska jämförelserna var tredje månad: öppna varje leverantörs prissida och dokumentation, ändra påståenden som blivit fel och sätt `reviewed` till dagens datum. Källorna ligger i `sources` per sida.
 - Kör `npx tsx scripts/check-guides.ts` efter varje ny guide.
-- Kör `npm run indexnow` efter varje deploy med nytt innehåll.
+- IndexNow skickas automatiskt efter varje produktionsdeploy där sitemapen ändrats (`.github/workflows/indexnow.yml`). Uppdatera `modified` när innehållet ändras, annars ser workflowen ingen ändring.
