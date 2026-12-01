@@ -853,6 +853,52 @@ test("matris: billing — varje sajt-skrivning går via kombinerad guard; säker
 
 test("matris: describeRequirement ger text för varje rad", () => {
   for (const row of [...ACTION_MATRIX, ...PAGE_MATRIX]) assert.ok(describeRequirement(row.requirement).length > 0);
+  for (const row of [...ACTION_MATRIX, ...PAGE_MATRIX]) for (const path of row.paths ?? []) assert.ok(describeRequirement(path.requirement).length > 0);
+});
+
+test("matris: vägar (paths) — unika nycklar, sidornas verify står i filen", () => {
+  for (const row of [...ACTION_MATRIX, ...PAGE_MATRIX]) {
+    const keys = (row.paths ?? []).map((p) => p.key);
+    assert.equal(new Set(keys).size, keys.length, `${row.file}#${row.name}: dubbla vägar`);
+    if (!row.paths) continue;
+    assert.ok(row.paths.length > 0, `${row.file}#${row.name}: tom paths`);
+    const src = readFileSync(join(ROOT, row.file), "utf8");
+    for (const path of row.paths) {
+      if (path.verify) assert.ok(src.includes(path.verify), `${row.file} [${path.key}]: saknar ${path.verify}`);
+      // Vägen får inte vara svagare än raden kräver för samma åtgärd (skrivande vägar har aldrig "view").
+      if (row.access === "skriver" && (path.requirement.kind === "entity" || path.requirement.kind === "entities")) {
+        assert.notEqual(path.requirement.action, "view", `${row.file}#${row.name} [${path.key}]: skrivande väg med view`);
+      }
+    }
+  }
+});
+
+test("matris: integrationens nya vägar har rader (poster, översättningar, Ångra via revision, ?locale)", () => {
+  const actionPaths = (name: string) => (ACTION_MATRIX.find((r) => r.name === name)?.paths ?? []).map((p) => p.key);
+  for (const name of ["publishContent", "scheduleContent", "cancelContentSchedule", "discardContentDraft"]) {
+    for (const key of ["page", "post", "services", "seo", "entry", "locale"]) assert.ok(actionPaths(name).includes(key), `${name}: väg ${key}`);
+  }
+  for (const key of ["entry", "locale"]) assert.ok(actionPaths("restoreContentRevision").includes(key), `restoreContentRevision: ${key}`);
+  assert.ok(actionPaths("saveTranslationAction").includes("entry"));
+  assert.deepEqual(actionPaths("saveEntryAction"), ["new", "existing"]);
+  assert.ok(actionPaths("setEntryPublishedAction").includes("publish"));
+  assert.ok(actionPaths("undoActivity").includes("revision"));
+  const restore = ACTION_MATRIX.find((r) => r.name === "restoreContentRevision")!.paths!;
+  assert.ok(restore.every((p) => p.requirement.kind === "entity" && p.requirement.action === "restore"));
+  const undo = ACTION_MATRIX.find((r) => r.name === "undoActivity")!.paths!.find((p) => p.key === "revision")!;
+  assert.equal(undo.requirement.kind === "entity" && undo.requirement.action, "undo");
+  const pagePaths = (file: string) => (PAGE_MATRIX.find((r) => r.file === file)?.paths ?? []).map((p) => p.key);
+  for (const file of [
+    "app/admin/sites/[siteId]/pages/[pageId]/page.tsx",
+    "app/admin/sites/[siteId]/posts/[postId]/page.tsx",
+    "app/admin/sites/[siteId]/services/page.tsx",
+    "app/admin/sites/[siteId]/seo/[seoId]/page.tsx",
+    "app/admin/sites/[siteId]/samlingar/[key]/[entryId]/page.tsx",
+    "app/admin/sites/[siteId]/historik/page.tsx",
+  ]) {
+    assert.ok(pagePaths(file).includes("locale"), `${file}: ?locale=`);
+  }
+  assert.ok(pagePaths("app/admin/sites/[siteId]/historik/page.tsx").includes("entry"), "historik typ=entry");
 });
 
 // ---------------------------------------------------------------------------

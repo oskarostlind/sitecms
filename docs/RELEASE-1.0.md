@@ -650,7 +650,7 @@ behörigheten — inte via menyn, direkt-URL eller direkt POST till en server ac
 - **Billing:** varje skrivning går via en kombinerad guard. Säkerhetsventilen (ta bort medlem,
   återkalla inbjudan, radera API-nyckel, radera sajt) är oförändrad och provas i DB-testet.
   Förfrågningar (status/radera) är medvetet öppna på låst sajt som före fas 4.
-- **Tester:** `npm run test:permissions` (76, varav matrisens statiska kontroller och rena regler),
+- **Tester:** `npm run test:permissions` (78 efter release-final, varav matrisens statiska kontroller och rena regler),
   `npm run test:permissions:db` (Postgres: varje sajt-skrivning × {ägare, redaktör, Skribent
   `posts.edit`+`pages.edit:[home]`, Säljare `quotes.view`, medlem i annan sajt} i utkastläge på och
   av = 944 anrop, låst sajt, Begär publicering hela vägen, tenant, logg/meny). Webbläsare:
@@ -663,6 +663,76 @@ behörigheten — inte via menyn, direkt-URL eller direkt POST till en server ac
   testerna körs med `DATABASE_DRIVER=pg DATABASE_URL=postgres://postgres@localhost:5561/<db>`.
 - **Kvar/risker:** loggfiltreringen sker efter `LIMIT 100` (en egen roll kan se färre än 100 rader);
   `requirePageViewById` svarar `forbidden-permission` även när sidan inte finns (även för ägaren).
+
+**Vägar genom samma action/sida (release-final, efterarbete b).** Integrationen B–D utökade
+befintliga actions och sidor med nya vägar (poster, översättningar, Ångra via revision, `?locale=`,
+`typ=entry`). Varje väg har en egen rad nedan (`paths` i `lib/permissions/matrix.ts`) med eget krav.
+`npm run test:permissions` faller om en väg saknas för de kända actions/sidorna eller om en sidas
+`verify` inte står i filen; `npm run test:permissions:db` kräver minst en fixture per väg (fixturens
+`path`) och faller för en fixture som inte pekar på en väg. Skribenten i DB-testet har
+`posts.edit` + `pages.edit:[home]` + `collections.edit:[medarbetare]` (ingen `content.publish`),
+testsajterna har språken sv + en. Sidornas vägar provas genom att anropa samma guard som sidan
+(`requireHistoryView`, `requirePageViewById`, `requireCollectionView`, `requireEntityView`) per roll.
+
+| Fil | Export/sida | Väg | Krävd behörighet |
+|---|---|---|---|
+| `collections.ts` | `saveEntryAction` | `new` — ny post (skapas opublicerad) | collections.edit[nyckel] · spara (utkastläge: redigera; annars + content.publish) |
+| `collections.ts` | `saveEntryAction` | `existing` — befintlig post (utkast i utkastläge, annars live) | collections.edit[nyckel] · spara (utkastläge: redigera; annars + content.publish) |
+| `collections.ts` | `setEntryPublishedAction` | `publish` — publicera (i utkastläge = publishDraft) | collections.edit[nyckel] · + content.publish |
+| `collections.ts` | `setEntryPublishedAction` | `unpublish` — avpublicera (alltid live) | collections.edit[nyckel] · + content.publish |
+| `content.ts` | `publishContent` | `page` — sida (pages.edit[slug]) | pages.edit[slug] · + content.publish |
+| `content.ts` | `publishContent` | `post` — inlägg | posts.edit · + content.publish |
+| `content.ts` | `publishContent` | `services` — tjänster | services.edit · + content.publish |
+| `content.ts` | `publishContent` | `seo` — SEO-rad | seo.edit · + content.publish |
+| `content.ts` | `publishContent` | `entry` — post i samling (collections.edit[nyckel]) | collections.edit[nyckel] · + content.publish |
+| `content.ts` | `publishContent` | `locale` — översättning (`locale`) — enhetens behörighet, samma på alla språk | pages.edit[slug] · + content.publish |
+| `content.ts` | `discardContentDraft` | `page` — sida (pages.edit[slug]) | pages.edit[slug] · redigera |
+| `content.ts` | `discardContentDraft` | `post` — inlägg | posts.edit · redigera |
+| `content.ts` | `discardContentDraft` | `services` — tjänster | services.edit · redigera |
+| `content.ts` | `discardContentDraft` | `seo` — SEO-rad | seo.edit · redigera |
+| `content.ts` | `discardContentDraft` | `entry` — post i samling (collections.edit[nyckel]) | collections.edit[nyckel] · redigera |
+| `content.ts` | `discardContentDraft` | `locale` — översättning (`locale`) — enhetens behörighet, samma på alla språk | pages.edit[slug] · redigera |
+| `content.ts` | `scheduleContent` | `page` — sida (pages.edit[slug]) | pages.edit[slug] · + content.publish |
+| `content.ts` | `scheduleContent` | `post` — inlägg | posts.edit · + content.publish |
+| `content.ts` | `scheduleContent` | `services` — tjänster | services.edit · + content.publish |
+| `content.ts` | `scheduleContent` | `seo` — SEO-rad | seo.edit · + content.publish |
+| `content.ts` | `scheduleContent` | `entry` — post i samling (collections.edit[nyckel]) | collections.edit[nyckel] · + content.publish |
+| `content.ts` | `scheduleContent` | `locale` — översättning (`locale`) — enhetens behörighet, samma på alla språk | pages.edit[slug] · + content.publish |
+| `content.ts` | `cancelContentSchedule` | `page` — sida (pages.edit[slug]) | pages.edit[slug] · + content.publish |
+| `content.ts` | `cancelContentSchedule` | `post` — inlägg | posts.edit · + content.publish |
+| `content.ts` | `cancelContentSchedule` | `services` — tjänster | services.edit · + content.publish |
+| `content.ts` | `cancelContentSchedule` | `seo` — SEO-rad | seo.edit · + content.publish |
+| `content.ts` | `cancelContentSchedule` | `entry` — post i samling (collections.edit[nyckel]) | collections.edit[nyckel] · + content.publish |
+| `content.ts` | `cancelContentSchedule` | `locale` — översättning (`locale`) — enhetens behörighet, samma på alla språk | pages.edit[slug] · + content.publish |
+| `content.ts` | `restoreContentRevision` | `page` — sida (pages.edit[slug]) | pages.edit[slug] · + history.restore (utan utkastläge + content.publish) |
+| `content.ts` | `restoreContentRevision` | `post` — inlägg | posts.edit · + history.restore (utan utkastläge + content.publish) |
+| `content.ts` | `restoreContentRevision` | `entry` — post i samling (collections.edit[nyckel]) | collections.edit[nyckel] · + history.restore (utan utkastläge + content.publish) |
+| `content.ts` | `restoreContentRevision` | `locale` — översättning (`locale`) — enhetens behörighet, samma på alla språk | pages.edit[slug] · + history.restore (utan utkastläge + content.publish) |
+| `undo.ts` | `undoActivity` | `blocks` — block (varje berörd sida) | pages.edit[slug] · + history.restore + content.publish |
+| `undo.ts` | `undoActivity` | `post` — inlägg (post.update/post.delete) | posts.edit · + history.restore + content.publish |
+| `undo.ts` | `undoActivity` | `revision` — revision (poster, översättningar) — enhetens behörighet + history.restore | collections.edit[nyckel] · + history.restore + content.publish |
+| `translations.ts` | `saveTranslationAction` | `page` — sida (pages.edit[slug]) | pages.edit[slug] · spara (utkastläge: redigera; annars + content.publish) |
+| `translations.ts` | `saveTranslationAction` | `post` — inlägg | posts.edit · spara (utkastläge: redigera; annars + content.publish) |
+| `translations.ts` | `saveTranslationAction` | `services` — tjänster | services.edit · spara (utkastläge: redigera; annars + content.publish) |
+| `translations.ts` | `saveTranslationAction` | `seo` — SEO-rad | seo.edit · spara (utkastläge: redigera; annars + content.publish) |
+| `translations.ts` | `saveTranslationAction` | `entry` — post i samling (collections.edit[nyckel]) | collections.edit[nyckel] · spara (utkastläge: redigera; annars + content.publish) |
+| `publish-request.ts` | `requestPublishAction` | `page` — sida (pages.edit[slug]) | pages.edit[slug] · redigera, utkastläge, saknar content.publish |
+| `publish-request.ts` | `requestPublishAction` | `post` — inlägg | posts.edit · redigera, utkastläge, saknar content.publish |
+| `publish-request.ts` | `requestPublishAction` | `services` — tjänster | services.edit · redigera, utkastläge, saknar content.publish |
+| `publish-request.ts` | `requestPublishAction` | `seo` — SEO-rad | seo.edit · redigera, utkastläge, saknar content.publish |
+| `publish-request.ts` | `requestPublishAction` | `entry` — post i samling (collections.edit[nyckel]) | collections.edit[nyckel] · redigera, utkastläge, saknar content.publish |
+| `publish-request.ts` | `requestPublishAction` | `locale` — översättning (`locale`) — enhetens behörighet, samma på alla språk | pages.edit[slug] · redigera, utkastläge, saknar content.publish |
+| `admin/sites/[siteId]/historik/page.tsx` | `page` | `page` — typ=page: sida (pages.edit[slug]) | pages.edit[slug] · redigera (läsa) |
+| `admin/sites/[siteId]/historik/page.tsx` | `page` | `post` — typ=post: inlägg | posts.edit · redigera (läsa) |
+| `admin/sites/[siteId]/historik/page.tsx` | `page` | `services` — typ=services: tjänster | services.edit · redigera (läsa) |
+| `admin/sites/[siteId]/historik/page.tsx` | `page` | `seo` — typ=seo: SEO-rad | seo.edit · redigera (läsa) |
+| `admin/sites/[siteId]/historik/page.tsx` | `page` | `entry` — typ=entry: post i samling (collections.edit[nyckel]) | collections.edit[nyckel] · redigera (läsa) |
+| `admin/sites/[siteId]/historik/page.tsx` | `page` | `locale` — `?locale=<översättning>` — samma behörighet som enheten | pages.edit[slug] · redigera (läsa) |
+| `admin/sites/[siteId]/pages/[pageId]/page.tsx` | `page` | `locale` — `?locale=<översättning>` — samma behörighet som enheten | pages.edit[slug] · redigera (läsa) |
+| `admin/sites/[siteId]/posts/[postId]/page.tsx` | `page` | `locale` — `?locale=<översättning>` — samma behörighet som enheten | posts.edit |
+| `admin/sites/[siteId]/samlingar/[key]/[entryId]/page.tsx` | `page` | `locale` — `?locale=<översättning>` — samma behörighet som enheten | collections.edit[nyckel] · redigera (läsa) |
+| `admin/sites/[siteId]/seo/[seoId]/page.tsx` | `page` | `locale` — `?locale=<översättning>` — samma behörighet som enheten | seo.edit |
+| `admin/sites/[siteId]/services/page.tsx` | `page` | `locale` — `?locale=<översättning>` — samma behörighet som enheten | services.edit |
 
 **Server actions** (76 rader)
 
@@ -728,18 +798,18 @@ behörigheten — inte via menyn, direkt-URL eller direkt POST till en server ac
 | `seo.ts` | `createSeoMeta` | skriver | seo.edit · spara (utkastläge: redigera; annars + content.publish) | requireEntityAction(siteId, { type: "seo" }, "save") | ja |
 | `seo.ts` | `updateSeoMeta` | skriver | seo.edit · spara (utkastläge: redigera; annars + content.publish) | requireEntityAction(siteId, { type: "seo" }, "save") | ja |
 | `seo.ts` | `deleteSeoMeta` | skriver | seo.edit · + content.publish | requireEntityAction(siteId, { type: "seo" }, "publish") — tas bort live | ja |
-| `collections.ts` | `saveEntryAction` | skriver | collections.edit[nyckel] · spara (utkastläge: redigera; annars + content.publish) | checkEntrySave(siteId, collectionKey, entryId) — collections.edit[nyckel]; publicerad post: + content.publish (sparas live tills poster får utkast) | ja |
+| `collections.ts` | `saveEntryAction` | skriver | collections.edit[nyckel] · spara (utkastläge: redigera; annars + content.publish) | checkEntrySave(siteId, collectionKey, entryId) — collections.edit[nyckel]; utkast i utkastläge, annars live + content.publish | ja — vägar: new, existing |
 | `collections.ts` | `setEntryPublishedAction` | skriver | collections.edit[nyckel] · + content.publish | writableActor(siteId, collectionKey, "publish") → checkEntryAction | ja |
 | `collections.ts` | `deleteEntryAction` | skriver | collections.edit[nyckel] · publicerad: + content.publish, annars redigera | requireEntryDelete(siteId, collectionKey, entryId) — publicerad: + content.publish | ja |
 | `collections.ts` | `moveEntryAction` | skriver | collections.edit[nyckel] · + content.publish | writableActor(siteId, collectionKey, "publish") — ordningen skrivs live | ja |
 | `collections.ts` | `reorderVisibleEntriesAction` | skriver | collections.edit[nyckel] · + content.publish | writableActor(siteId, collectionKey, "publish") — ordningen skrivs live | ja |
-| `content.ts` | `publishContent` | skriver | pages.edit[slug] · + content.publish | guard(target, "publish") → checkContentTarget; sedan clearPublishRequestFor | ja — Alla enhetstyper; page som exempel i testet. |
-| `content.ts` | `discardContentDraft` | skriver | pages.edit[slug] · redigera | guard(target, "discard") → checkContentTarget; sedan clearPublishRequestFor | ja |
+| `content.ts` | `publishContent` | skriver | pages.edit[slug] · + content.publish | guard(target, "publish") → checkContentTarget; "Begär publicering" rensas i lagringslagrets batch | ja — vägar: page, post, services, seo, entry, locale |
+| `content.ts` | `discardContentDraft` | skriver | pages.edit[slug] · redigera | guard(target, "discard") → checkContentTarget; "Begär publicering" rensas i lagringslagrets batch | ja — vägar: page, post, services, seo, entry, locale |
 | `content.ts` | `scheduleContent` | skriver | pages.edit[slug] · + content.publish | guard(target, "publish") → checkContentTarget | ja |
 | `content.ts` | `cancelContentSchedule` | skriver | pages.edit[slug] · + content.publish | guard(target, "publish") → checkContentTarget | ja |
 | `content.ts` | `restoreContentRevision` | skriver | pages.edit[slug] · + history.restore (utan utkastläge + content.publish) | requireRevisionRestore(siteId, revisionId) — enheten ur revisionen | ja |
 | `undo.ts` | `undoActivity` | skriver | pages.edit[slug] · + history.restore + content.publish | checkUndoAction(entry.siteId, entry.undoData) — history.restore + redigera + content.publish per enhet | ja |
-| `translations.ts` | `saveTranslationAction` | skriver | pages.edit[slug] · spara (utkastläge: redigera; annars + content.publish) | requireTranslationSave(siteId, entityType, entityId) — samma behörighet som enheten; skrivs live tills översättningar får utkast | ja |
+| `translations.ts` | `saveTranslationAction` | skriver | pages.edit[slug] · spara (utkastläge: redigera; annars + content.publish) | requireTranslationSave(siteId, entityType, entityId) — samma behörighet som enheten (utkast i utkastläge, annars live + content.publish) | ja — vägar: page, post, services, seo, entry |
 | `publish-request.ts` | `requestPublishAction` | skriver | pages.edit[slug] · redigera, utkastläge, saknar content.publish | checkContentTarget(target, "request") + notifyPublishRequest | ja |
 | `media.ts` | `deleteMedia` | skriver | media.manage | checkWritePermission(user, siteId, "media.manage") | ja |
 | `quotes.ts` | `setQuoteStatus` | skriver | quotes.manage | requirePermission(siteId, "quotes.manage") | medvetet öppet — BILLING.md: förfrågningar ska aldrig tappas; att markera/radera en förfrågan rör inte sajtens innehåll (som före fas 4). |

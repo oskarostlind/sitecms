@@ -49,8 +49,8 @@ import { apiKeyColumns, generateApiKey } from "../lib/api-keys";
 import { resolveAccess, type Access, type ContentEntity, type PermissionSet } from "../lib/permissions";
 import { requirementAllows } from "../lib/permissions/rules";
 import { ACTION_MATRIX, type MatrixRow } from "../lib/permissions/matrix";
-import { FORBIDDEN_PERMISSION_MESSAGE, getCustomRoleNav, getSiteAccess } from "../lib/permissions/guard";
-import { filterActivityRows, listPendingPublishRequests } from "../lib/permissions/content-guard";
+import { FORBIDDEN_PERMISSION_MESSAGE, getCustomRoleNav, getSiteAccess, requirePageViewById } from "../lib/permissions/guard";
+import { filterActivityRows, listPendingPublishRequests, requireCollectionView, requireEntityView, requireHistoryView } from "../lib/permissions/content-guard";
 import { SITE_LOCKED_MESSAGE, isSiteLocked } from "../lib/billing/guard";
 import { recordRevision, saveEntity, getDraft, loadLive } from "../lib/content/store";
 import { servicesEntityId, applyPagePatch, type PageData } from "../lib/content/model";
@@ -133,7 +133,7 @@ async function freshSite(draftMode: boolean, owner: User = people["ägare"]): Pr
   const name = `Behörighetstest ${counter}`;
   const [site] = await db
     .insert(sites)
-    // Två språk så att översättningarna (`locale: "en"`) går hela vägen.
+    // Två språk så att översättningsvägarna (`locale: "en"`) går hela vägen.
     .values({ name, slug: `${SLUG_PREFIX}${counter}-${randomUUID().slice(0, 8)}`, draftMode, createdByUserId: owner.id, locales: ["sv", "en"] })
     .returning({ id: sites.id });
   const siteId = site.id;
@@ -231,7 +231,8 @@ type Prepared = {
   /** Ersätter sajtens utkastläge i förväntan (t.ex. översättningar som skrivs live). */
   draftMode?: boolean;
 };
-type Variant = { label: string; prepare: (s: FreshSite) => Promise<Prepared> | Prepared };
+/** `path` = nyckeln i matrisradens `paths` (krävs när raden har vägar). */
+type Variant = { label: string; path?: string; prepare: (s: FreshSite) => Promise<Prepared> | Prepared };
 
 const HOME: ContentEntity = { type: "page", pageSlug: "home" };
 const ABOUT: ContentEntity = { type: "page", pageSlug: "om-oss" };
@@ -245,22 +246,42 @@ const tomorrow = (() => {
   return d.toISOString().slice(0, 10);
 })();
 
-const contentTargets = (s: FreshSite): { label: string; target: { siteId: string; type: "page" | "post" | "services" | "seo"; entityId: string }; entity: ContentEntity }[] => [
-  { label: "home", target: { siteId: s.id, type: "page", entityId: s.homeId }, entity: HOME },
-  { label: "om-oss", target: { siteId: s.id, type: "page", entityId: s.aboutId }, entity: ABOUT },
-  { label: "inlägg", target: { siteId: s.id, type: "post", entityId: s.publishedPostId }, entity: POST },
-  { label: "tjänster", target: { siteId: s.id, type: "services", entityId: servicesEntityId(s.id) }, entity: SERVICES },
-  { label: "seo", target: { siteId: s.id, type: "seo", entityId: "home" }, entity: SEO },
+type ContentTarget = { siteId: string; type: "page" | "post" | "services" | "seo" | "entry"; entityId: string; locale?: string };
+
+const contentTargets = (s: FreshSite): { label: string; path: string; target: ContentTarget; entity: ContentEntity }[] => [
+  { label: "home", path: "page", target: { siteId: s.id, type: "page", entityId: s.homeId }, entity: HOME },
+  { label: "om-oss", path: "page", target: { siteId: s.id, type: "page", entityId: s.aboutId }, entity: ABOUT },
+  { label: "inlägg", path: "post", target: { siteId: s.id, type: "post", entityId: s.publishedPostId }, entity: POST },
+  { label: "tjänster", path: "services", target: { siteId: s.id, type: "services", entityId: servicesEntityId(s.id) }, entity: SERVICES },
+  { label: "seo", path: "seo", target: { siteId: s.id, type: "seo", entityId: "home" }, entity: SEO },
+  { label: "post", path: "entry", target: { siteId: s.id, type: "entry", entityId: s.publishedEntryId }, entity: ENTRY },
+  { label: "home (en)", path: "locale", target: { siteId: s.id, type: "page", entityId: s.homeId, locale: "en" }, entity: HOME },
+  { label: "om-oss (en)", path: "locale", target: { siteId: s.id, type: "page", entityId: s.aboutId, locale: "en" }, entity: ABOUT },
+  { label: "inlägg (en)", path: "locale", target: { siteId: s.id, type: "post", entityId: s.publishedPostId, locale: "en" }, entity: POST },
+  { label: "post (en)", path: "locale", target: { siteId: s.id, type: "entry", entityId: s.publishedEntryId, locale: "en" }, entity: ENTRY },
 ];
 
-function contentVariants(run: (target: ReturnType<typeof contentTargets>[number]["target"]) => Promise<unknown>): Variant[] {
-  return ["home", "om-oss", "inlägg", "tjänster", "seo"].map((label) => ({
-    label,
-    prepare: (s: FreshSite) => {
-      const t = contentTargets(s).find((x) => x.label === label)!;
-      return { call: () => run(t.target), entities: [t.entity] };
-    },
-  }));
+const CONTENT_LABELS = ["home", "om-oss", "inlägg", "tjänster", "seo", "post", "home (en)", "om-oss (en)", "inlägg (en)", "post (en)"];
+
+function contentVariants(run: (target: ContentTarget) => Promise<unknown>): Variant[] {
+  return CONTENT_LABELS.map((label) => {
+    const path = contentTargets({ id: "" } as FreshSite).find((x) => x.label === label)!.path;
+    return {
+      label,
+      path,
+      prepare: (s: FreshSite) => {
+        const t = contentTargets(s).find((x) => x.label === label)!;
+        return { call: () => run(t.target), entities: [t.entity] };
+      },
+    };
+  });
+}
+
+/** Revision att återställa/ångra (ägaren skapar den före anropet). */
+async function revisionFor(ref: { siteId: string; type: "page" | "post" | "entry"; entityId: string; locale?: string }): Promise<string> {
+  const revisionId = await recordRevision(ref, "direct", { userId: people["ägare"].id, email: people["ägare"].email });
+  assert.ok(revisionId, `revision för ${ref.type} ${ref.locale ?? ""}`);
+  return revisionId!;
 }
 
 const FIXTURES: Record<string, Variant[]> = {
@@ -325,19 +346,30 @@ const FIXTURES: Record<string, Variant[]> = {
   "lib/actions/seo.ts#updateSeoMeta": [{ label: "", prepare: (s) => ({ call: () => seoActions.updateSeoMeta(s.id, s.seoId, fd({ title: "Ny" })), entities: [SEO] }) }],
   "lib/actions/seo.ts#deleteSeoMeta": [{ label: "", prepare: (s) => ({ call: () => seoActions.deleteSeoMeta(s.id, s.seoId), entities: [SEO] }) }],
   "lib/actions/collections.ts#saveEntryAction": [
-    { label: "ny", prepare: (s) => ({ call: () => collectionActions.saveEntryAction(s.id, "medarbetare", null, { values: { namn: "Cia" } }), entities: [ENTRY] }) },
-    { label: "opublicerad", prepare: (s) => ({ call: () => collectionActions.saveEntryAction(s.id, "medarbetare", s.draftEntryId, { values: { namn: "Bo 2" } }), entities: [ENTRY] }) },
+    { label: "ny", path: "new", prepare: (s) => ({ call: () => collectionActions.saveEntryAction(s.id, "medarbetare", null, { values: { namn: "Cia" } }), entities: [ENTRY] }) },
+    { label: "opublicerad", path: "existing", prepare: (s) => ({ call: () => collectionActions.saveEntryAction(s.id, "medarbetare", s.draftEntryId, { values: { namn: "Bo 2" } }), entities: [ENTRY] }) },
     {
       // Utkastläge: utkast (redigeringsrätt räcker). Annars live + content.publish.
       label: "publicerad",
-      prepare: (s) => ({
-        call: () => collectionActions.saveEntryAction(s.id, "medarbetare", s.publishedEntryId, { values: { namn: "Anna 2" } }),
-        entities: [ENTRY],
-      }),
+      path: "existing",
+      prepare: (s) => ({ call: () => collectionActions.saveEntryAction(s.id, "medarbetare", s.publishedEntryId, { values: { namn: "Anna 2" } }), entities: [ENTRY] }),
     },
   ],
   "lib/actions/collections.ts#setEntryPublishedAction": [
-    { label: "", prepare: (s) => ({ call: () => collectionActions.setEntryPublishedAction(s.id, "medarbetare", s.draftEntryId, true), entities: [ENTRY] }) },
+    { label: "publicera", path: "publish", prepare: (s) => ({ call: () => collectionActions.setEntryPublishedAction(s.id, "medarbetare", s.draftEntryId, true), entities: [ENTRY] }) },
+    {
+      label: "publicera utkast",
+      path: "publish",
+      prepare: async (s) => {
+        // Ett sparat utkast på den publicerade posten (i utkastläge = publishDraft).
+        await saveEntity({ siteId: s.id, type: "entry", entityId: s.publishedEntryId }, { slug: "anna", data: { namn: "Anna (utkast)" } } as never, {
+          draftMode: true,
+          actor: { userId: people["ägare"].id, email: people["ägare"].email },
+        });
+        return { call: () => collectionActions.setEntryPublishedAction(s.id, "medarbetare", s.publishedEntryId, true), entities: [ENTRY] };
+      },
+    },
+    { label: "avpublicera", path: "unpublish", prepare: (s) => ({ call: () => collectionActions.setEntryPublishedAction(s.id, "medarbetare", s.publishedEntryId, false), entities: [ENTRY] }) },
   ],
   "lib/actions/collections.ts#deleteEntryAction": [
     { label: "publicerad", prepare: (s) => ({ call: () => collectionActions.deleteEntryAction(s.id, "medarbetare", s.publishedEntryId), entities: [ENTRY], published: true }) },
@@ -352,32 +384,39 @@ const FIXTURES: Record<string, Variant[]> = {
   "lib/actions/content.ts#scheduleContent": contentVariants((t) => contentActions.scheduleContent(t, tomorrow, "08:00")),
   "lib/actions/content.ts#cancelContentSchedule": contentVariants((t) => contentActions.cancelContentSchedule(t)),
   "lib/actions/content.ts#restoreContentRevision": [
-    {
-      label: "home",
-      prepare: async (s) => {
-        const revisionId = await recordRevision({ siteId: s.id, type: "page", entityId: s.homeId }, "direct", { userId: people["ägare"].id, email: people["ägare"].email });
-        assert.ok(revisionId, "revision för home");
-        return { call: () => contentActions.restoreContentRevision(s.id, revisionId!), entities: [HOME] };
-      },
-    },
-    {
-      label: "om-oss",
-      prepare: async (s) => {
-        const revisionId = await recordRevision({ siteId: s.id, type: "page", entityId: s.aboutId }, "direct", { userId: people["ägare"].id, email: people["ägare"].email });
-        return { call: () => contentActions.restoreContentRevision(s.id, revisionId!), entities: [ABOUT] };
-      },
-    },
-    {
-      label: "inlägg",
-      prepare: async (s) => {
-        const revisionId = await recordRevision({ siteId: s.id, type: "post", entityId: s.publishedPostId }, "direct", { userId: people["ägare"].id, email: people["ägare"].email });
-        return { call: () => contentActions.restoreContentRevision(s.id, revisionId!), entities: [POST] };
-      },
-    },
+    { label: "home", path: "page", prepare: async (s) => {
+      const id = await revisionFor({ siteId: s.id, type: "page", entityId: s.homeId });
+      return { call: () => contentActions.restoreContentRevision(s.id, id), entities: [HOME] };
+    } },
+    { label: "om-oss", path: "page", prepare: async (s) => {
+      const id = await revisionFor({ siteId: s.id, type: "page", entityId: s.aboutId });
+      return { call: () => contentActions.restoreContentRevision(s.id, id), entities: [ABOUT] };
+    } },
+    { label: "inlägg", path: "post", prepare: async (s) => {
+      const id = await revisionFor({ siteId: s.id, type: "post", entityId: s.publishedPostId });
+      return { call: () => contentActions.restoreContentRevision(s.id, id), entities: [POST] };
+    } },
+    { label: "post", path: "entry", prepare: async (s) => {
+      const id = await revisionFor({ siteId: s.id, type: "entry", entityId: s.publishedEntryId });
+      return { call: () => contentActions.restoreContentRevision(s.id, id), entities: [ENTRY] };
+    } },
+    { label: "home (en)", path: "locale", prepare: async (s) => {
+      const id = await revisionFor({ siteId: s.id, type: "page", entityId: s.homeId, locale: "en" });
+      return { call: () => contentActions.restoreContentRevision(s.id, id), entities: [HOME] };
+    } },
+    { label: "om-oss (en)", path: "locale", prepare: async (s) => {
+      const id = await revisionFor({ siteId: s.id, type: "page", entityId: s.aboutId, locale: "en" });
+      return { call: () => contentActions.restoreContentRevision(s.id, id), entities: [ABOUT] };
+    } },
+    { label: "post (en)", path: "locale", prepare: async (s) => {
+      const id = await revisionFor({ siteId: s.id, type: "entry", entityId: s.publishedEntryId, locale: "en" });
+      return { call: () => contentActions.restoreContentRevision(s.id, id), entities: [ENTRY] };
+    } },
   ],
   "lib/actions/undo.ts#undoActivity": [
     {
       label: "block på home",
+      path: "blocks",
       prepare: async (s) => {
         const [row] = await db
           .insert(auditLogs)
@@ -388,6 +427,7 @@ const FIXTURES: Record<string, Variant[]> = {
     },
     {
       label: "block på om-oss",
+      path: "blocks",
       prepare: async (s) => {
         const [row] = await db
           .insert(auditLogs)
@@ -398,6 +438,7 @@ const FIXTURES: Record<string, Variant[]> = {
     },
     {
       label: "inlägg",
+      path: "post",
       prepare: async (s) => {
         const [post] = await db.select().from(posts).where(eq(posts.id, s.publishedPostId));
         const snapshot = {
@@ -411,12 +452,39 @@ const FIXTURES: Record<string, Variant[]> = {
         return { call: () => undoActions.undoActivity(row.id), entities: [POST] };
       },
     },
+    {
+      label: "revision: post",
+      path: "revision",
+      prepare: async (s) => {
+        const revisionId = await revisionFor({ siteId: s.id, type: "entry", entityId: s.publishedEntryId });
+        const [row] = await db
+          .insert(auditLogs)
+          .values({ userId: people["ägare"].id, userEmail: people["ägare"].email, siteId: s.id, action: "entries.update", detail: "x", undoData: { kind: "revision", entityType: "entry", entityId: s.publishedEntryId, locale: "", revisionId } })
+          .returning({ id: auditLogs.id });
+        return { call: () => undoActions.undoActivity(row.id), entities: [ENTRY] };
+      },
+    },
+    {
+      label: "revision: om-oss (en)",
+      path: "revision",
+      prepare: async (s) => {
+        const revisionId = await revisionFor({ siteId: s.id, type: "page", entityId: s.aboutId, locale: "en" });
+        const [row] = await db
+          .insert(auditLogs)
+          .values({ userId: people["ägare"].id, userEmail: people["ägare"].email, siteId: s.id, action: "translations.save", detail: "x", undoData: { kind: "revision", entityType: "page", entityId: s.aboutId, locale: "en", revisionId } })
+          .returning({ id: auditLogs.id });
+        return { call: () => undoActions.undoActivity(row.id), entities: [ABOUT] };
+      },
+    },
   ],
   "lib/actions/translations.ts#saveTranslationAction": [
-    { label: "home", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.homeId, fd({})), entities: [HOME] }) },
-    { label: "om-oss", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.aboutId, fd({})), entities: [ABOUT] }) },
-    { label: "inlägg", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "post", s.publishedPostId, fd({})), entities: [POST] }) },
-    { label: "tjänster", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "services", s.id, fd({})), entities: [SERVICES] }) },
+    // Utkastläge: utkast på språket (redigeringsrätt räcker). Annars live + content.publish.
+    { label: "home", path: "page", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.homeId, fd({ "block:hero.title": "Hello" })), entities: [HOME] }) },
+    { label: "om-oss", path: "page", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.aboutId, fd({ "block:hero.title": "About" })), entities: [ABOUT] }) },
+    { label: "inlägg", path: "post", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "post", s.publishedPostId, fd({ title: "Published" })), entities: [POST] }) },
+    { label: "tjänster", path: "services", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "services", s.id, fd({})), entities: [SERVICES] }) },
+    { label: "seo", path: "seo", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "seo", "home", fd({ title: "Home" })), entities: [SEO] }) },
+    { label: "post", path: "entry", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "entry", s.publishedEntryId, fd({ "entry:namn": "Anna EN" })), entities: [ENTRY] }) },
   ],
   "lib/actions/publish-request.ts#requestPublishAction": contentVariants((t) => publishRequestActions.requestPublishAction(t)),
   "lib/actions/media.ts#deleteMedia": [{ label: "", prepare: (s) => ({ call: () => mediaActions.deleteMedia(s.id, s.mediaId) }) }],
@@ -534,6 +602,9 @@ async function sweep(draftMode: boolean) {
   for (const row of rows) {
     const key = `${row.file}#${row.name}`;
     for (const variant of FIXTURES[key] ?? []) {
+      const path = row.paths ? row.paths.find((p) => p.key === variant.path) : undefined;
+      if (row.paths && !path) throw new Error(`${key} [${variant.label}]: fixturen saknar giltig väg (path)`);
+      const requirement = path?.requirement ?? row.requirement;
       for (const role of ROLES) {
         const site = await freshSite(draftMode);
         setUser(people["ägare"]);
@@ -542,7 +613,7 @@ async function sweep(draftMode: boolean) {
         const outcome = await run(key, prepared.call);
         setUser(null);
         calls += 1;
-        const expectedAllowed = requirementAllows(row.requirement, {
+        const expectedAllowed = requirementAllows(requirement, {
           loggedIn: true,
           isAdmin: false,
           access: accessFor(role),
@@ -552,7 +623,7 @@ async function sweep(draftMode: boolean) {
         });
         const expected: Outcome = expectedAllowed ? "tillåten" : "nekad";
         if (outcome !== expected) {
-          mismatches.push(`${row.name}${variant.label ? ` [${variant.label}]` : ""} som ${role}: väntade ${expected}, fick ${outcome}`);
+          mismatches.push(`${row.name}${variant.label ? ` [${variant.label}]` : ""}${path ? ` (väg ${path.key})` : ""} som ${role}: väntade ${expected}, fick ${outcome}`);
         }
       }
     }
@@ -597,6 +668,22 @@ async function main() {
     assert.deepEqual(missing, []);
     const stale = Object.keys(FIXTURES).filter((key) => !ACTION_MATRIX.some((row) => `${row.file}#${row.name}` === key));
     assert.deepEqual(stale, []);
+    // Varje väg i matrisen (poster, översättningar, Ångra via revision …) har minst en fixture,
+    // och varje fixture på en rad med vägar pekar på en väg som finns.
+    const uncovered: string[] = [];
+    const unknown: string[] = [];
+    for (const row of siteBoundWrites()) {
+      const key = `${row.file}#${row.name}`;
+      const variants = FIXTURES[key] ?? [];
+      if (!row.paths) {
+        for (const v of variants) if (v.path) unknown.push(`${key} [${v.label}] → ${v.path} (raden har inga vägar)`);
+        continue;
+      }
+      for (const path of row.paths) if (!variants.some((v) => v.path === path.key)) uncovered.push(`${key} → ${path.key}`);
+      for (const v of variants) if (!row.paths.some((p) => p.key === v.path)) unknown.push(`${key} [${v.label}] → ${v.path ?? "(ingen väg)"}`);
+    }
+    assert.deepEqual(uncovered, [], `vägar utan fixture: ${uncovered.join(", ")}`);
+    assert.deepEqual(unknown, [], `fixtures utan väg i matrisen: ${unknown.join(", ")}`);
   });
 
   let total = 0;
@@ -790,6 +877,30 @@ async function main() {
     assert.equal(await run("saveEntryAction", () => collectionActions.saveEntryAction(s.id, "medarbetare", s.publishedEntryId, { values: { namn: "x" } })), "nekad");
     assert.equal(await run("saveTranslationAction", () => translationActions.saveTranslationAction(s.id, "en", "page", s.homeId, fd({ "block:hero.title": "x" }))), "nekad");
     setUser(null);
+  });
+
+  await test("sidor: redigeringsvyer och historik med ?locale= och typ=entry kräver enhetens behörighet", async () => {
+    const s = await freshSite(true);
+    const cases: { label: string; call: () => Promise<unknown>; allowed: Record<RoleName, boolean> }[] = [
+      { label: "historik typ=entry (samma på alla språk)", call: () => requireHistoryView(s.id, { typ: "entry", id: s.publishedEntryId }), allowed: { "ägare": true, "redaktör": true, Skribent: true, "Säljare": false, "annan sajt": false } },
+      { label: "historik typ=page om-oss", call: () => requireHistoryView(s.id, { typ: "page", id: s.aboutId }), allowed: { "ägare": true, "redaktör": true, Skribent: false, "Säljare": false, "annan sajt": false } },
+      { label: "historik typ=services", call: () => requireHistoryView(s.id, { typ: "services", id: servicesEntityId(s.id) }), allowed: { "ägare": true, "redaktör": true, Skribent: false, "Säljare": false, "annan sajt": false } },
+      { label: "sida home ?locale=en", call: () => requirePageViewById(s.id, s.homeId), allowed: { "ägare": true, "redaktör": true, Skribent: true, "Säljare": false, "annan sajt": false } },
+      { label: "post ?locale=en", call: () => requireCollectionView(s.id, "medarbetare"), allowed: { "ägare": true, "redaktör": true, Skribent: true, "Säljare": false, "annan sajt": false } },
+      { label: "översättningsvy entry", call: () => requireEntityView(s.id, "entry", s.publishedEntryId), allowed: { "ägare": true, "redaktör": true, Skribent: true, "Säljare": false, "annan sajt": false } },
+      { label: "översättningsvy seo", call: () => requireEntityView(s.id, "seo", "home"), allowed: { "ägare": true, "redaktör": true, Skribent: false, "Säljare": false, "annan sajt": false } },
+    ];
+    const wrong: string[] = [];
+    for (const c of cases) {
+      for (const role of ROLES) {
+        setUser(userFor(role));
+        const outcome = await run(c.label, c.call);
+        setUser(null);
+        const expected: Outcome = c.allowed[role] ? "tillåten" : "nekad";
+        if (outcome !== expected) wrong.push(`${c.label} som ${role}: väntade ${expected}, fick ${outcome}`);
+      }
+    }
+    assert.deepEqual(wrong, [], wrong.join("\n"));
   });
 
   console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);

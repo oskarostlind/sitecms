@@ -40,7 +40,51 @@ export type MatrixRow = {
   verify?: string;
   billing: Billing;
   note?: string;
+  /**
+   * Vägar genom samma export/sida som kräver olika enheter eller åtgärder
+   * (t.ex. publishContent för sida, inlägg, post och översättning). Varje väg
+   * har ett eget krav; scripts/permissions-db-test.ts kräver minst en fixture
+   * per väg (`path` i fixturen) och faller för en fixture utan väg.
+   * Sidor: `verify` måste stå i filen (scripts/permissions-test.ts).
+   */
+  paths?: readonly MatrixPath[];
 };
+
+export type MatrixPath = {
+  /** Kort nyckel, t.ex. "entry" eller "locale". Unik inom raden. */
+  key: string;
+  /** Läsbar beskrivning i tabellen. */
+  label: string;
+  requirement: Requirement;
+  /** Sidor: text som måste finnas i filen för vägen. */
+  verify?: string;
+};
+
+type EntityKindName = "page" | "post" | "services" | "seo" | "entry";
+type ActionName = "save" | "publish" | "restore" | "discard" | "undo" | "request" | "view";
+
+/** En väg per enhetstyp (+ översättning) för actions som tar `{ type, entityId, locale }`. */
+function entityPaths(action: ActionName, kinds: readonly EntityKindName[], options: { locale?: boolean } = {}): MatrixPath[] {
+  const label: Record<EntityKindName, string> = {
+    page: "sida (pages.edit[slug])",
+    post: "inlägg",
+    services: "tjänster",
+    seo: "SEO-rad",
+    entry: "post i samling (collections.edit[nyckel])",
+  };
+  const out: MatrixPath[] = kinds.map((kind) => ({ key: kind, label: label[kind], requirement: { kind: "entity", entity: kind, action } }));
+  if (options.locale) {
+    out.push({ key: "locale", label: "översättning (`locale`) — enhetens behörighet, samma på alla språk", requirement: { kind: "entity", entity: "page", action } });
+  }
+  return out;
+}
+
+const ALL_KINDS: readonly EntityKindName[] = ["page", "post", "services", "seo", "entry"];
+
+/** Redigeringsvy på ett översättningsspråk (`?locale=`): samma krav som vyn. */
+function localePath(requirement: Requirement, verify: string): MatrixPath[] {
+  return [{ key: "locale", label: "`?locale=<översättning>` — samma behörighet som enheten", requirement, verify }];
+}
 
 const OWNER_WRITE = "requireSiteOwnerWrite(siteId)";
 
@@ -111,19 +155,19 @@ export const ACTION_MATRIX: readonly MatrixRow[] = [
   { file: "lib/actions/seo.ts", name: "createSeoMeta", access: "skriver", requirement: { kind: "entity", entity: "seo", action: "save" }, guard: 'requireEntityAction(siteId, { type: "seo" }, "save")', verify: 'requireEntityAction(siteId, { type: "seo" }, "save")', billing: "ja" },
   { file: "lib/actions/seo.ts", name: "updateSeoMeta", access: "skriver", requirement: { kind: "entity", entity: "seo", action: "save" }, guard: 'requireEntityAction(siteId, { type: "seo" }, "save")', verify: 'requireEntityAction(siteId, { type: "seo" }, "save")', billing: "ja" },
   { file: "lib/actions/seo.ts", name: "deleteSeoMeta", access: "skriver", requirement: { kind: "entity", entity: "seo", action: "publish" }, guard: 'requireEntityAction(siteId, { type: "seo" }, "publish") — tas bort live', verify: 'requireEntityAction(siteId, { type: "seo" }, "publish")', billing: "ja" },
-  { file: "lib/actions/collections.ts", name: "saveEntryAction", access: "skriver", requirement: { kind: "entity", entity: "entry", action: "save" }, guard: "checkEntrySave(siteId, collectionKey, entryId) — collections.edit[nyckel]; utkast i utkastläge, annars live + content.publish", verify: "checkEntrySave(siteId, collectionKey, entryId)", billing: "ja" },
-  { file: "lib/actions/collections.ts", name: "setEntryPublishedAction", access: "skriver", requirement: { kind: "entity", entity: "entry", action: "publish" }, guard: 'writableActor(siteId, collectionKey, "publish") → checkEntryAction', verify: 'writableActor(siteId, collectionKey, "publish")', billing: "ja" },
+  { file: "lib/actions/collections.ts", name: "saveEntryAction", access: "skriver", requirement: { kind: "entity", entity: "entry", action: "save" }, guard: "checkEntrySave(siteId, collectionKey, entryId) — collections.edit[nyckel]; utkast i utkastläge, annars live + content.publish", verify: "checkEntrySave(siteId, collectionKey, entryId)", billing: "ja", paths: [{ key: "new", label: "ny post (skapas opublicerad)", requirement: { kind: "entity", entity: "entry", action: "save" } }, { key: "existing", label: "befintlig post (utkast i utkastläge, annars live)", requirement: { kind: "entity", entity: "entry", action: "save" } }] },
+  { file: "lib/actions/collections.ts", name: "setEntryPublishedAction", access: "skriver", requirement: { kind: "entity", entity: "entry", action: "publish" }, guard: 'writableActor(siteId, collectionKey, "publish") → checkEntryAction', verify: 'writableActor(siteId, collectionKey, "publish")', billing: "ja", paths: [{ key: "publish", label: "publicera (i utkastläge = publishDraft)", requirement: { kind: "entity", entity: "entry", action: "publish" } }, { key: "unpublish", label: "avpublicera (alltid live)", requirement: { kind: "entity", entity: "entry", action: "publish" } }] },
   { file: "lib/actions/collections.ts", name: "deleteEntryAction", access: "skriver", requirement: { kind: "entity", entity: "entry", action: "delete" }, guard: "requireEntryDelete(siteId, collectionKey, entryId) — publicerad: + content.publish", verify: "requireEntryDelete(siteId, collectionKey, entryId)", billing: "ja" },
   { file: "lib/actions/collections.ts", name: "moveEntryAction", access: "skriver", requirement: { kind: "entity", entity: "entry", action: "publish" }, guard: 'writableActor(siteId, collectionKey, "publish") — ordningen skrivs live', verify: 'writableActor(siteId, collectionKey, "publish")', billing: "ja" },
   { file: "lib/actions/collections.ts", name: "reorderVisibleEntriesAction", access: "skriver", requirement: { kind: "entity", entity: "entry", action: "publish" }, guard: 'writableActor(siteId, collectionKey, "publish") — ordningen skrivs live', verify: 'writableActor(siteId, collectionKey, "publish")', billing: "ja" },
-  { file: "lib/actions/content.ts", name: "publishContent", access: "skriver", requirement: { kind: "entity", entity: "page", action: "publish" }, guard: 'guard(target, "publish") → checkContentTarget; sedan clearPublishRequestFor', verify: 'guard(target, "publish")', billing: "ja", note: "Alla enhetstyper; page som exempel i testet." },
-  { file: "lib/actions/content.ts", name: "discardContentDraft", access: "skriver", requirement: { kind: "entity", entity: "page", action: "discard" }, guard: 'guard(target, "discard") → checkContentTarget; sedan clearPublishRequestFor', verify: 'guard(target, "discard")', billing: "ja" },
-  { file: "lib/actions/content.ts", name: "scheduleContent", access: "skriver", requirement: { kind: "entity", entity: "page", action: "publish" }, guard: 'guard(target, "publish") → checkContentTarget', verify: 'guard(target, "publish")', billing: "ja" },
-  { file: "lib/actions/content.ts", name: "cancelContentSchedule", access: "skriver", requirement: { kind: "entity", entity: "page", action: "publish" }, guard: 'guard(target, "publish") → checkContentTarget', verify: 'guard(target, "publish")', billing: "ja" },
-  { file: "lib/actions/content.ts", name: "restoreContentRevision", access: "skriver", requirement: { kind: "entity", entity: "page", action: "restore" }, guard: "requireRevisionRestore(siteId, revisionId) — enheten ur revisionen", verify: "requireRevisionRestore(siteId, revisionId)", billing: "ja" },
-  { file: "lib/actions/undo.ts", name: "undoActivity", access: "skriver", requirement: { kind: "entities", entity: "page", action: "undo" }, guard: "checkUndoAction(entry.siteId, entry.undoData) — history.restore + redigera + content.publish per enhet", verify: "checkUndoAction(entry.siteId, entry.undoData)", billing: "ja" },
-  { file: "lib/actions/translations.ts", name: "saveTranslationAction", access: "skriver", requirement: { kind: "entity", entity: "page", action: "save" }, guard: "requireTranslationSave(siteId, entityType, entityId) — samma behörighet som enheten (utkast i utkastläge, annars live + content.publish)", verify: "requireTranslationSave(siteId, entityType, entityId)", billing: "ja" },
-  { file: "lib/actions/publish-request.ts", name: "requestPublishAction", access: "skriver", requirement: { kind: "entity", entity: "page", action: "request" }, guard: 'checkContentTarget(target, "request") + notifyPublishRequest', verify: 'checkContentTarget(target, "request")', billing: "ja" },
+  { file: "lib/actions/content.ts", name: "publishContent", access: "skriver", requirement: { kind: "entity", entity: "page", action: "publish" }, guard: 'guard(target, "publish") → checkContentTarget; "Begär publicering" rensas i lagringslagrets batch', verify: 'guard(target, "publish")', billing: "ja", note: "Alla enhetstyper; page som exempel i testet.", paths: entityPaths("publish", ALL_KINDS, { locale: true }) },
+  { file: "lib/actions/content.ts", name: "discardContentDraft", access: "skriver", requirement: { kind: "entity", entity: "page", action: "discard" }, guard: 'guard(target, "discard") → checkContentTarget; "Begär publicering" rensas i lagringslagrets batch', verify: 'guard(target, "discard")', billing: "ja", paths: entityPaths("discard", ALL_KINDS, { locale: true }) },
+  { file: "lib/actions/content.ts", name: "scheduleContent", access: "skriver", requirement: { kind: "entity", entity: "page", action: "publish" }, guard: 'guard(target, "publish") → checkContentTarget', verify: 'guard(target, "publish")', billing: "ja", paths: entityPaths("publish", ALL_KINDS, { locale: true }) },
+  { file: "lib/actions/content.ts", name: "cancelContentSchedule", access: "skriver", requirement: { kind: "entity", entity: "page", action: "publish" }, guard: 'guard(target, "publish") → checkContentTarget', verify: 'guard(target, "publish")', billing: "ja", paths: entityPaths("publish", ALL_KINDS, { locale: true }) },
+  { file: "lib/actions/content.ts", name: "restoreContentRevision", access: "skriver", requirement: { kind: "entity", entity: "page", action: "restore" }, guard: "requireRevisionRestore(siteId, revisionId) — enheten ur revisionen", verify: "requireRevisionRestore(siteId, revisionId)", billing: "ja", paths: entityPaths("restore", ["page", "post", "entry"], { locale: true }) },
+  { file: "lib/actions/undo.ts", name: "undoActivity", access: "skriver", requirement: { kind: "entities", entity: "page", action: "undo" }, guard: "checkUndoAction(entry.siteId, entry.undoData) — history.restore + redigera + content.publish per enhet (block, inlägg, revision)", verify: "checkUndoAction(entry.siteId, entry.undoData)", billing: "ja", paths: [{ key: "blocks", label: "block (varje berörd sida)", requirement: { kind: "entities", entity: "page", action: "undo" } }, { key: "post", label: "inlägg (post.update/post.delete)", requirement: { kind: "entity", entity: "post", action: "undo" } }, { key: "revision", label: "revision (poster, översättningar) — enhetens behörighet + history.restore", requirement: { kind: "entity", entity: "entry", action: "undo" } }] },
+  { file: "lib/actions/translations.ts", name: "saveTranslationAction", access: "skriver", requirement: { kind: "entity", entity: "page", action: "save" }, guard: "requireTranslationSave(siteId, entityType, entityId) — samma behörighet som enheten (utkast i utkastläge, annars live + content.publish)", verify: "requireTranslationSave(siteId, entityType, entityId)", billing: "ja", paths: entityPaths("save", ALL_KINDS) },
+  { file: "lib/actions/publish-request.ts", name: "requestPublishAction", access: "skriver", requirement: { kind: "entity", entity: "page", action: "request" }, guard: 'checkContentTarget(target, "request") + notifyPublishRequest', verify: 'checkContentTarget(target, "request")', billing: "ja", paths: entityPaths("request", ALL_KINDS, { locale: true }) },
   { file: "lib/actions/media.ts", name: "deleteMedia", access: "skriver", requirement: { kind: "permission", permission: "media.manage" }, guard: 'checkWritePermission(user, siteId, "media.manage")', verify: '"media.manage"', billing: "ja" },
   { file: "lib/actions/quotes.ts", name: "setQuoteStatus", access: "skriver", requirement: { kind: "permission", permission: "quotes.manage" }, guard: 'requirePermission(siteId, "quotes.manage")', verify: 'requirePermission(siteId, "quotes.manage")', billing: "medvetet öppet", note: "BILLING.md: förfrågningar ska aldrig tappas; att markera/radera en förfrågan rör inte sajtens innehåll (som före fas 4)." },
   { file: "lib/actions/quotes.ts", name: "deleteQuote", access: "skriver", requirement: { kind: "permission", permission: "quotes.manage" }, guard: 'requirePermission(siteId, "quotes.manage")', verify: 'requirePermission(siteId, "quotes.manage")', billing: "medvetet öppet", note: "Som setQuoteStatus." },
@@ -150,7 +194,7 @@ export const PAGE_MATRIX: readonly MatrixRow[] = [
   { file: "app/admin/sites/[siteId]/aktivitet/page.tsx", name: "page", access: "läser", requirement: { kind: "member" }, guard: "requireSiteAccessDetails + filterActivityRows; Ångra bara med history.restore + content.publish", verify: "filterActivityRows(", billing: "nej (läser)" },
   { file: "app/admin/sites/[siteId]/forfragningar/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "quotes.view" }, guard: 'requirePermission(siteId, "quotes.view")', verify: 'requirePermission(siteId, "quotes.view")', billing: "nej (läser)" },
   { file: "app/admin/sites/[siteId]/forfragningar/[quoteId]/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "quotes.view" }, guard: 'requirePermission(siteId, "quotes.view")', verify: 'requirePermission(siteId, "quotes.view")', billing: "nej (läser)" },
-  { file: "app/admin/sites/[siteId]/historik/page.tsx", name: "page", access: "läser", requirement: { kind: "entity", entity: "page", action: "view" }, guard: "requireHistoryView(siteId, searchParams) — enhetens behörighet; Återställ visas med canEntityAction restore", verify: "requireHistoryView(siteId, await searchParams)", billing: "nej (läser)" },
+  { file: "app/admin/sites/[siteId]/historik/page.tsx", name: "page", access: "läser", requirement: { kind: "entity", entity: "page", action: "view" }, guard: "requireHistoryView(siteId, searchParams) — enhetens behörighet; Återställ visas med canEntityAction restore", verify: "requireHistoryView(siteId, await searchParams)", billing: "nej (läser)", paths: [...entityPaths("view", ALL_KINDS).map((p) => ({ ...p, label: `typ=${p.key}: ${p.label}`, verify: "requireHistoryView(siteId, await searchParams)" })), { key: "locale", label: "`?locale=<översättning>` — samma behörighet som enheten", requirement: { kind: "entity", entity: "page", action: "view" }, verify: "locale: rawLocale" }] },
   { file: "app/admin/sites/[siteId]/installningar/page.tsx", name: "page", access: "läser", requirement: { kind: "owner", capability: "settings" }, guard: "requireSiteOwner(siteId)", verify: "requireSiteOwner(siteId)", billing: "nej (läser)" },
   { file: "app/admin/sites/[siteId]/integration/page.tsx", name: "page", access: "läser", requirement: { kind: "owner", capability: "integration" }, guard: "requireSiteOwner(siteId)", verify: "requireSiteOwner(siteId)", billing: "nej (läser)" },
   { file: "app/admin/sites/[siteId]/medlemmar/page.tsx", name: "page", access: "läser", requirement: { kind: "owner", capability: "members" }, guard: "requireSiteOwner(siteId)", verify: "requireSiteOwner(siteId)", billing: "nej (läser)" },
@@ -161,17 +205,17 @@ export const PAGE_MATRIX: readonly MatrixRow[] = [
   { file: "app/admin/sites/[siteId]/oversattningar/page.tsx", name: "page", access: "läser", requirement: { kind: "any", permissions: ["pages.edit", "posts.edit", "services.edit", "seo.edit", "collections.edit"] }, guard: "requireAnyPermission(CONTENT_EDIT_KEYS) + filterTranslationOverview", verify: "filterTranslationOverview(siteId, access", billing: "nej (läser)" },
   { file: "app/admin/sites/[siteId]/oversattningar/redigera/page.tsx", name: "page", access: "läser", requirement: { kind: "entity", entity: "page", action: "view" }, guard: "requireEntityView(siteId, type, id) — enhetens behörighet", verify: "requireEntityView(siteId, query.type, query.id)", billing: "nej (läser)" },
   { file: "app/admin/sites/[siteId]/pages/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "pages.edit" }, guard: 'requirePermission(siteId, "pages.edit"); listan filtreras per slug', verify: 'hasPermission(permission, "pages.edit", page.slug)', billing: "nej (läser)" },
-  { file: "app/admin/sites/[siteId]/pages/[pageId]/page.tsx", name: "page", access: "läser", requirement: { kind: "entity", entity: "page", action: "view" }, guard: "requirePageViewById(siteId, pageId) + draftAccessFor (sparraden)", verify: "requirePageViewById(siteId, pageId)", billing: "nej (läser)" },
+  { file: "app/admin/sites/[siteId]/pages/[pageId]/page.tsx", name: "page", access: "läser", requirement: { kind: "entity", entity: "page", action: "view" }, guard: "requirePageViewById(siteId, pageId) + draftAccessFor (sparraden)", verify: "requirePageViewById(siteId, pageId)", billing: "nej (läser)", paths: localePath({ kind: "entity", entity: "page", action: "view" }, "locale: requestedLocale") },
   { file: "app/admin/sites/[siteId]/posts/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "posts.edit" }, guard: 'requirePermission(siteId, "posts.edit")', verify: 'requirePermission(siteId, "posts.edit")', billing: "nej (läser)" },
   { file: "app/admin/sites/[siteId]/posts/new/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "posts.edit" }, guard: 'requirePermission(siteId, "posts.edit")', verify: 'requirePermission(siteId, "posts.edit")', billing: "nej (läser)" },
-  { file: "app/admin/sites/[siteId]/posts/[postId]/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "posts.edit" }, guard: 'requirePermission(siteId, "posts.edit") + draftAccessFor', verify: 'requirePermission(siteId, "posts.edit")', billing: "nej (läser)" },
+  { file: "app/admin/sites/[siteId]/posts/[postId]/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "posts.edit" }, guard: 'requirePermission(siteId, "posts.edit") + draftAccessFor', verify: 'requirePermission(siteId, "posts.edit")', billing: "nej (läser)", paths: localePath({ kind: "permission", permission: "posts.edit" }, "locale: requestedLocale") },
   { file: "app/admin/sites/[siteId]/samlingar/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "collections.edit" }, guard: 'requirePermission(siteId, "collections.edit"); listan filtreras per nyckel', verify: 'hasPermission(permission, "collections.edit", row.key)', billing: "nej (läser)" },
   { file: "app/admin/sites/[siteId]/samlingar/[key]/page.tsx", name: "page", access: "läser", requirement: { kind: "entity", entity: "entry", action: "view" }, guard: "requireCollectionView(siteId, key)", verify: "requireCollectionView(siteId, rawKey)", billing: "nej (läser)" },
   { file: "app/admin/sites/[siteId]/samlingar/[key]/ny/page.tsx", name: "page", access: "läser", requirement: { kind: "entity", entity: "entry", action: "view" }, guard: "requireCollectionView(siteId, key)", verify: "requireCollectionView(siteId, rawKey)", billing: "nej (läser)" },
-  { file: "app/admin/sites/[siteId]/samlingar/[key]/[entryId]/page.tsx", name: "page", access: "läser", requirement: { kind: "entity", entity: "entry", action: "view" }, guard: "requireCollectionView(siteId, key)", verify: "requireCollectionView(siteId, rawKey)", billing: "nej (läser)" },
+  { file: "app/admin/sites/[siteId]/samlingar/[key]/[entryId]/page.tsx", name: "page", access: "läser", requirement: { kind: "entity", entity: "entry", action: "view" }, guard: "requireCollectionView(siteId, key)", verify: "requireCollectionView(siteId, rawKey)", billing: "nej (läser)", paths: localePath({ kind: "entity", entity: "entry", action: "view" }, "locale: requestedLocale") },
   { file: "app/admin/sites/[siteId]/seo/page.tsx", name: "page", access: "läser", requirement: { kind: "any", permissions: ["seo.edit", "traffic.view"] }, guard: 'requireAnyPermission(siteId, ["seo.edit", "traffic.view"]); delarna per behörighet', verify: 'requireAnyPermission(siteId, ["seo.edit", "traffic.view"])', billing: "nej (läser)" },
-  { file: "app/admin/sites/[siteId]/seo/[seoId]/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "seo.edit" }, guard: 'requirePermission(siteId, "seo.edit") + draftAccessFor', verify: 'requirePermission(siteId, "seo.edit")', billing: "nej (läser)" },
-  { file: "app/admin/sites/[siteId]/services/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "services.edit" }, guard: 'requirePermission(siteId, "services.edit") + draftAccessFor', verify: 'requirePermission(siteId, "services.edit")', billing: "nej (läser)" },
+  { file: "app/admin/sites/[siteId]/seo/[seoId]/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "seo.edit" }, guard: 'requirePermission(siteId, "seo.edit") + draftAccessFor', verify: 'requirePermission(siteId, "seo.edit")', billing: "nej (läser)", paths: localePath({ kind: "permission", permission: "seo.edit" }, "locale: requestedLocale") },
+  { file: "app/admin/sites/[siteId]/services/page.tsx", name: "page", access: "läser", requirement: { kind: "permission", permission: "services.edit" }, guard: 'requirePermission(siteId, "services.edit") + draftAccessFor', verify: 'requirePermission(siteId, "services.edit")', billing: "nej (läser)", paths: localePath({ kind: "permission", permission: "services.edit" }, "locale: requestedLocale") },
   { file: "app/api/auth/[...nextauth]/route.ts", name: "GET/POST", access: "skriver", requirement: { kind: "public" }, guard: "Auth.js-handlers", verify: "handlers", billing: "ingen sajt" },
   { file: "app/api/indexnow-key/[key]/route.ts", name: "GET", access: "läser", requirement: { kind: "public" }, guard: "publik nyckelfil (IndexNow)", billing: "ingen sajt" },
   { file: "app/api/stats/route.ts", name: "GET", access: "läser", requirement: { kind: "public" }, guard: "Bearer STATS_TOKEN (timingSafeEqual), inga personuppgifter", verify: "timingSafeEqual", billing: "ingen sajt" },
