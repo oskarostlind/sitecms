@@ -27,6 +27,7 @@ import {
   jsBuildSnippet,
   LEGACY_SITE_API_PATH,
   localeUsageSnippet,
+  NODE_ENGINES,
   npmConfigSnippet,
   npmPostsSnippet,
   npmRevalidateSnippet,
@@ -73,7 +74,7 @@ export const INTEGRATION_DOCS = `Viktigast för dig som AI-assistent:
 
 | Ramverk | Paket | Version | Kräver | Node | Kom igång |
 |---|---|---|---|---|---|
-${FRAMEWORKS.map((f) => `| ${f.name} | \`${f.pkg}\` | ${f.version} | ${f.requires} | ${f.node}+ | \`${f.init}\` |`).join("\n")}
+${FRAMEWORKS.map((f) => `| ${f.name} | \`${f.pkg}\` | ${f.version} | ${f.requires} | \`${(NODE_ENGINES[f.pkg] ?? `>=${f.node}`).replace(/\|/g, "\\|")}\` | \`${f.init}\` |`).join("\n")}
 
 Alla paket har licensen MIT. Ramverkspaketen bygger på \`sitecms-js\`, som installeras automatiskt. Klienten är densamma i alla: \`getContent()\`, \`getPosts()\`, \`getPost(slug)\`, \`getCollections()\`, \`getEntries(nyckel, { limit, offset, locale })\`, \`getEntry(nyckel, slugEllerId)\`, \`health()\`, \`submitQuoteRequest()\`, \`uploadQuoteAttachment()\` och hjälparna \`text()\`, \`image()\`, \`block()\`, \`seo()\`, \`editable()\` och \`defineConfig()\`. Läsfunktionerna för innehåll, inlägg och samlingar tar \`locale\`. I Nuxt heter de \`useSitecmsContent()\`, \`useSitecmsPosts()\`, \`useSitecmsPost()\`, \`useSitecmsEntries()\` och \`useSitecmsEntry()\`; i SvelteKit anropas de på \`sitecms(event)\`.
 

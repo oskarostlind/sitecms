@@ -1,5 +1,5 @@
 import { FRAMEWORKS } from "../../site-facts";
-import { astroConfigSnippet, astroPageSnippet, SNIPPET_FILES } from "../../integration-snippets";
+import { astroConfigSnippet, astroPageSnippet, NODE_ENGINES, SNIPPET_FILES } from "../../integration-snippets";
 import type { ContentPage } from "../types";
 
 const astro = FRAMEWORKS.find((f) => f.key === "astro")!;
@@ -23,7 +23,7 @@ const page: ContentPage = {
         {
           type: "ul",
           items: [
-            `${astro.requires}, och Node ${astro.node} eller senare för paketet (Astros egna krav kan vara högre).`,
+            `${astro.requires}. Paketet kräver Node \`${NODE_ENGINES[astro.pkg]}\` (Astros egna krav kan vara högre).`,
             "En sajt i sitecms-panelen och dess API-nyckel, som finns under Integration.",
             "För live-förhandsgranskning och besöksstatistik: en adapter (till exempel `@astrojs/node`), eftersom de behöver sidor och routes som renderas vid anropet.",
           ],
@@ -148,7 +148,7 @@ const cms = createSitecms({ locale: "en" }); // alla anrop på engelska`,
   faq: [
     {
       q: "Vilken version av Astro krävs?",
-      a: `${astro.requires}. Paketet kräver Node ${astro.node} eller senare.`,
+      a: `${astro.requires}. Paketet kräver Node \`${NODE_ENGINES[astro.pkg]}\`; nyare Astro-versioner kan kräva en nyare Node själva.`,
     },
     {
       q: "Fungerar det med en helt statisk Astro-sajt?",

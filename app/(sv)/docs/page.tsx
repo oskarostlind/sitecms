@@ -24,6 +24,7 @@ import {
   jsBuildSnippet,
   jsPackageJsonSnippet,
   localeUsageSnippet,
+  NODE_ENGINES,
   nuxtConfigSnippet,
   nuxtPageSnippet,
   svelteKitEndpointsSnippet,
@@ -1189,7 +1190,7 @@ export default function DocsPage() {
                 <code key="p">{f.pkg}</code>,
                 f.version,
                 f.requires,
-                `${f.node}+`,
+                <code key="n">{NODE_ENGINES[f.pkg] ?? `>=${f.node}`}</code>,
                 <code key="i">{f.init}</code>,
               ])}
             />

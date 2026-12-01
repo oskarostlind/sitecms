@@ -284,6 +284,15 @@ export const FRAMEWORK_PACKAGES: readonly { framework: string; pkg: string; init
   { framework: "Annat eller inget ramverk", pkg: "sitecms-js", init: "npx sitecms-js init", requires: "Node 18.17 eller senare" },
 ];
 
+/** Node-kravet ordagrant ur `engines` i packages/<paket>/package.json (Astro och Nuxt har intervall). */
+export const NODE_ENGINES: Readonly<Record<string, string>> = {
+  "sitecms-next": ">=18.17",
+  "sitecms-astro": "^18.17.1 || ^20.3.0 || >=22.0.0",
+  "sitecms-nuxt": "^20.19.0 || >=22.12.0",
+  "sitecms-sveltekit": ">=18.17",
+  "sitecms-js": ">=18.17",
+};
+
 /** Kopierbar instruktion. Innehåller aldrig någon nyckel. Fungerar för alla ramverk. */
 export function aiPromptSnippet(): string {
   return `Koppla den här sajten till sitecms så att kunden kan ändra texter och bilder själv. Läs ${LLMS_TXT_URL} först – där finns hela integrationen och API:t.

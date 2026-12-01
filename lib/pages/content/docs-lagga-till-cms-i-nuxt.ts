@@ -12,7 +12,7 @@ const page: ContentPage = {
     "Koppla en Nuxt 4-sajt till sitecms med npx sitecms-nuxt init: modulen, composables som useSitecmsContent, Nitro-cachen som töms vid publicering, deploy hooks.",
   eyebrow: "Dokumentation",
   schema: "Article",
-  answer: `Kör \`${nuxt.init}\` i projektets rot. Kommandot sparar \`CMS_API_KEY\` i \`.env\`, lägger \`"sitecms-nuxt"\` i \`modules\` och skapar \`${SNIPPET_FILES.config}\`. Hämta innehållet med \`useSitecmsContent()\` och de andra composables, lägg nyckeln hos webbhotellet och deploya. Paketet kräver ${nuxt.requires} och Node ${nuxt.node} eller senare.`,
+  answer: `Kör \`${nuxt.init}\` i projektets rot. Kommandot sparar \`CMS_API_KEY\` i \`.env\`, lägger \`"sitecms-nuxt"\` i \`modules\` och skapar \`${SNIPPET_FILES.config}\`. Hämta innehållet med \`useSitecmsContent()\` och de andra composables, lägg nyckeln hos webbhotellet och deploya. Paketet kräver ${nuxt.requires} och Node 20.19+ i 20-serien eller 22.12+.`,
   published: "2026-12-01",
   modified: "2026-12-01",
   sections: [
@@ -24,7 +24,7 @@ const page: ContentPage = {
           type: "ul",
           items: [
             `${nuxt.requires} (paketets README anger att version 0.1 är provad mot Nuxt 4.7; Nuxt 3 stöds inte).`,
-            `Node ${nuxt.node} eller senare (engines i paketet: \`^20.19.0 || >=22.12.0\`).`,
+            "Node `^20.19.0 || >=22.12.0` (engines i paketet).",
             "En sajt i sitecms-panelen och dess API-nyckel, som finns under Integration.",
           ],
         },
