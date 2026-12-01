@@ -30,6 +30,7 @@ const T = {
     related: (n: string) => `sitecms eller ${n}`,
     overview: { href: "/basta-cms-for-nextjs", label: "Bästa CMS för Next.js", note: "Översikt över alla alternativ." },
     pricing: { href: "/priser", label: "Priser för sitecms" },
+    features: { href: "/funktioner", label: "Funktioner i sitecms" },
   },
   en: {
     base: "/en/compare",
@@ -52,6 +53,7 @@ const T = {
     related: (n: string) => `sitecms or ${n}`,
     overview: { href: "/en/compare", label: "All comparisons", note: "sitecms against other CMSs." },
     pricing: { href: "/en/pricing", label: "sitecms pricing" },
+    features: { href: "/en/features", label: "sitecms features" },
   },
 } as const;
 
@@ -204,6 +206,7 @@ export function CompareView({
               links={[
                 ...others.map((o) => ({ href: `${t.base}/${o.slug}`, label: t.related(o.name) })).slice(0, 2),
                 t.overview,
+                t.features,
                 t.pricing,
               ]}
             />
