@@ -16,17 +16,34 @@ function newestMtime(dir) {
   return newest;
 }
 
-/** Bygger packages/sitecms-next/dist om den saknas eller är äldre än src/ (med rotens tsc). */
-export async function ensurePackageBuilt(env) {
-  const marker = join(PACKAGE_DIR, "dist", "index.js");
-  const stale = !existsSync(marker) || statSync(marker).mtimeMs < newestMtime(join(PACKAGE_DIR, "src"));
-  if (!stale) return "färsk";
-  await run(process.execPath, [join(ROOT, "node_modules", "typescript", "bin", "tsc"), "-p", join(PACKAGE_DIR, "tsconfig.json")], {
-    cwd: PACKAGE_DIR,
+const CORE_DIR = join(ROOT, "packages", "sitecms-js");
+
+/** Bygger ett paket (dist/ med rotens tsc) om dist saknas eller är äldre än src/. */
+async function buildIfStale(dir, name, env) {
+  const marker = join(dir, "dist", "index.js");
+  const stale = !existsSync(marker) || statSync(marker).mtimeMs < newestMtime(join(dir, "src"));
+  if (!stale) return false;
+  await run(process.execPath, [join(ROOT, "node_modules", "typescript", "bin", "tsc"), "-p", join(dir, "tsconfig.json")], {
+    cwd: dir,
     env,
-    name: "sitecms-next-build",
+    name: `${name}-build`,
   });
-  return "byggd";
+  return true;
+}
+
+/**
+ * Bygger packages/sitecms-next/dist om den saknas eller är äldre än src/ (med rotens tsc).
+ * sitecms-next importerar `sitecms-js` (via packages/node_modules → packages/sitecms-js), vars
+ * dist inte heller är incheckad — kärnan byggs därför först, annars faller en ren start.
+ */
+export async function ensurePackageBuilt(env) {
+  if (!existsSync(join(ROOT, "packages", "node_modules", "sitecms-js"))) {
+    throw new Error("packages/node_modules saknas — kör `npm ci` i packages/ först.");
+  }
+  const core = await buildIfStale(CORE_DIR, "sitecms-js", env);
+  const next = (await buildIfStale(PACKAGE_DIR, "sitecms-next", env)) || core;
+  if (core && !next) return "kärnan byggd";
+  return core ? "kärnan + paketet byggda" : next ? "byggd" : "färsk";
 }
 
 /** node_modules/sitecms-next → packages/sitecms-next (symlänk, så att dist används som vid npm install). */

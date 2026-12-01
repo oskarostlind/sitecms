@@ -26,8 +26,8 @@ export function fmt(ms) {
   return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
 }
 
-export function createContext({ panelUrl, siteUrl, dbUrl, fixtures, env }) {
-  return { panelUrl, siteUrl, dbUrl, fixtures, env, outboxDir: OUTBOX_DIR };
+export function createContext({ panelUrl, siteUrl, dbUrl, cronSecret, fixtures, env }) {
+  return { panelUrl, siteUrl, dbUrl, cronSecret, fixtures, env, outboxDir: OUTBOX_DIR };
 }
 
 /** Testobjektet som ett scenario får. */

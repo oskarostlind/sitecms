@@ -216,6 +216,9 @@ async function main() {
   const panelUrl = `http://${PANEL_HOST}:${panelPort}`;
   const siteUrl = `http://${SITE_HOST}:${sitePort}`;
   const base = cleanEnv();
+  // Cron-routerna (/api/cron/*) kräver CRON_SECRET; slumpas per körning så att schemaläggnings-
+  // scenariot kan anropa /api/cron/publish som Vercel Cron gör.
+  const cronSecret = randomSecret(24);
 
   // 1. Postgres -------------------------------------------------------------
   let dbUrl;
@@ -263,6 +266,7 @@ async function main() {
     APP_URL: panelUrl,
     SITECMS_E2E_OUTBOX: OUTBOX_DIR,
     SITECMS_E2E_BILLING: "1",
+    CRON_SECRET: cronSecret,
   });
   await phase("panelen: next build", async () => {
     if (SKIP_BUILD && existsSync(join(ROOT, ".next", "BUILD_ID"))) return "återanvänd (--skip-build)";
@@ -306,8 +310,8 @@ async function main() {
   });
 
   // 7. Scenarier + 8. Sammanfattning --------------------------------------------------
-  const ctx = createContext({ panelUrl, siteUrl, dbUrl, fixtures, env: base });
-  if (KEEP) writeFileSync(ENV_FILE, JSON.stringify({ panelUrl, siteUrl, dbUrl }));
+  const ctx = createContext({ panelUrl, siteUrl, dbUrl, cronSecret, fixtures, env: base });
+  if (KEEP) writeFileSync(ENV_FILE, JSON.stringify({ panelUrl, siteUrl, dbUrl, cronSecret }));
   const ok = (await runScenarios(scenarios, ctx, started)) === 0;
 
   if (KEEP) {
