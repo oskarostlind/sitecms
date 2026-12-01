@@ -270,23 +270,49 @@ export async function POST(request: Request) {
 // Prompt till AI-assistenter (ChatGPT, Cursor, Claude …)
 // ---------------------------------------------------------------------------
 
-/** Kopierbar instruktion. Innehåller aldrig någon nyckel. */
+/**
+ * Paketet och kommandot per ramverk, i den ordning de visas i prompten och
+ * i INTEGRATION_DOCS. Kraven är avskrivna från packages/<paket>/package.json
+ * (peerDependencies) — samma som FRAMEWORKS i lib/site-facts.ts, men här
+ * utan import så att filen förblir fri från beroenden (panelen importerar den).
+ */
+export const FRAMEWORK_PACKAGES: readonly { framework: string; pkg: string; init: string; requires: string }[] = [
+  { framework: "Next.js", pkg: "sitecms-next", init: "npx sitecms-next init", requires: "Next.js 14.2 eller senare med App Router" },
+  { framework: "Astro", pkg: "sitecms-astro", init: "npx sitecms-astro init", requires: "Astro 5 eller senare" },
+  { framework: "Nuxt", pkg: "sitecms-nuxt", init: "npx sitecms-nuxt init", requires: "Nuxt 4" },
+  { framework: "SvelteKit", pkg: "sitecms-sveltekit", init: "npx sitecms-sveltekit init", requires: "SvelteKit 2 med Svelte 5" },
+  { framework: "Annat eller inget ramverk", pkg: "sitecms-js", init: "npx sitecms-js init", requires: "Node 18.17 eller senare" },
+];
+
+/** Node-kravet ordagrant ur `engines` i packages/<paket>/package.json (Astro och Nuxt har intervall). */
+export const NODE_ENGINES: Readonly<Record<string, string>> = {
+  "sitecms-next": ">=18.17",
+  "sitecms-astro": "^18.17.1 || ^20.3.0 || >=22.0.0",
+  "sitecms-nuxt": "^20.19.0 || >=22.12.0",
+  "sitecms-sveltekit": ">=18.17",
+  "sitecms-js": ">=18.17",
+};
+
+/** Kopierbar instruktion. Innehåller aldrig någon nyckel. Fungerar för alla ramverk. */
 export function aiPromptSnippet(): string {
-  return `Koppla den här Next.js-sajten (App Router) till sitecms så att kunden kan ändra texter och bilder själv. Läs ${LLMS_TXT_URL} först – där finns hela integrationen och API:t.
+  return `Koppla den här sajten till sitecms så att kunden kan ändra texter och bilder själv. Läs ${LLMS_TXT_URL} först – där finns hela integrationen och API:t.
+
+Välj npm-paket efter sajtens ramverk och kör dess init-kommando i projektets rot (eller be mig köra det – jag har API-nyckeln):
+${FRAMEWORK_PACKAGES.map((f) => `- ${f.framework} (${f.requires}): ${f.pkg} → ${f.init}`).join("\n")}
+Det finns inget npm-paket som heter bara "sitecms"; kommandot heter alltid som paketet.
 
 Regler:
-1. Använd npm-paketet sitecms-next. Skriv ingen egen CMS-klient.
-2. Kör \`${INIT_COMMAND}\` i projektets rot (eller be mig köra det – jag har API-nyckeln). Det skapar .env.local med CMS_API_KEY, ${SNIPPET_FILES.revalidate}, ${SNIPPET_FILES.config} och ett prebuild-steg som synkar fälten. Skriv aldrig API-nyckeln i koden och be mig inte klistra in den i chatten.
-3. Deklarera i ${SNIPPET_FILES.config} alla texter och bilder som kunden ska kunna ändra. Blocktyper: text, richtext, image. Ge varje fält label, help och default med det nuvarande innehållet.
-4. Hämta innehållet i serverkomponenter med getContent() och hjälparna text(), image() och block() från "sitecms-next" (getPosts()/getPost() för nyheter, seo() i generateMetadata). Hårdkoda inte innehållet.
-5. Hämta aldrig innehållet i klientkomponenter eller i webbläsaren – då exponeras API-nyckeln.
-6. Använd inte egen fetch mot sitecms. sitecms-next hämtar med cache-taggen "sitecms", som revalidate-routen tömmer när kunden sparar. Egen fetch utan den taggen gör att ändringar bara syns efter en ny deploy.
-7. Den enda miljövariabeln som krävs är CMS_API_KEY. Påminn mig om att lägga in den hos webbhotellet också (Vercel, Netlify, Cloudflare, egen server …).
+1. Använd paketet ovan. Skriv ingen egen CMS-klient och ingen egen fetch mot sitecms – paketet sköter cachen, webhooken och förhandsgranskningen.
+2. init sparar CMS_API_KEY i .env.local (Nuxt: .env), skapar ${SNIPPET_FILES.config} och ett prebuild-steg som synkar fälten. Skriv aldrig API-nyckeln i koden och be mig inte klistra in den i chatten.
+3. Deklarera i ${SNIPPET_FILES.config} alla texter och bilder som kunden ska kunna ändra. Blocktyper: text, richtext, image. Ge varje fält label, help och default med det nuvarande innehållet. Upprepat innehåll (medarbetare, referenser, projekt) deklareras som collections. Hårdkoda inte innehållet.
+4. Hämta innehållet bara på servern, aldrig i webbläsaren eller i en klientkomponent (då exponeras API-nyckeln): Next.js i serverkomponenter med getContent(); Astro i frontmatter med getContent({ request: Astro }); Nuxt med useSitecmsContent(); SvelteKit med sitecms(event) i +page.server.ts; sitecms-js med createSitecms() på servern eller vid bygget. Hjälparna text(), image(), block() och seo() finns i alla paket.
+5. Markera elementen som visar fälten med editable("sida", "nyckel") så att de går att klicka på i panelens förhandsgranskning, och följ paketets README för layoutstegen (förhandsgranskning och cookiefri trafik).
+6. Den enda miljövariabeln som krävs är CMS_API_KEY. Påminn mig om att lägga in den hos webbhotellet också.
 
-Gör också (paketet ska vara sitecms-next@latest):
-8. Trafik: init har skapat app/api/sitecms/events/route.ts. Lägg <SitecmsAnalytics /> från "sitecms-next/analytics" sist i <body> i app/layout.tsx. Den är cookiefri, så inget cookie-meddelande behövs för den.
-9. Live-förhandsgranskning: init har skapat app/api/sitecms/preview/route.ts. Lägg <SitecmsPreview /> från "sitecms-next/preview" sist i <body>, sätt {...editable("sida", "nyckel")} från "sitecms-next" på elementen som visar fälten i ${SNIPPET_FILES.config}, och lägg headers: previewFrameHeaders() (från "sitecms-next/preview") i next.config (ta bort X-Frame-Options). Stäng av spårning (GTM, Vercel Analytics o.d.) och lås formulär när draftMode() är på.
-10. Har sajten ett offert- eller kontaktformulär: skicka det med submitQuoteRequest() (och bilagor med uploadQuoteAttachment() först) från "sitecms-next" i en server action — aldrig från webbläsaren. Behåll honeypot och tidsfälla, skicka ipHash från hashIp(ip, process.env.CMS_IP_SALT) och visa fältfelen från SitecmsError.fields. Telefon och samtycke (consent: true) är obligatoriska. Exempel: ${DOCS_URL}#kod-quote.`;
+Dessutom för Next.js (sitecms-next@latest):
+7. Trafik: init har skapat app/api/sitecms/events/route.ts. Lägg <SitecmsAnalytics /> från "sitecms-next/analytics" sist i <body> i app/layout.tsx. Den är cookiefri, så inget cookie-meddelande behövs för den.
+8. Live-förhandsgranskning: init har skapat app/api/sitecms/preview/route.ts. Lägg <SitecmsPreview /> från "sitecms-next/preview" sist i <body> och headers: previewFrameHeaders() (från "sitecms-next/preview") i next.config (ta bort X-Frame-Options). Stäng av spårning (GTM, Vercel Analytics o.d.) och lås formulär när draftMode() är på.
+9. Har sajten ett offert- eller kontaktformulär: skicka det med submitQuoteRequest() (och bilagor med uploadQuoteAttachment() först) från "sitecms-next" i en server action — aldrig från webbläsaren. Behåll honeypot och tidsfälla, skicka ipHash från hashIp(ip, process.env.CMS_IP_SALT) och visa fältfelen från SitecmsError.fields. Telefon och samtycke (consent: true) är obligatoriska. Exempel: ${DOCS_URL}#kod-quote.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1087,4 +1113,249 @@ export function eventsCurlSnippet({ apiUrl = DEFAULT_CMS_URL }: { apiUrl?: strin
   -H "x-api-key: $CMS_API_KEY" \\
   -H "Content-Type: application/json" \\
   --data '{"events":[{"p":"/om-oss","ua":"Mozilla/5.0 …","ip":"203.0.113.42","c":"SE"}]}'`;
+}
+
+// ---------------------------------------------------------------------------
+// Fler ramverk (release 1.0): Astro, Nuxt, SvelteKit och ren JavaScript.
+// Avskrivna från packages/<paket>/README.md och fixturerna i e2e/fixtures.
+// ---------------------------------------------------------------------------
+
+/** astro.config.mjs med integrationen (init lägger in den; så här ser det ut för hand). */
+export function astroConfigSnippet(): string {
+  return `// astro.config.mjs
+import { defineConfig } from "astro/config";
+import node from "@astrojs/node";
+import sitecms from "sitecms-astro/integration";
+
+// sitecms() lägger till /api/sitecms/revalidate, /events och /preview när det finns en adapter.
+export default defineConfig({
+  output: "server",
+  adapter: node({ mode: "standalone" }),
+  integrations: [sitecms()],
+});`;
+}
+
+/** En Astro-sida som hämtar innehållet i frontmatter. */
+export function astroPageSnippet(): string {
+  return `---
+// src/pages/index.astro
+import { getContent, getPosts, text, image, block, seo, editable } from "sitecms-astro";
+
+// { request: Astro } gör att sidan visar osparade ändringar i förhandsgranskningen.
+const content = await getContent({ request: Astro });
+const hero = image(content, "home", "hero.image");
+const posts = (await getPosts()).slice(0, 3);
+---
+<html lang="sv">
+  <head>
+    <title>{seo(content, "home")?.title ?? content.site.name}</title>
+  </head>
+  <body>
+    <h1 {...editable("home", "hero.title")}>{text(content, "home", "hero.title", "Välkommen")}</h1>
+    {hero && <img {...editable("home", "hero.image")} src={hero.src} alt={hero.alt} />}
+    <div {...editable("home", "intro.body")} set:html={block(content, "home", "intro.body").html} />
+    <ul>{posts.map((p) => <li><a href={\`/blogg/\${p.slug}\`}>{p.title}</a></li>)}</ul>
+  </body>
+</html>`;
+}
+
+/** nuxt.config.ts med modulen (init lägger in den). */
+export function nuxtConfigSnippet(): string {
+  return `// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ["sitecms-nuxt"],
+  sitecms: {
+    analytics: true, // cookiefri trafik (standard)
+    preview: true, // live-förhandsgranskning (standard)
+  },
+});`;
+}
+
+/** En Nuxt-sida med modulens composables. */
+export function nuxtPageSnippet(): string {
+  return `<!-- app/pages/index.vue -->
+<script setup lang="ts">
+import { block, image, text } from "sitecms-nuxt/helpers";
+
+const { data: content } = await useSitecmsContent();
+const { data: posts } = await useSitecmsPosts();
+const hero = computed(() => (content.value ? image(content.value, "home", "hero.image") : null));
+</script>
+
+<template>
+  <main v-if="content">
+    <h1 v-bind="editable('home', 'hero.title')">{{ text(content, "home", "hero.title", "Välkommen") }}</h1>
+    <img v-if="hero" v-bind="editable('home', 'hero.image')" :src="hero.src" :alt="hero.alt" />
+    <div v-bind="editable('home', 'intro.body')" v-html="block(content, 'home', 'intro.body').html" />
+    <NuxtLink v-for="post in posts" :key="post.slug" :to="\`/posts/\${post.slug}\`">{{ post.title }}</NuxtLink>
+  </main>
+</template>`;
+}
+
+/** src/hooks.server.ts som init skapar (SvelteKit 3; i SvelteKit 2 byts importen av env). */
+export function svelteKitHooksSnippet(): string {
+  return `// src/hooks.server.ts — SvelteKit 3
+import * as env from "$app/env/private";
+// SvelteKit 2: import { env } from "$env/dynamic/private";
+import { configureSitecms, sitecmsHandle } from "sitecms-sveltekit/server";
+
+configureSitecms({ env });
+export const handle = sitecmsHandle;`;
+}
+
+/** Endpoints som init skapar under src/routes/api/sitecms/. */
+export function svelteKitEndpointsSnippet(): string {
+  return `// src/routes/api/sitecms/revalidate/+server.ts
+export { revalidate as POST } from "sitecms-sveltekit/server";
+
+// src/routes/api/sitecms/events/+server.ts
+export { events as POST } from "sitecms-sveltekit/server";
+
+// src/routes/api/sitecms/preview/+server.ts
+export { preview as GET } from "sitecms-sveltekit/server";`;
+}
+
+/** load-funktion som hämtar innehållet på servern. */
+export function svelteKitLoadSnippet(): string {
+  return `// src/routes/+page.server.ts
+import { sitecms } from "sitecms-sveltekit/server";
+
+export const load = async (event) => {
+  const cms = sitecms(event); // läser CMS_API_KEY; preview-token ur requesten
+  return { content: await cms.getContent(), posts: await cms.getPosts() };
+};`;
+}
+
+/** Sidan som visar innehållet. */
+export function svelteKitPageSnippet(): string {
+  return `<!-- src/routes/+page.svelte -->
+<script lang="ts">
+  import { block, editable, image, text } from "sitecms-sveltekit";
+  let { data } = $props();
+  const hero = $derived(image(data.content, "home", "hero.image"));
+</script>
+
+<h1 {...editable("home", "hero.title")}>{text(data.content, "home", "hero.title", "Välkommen")}</h1>
+{#if hero}<img {...editable("home", "hero.image")} src={hero.src} alt={hero.alt} />{/if}
+{@html block(data.content, "home", "intro.body").html}`;
+}
+
+/** Ren JavaScript: ett byggskript med sitecms-js som skriver en HTML-fil. */
+export function jsBuildSnippet(): string {
+  return `// build.mjs — lokalt: node --env-file=.env.local build.mjs (Node 20.6+)
+// Hos webbhotellet finns CMS_API_KEY redan i miljön: node build.mjs
+import { mkdir, writeFile } from "node:fs/promises";
+import { block, createSitecms, image, seo } from "sitecms-js";
+
+const cms = createSitecms(); // läser CMS_API_KEY (och valfria CMS_API_URL) från process.env
+const content = await cms.getContent();
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+
+const title = block(content, "home", "hero.title").html; // text-block kommer HTML-escapade
+const hero = image(content, "home", "hero.image");
+const meta = seo(content, "home");
+
+await mkdir("dist", { recursive: true });
+await writeFile(
+  "dist/index.html",
+  \`<!doctype html>
+<html lang="sv">
+  <head><title>\${esc(meta?.title ?? content.site.name)}</title></head>
+  <body>
+    <h1>\${title}</h1>
+    \${hero ? \`<img src="\${esc(hero.src)}" alt="\${esc(hero.alt)}">\` : ""}
+    \${block(content, "home", "intro.body").html}
+  </body>
+</html>\`,
+);`;
+}
+
+/** package.json för byggskriptet ovan: init lägger till prebuild. */
+export function jsPackageJsonSnippet(): string {
+  return `{
+  "type": "module",
+  "scripts": {
+    "prebuild": "sitecms-js sync",
+    "build": "node build.mjs"
+  }
+}`;
+}
+
+/** sitecms.config.ts med en samling (schemaversion 2). `pkg` = paketet defineConfig importeras från. */
+export function collectionsConfigSnippet(pkg = "sitecms-next"): string {
+  return `// sitecms.config.ts
+import { defineConfig } from "${pkg}";
+
+export default defineConfig({
+  pages: [{ slug: "home", title: "Startsida", blocks: [{ key: "hero.title", label: "Rubrik" }] }],
+  // Egna innehållstyper. Med collections skickar sync schemaversion 2.
+  collections: [
+    {
+      key: "medarbetare",
+      label: "Medarbetare",
+      singular: "Medarbetare",
+      description: "Visas på /om-oss",
+      titleField: "namn",
+      slug: true,
+      sortable: true,
+      fields: [
+        { key: "namn", type: "text", label: "Namn", required: true, maxLength: 80 },
+        { key: "roll", type: "select", label: "Roll", options: ["Snickare", { value: "el", label: "Elektriker" }] },
+        { key: "bild", type: "image", label: "Porträtt" },
+        { key: "bio", type: "richtext", label: "Om mig" },
+        { key: "timpris", type: "number", label: "Timpris", min: 0, integer: true },
+        { key: "aktiv", type: "boolean", label: "Visas på sajten" },
+      ],
+    },
+  ],
+});`;
+}
+
+/** Läsa poster i en samling med sitecms-next (serverkomponent). */
+export function entriesUsageSnippet(): string {
+  return `// app/om-oss/page.tsx — en serverkomponent
+import { getEntries } from "sitecms-next";
+
+type Medarbetare = {
+  namn: string | null;
+  roll: string | null;
+  bild: { value: string; alt: string | null } | null;
+  bio: { value: string; html: string } | null;
+};
+
+export default async function OmOss() {
+  // Publicerade poster i samlingens ordning (limit 1–200, standard 100).
+  const team = await getEntries<Medarbetare>("medarbetare", { limit: 50 });
+  return (
+    <ul>
+      {team.map((person) => (
+        <li key={person.id}>
+          <h2>{person.title}</h2>
+          {person.data.bild ? <img src={person.data.bild.value} alt={person.data.bild.alt ?? ""} /> : null}
+          {person.data.bio ? <div dangerouslySetInnerHTML={{ __html: person.data.bio.html }} /> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}`;
+}
+
+/** Ett språk med sitecms-next: per anrop, eller för hela klienten med createSitecms({ locale }). */
+export function localeUsageSnippet(): string {
+  return `// app/[lang]/page.tsx — routing och hreflang sköter du själv
+import { getContent, getEntries, text } from "sitecms-next";
+
+export default async function Home({ params }: { params: Promise<{ lang: string }> }) {
+  const { lang } = await params;
+  const content = await getContent({ locale: lang }); // ?locale=en
+  const team = await getEntries("medarbetare", { locale: lang });
+  return (
+    <main lang={content.locale}>
+      <h1>{text(content, "home", "hero.title")}</h1>
+      <p>{team.length} medarbetare</p>
+    </main>
+  );
+}
+
+// Alla anrop på samma språk: const cms = createSitecms({ locale: "en" });`;
 }

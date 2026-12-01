@@ -9,9 +9,9 @@ const page: ContentPage = {
     "Så uppdateras en Next.js-sajt när kunden sparar i CMS:et: cache-taggen sitecms, en signerad webhook till revalidate-routen och vad du gör för statiska exporter.",
   eyebrow: "Dokumentation",
   schema: "Article",
-  answer: `Anropen som \`sitecms-next\` gör taggas med cache-taggen \`sitecms\`. När kunden sparar skickar sitecms en signerad webhook till sajtens revalidate-route, som tömmer taggen. Nästa besökare får det nya innehållet inom sekunder, utan deploy. \`init\` skapar routen, och en helt statisk export använder en deploy hook i stället.`,
+  answer: `Anropen som \`sitecms-next\` gör taggas med cache-taggen \`sitecms\`. När kunden sparar, eller publicerar om sajten har utkastläge, skickar sitecms en signerad webhook till sajtens revalidate-route, som tömmer taggen. Nästa besökare får det nya innehållet utan deploy. \`init\` skapar routen, och en helt statisk export använder en deploy hook i stället.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "sa-fungerar-det",
@@ -21,7 +21,7 @@ const page: ContentPage = {
           type: "ol",
           items: [
             "Alla anrop från `sitecms-next` taggas med cache-taggen `sitecms`.",
-            `Kunden sparar i panelen. sitecms skickar en signerad \`POST\` till sajtens revalidate-URL (\`https://<domän>${REVALIDATE_ROUTE_PATH}\`).`,
+            `Kunden sparar i panelen, eller publicerar om sajten har [utkastläge](/docs/utkast-och-forhandsgranskning). sitecms skickar en signerad \`POST\` till sajtens revalidate-URL (\`https://<domän>${REVALIDATE_ROUTE_PATH}\`). Ett schemalagt utkast skickar samma anrop när det publiceras.`,
             "Routen verifierar signaturen och tömmer taggen.",
             "Nästa besökare får det nya innehållet. Ingen ny deploy behövs.",
           ],
@@ -73,6 +73,7 @@ const page: ContentPage = {
         {
           type: "ul",
           items: [
+            "**Sajten har utkastläge och ändringen är bara sparad.** Den går ut, och webhooken skickas, först när någon publicerar.",
             "**Revalidate-routen ligger bakom inloggning, lösenordsskydd eller en omdirigering.** Webhooken får inte 2xx. Ange den slutliga publika adressen, eftersom en 301 eller 302 gör om anropet till GET.",
             "**Egen `fetch` mot sitecms utan taggen `sitecms`.** Då kan routen inte tömma cachen. Använd `sitecms-next`.",
             "**`CMS_API_KEY` saknas hos webbhotellet.** Bygget hoppar över synken och sidorna kan inte hämta innehåll.",
@@ -87,7 +88,11 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: `Använd en deploy hook. Klistra in hookens URL som revalidate-URL under Integration i panelen, så byggs sajten om automatiskt varje gång kunden sparar. Det tar någon minut och fungerar med ramverk som hämtar innehållet från REST-API:t vid bygget, till exempel Astro, SvelteKit eller Nuxt. Exempel på webbhotell med deploy hooks: ${DEPLOY_HOOK_HOSTS.map((h) => `${h.name} (${h.term})`).join(", ")}. Hook-URL:en är en hemlighet, och sitecms visar den bara maskerad.`,
+          text: "Astro, Nuxt och SvelteKit har egna paket med en revalidate-route som verifierar samma signatur: `sitecms-astro` tömmer sin minnescache, `sitecms-nuxt` tömmer Nitro-cachen och `sitecms-sveltekit` kör din `onRevalidate`. Se [Astro](/docs/lagga-till-cms-i-astro), [Nuxt](/docs/lagga-till-cms-i-nuxt) och [SvelteKit](/docs/lagga-till-cms-i-sveltekit). Utan ramverk tar `handleRevalidateWebhook` i `sitecms-js/server` emot anropet.",
+        },
+        {
+          type: "p",
+          text: `Är sajten helt statisk, använd en deploy hook. Klistra in hookens URL som revalidate-URL under Integration i panelen, så byggs sajten om automatiskt varje gång innehållet ändras. Det tar någon minut. Exempel på webbhotell med deploy hooks: ${DEPLOY_HOOK_HOSTS.map((h) => `${h.name} (${h.term})`).join(", ")}. Hook-URL:en är en hemlighet, och sitecms visar den bara maskerad.`,
         },
       ],
     },
@@ -95,11 +100,11 @@ const page: ContentPage = {
   faq: [
     {
       q: "Hur uppdaterar jag en Next.js-sajt utan ny deploy?",
-      a: "Genom revalidering på begäran. `sitecms-next` taggar sina anrop med cache-taggen `sitecms`, och när kunden sparar skickar sitecms en signerad webhook som tömmer taggen.",
+      a: "Genom revalidering på begäran. `sitecms-next` taggar sina anrop med cache-taggen `sitecms`, och när kunden sparar (eller publicerar, med utkastläge) skickar sitecms en signerad webhook som tömmer taggen.",
     },
     {
       q: "Hur lång tid tar det innan ändringen syns?",
-      a: "Inom några sekunder enligt produkten. Webhooken har en timeout på 5 sekunder, och nästa besök efter tömningen hämtar nytt innehåll.",
+      a: "Webhooken skickas när kunden sparar, eller publicerar om sajten har utkastläge, och har en timeout på 5 sekunder. Nästa besök efter tömningen hämtar nytt innehåll. Ett schemalagt utkast publiceras med några minuters fördröjning.",
     },
     {
       q: "Behöver jag skriva revalidate-routen själv?",

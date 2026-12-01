@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 import { GuideShell } from "@/components/guides/GuideShell";
 
 export const metadata: Metadata = {
-  title: "Koppla Next.js till ett CMS – dokumentation",
+  title: "Dokumentation: koppla en sajt till sitecms",
   description:
-    "Koppla en Next.js-sajt till sitecms med ett kommando och en miljövariabel: npx sitecms-next init, typad klient, schema-sync, live-förhandsgranskning, cookiefri trafikmätning, SEO-poäng, signerad webhook och API-referens.",
+    "Koppla Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript till sitecms med ett kommando: klient, schema-sync, samlingar, ?locale=, utkast, webhook och API.",
   alternates: { canonical: "/docs", languages: hreflangAlternates("/docs", "/en/docs") },
 };
 
