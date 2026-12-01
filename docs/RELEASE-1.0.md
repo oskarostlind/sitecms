@@ -975,8 +975,8 @@ villkorade satser — inga interaktiva transaktioner.
   Test i `test:permissions:db` ("kontoradering anonymiserar …").
 - **E2E:** scenario `20-granskning` provar fynd 1, 3, 6, 7 och 8 (inklusive Begär publicering på
   ett översättningsspråk och kvoten) samt översättning av tjänster och SEO i webbläsaren. Cron-
-  routens svar har fortfarande bara `published`/`skippedLocked`/`failed` — `publishDue`:s `stopped`
-  syns i aktivitetsloggen, inte i cron-svaret.
+  routens svar har sedan fin-rest (2026-12-01) även `stopped` (additivt), och varje körning loggar
+  en sammanfattningsrad (`cron/publish: publicerade …, … stoppade …`).
 
 **Beslutat att inte ändra:** 400 `locale_unknown` för okänt `?locale=` (enligt kontraktet) och
 `collections: []` i GET schema (additivt).

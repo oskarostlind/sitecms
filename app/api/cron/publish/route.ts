@@ -13,6 +13,9 @@ export const maxDuration = 60;
  * Samma skydd som den dagliga cronen: `Authorization: Bearer ${CRON_SECRET}`
  * (saknas env → 503). Kan cronen inte köras så ofta (Vercel-planen) räcker
  * lat publicering (content-/posts-API:t, panelen) + dagliga cronen.
+ *
+ * Svar: `{ published, skippedLocked, failed, stopped, ms }` — `stopped` = utkast
+ * som aldrig kan publiceras och vars schemaläggning togs bort (se publishDue).
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -27,13 +30,14 @@ export async function GET(request: Request) {
   try {
     const summary = await publishDue({ limit: 200 });
     const ms = Date.now() - started;
-    if (summary.published || summary.failed || summary.skippedLocked) {
-      console.log(
-        `cron/publish: publicerade ${summary.published}, ${summary.skippedLocked} väntar (låst sajt), ${summary.failed} fel, ${ms} ms`,
-      );
-    }
+    // En rad per körning (även när inget fanns), så att det syns i loggen att cronen går.
+    console.log(
+      `cron/publish: publicerade ${summary.published}, ${summary.skippedLocked} väntar (låst sajt), ` +
+        `${summary.stopped} stoppade (kan inte publiceras), ${summary.failed} fel, ${summary.sites.length} sajt(er), ${ms} ms`,
+    );
+    // `stopped` är additivt (granskningen, fynd 3); övriga fält oförändrade.
     return NextResponse.json(
-      { published: summary.published, skippedLocked: summary.skippedLocked, failed: summary.failed, ms },
+      { published: summary.published, skippedLocked: summary.skippedLocked, failed: summary.failed, stopped: summary.stopped, ms },
       { headers: { "Cache-Control": "private, no-store" } },
     );
   } catch (err) {
