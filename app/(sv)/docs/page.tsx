@@ -1694,10 +1694,9 @@ export default function DocsPage() {
                 </li>
                 <li>
                   Det här är alltid ägarens och går inte att ge en egen roll:{" "}
-                  {Object.values(OWNER_CAPABILITY_LABELS)
+                  {`${Object.values(OWNER_CAPABILITY_LABELS)
                     .map((label) => label.charAt(0).toLowerCase() + label.slice(1))
-                    .join(", ")}
-                  .
+                    .join(", ")}.`}
                 </li>
                 <li>
                   Roller gäller bara panelen. API-nyckeln påverkas inte: den läser allt publicerat innehåll och kan
