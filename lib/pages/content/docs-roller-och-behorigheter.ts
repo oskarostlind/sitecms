@@ -67,7 +67,8 @@ const page: ContentPage = {
         {
           type: "ul",
           items: [
-            "Ingenting i koden. API-nyckeln, webhooken och svaren påverkas inte av vilka roller sajten har.",
+            "Ingenting i koden. API-nyckeln, webhooken och de publicerade svaren påverkas inte av vilka roller sajten har.",
+            "Förhandsgranskningen följer rollen: den visar utkast bara för de sidor som den inloggades roll får redigera, och övriga sidor som de är publicerade.",
             "API-nyckeln läser allt publicerat innehåll och kan synka strukturen. Använd den bara på servern och lägg den aldrig i webbläsaren.",
             "Integration, API-nycklar och sidor och fält (struktur) är ägarens. Du som bygger sajten bör alltså vara ägare, eller få nyckeln av ägaren.",
             "Välj stabila slugs för sidor och nycklar för samlingar, eftersom roller som gäller valda sidor eller samlingar pekar på dem.",

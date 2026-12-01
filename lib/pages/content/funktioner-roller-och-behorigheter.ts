@@ -129,7 +129,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Ingenting i sajtens kod. Roller och behörigheter finns bara i panelen och påverkar inte vad API:t lämnar ut. Sidornas och samlingarnas nycklar, som ägaren väljer bland i rollformuläret, kommer från `sitecms.config`. Hur rollerna samverkar med utkast och inbjudningar står i [roller och behörigheter i dokumentationen](/docs/roller-och-behorigheter).",
+          text: "Ingenting i sajtens kod. Roller och behörigheter finns bara i panelen och påverkar inte vad API:t lämnar ut. Det enda som följer rollen på kundsajten är förhandsgranskningen, som visar utkast bara för de sidor rollen får redigera. Sidornas och samlingarnas nycklar, som ägaren väljer bland i rollformuläret, kommer från `sitecms.config`. Hur rollerna samverkar med utkast och inbjudningar står i [roller och behörigheter i dokumentationen](/docs/roller-och-behorigheter).",
         },
       ],
     },
