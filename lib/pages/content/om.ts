@@ -1,4 +1,4 @@
-import { AUTHOR, ENTITY_DESCRIPTION, GITHUB_URL, NPM_URL } from "../../site-facts";
+import { AUTHOR, ENTITY_DESCRIPTION, FRAMEWORKS, GITHUB_URL, NPM_URL, RELEASE_DATE } from "../../site-facts";
 import { TRIAL_DAYS } from "../../billing/plans";
 import type { ContentPage } from "../types";
 
@@ -12,7 +12,7 @@ const page: ContentPage = {
   schema: "AboutPage",
   answer: `sitecms byggs av ${AUTHOR.name}, utvecklare i ${AUTHOR.place}. ${ENTITY_DESCRIPTION} Du når oss på ${AUTHOR.email}.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: RELEASE_DATE,
   sections: [
     {
       id: "vem",
@@ -35,7 +35,7 @@ const page: ContentPage = {
         { type: "p", text: ENTITY_DESCRIPTION },
         {
           type: "p",
-          text: `Kunden redigerar i en panel med strukturerade fält. Utvecklaren kopplar sajten med ett kommando. Det är gratis att prova i ${TRIAL_DAYS} dagar, och priserna finns på [prissidan](/priser). Alla nyckelfakta samlas på [fakta-sidan](/fakta).`,
+          text: `Kunden redigerar i en panel med strukturerade fält. Utvecklaren kopplar sajten med ett kommando. Utkast, schemalagd publicering, versionshistorik, flera språk, egna innehållstyper och egna roller ingår i alla planer, och funktionerna beskrivs på [funktionssidan](/funktioner). Det är gratis att prova i ${TRIAL_DAYS} dagar, och priserna finns på [prissidan](/priser). Alla nyckelfakta samlas på [fakta-sidan](/fakta).`,
         },
       ],
     },
@@ -50,7 +50,8 @@ const page: ContentPage = {
             "Inget tillägg till WordPress, Wix eller Squarespace.",
             "Inget e-handelssystem.",
             "Ingen sidbyggare med dra och släpp.",
-            "Inget CMS med flera språkversioner av innehållet.",
+            "Inget GraphQL-API och inga relationer mellan innehållstyper.",
+            "Ingen programvara du kör på egen server: sitecms erbjuds som tjänst.",
           ],
         },
       ],
@@ -71,7 +72,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: `Paketet [sitecms-next](${NPM_URL}) är publicerat på npm under MIT-licens, och källkoden finns i [GitHub-repot](${GITHUB_URL}). Själva tjänsten, panelen och API:t, körs av oss.`,
+          text: `Paketen (${FRAMEWORKS.map((f) => f.pkg).join(", ")}) ligger på npm under MIT-licens, till exempel [sitecms-next](${NPM_URL}), och källkoden finns i [GitHub-repot](${GITHUB_URL}). Själva tjänsten, panelen och API:t, körs av oss och går inte att köra på egen server.`,
         },
       ],
     },
@@ -92,6 +93,7 @@ const page: ContentPage = {
   ],
   related: [
     { href: "/fakta", label: "Fakta om sitecms", note: "Nyckelfakta i en tabell." },
+    { href: "/funktioner", label: "Funktioner" },
     { href: "/priser", label: "Priser" },
     { href: "/docs", label: "Dokumentation" },
     { href: "/jamfor", label: "Jämförelser med andra CMS" },

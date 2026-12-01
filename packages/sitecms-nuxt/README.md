@@ -199,7 +199,7 @@ export default defineEventHandler(async (event) => {
   Anropen cachas inte (det gör composables och route rules); `preview: false` ignorerar preview-cookien.
 - `purgeSitecmsCache(prefixes?)` — tömmer Nitro-cacharna, samma som revalidate-webhooken.
 
-## Revalidate: så uppdateras sajten när kunden sparar
+## Revalidate: så uppdateras sajten när kunden sparar eller publicerar
 
 sitecms anropar `POST /api/sitecms/revalidate` (signerat med `CMS_API_KEY`; äldre sajter med
 `CMS_REVALIDATE_SECRET` fungerar också). Ett verifierat anrop **tömmer Nitro-cachen**:
@@ -241,12 +241,12 @@ Sidor som förrenderas (`prerender: true`) och helt statiska sajter (`nuxt gener
   Svarar hooken fel svarar routen `500`, så att det syns i panelens felrad.
 - **Helt statisk** (`nuxt generate`): det finns ingen server att anropa. Skapa en deploy hook (Netlify, Vercel,
   Cloudflare Pages och Render har alla en) och klistra in **dess URL som revalidate-URL** under Integration i
-  panelen — sitecms POST:ar dit när kunden sparar och sajten byggs om.
+  panelen — sitecms POST:ar dit när kunden sparar eller publicerar och sajten byggs om.
 
 | | SSR / hybrid (`nuxt build`) | Helt statisk (`nuxt generate`) |
 |---|---|---|
 | Composables | Renderas på servern, cachas `cacheSeconds` | Förrenderas vid bygget, följer med i payloaden |
-| Uppdatering när kunden sparar | `/api/sitecms/revalidate` tömmer cachen (+ ev. deploy hook) | Deploy hook som revalidate-URL → nytt bygge |
+| Uppdatering när kunden sparar eller publicerar | `/api/sitecms/revalidate` tömmer cachen (+ ev. deploy hook) | Deploy hook som revalidate-URL → nytt bygge |
 | Live-förhandsgranskning | Ja | Nej (av automatiskt, med en rad i bygglogen) |
 | Trafikmätning | Ja | Nej (av automatiskt) |
 | `sitecms.config` + `sync` | Ja (`prebuild`) | Ja (`pregenerate`, se ovan) |

@@ -59,3 +59,4 @@ sitecms-next 0.6.1. Inga beroenden; Node 18.17+, Deno, Bun och Edge-runtimes.
   sitecms-next 0.6.1 ingår. `sitecms-js/cli` exporterar `runCli` (med
   `envFile` och `syncScripts`), `gitignoreMatches`, `today` och hjälparna för
   adaptrar; `addSyncToPrebuild` tar ett annat pre-script (t.ex. `pregenerate`).
+- Dokumentation: README:n beskriver att sajten uppdateras när innehåll sparas eller publiceras (sajter med utkastläge skickar signalen vid publicering, inte vid sparat utkast).

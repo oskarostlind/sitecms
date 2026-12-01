@@ -223,7 +223,7 @@ export { preview as GET } from "sitecms-sveltekit/server";
 
 | Endpoint | Gör |
 |---|---|
-| `revalidate` (`POST`) | Tar emot webhooken när kunden sparar. Verifierar signaturen (`x-sitecms-signature`, med `CMS_API_KEY`): 401 vid fel, 500 utan nyckel, annars `{ revalidated: true }`. Därefter ISR-bypass (om konfigurerad), deploy hook (om `SITECMS_DEPLOY_HOOK_URL`) och din `onRevalidate`. Ett fel i något av dem ger 500, så att sitecms visar det. |
+| `revalidate` (`POST`) | Tar emot webhooken när kunden sparar eller publicerar. Verifierar signaturen (`x-sitecms-signature`, med `CMS_API_KEY`): 401 vid fel, 500 utan nyckel, annars `{ revalidated: true }`. Därefter ISR-bypass (om konfigurerad), deploy hook (om `SITECMS_DEPLOY_HOOK_URL`) och din `onRevalidate`. Ett fel i något av dem ger 500, så att sitecms visar det. |
 | `events` (`POST`) | Trafikpixeln. Lägger till IP (`event.getClientAddress()`), user agent och land och skickar vidare med `x-api-key`. Svarar alltid 204. |
 | `preview` (`GET`) | Panelen öppnar den i en iframe: verifierar token, sätter cookies och svarar 307. `?disable=1` avslutar. |
 

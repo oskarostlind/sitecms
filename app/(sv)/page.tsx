@@ -10,18 +10,18 @@ import { JsonLd } from "@/components/JsonLd";
 import { faqJsonLd, organizationJsonLd, personJsonLd, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
 import { LogoMark } from "@/components/ui/Logo";
 import { formatKr, INCLUDED_FEATURES, PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
-import { AFTER_TRIAL, ENTITY_DESCRIPTION, TRIAL_PHRASE } from "@/lib/site-facts";
+import { AFTER_TRIAL, ENTITY_DESCRIPTION, FRAMEWORKS, frameworkList, LIMITS, TRIAL_PHRASE } from "@/lib/site-facts";
 import { plainText } from "@/lib/guides/text";
 
 export const metadata: Metadata = {
   title: { absolute: "sitecms – låt kunden redigera hemsidan själv" },
   description:
-    "Svenskt CMS för småföretag: ändra texter, bilder, nyheter och priser på hemsidan själv. Utvecklaren kopplar Next.js-sajten på tio minuter. 30 dagar gratis, inget kort.",
+    "Svenskt CMS för småföretag: kunden ändrar texter, bilder och priser själv. Paket för Next.js, Astro, Nuxt, SvelteKit och JavaScript. 30 dagar gratis.",
   alternates: { canonical: "/", languages: hreflangAlternates("/", "/en") },
   openGraph: {
     title: "sitecms – låt kunden redigera hemsidan själv",
     description:
-      "Kunden ändrar texter, bilder, nyheter och priser själv. Utvecklaren kopplar sajten på tio minuter. 30 dagar gratis, inget kort.",
+      "Kunden ändrar texter, bilder, nyheter och priser själv. Utvecklaren kopplar sajten med ett npm-paket. 30 dagar gratis, inget kort.",
     url: "/",
     // Startsidan ligger i route group (sv) och ärver inte längre app/opengraph-image
     // automatiskt — samma bild anges här (övriga sidor ärver den som förut).
@@ -83,6 +83,41 @@ const Icons = {
       <circle cx="12" cy="12" r="10" />
       <path d="M2 12h20" />
       <path d="M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20Z" />
+    </Svg>
+  ),
+  draft: (
+    <Svg>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+      <path d="M14 3v5h5" />
+      <path d="M9 13h6" />
+      <path d="M9 17h4" />
+    </Svg>
+  ),
+  history: (
+    <Svg>
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
+      <path d="M12 8v4l3 2" />
+    </Svg>
+  ),
+  layers: (
+    <Svg>
+      <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 13 9 5 9-5" />
+    </Svg>
+  ),
+  key: (
+    <Svg>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m11 12 9-9" />
+      <path d="m16 7 3 3" />
+    </Svg>
+  ),
+  code: (
+    <Svg>
+      <path d="m8 8-5 4 5 4" />
+      <path d="m16 8 5 4-5 4" />
+      <path d="m14 5-4 14" />
     </Svg>
   ),
   arrow: (
@@ -190,7 +225,14 @@ const UPCOMING_CASES = [
   },
 ];
 
-const FEATURES = [
+type FeatureCard = {
+  icon: ReactNode;
+  title: string;
+  description: string;
+  links?: { href: string; label: string }[];
+};
+
+const FEATURES: FeatureCard[] = [
   {
     icon: Icons.workflow,
     title: "Texter & bilder",
@@ -201,7 +243,7 @@ const FEATURES = [
     icon: Icons.analytics,
     title: "Inlägg & nyheter",
     description:
-      "Skriv, publicera och avpublicera nyheter och inlägg som visas på din sajt så fort du sparar.",
+      "Skriv, publicera och avpublicera nyheter och inlägg som visas på din sajt. Utan utkastläge syns de så fort du sparar.",
   },
   {
     icon: Icons.leads,
@@ -227,6 +269,46 @@ const FEATURES = [
     description:
       "Driver du fler än en sajt? Hantera dem alla från samma panel, med full koll på vad som ändrats och när.",
   },
+  {
+    icon: Icons.draft,
+    title: "Utkast & schemalagd publicering",
+    description:
+      "Med utkastläge sparas ändringar som utkast och syns först när någon publicerar dem. Ett utkast kan också publiceras vid vald tid, med några minuters fördröjning.",
+    links: [
+      { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering" },
+      { href: "/funktioner/schemalagd-publicering", label: "Schemalagd publicering" },
+    ],
+  },
+  {
+    icon: Icons.history,
+    title: "Versionshistorik",
+    description: `Varje publicering sparas som en version som går att jämföra och återställa. De ${LIMITS.revisionCount} senaste versionerna och alla från de senaste ${LIMITS.revisionDays} dagarna finns kvar.`,
+    links: [{ href: "/funktioner/versionshistorik", label: "Versionshistorik" }],
+  },
+  {
+    icon: Icons.globe,
+    title: "Flera språk",
+    description: `Upp till ${LIMITS.locales} språk per sajt. Texter översätts fält för fält, och där en översättning saknas visas standardspråket.`,
+    links: [{ href: "/funktioner/flera-sprak", label: "Flera språk" }],
+  },
+  {
+    icon: Icons.layers,
+    title: "Egna innehållstyper",
+    description: `Utvecklaren deklarerar egna samlingar, till exempel medarbetare eller referenser, med upp till ${LIMITS.fields} fält var. Kunden redigerar dem som allt annat.`,
+    links: [{ href: "/funktioner/egna-innehallstyper", label: "Egna innehållstyper" }],
+  },
+  {
+    icon: Icons.key,
+    title: "Roller & behörigheter",
+    description: `Utöver ägare och redaktör skapar ägaren upp till ${LIMITS.roles} egna roller, till exempel en som bara får skriva inlägg och spara utkast.`,
+    links: [{ href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter" }],
+  },
+  {
+    icon: Icons.code,
+    title: "Fem sätt att koppla sajten",
+    description: `Egna npm-paket för Next.js, Astro, Nuxt och SvelteKit, och sitecms-js för ren JavaScript. Ett kommando kopplar sajten.`,
+    links: [{ href: "/funktioner/ramverk", label: "Ramverk och paket" }],
+  },
 ];
 
 const BARS = [62, 88, 47, 95, 71, 80, 58];
@@ -239,7 +321,7 @@ const ROWS = [
 ];
 
 const STATS = [
-  { value: "< 60 s", label: "från spara till live" },
+  { value: "< 60 s", label: "från publicering till live" },
   { value: "0", label: "rader kod för kunden" },
   { value: "10 min", label: "att koppla en sajt" },
   { value: "100 %", label: "självbetjäning" },
@@ -249,7 +331,7 @@ const FOOTER_COLS = [
   {
     title: "Produkt",
     links: [
-      { label: "Funktioner", href: "#features" },
+      { label: "Funktioner", href: "/funktioner" },
       { label: "Priser", href: "/priser" },
       { label: "Jämför CMS", href: "/jamfor" },
       { label: "Dokumentation", href: "/docs" },
@@ -292,7 +374,23 @@ const LANDING_FAQ = [
   },
   {
     q: "Fungerar sitecms för WordPress, Wix eller Squarespace?",
-    a: "Nej. sitecms är byggt för sajter i Next.js (App Router). Har du en sajt i WordPress, Wix eller Squarespace redigerar du redan i det systemets egen panel.",
+    a: `Nej. sitecms är ett headless CMS för sajter som utvecklaren kan koppla med ett npm-paket: ${frameworkList()}. Har du en sajt i WordPress, Wix eller Squarespace redigerar du redan i det systemets egen panel.`,
+  },
+  {
+    q: "Vilka ramverk fungerar med sitecms?",
+    a: `${FRAMEWORKS.filter((f) => f.key !== "js").map((f) => `${f.name} (${f.pkg}, ${f.requires})`).join(", ")} och ren JavaScript (sitecms-js, Node ${FRAMEWORKS.find((f) => f.key === "js")?.node} eller senare). Varje paket kopplas med ett kommando, till exempel \`${FRAMEWORKS[0].init}\`. Allt hämtas också via ett öppet REST-API.`,
+  },
+  {
+    q: "Kan kunden spara utkast och schemalägga publicering?",
+    a: "Ja. Med utkastläge sparas ändringar som utkast och syns på sajten först när någon publicerar dem. Utkastläget väljs per sajt: nya sajter har det på, befintliga av. Ett utkast kan schemaläggas till en vald tid, upp till ett år fram, och publiceras då med några minuters fördröjning. Tidigare versioner går att jämföra och återställa.",
+  },
+  {
+    q: "Stöder sitecms flera språk?",
+    a: `Ja, upp till ${LIMITS.locales} språk per sajt. Texter översätts fält för fält i panelen, och API:t lämnar ut ett språk med ?locale= och faller tillbaka på standardspråket där en översättning saknas. Panelen finns bara på svenska, och hur sajten väljer språk i adressen avgör utvecklaren.`,
+  },
+  {
+    q: "Går sitecms att köra på egen server?",
+    a: "Nej. sitecms erbjuds som tjänst och går inte att köra på egen server.",
   },
   {
     q: "Måste jag kunna koda för att använda sitecms?",
@@ -300,7 +398,7 @@ const LANDING_FAQ = [
   },
   {
     q: "Vem betalar, utvecklaren eller kunden?",
-    a: "Den som äger kontot betalar. Det är oftast utvecklaren eller byrån. Redaktörer kostar inget extra.",
+    a: "Den som äger kontot betalar. Det är oftast utvecklaren eller byrån. Redaktörer och egna roller kostar inget extra.",
   },
 ];
 
@@ -417,7 +515,7 @@ export default function Home() {
             </Link>
             <Link href="/for-utvecklare" className="card entry-card" data-reveal style={rd(90)}>
               <h3>Jag bygger sajter åt kunder</h3>
-              <p>Koppla en Next.js-sajt med ett kommando och låt kunden redigera själv. Pris per sajt, inget per redaktör.</p>
+              <p>Koppla en sajt i Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript med ett kommando och låt kunden redigera själv. Pris per sajt, inget per redaktör.</p>
               <span className="entry-more">Så kopplar du en sajt {Icons.arrow}</span>
             </Link>
           </div>
@@ -506,7 +604,11 @@ export default function Home() {
             </h2>
             <p data-reveal style={rd(160)}>
               Strukturerade fält i stället för fri sidbyggare: kunden kan ändra allt som ska
-              ändras — och inget som kan gå sönder.
+              ändras — och inget som kan gå sönder.{" "}
+              <Link href="/funktioner" className="text-link">
+                Se alla funktioner
+              </Link>
+              .
             </p>
           </div>
 
@@ -516,6 +618,18 @@ export default function Home() {
                 <div className="card-icon">{f.icon}</div>
                 <h3>{f.title}</h3>
                 <p>{f.description}</p>
+                {f.links ? (
+                  <p>
+                    {f.links.map((l, j) => (
+                      <span key={l.href}>
+                        {j > 0 ? " · " : null}
+                        <Link href={l.href} className="text-link">
+                          {l.label}
+                        </Link>
+                      </span>
+                    ))}
+                  </p>
+                ) : null}
               </article>
             ))}
           </div>
@@ -533,8 +647,9 @@ export default function Home() {
               </h2>
               <p data-reveal style={rd(180)}>
                 Skapa konto, skapa sajt, deklarera sajtens fält i en config-fil och hämta
-                innehållet via ett API. När kunden sparar i panelen uppdateras sajten inom
-                sekunder.
+                innehållet via ett API, med paket för Next.js, Astro, Nuxt, SvelteKit eller ren
+                JavaScript. När kunden sparar, eller publicerar om sajten har utkastläge,
+                uppdateras sajten inom sekunder.
               </p>
               <div data-reveal style={rd(270)}>
                 <Link href="/docs" className="btn btn-primary">
@@ -614,7 +729,7 @@ export default function Home() {
             ))}
           </div>
           <p className="price-note" data-reveal>
-            Allt ingår: {INCLUDED_FEATURES.join(", ").toLowerCase()}.{" "}
+            Allt ingår: {INCLUDED_FEATURES.join("; ")}.{" "}
             <Link href="/priser" className="text-link">
               Se alla priser och vanliga frågor
             </Link>

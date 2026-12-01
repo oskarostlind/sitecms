@@ -116,7 +116,7 @@ Netlify, Cloudflare …). Integrationen känner av det: utan adapter läggs inga
 | | Rent statisk sajt (ingen adapter) | `output: "static"` + adapter | `output: "server"` + adapter |
 |---|---|---|---|
 | Hämta innehåll (`getContent` m.fl.) | vid bygget | vid bygget (förrenderade sidor) eller vid anropet (sidor med `prerender = false`) | vid varje anrop |
-| Kunden sparar → sajten uppdateras | **deploy hook**: bygget körs om. Klistra in hookens URL som revalidate-URL i sitecms | `/api/sitecms/revalidate` anropar deploy hooken (`SITECMS_DEPLOY_HOOK_URL`); utan hook svarar den med en förklaring | direkt (ingen cache), eller när `/api/sitecms/revalidate` tömt minnescachen |
+| Kunden sparar eller publicerar → sajten uppdateras | **deploy hook**: bygget körs om. Klistra in hookens URL som revalidate-URL i sitecms | `/api/sitecms/revalidate` anropar deploy hooken (`SITECMS_DEPLOY_HOOK_URL`); utan hook svarar den med en förklaring | direkt (ingen cache), eller när `/api/sitecms/revalidate` tömt minnescachen |
 | Live-förhandsgranskning i panelen | **nej** | bara sidor med `prerender = false` | ja |
 | Besöksstatistik (`/api/sitecms/events`) | **nej** (inget ställe att skicka till) | ja (rutten renderas vid anropet; skriptet fungerar på alla sidor) | ja |
 | `editable()` | ja (attributet är ofarligt) | ja | ja |
@@ -247,7 +247,7 @@ Sida och fält får bara innehålla a–z, 0–9, punkt, bindestreck och underst
 
 ## Revalidate och deploy hook
 
-sitecms POST:ar till sajtens **revalidate-URL** varje gång kunden sparar. `sitecms-astro sync`
+sitecms POST:ar till sajtens **revalidate-URL** varje gång kunden sparar eller publicerar. `sitecms-astro sync`
 skickar sajtens adress vid produktionsbyggen (`SITE_URL`, `VERCEL_PROJECT_PRODUCTION_URL`,
 `URL` på Netlify …) så att sitecms sätter `<adress>/api/sitecms/revalidate` om URL:en är tom.
 

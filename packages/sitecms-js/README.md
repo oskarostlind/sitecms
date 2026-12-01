@@ -204,7 +204,7 @@ Uttryckliga värden (`apiKey`, `apiUrl`, `site`, `legacySecret`) går alltid fö
 ```ts
 import { handleRevalidateWebhook, handlePreview, handleEvents, getPreviewToken } from "sitecms-js/server";
 
-// POST /api/sitecms/revalidate — sitecms anropar när kunden sparar (signerat med API-nyckeln)
+// POST /api/sitecms/revalidate — sitecms anropar när kunden sparar eller publicerar (signerat med API-nyckeln)
 export const POST = (request: Request) =>
   handleRevalidateWebhook(request, { onRevalidate: async (payload) => purgeMyCache() });
 

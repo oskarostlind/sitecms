@@ -14,7 +14,8 @@ byggs parallellt. Läs det innan du rör kod.
 | `users.role` | `admin` | Oskar. Ser och får göra allt på alla sajter. |
 | `users.role` | `customer` | Alla andra (utvecklare och deras kunder). Åtkomst via `memberships`. |
 | `memberships.role` | `owner` | Får hantera inställningar, integration, medlemmar och struktur (sidor/fält). Den som skapar en sajt blir owner. |
-| `memberships.role` | `editor` | Får redigera innehåll (block, inlägg, tjänster, SEO, media). |
+| `memberships.role` | `editor` | Får redigera och publicera innehåll (block, inlägg, tjänster, SEO, media, samlingar). Utan egen roll har en redaktör alla 11 behörigheter. |
+| `memberships.custom_role_id` | egen roll | Release 1.0: ägaren skapar upp till 20 egna roller per sajt (`site_roles`) av 11 behörigheter och tilldelar dem i stället för Redaktör. Ägarsakerna (inställningar, medlemmar, roller, integration, struktur, abonnemang) går aldrig att dela ut. Se "Roller och behörigheter (1.0)" nedan. |
 
 Guards i `lib/guard.ts`:
 
@@ -24,6 +25,8 @@ Guards i `lib/guard.ts`:
 - `requireSiteOwner(siteId)` — admin eller owner. Redirectar editors till `/admin/sites/[siteId]?error=owner-only`.
 - `getOwnedSiteIds(user)` — används av layouten för menyn.
 - `requireAdmin()` (`lib/admin-guard.ts`) — bara för globala adminvyer (`/admin/anvandare`, `/admin/aktivitet`).
+
+Sedan release 1.0 kontrollerar all redigering en behörighet i stället för bara medlemskapet: `lib/permissions/` (rena regler, `can`) och guarderna i `lib/permissions/guard.ts` och `lib/permissions/content-guard.ts`. `requireSiteAccess` och `requireSiteWrite` räcker alltså inte i `lib/actions/` — `npm run test:permissions` faller för en action eller sida som saknar rad i `lib/permissions/matrix.ts`.
 
 ## Datamodell (lib/db/schema.ts) — ändra inte utan att prata med arkitekten
 
@@ -44,7 +47,7 @@ Migrationer: `drizzle-manual/NNNN_*.sql`, idempotenta, körs automatiskt av `scr
 
 ## Meny (components/admin/AdminShell.tsx — redan ändrad)
 
-Sajtmeny: Översikt, Sidor, Inlägg, Tjänster & priser, SEO, Media, Aktivitet, **Medlemmar** (`medlemmar`, owner), **Integration** (`integration`, owner), Inställningar (owner). Allmänt för alla: Alla sajter, Ny sajt. Admin: Användare, All aktivitet.
+Sajtmeny: Översikt, Sidor, Inlägg, en rad per samling (egna innehållstyper), Tjänster & priser, SEO, Media, Aktivitet, **Medlemmar** (`medlemmar`, owner), **Roller** (`roller`, owner), **Integration** (`integration`, owner), Inställningar (owner). Översättningar visas bara när sajten har fler än ett språk. Menyn döljer det en egen roll inte får använda. Allmänt för alla: Alla sajter, Ny sajt. Admin: Användare, All aktivitet.
 
 ## Aktivitetslogg
 
@@ -97,6 +100,8 @@ Kundsajten deklarerar sina fält och CMS:et skapar strukturen. Format (JSON, bod
 }
 ```
 
+Schemat har två versioner. Det här exemplet är `version: 1`. Release 1.0 lägger `version: 2` till, som även får `collections` (egna innehållstyper, se "Egna innehållstyper (1.0)" nedan); `version: 1` och scheman utan `collections` fungerar som förut.
+
 Regler:
 
 - Sidor och block som saknas skapas (block får `value = default`, `alt = defaultAlt`). Befintliga block: uppdatera `type`, `label`, `help`, `sortOrder` (ordningen i deklarationen) — **skriv aldrig över `value`/`alt`** (kundens innehåll vinner). Tomt `value` på befintligt block får dock fyllas med `default` (kunden har inte skrivit något).
@@ -112,7 +117,7 @@ Regler:
 ### C — Integration, SDK, utvecklardokumentation, landningssida (`app/admin/sites/[siteId]/integration/`, `app/api/v1/sites/[slug]/health/route.ts`, `app/docs/`, `app/page.tsx`, `packages/sitecms-next/`)
 
 - `/admin/sites/[siteId]/integration` (owner), sedan sitecms-next 0.3 (oktober 2026):
-  1. **Koppla sajten**: kommandot `npx sitecms-next init <nyckel>` (nyckeln ifylld när den just skapats) + förklaring av vad det gör (verifierar nyckeln, `CMS_API_KEY` i `.env.local`, installerar paketet, revalidate-route, `sitecms.config.ts`, `"prebuild": "sitecms-next sync"`, synkar). Därunder "Lägg `CMS_API_KEY` hos ditt webbhotell" — den enda variabeln (`CMS_API_URL` visas bara om panelen inte körs på sitecms.se). Ruta "Inte Next.js?" → REST-API + deploy hook.
+  1. **Koppla sajten**: kommandot `npx sitecms-next init <nyckel>` (nyckeln ifylld när den just skapats) + förklaring av vad det gör (verifierar nyckeln, `CMS_API_KEY` i `.env.local`, installerar paketet, revalidate-route, `sitecms.config.ts`, `"prebuild": "sitecms-next sync"`, synkar). Därunder "Lägg `CMS_API_KEY` hos ditt webbhotell" — den enda variabeln (`CMS_API_URL` visas bara om panelen inte körs på sitecms.se). Ruta "Inte Next.js?" → ramverkets paket (Astro, Nuxt, SvelteKit, ren JavaScript), REST-API och deploy hook. (Texten ovan beskriver Next.js-flödet; de andra paketen har motsvarande `init`.)
   2. **Prompt till AI-assistent** (ChatGPT/Cursor/Claude): kopierbar, utan nyckel, pekar på `/llms.txt` (`aiPromptSnippet()`).
   3. **API-nycklar**: lista + skapa/ta bort (actions i `lib/actions/sites.ts`); nyckeln visas en gång.
   4. **Revalidate-URL**: förifylld för nya sajter med domän och fylls i av första `sync` från en publik https-adress (`siteUrl`). Webhook-status från `sites.lastWebhookStatus/At/Error`. Deploy hook-URL fungerar som revalidate-URL för andra ramverk.
@@ -131,3 +136,34 @@ Regler:
 ## Efter merge (arkitekten)
 
 Env i Vercel: `RESEND_API_KEY`, `MAIL_FROM`, `APP_URL`. Deploy → migration körs i build → E2E i prod.
+
+## Tillägg i release 1.0
+
+Kontrakt och "Så blev det" per funktion står i `docs/RELEASE-1.0.md`. Det här är sammanfattningen för den som ändrar självbetjäningen.
+
+### Utkast, schemaläggning och versionshistorik
+
+- `sites.draft_mode` väljs av ägaren under Inställningar. Nya sajter har det på, befintliga av. Av: Spara skriver live som förut, plus en version. På: Spara skriver ett utkast som syns på sajten först vid Publicera.
+- Ett utkast kan schemaläggas (svensk tid i panelen, minst 2 minuter fram, högst ett år). Det publiceras av `/api/cron/publish` (var 5:e minut) och lat vid anrop till content-/posts-API:t och panelladdningar, alltså med några minuters fördröjning. En låst sajt publicerar inte schemalagda utkast.
+- Varje publicering sparas som en version (`content_revisions`). De 50 senaste per innehåll och allt yngre än 90 dagar behålls; dagliga cronen rensar (`REVISION_KEEP_COUNT`, `REVISION_KEEP_DAYS`).
+- Inlägg kan inte förhandsgranskas på kundsajten i utkastläge.
+
+### Egna innehållstyper (samlingar)
+
+- Deklareras i `collections` i schema `version: 2`. Högst 20 samlingar, 30 fält och 2 000 poster per samling. Fälttyper: text, richtext, image, number, boolean, date, select, url. Inga relationer mellan innehållstyper.
+- API: `GET …/collections`, `…/collections/<key>` och `…/collections/<key>/<slug|id>`, bara publicerade poster.
+- Panelen har en menyrad per samling; poster följer utkast, publicering, schemaläggning och historik som övrigt innehåll.
+
+### Flera språk
+
+- Upp till 10 språk per sajt (`sites.locales`, `sites.default_locale`), översättningar i `content_translations`. Standardspråket ligger kvar i live-tabellerna. API:t tar `?locale=`, faller tillbaka fält för fält på standardspråket och svarar 400 `locale_unknown` för okänt språk. Select-alternativens etiketter översätts inte. Panelen är bara på svenska.
+
+### Roller och behörigheter (1.0)
+
+- Behörigheterna är `pages.edit`, `posts.edit`, `services.edit`, `seo.edit`, `media.manage`, `collections.edit`, `content.publish`, `quotes.view`, `quotes.manage`, `traffic.view` och `history.restore`. `pages.edit` och `collections.edit` kan gälla alla eller valda sidor respektive samlingar.
+- En roll utan `content.publish` kan spara utkast men inte publicera, och använder "Begär publicering" (kräver utkastläge). Begäran markerar utkastet och mejlar dem som får publicera, högst ett mejl per innehåll och timme.
+- Inbjudan och rollbyte väljer bland Ägare, Redaktör och sajtens egna roller. En roll som används går inte att radera.
+
+### Ramverk
+
+- Paketen `sitecms-next`, `sitecms-astro`, `sitecms-nuxt`, `sitecms-sveltekit` och kärnan `sitecms-js` (kommandona `npx sitecms-<paket> init`). Skriv aldrig `npx sitecms` utan suffix. Versioner och krav: `FRAMEWORKS` i `lib/site-facts.ts`.

@@ -2,7 +2,7 @@
 
 Mål: när någon redigerar en sida i panelen visas kundens **riktiga sajt** i en
 iframe bredvid fälten och uppdateras medan man skriver — innan något sparas.
-Som Sanitys Presentation-verktyg. "Spara" fungerar som idag (går live direkt).
+Som Sanitys Presentation-verktyg. "Spara" fungerar som idag (går live direkt) på sajter utan utkastläge.
 
 Det här är kontraktet mellan tre delar som byggs parallellt:
 
@@ -18,7 +18,10 @@ utan att arkitekten godkänner. Allt nytt är additivt — befintliga sajter
 förhandsgranskningens underlag sajtens sparade utkast (sidor, tjänster, SEO)
 ovanpå live, och sessionens osparade ändringar ovanpå det. Utan utkastläge är
 allt som förut: osparade ändringar lever bara i en kortlivad preview-session
-och syns enbart i iframen. Se docs/RELEASE-1.0.md.
+och syns enbart i iframen. Se docs/RELEASE-1.0.md. Inlägg kan inte förhandsgranskas på kundsajten, och på ett översättningsspråk förhandsgranskas sidor på valt språk (`locale` skickas med i start-URL:en).
+
+**Ramverk (tillägg i release 1.0, fas 5).** Protokollet nedan gäller alla paket: `sitecms-next`, `sitecms-astro`, `sitecms-nuxt` och `sitecms-sveltekit` (i SSR-läge) samt klientskriptet i `sitecms-js` för ren JavaScript. Texten nedan är skriven med Next.js-paketet som exempel.
+
 **Ingen stega** (inga osynliga tecken i texter). Klicka-för-att-redigera bygger
 på data-attribut som sajten sätter med `editable()`.
 
