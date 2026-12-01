@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { blocks, collections, entries, memberships, pages, posts, publishRequests, seoMeta, siteRoles, users } from "@/lib/db/schema";
+import type { PreviewDraftAllow } from "@/lib/content/store";
 import type { AuthUser } from "@/lib/guard";
 import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
 import { getRevision, listDrafts } from "@/lib/content/store";
@@ -11,6 +12,7 @@ import { editorHref } from "@/lib/content/links";
 import { isUndoData } from "@/lib/undo-data";
 import {
   can,
+  canEditEntity,
   canPublishEntity,
   canRequestPublish,
   entityPermission,
@@ -26,6 +28,7 @@ export type { DraftAccess } from "./rules";
 import {
   FORBIDDEN_PERMISSION_ERROR,
   FORBIDDEN_PERMISSION_MESSAGE,
+  getSiteAccess,
   readDraftMode,
   requireEntityWrite,
   requirePermission,
@@ -326,6 +329,37 @@ export async function requireCollectionView(siteId: string, rawKey: string): Pro
     // ogiltig kodning → används som den är (hittas inte)
   }
   return requirePermission(siteId, "collections.edit", key);
+}
+
+// ---------------------------------------------------------------------------
+// Förhandsgranskningen
+// ---------------------------------------------------------------------------
+
+/**
+ * Vilka utkast förhandsgranskningen får visa för sessionens användare
+ * (preview_sessions.user_id): bara enheter användaren får redigera — samma
+ * regel som redigeringsvyerna. Behörigheten slås upp vid varje anrop, så
+ * befintliga sessioner fungerar som förut och en ändrad roll gäller direkt.
+ * Ägare/admin och redaktörer utan egen roll ser allt (oförändrat). Ingen
+ * åtkomst längre (medlemskapet borttaget) → inga utkast, bara live.
+ */
+export async function previewDraftAccess(siteId: string, userId: string): Promise<PreviewDraftAllow> {
+  const [row] = await db
+    .select({ id: users.id, email: users.email, name: users.name, role: users.role })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (!row) return () => false;
+  const details = await getSiteAccess({ id: row.id, email: row.email, name: row.name ?? "", role: row.role === "admin" ? "admin" : "customer" }, siteId);
+  if (!details) return () => false;
+  if (details.isOwner) return () => true;
+  const access = asAccess(details);
+  const pageRows = await db.select({ id: pages.id, slug: pages.slug }).from(pages).where(eq(pages.siteId, siteId));
+  const slugs = new Map(pageRows.map((r) => [r.id, r.slug]));
+  return (type, entityId) => {
+    const entity = contentEntityFromRef(type, entityId, { pageSlug: (id) => slugs.get(id), entryCollection: () => undefined });
+    return entity ? canEditEntity(access, entity) : false;
+  };
 }
 
 // ---------------------------------------------------------------------------

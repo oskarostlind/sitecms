@@ -30,11 +30,13 @@ import {
   contentRevisions,
   contentTranslations,
   entries,
+  memberships,
   pages,
   posts,
   publishRequests,
   seoMeta,
   services,
+  siteRoles,
   sites,
   users,
 } from "../lib/db/schema";
@@ -67,6 +69,7 @@ import { GET as keyPostsGET } from "../app/api/v1/site/posts/route";
 const SLUG_A = "content-test-a";
 const SLUG_B = "content-test-b";
 const EMAIL = "content-test@sitecms.local";
+const EMAIL_WRITER = "content-test-skribent@sitecms.local";
 
 let passed = 0;
 async function test(name: string, fn: () => Promise<void> | void) {
@@ -86,8 +89,10 @@ async function setSiteDraftMode(siteId: string, on: boolean) {
 
 async function cleanup() {
   const old = await db.select({ id: sites.id }).from(sites).where(inArray(sites.slug, [SLUG_A, SLUG_B]));
+  // Egna roller är NO ACTION mot medlemskap: ta medlemskapen först.
+  if (old.length) await db.delete(memberships).where(inArray(memberships.siteId, old.map((s) => s.id)));
   if (old.length) await db.delete(sites).where(inArray(sites.id, old.map((s) => s.id)));
-  await db.delete(users).where(eq(users.email, EMAIL));
+  await db.delete(users).where(inArray(users.email, [EMAIL, EMAIL_WRITER]));
 }
 
 async function main() {
@@ -101,6 +106,8 @@ async function main() {
   const actor: Actor = { userId: user.id, email: user.email };
   const [siteA] = await db.insert(sites).values({ name: "Innehållstest A", slug: SLUG_A }).returning();
   const [siteB] = await db.insert(sites).values({ name: "Innehållstest B", slug: SLUG_B }).returning();
+  // Förhandsgranskningen visar utkast efter sessionens användares behörighet: testaren är ägare på A.
+  await db.insert(memberships).values({ userId: user.id, siteId: siteA.id, role: "owner" });
   const key = generateApiKey();
   await db.insert(apiKeys).values({ siteId: siteA.id, name: "t", ...apiKeyColumns(key) });
 
@@ -422,6 +429,45 @@ async function main() {
     assert.equal(plainBody.preview, undefined);
     assert.equal(plainBody.pages[0].blocks.find((b) => b.key === "hero.title")?.value, "Lat", "utan preview: live");
     await discardDraft(pageRef, actor);
+  });
+  await test("granskning 6: förhandsgranskningen visar bara utkast för enheter sessionens användare får redigera", async () => {
+    const { createPreviewSession } = await import("../lib/preview");
+    const [writer] = await db.insert(users).values({ email: EMAIL_WRITER, name: "Skribent" }).returning();
+    const [role] = await db.insert(siteRoles).values({ siteId: siteA.id, name: "Skribent", permissions: { "pages.edit": ["home"] } }).returning();
+    await db.insert(memberships).values({ userId: writer.id, siteId: siteA.id, role: "editor", customRoleId: role.id });
+    const [other] = await db.insert(pages).values({ siteId: siteA.id, slug: "om-oss", title: "Om oss", sortOrder: 98 }).returning();
+    await db.insert(blocks).values({ siteId: siteA.id, pageId: other.id, key: "hero.title", type: "text", value: "Om live", sortOrder: 0 });
+    await db.insert(seoMeta).values({ siteId: siteA.id, pageSlug: "home", title: "SEO live" });
+    const otherRef = { siteId: siteA.id, type: "page" as const, entityId: other.id };
+    const seoHome = { siteId: siteA.id, type: "seo" as const, entityId: "home" };
+    // Ägaren har utkast på home, om-oss och SEO.
+    await saveEntity(pageRef, applyPagePatch((await loadLive(pageRef))!.data as PageData, [{ key: "hero.title", value: "Home-utkast" }]), { canPublish: true, draftMode: true, actor });
+    await saveEntity(otherRef, applyPagePatch((await loadLive(otherRef))!.data as PageData, [{ key: "hero.title", value: "Om-utkast" }]), { canPublish: true, draftMode: true, actor });
+    await saveEntity(seoHome, { title: "SEO-utkast", description: null, ogImage: null }, { canPublish: true, draftMode: true, actor });
+    type Body = { pages: { slug: string; blocks: { key: string; value: string }[] }[]; seo: { pageSlug: string; title: string | null }[] };
+    const previewAs = async (userId: string): Promise<Body> => {
+      const { token } = await createPreviewSession({ siteId: siteA.id, userId, panelOrigin: "http://localhost:3000" });
+      const res = await keyContentGET(new Request("http://localhost/api/v1/site/content", { headers: { "x-api-key": key, "x-sitecms-preview": token } }));
+      return (await res.json()) as Body;
+    };
+    const title = (body: Body, slug: string) => body.pages.find((p) => p.slug === slug)?.blocks.find((b) => b.key === "hero.title")?.value;
+    const asWriter = await previewAs(writer.id);
+    assert.equal(title(asWriter, "home"), "Home-utkast", "egen sida: utkastet syns");
+    assert.equal(title(asWriter, "om-oss"), "Om live", "sida rollen inte får redigera: live");
+    assert.equal(asWriter.seo.find((x) => x.pageSlug === "home")?.title, "SEO live", "SEO utan seo.edit: live");
+    const asOwner = await previewAs(user.id);
+    assert.equal(title(asOwner, "home"), "Home-utkast");
+    assert.equal(title(asOwner, "om-oss"), "Om-utkast", "ägaren ser allt som förut");
+    assert.equal(asOwner.seo.find((x) => x.pageSlug === "home")?.title, "SEO-utkast");
+    // Medlemskapet borttaget → sessionen visar bara live.
+    await db.delete(memberships).where(eq(memberships.userId, writer.id));
+    assert.equal(title(await previewAs(writer.id), "home"), "Lat");
+    await discardDraft(pageRef, actor);
+    await discardDraft(otherRef, actor);
+    await discardDraft(seoHome, actor);
+    await db.delete(pages).where(eq(pages.id, other.id));
+    await db.delete(seoMeta).where(eq(seoMeta.siteId, siteA.id));
+    await db.delete(siteRoles).where(eq(siteRoles.id, role.id));
   });
 
   console.log("inlägg");

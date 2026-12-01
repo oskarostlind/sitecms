@@ -9,6 +9,7 @@ import { previewDrafts, previewTranslationDrafts, publishDueLazily } from "@/lib
 import { mergePageDraft, serializePage } from "@/lib/content/model";
 import { localeFields, resolveApiLocale } from "@/app/api/v1/_lib/locale";
 import { localizeContentBody } from "@/app/api/v1/_lib/localize";
+import { previewDraftAccess } from "@/lib/permissions/content-guard";
 
 /**
  * Shared body of GET /api/v1/sites/[slug]/content and GET /api/v1/site/content.
@@ -58,7 +59,9 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
   if (previewToken && !previewSession) {
     return previewInvalidResponse();
   }
-  const drafts = previewSession ? await previewDrafts(site.id) : null;
+  // Bara utkast för enheter sessionens användare får redigera (granskningen, fynd 6).
+  const allowDraft = previewSession ? await previewDraftAccess(site.id, previewSession.userId) : null;
+  const drafts = previewSession ? await previewDrafts(site.id, allowDraft) : null;
 
   // Fas 3: ?locale= (null = ingen parameter → svaret byggs exakt som tidigare).
   const localeResult = await resolveApiLocale(site, request);
@@ -145,7 +148,7 @@ export async function contentResponse(site: ApiSite, request?: Request): Promise
             serviceIds: shownServiceRows.map((service) => service.id),
           },
           // Förhandsgranskning på valt språk: språkets utkast ovanpå översättningarna.
-          previewSession ? await previewTranslationDrafts(site.id, apiLocale.locale) : null,
+          previewSession ? await previewTranslationDrafts(site.id, apiLocale.locale, allowDraft) : null,
         );
     return NextResponse.json({ ...localized, ...localeFields(apiLocale) }, { headers: CONTENT_CACHE_HEADERS });
   }

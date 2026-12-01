@@ -1473,8 +1473,18 @@ export async function getEditorState<T extends EntityType>(
   };
 }
 
-/** Sajtens utkast som förhandsgranskningen lägger över live (docs/LIVE-PREVIEW.md + fas 1). */
-export async function previewDrafts(siteId: string): Promise<{
+/**
+ * Vilka utkast en förhandsgranskning får visa: `(typ, entity_id) → bool`.
+ * Byggs av lib/permissions/content-guard.ts `previewDraftAccess` utifrån
+ * sessionens användare. Utelämnad = alla (ägare/redaktör, interna anrop).
+ */
+export type PreviewDraftAllow = (type: EntityType, entityId: string) => boolean;
+
+/**
+ * Sajtens utkast som förhandsgranskningen lägger över live (docs/LIVE-PREVIEW.md + fas 1),
+ * begränsat till enheter som sessionens användare får redigera (`allow`).
+ */
+export async function previewDrafts(siteId: string, allow?: PreviewDraftAllow | null): Promise<{
   pages: Map<string, PageData>;
   services: ServicesData | null;
   seo: Map<string, SeoData>;
@@ -1485,6 +1495,7 @@ export async function previewDrafts(siteId: string): Promise<{
     .where(and(eq(contentDrafts.siteId, siteId), eq(contentDrafts.locale, DEFAULT_LOCALE_KEY), notInArray(contentDrafts.entityType, ["post"])));
   const out = { pages: new Map<string, PageData>(), services: null as ServicesData | null, seo: new Map<string, SeoData>() };
   for (const row of rows) {
+    if (allow && !allow(row.type, row.entityId)) continue;
     if (row.type === "page") {
       const data = parseEntityData("page", row.data);
       if (data) out.pages.set(row.entityId, data);
@@ -1502,7 +1513,7 @@ export async function previewDrafts(siteId: string): Promise<{
  * Förhandsgranskning på ett översättningsspråk: sajtens utkast på språket
  * (sidor, tjänster, SEO) per enhet. Läggs över de publicerade översättningarna.
  */
-export async function previewTranslationDrafts(siteId: string, locale: string): Promise<{
+export async function previewTranslationDrafts(siteId: string, locale: string, allow?: PreviewDraftAllow | null): Promise<{
   page: Map<string, TranslationData["page"]>;
   services: Map<string, TranslationData["services"]>;
   seo: Map<string, TranslationData["seo"]>;
@@ -1518,6 +1529,7 @@ export async function previewTranslationDrafts(siteId: string, locale: string): 
     .from(contentDrafts)
     .where(and(eq(contentDrafts.siteId, siteId), eq(contentDrafts.locale, locale), inArray(contentDrafts.entityType, ["page", "services", "seo"])));
   for (const row of rows) {
+    if (allow && !allow(row.type, row.entityId)) continue;
     const data = parseContentData(row.type, locale, row.data);
     if (!data) continue;
     (out[row.type as "page" | "services" | "seo"] as Map<string, unknown>).set(row.entityId, data);
