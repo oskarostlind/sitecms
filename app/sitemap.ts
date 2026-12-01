@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
 import { COMPARISONS, latestComparisonDate } from "@/lib/compare";
 import { GUIDES } from "@/lib/guides";
-import { BYTA_PAGES, PAGES } from "@/lib/pages";
+import { BYTA_PAGES, DOCS_PAGES, PAGES } from "@/lib/pages";
 import { EN_COMPARISONS, latestEnComparisonDate } from "@/lib/compare/en";
 import { EN_PAGES } from "@/lib/en/pages";
 import { absoluteUrl } from "@/lib/seo";
-import { LAUNCH_DATE } from "@/lib/site-facts";
+import { DOCS_MODIFIED, LAUNCH_DATE } from "@/lib/site-facts";
 
 const latest = (...dates: string[]) => dates.sort().at(-1) as string;
 
@@ -24,7 +24,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: absoluteUrl(`/${p.slug}`),
       lastModified: p.modified,
       changeFrequency: "monthly" as const,
-      priority: p.slug === "vad-ar-ett-cms" ? 0.9 : 0.8,
+      priority: p.slug === "vad-ar-ett-cms" || p.slug === "funktioner" ? 0.9 : 0.8,
     })),
     { url: absoluteUrl("/byta"), lastModified: BYTA_PAGES.map((p) => p.modified).sort().at(-1) ?? LAUNCH_DATE, changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/ordlista"), lastModified: LAUNCH_DATE, changeFrequency: "monthly", priority: 0.7 },
@@ -42,14 +42,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),
-    { url: absoluteUrl("/docs"), lastModified: "2026-10-21", changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl("/docs"), lastModified: latest(DOCS_MODIFIED, ...DOCS_PAGES.map((p) => p.modified)), changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/fakta"), lastModified: LAUNCH_DATE, changeFrequency: "monthly", priority: 0.6 },
     { url: absoluteUrl("/om"), lastModified: LAUNCH_DATE, changeFrequency: "yearly", priority: 0.5 },
     ...EN_PAGES.map((p) => ({
       url: absoluteUrl(`/${p.slug}`),
       lastModified: p.modified,
       changeFrequency: "monthly" as const,
-      priority: p.slug === "en" ? 0.8 : 0.7,
+      priority: p.slug === "en" || p.slug === "en/features" ? 0.8 : 0.7,
     })),
     { url: absoluteUrl("/en/pricing"), lastModified: LAUNCH_DATE, changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/en/compare"), lastModified: latestEnComparisonDate(), changeFrequency: "monthly", priority: 0.7 },

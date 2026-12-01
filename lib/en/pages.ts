@@ -22,7 +22,7 @@ import {
   SITE_API_PATH,
   SNIPPET_FILES,
 } from "../integration-snippets";
-import { AUTHOR, NEXT_MIN_VERSION } from "../site-facts";
+import { AUTHOR, FRAMEWORKS, LIMITS, NEXT_MIN_VERSION } from "../site-facts";
 import type { ContentPage } from "../pages/types";
 import { EN_AFTER_TRIAL, EN_ENTITY_DESCRIPTION, EN_INCLUDED, EN_LANGUAGE_NOTE, EN_PRICE_NOTE, enKeyFacts, enPlanSummary, sek } from "./facts";
 import { US_LIMITS_EN } from "../compare/en";
@@ -436,4 +436,90 @@ export const EN_DOCS: ContentPage = {
   cta,
 };
 
-export const EN_PAGES: ContentPage[] = [EN_HOME, EN_WHAT_IS, EN_DOCS];
+// STUB (fas 6, förarbete): EN_FEATURES och EN_FRAMEWORKS har giltiga fält och kort sann
+// platshållartext. Agent E fyller i dem. Behåll slug och pair (registrerade i sitemap,
+// /en/llms.txt och GuideShell).
+
+export const EN_FEATURES: ContentPage = {
+  slug: "en/features",
+  lang: "en",
+  pair: { sv: "/funktioner", en: "/en/features" },
+  title: "sitecms features: drafts, languages, roles",
+  h1: "What can sitecms do? Every feature",
+  description:
+    "The sitecms features: drafts and publishing, scheduling, version history, multiple languages, custom content types, custom roles and five frameworks.",
+  eyebrow: "Features",
+  schema: "WebPage",
+  answer: `sitecms lets the business owner edit texts, images, posts, services and SEO on their own website. Release 1.0 adds drafts and publishing, scheduled publishing, version history, up to ${LIMITS.locales} languages per site, custom content types, custom roles and packages for five frameworks. Every feature is in every plan. The panel is in Swedish.`,
+  published: "2026-12-01",
+  modified: "2026-12-01",
+  sections: [
+    {
+      id: "release-1-0",
+      heading: "What is new in release 1.0?",
+      blocks: [
+        {
+          type: "ul",
+          items: [
+            "Drafts and publishing: with draft mode, changes are saved as drafts and go live when someone publishes. Draft mode is chosen per site; new sites have it on, existing sites off.",
+            "Scheduled publishing: a draft is published at the chosen time, with a few minutes' delay.",
+            `Version history: the ${LIMITS.revisionCount} latest versions and every version from the last ${LIMITS.revisionDays} days are kept and can be compared and restored.`,
+            `Multiple languages: up to ${LIMITS.locales} languages per site, fetched with \`?locale=\`.`,
+            `Custom content types: up to ${LIMITS.collections} collections per site, ${LIMITS.fields} fields per collection and ${LIMITS.entries} entries per collection.`,
+            `Custom roles: up to ${LIMITS.roles} roles per site, built from ${LIMITS.permissions} permissions.`,
+            "Frameworks: packages for Next.js, Astro, Nuxt and SvelteKit, and the core package sitecms-js for plain JavaScript.",
+          ],
+        },
+      ],
+    },
+  ],
+  faq: [{ q: "Do the new features cost extra?", a: "No. Every feature is in every plan. The plans differ only in the number of sites." }],
+  related: [
+    { href: "/en/frameworks", label: "Frameworks" },
+    { href: "/en/pricing", label: "Pricing" },
+    { href: "/en/docs", label: "Documentation" },
+  ],
+  cta,
+};
+
+export const EN_FRAMEWORKS: ContentPage = {
+  slug: "en/frameworks",
+  lang: "en",
+  pair: { sv: "/funktioner/ramverk", en: "/en/frameworks" },
+  title: "Frameworks that work with sitecms",
+  h1: "Which frameworks work with sitecms?",
+  description:
+    "sitecms has npm packages for Next.js, Astro, Nuxt and SvelteKit, and the core package sitecms-js for plain JavaScript. Each one is set up with one command.",
+  eyebrow: "Frameworks",
+  schema: "Article",
+  answer: `sitecms has one npm package per framework: ${FRAMEWORKS.map((f) => `${f.pkg} for ${f.key === "js" ? "plain JavaScript" : f.name}`).join(", ")}. Each package is a typed client that is set up with one command, for example \`npx sitecms-astro init\`, and the environment variable CMS_API_KEY.`,
+  published: "2026-12-01",
+  modified: "2026-12-01",
+  sections: [
+    {
+      id: "packages",
+      heading: "Which package should I use?",
+      blocks: [
+        {
+          type: "table",
+          head: ["Framework", "Package", "Version", "Set up with"],
+          rows: FRAMEWORKS.map((f) => [f.key === "js" ? "Plain JavaScript" : f.name, `\`${f.pkg}\``, f.version, `\`${f.init}\``]),
+        },
+      ],
+    },
+  ],
+  faq: [
+    {
+      q: "Does sitecms work without a framework?",
+      a: "Yes. The core package sitecms-js is a client without dependencies that the other packages are built on, and the REST API can be called directly from the server.",
+    },
+  ],
+  related: [
+    { href: "/en/features", label: "Every feature" },
+    { href: "/en/docs", label: "Documentation" },
+    { href: "/en/pricing", label: "Pricing" },
+  ],
+  cta,
+};
+
+export const EN_PAGES: ContentPage[] = [EN_HOME, EN_WHAT_IS, EN_DOCS, EN_FEATURES, EN_FRAMEWORKS];

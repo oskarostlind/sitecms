@@ -16,12 +16,47 @@ import docsPreview from "./content/docs-live-forhandsgranskning-nextjs";
 import docsOffert from "./content/docs-offertforfragningar-kontaktformular-nextjs";
 import docsAnalytics from "./content/docs-cookiefri-besoksstatistik-nextjs";
 import docsSeo from "./content/docs-seo-falt-fran-cms-generatemetadata";
+import docsAstro from "./content/docs-lagga-till-cms-i-astro";
+import docsNuxt from "./content/docs-lagga-till-cms-i-nuxt";
+import docsSvelteKit from "./content/docs-lagga-till-cms-i-sveltekit";
+import docsJavascript from "./content/docs-lagga-till-cms-med-javascript";
+import docsCollections from "./content/docs-hamta-egna-innehallstyper-api";
+import docsLocale from "./content/docs-flera-sprak-locale-api";
+import docsDrafts from "./content/docs-utkast-och-forhandsgranskning";
+import docsRoles from "./content/docs-roller-och-behorigheter";
+import funktioner from "./content/funktioner-index";
+import funkUtkast from "./content/funktioner-utkast-och-publicering";
+import funkSchema from "./content/funktioner-schemalagd-publicering";
+import funkHistorik from "./content/funktioner-versionshistorik";
+import funkSprak from "./content/funktioner-flera-sprak";
+import funkInnehallstyper from "./content/funktioner-egna-innehallstyper";
+import funkRoller from "./content/funktioner-roller-och-behorigheter";
+import funkRamverk from "./content/funktioner-ramverk";
 import { INDUSTRY_PAGES } from "./content/branscher";
 
 /** Sidor under /byta/<slug>. */
 export const BYTA_PAGES: ContentPage[] = [bytaWordpress, bytaSanity, bytaHardkodad];
 /** Tekniska hur-gör-man-sidor under /docs/<slug>, bredvid själva dokumentationen på /docs. */
-export const DOCS_PAGES: ContentPage[] = [docsLaggaTill, docsRevalidera, docsPreview, docsOffert, docsAnalytics, docsSeo];
+export const DOCS_PAGES: ContentPage[] = [
+  docsLaggaTill,
+  docsAstro,
+  docsNuxt,
+  docsSvelteKit,
+  docsJavascript,
+  docsRevalidera,
+  docsPreview,
+  docsDrafts,
+  docsCollections,
+  docsLocale,
+  docsRoles,
+  docsOffert,
+  docsAnalytics,
+  docsSeo,
+];
+/** Indexsidan /funktioner. */
+export const FEATURES_INDEX: ContentPage = funktioner;
+/** Funktionssidor under /funktioner/<slug>, i samma ordning som RELEASE_FEATURES i lib/site-facts.ts. */
+export const FEATURE_PAGES: ContentPage[] = [funkUtkast, funkSchema, funkHistorik, funkSprak, funkInnehallstyper, funkRoller, funkRamverk];
 /** Branschsidor under /for/<slug>. */
 export const FOR_PAGES: ContentPage[] = INDUSTRY_PAGES;
 
@@ -34,6 +69,8 @@ export const PAGES: ContentPage[] = [
   bastaSmaforetag,
   om,
   fakta,
+  FEATURES_INDEX,
+  ...FEATURE_PAGES,
   ...FOR_PAGES,
   ...BYTA_PAGES,
   ...DOCS_PAGES,
