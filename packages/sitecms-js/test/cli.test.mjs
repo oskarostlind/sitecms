@@ -82,11 +82,14 @@ function reset() {
   state.collectionsReport = null;
 }
 
+/** `extraEnv` med värdet undefined tar bort variabeln (t.ex. CMS_API_URL, för att läsa den ur env-filen). */
 function run(cwd, args, extraEnv = {}, cli = CLI) {
+  const env = { PATH: process.env.PATH, HOME: cwd, CMS_API_URL: baseUrl, ...extraEnv };
+  for (const [name, value] of Object.entries(env)) if (value === undefined) delete env[name];
   return new Promise((resolvePromise) => {
     const child = spawn(process.execPath, [cli, ...args], {
       cwd,
-      env: { PATH: process.env.PATH, HOME: cwd, CMS_API_URL: baseUrl, ...extraEnv },
+      env,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -139,7 +142,8 @@ test("init (generiskt, --no-install): env, gitignore, config från sitecms-js, p
   });
   const res = await run(dir, ["init", GOOD_KEY, "--no-install"]);
   assert.equal(res.code, 0, res.stderr + res.stdout);
-  assert.equal(read(dir, ".env.local"), `CMS_API_KEY=${GOOD_KEY}\n`);
+  // CMS_API_URL pekar på mocken (inte sitecms.se) och sparas bredvid nyckeln.
+  assert.equal(read(dir, ".env.local"), `CMS_API_KEY=${GOOD_KEY}\nCMS_API_URL=${baseUrl}\n`);
   assert.equal(read(dir, ".gitignore"), ".env.local\n");
   const config = read(dir, "sitecms.config.mjs");
   assert.match(config, /^import \{ defineConfig \} from "sitecms-js";$/m);
@@ -156,6 +160,37 @@ test("init (generiskt, --no-install): env, gitignore, config från sitecms-js, p
   assert.equal(post.body.version, 1);
   assert.equal(post.body.pages[0].slug, "home");
   assert.equal(existsSync(join(dir, "app")), false);
+});
+
+test("init med en annan server än sitecms.se: CMS_API_URL sparas bredvid nyckeln och används av nästa kommando", async () => {
+  reset();
+  const dir = project({
+    "package.json": JSON.stringify({ name: "sajt", scripts: { build: "vite build" } }, null, 2) + "\n",
+    ".env.local": "# egen rad\nCMS_API_URL=https://gammal.example\n",
+  });
+  // Miljöns CMS_API_URL (mocken) vinner över filen; den gamla raden kommenteras ut, inget raderas.
+  const res = await run(dir, ["init", GOOD_KEY, "--no-install"]);
+  assert.equal(res.code, 0, res.stderr + res.stdout);
+  assert.equal(
+    read(dir, ".env.local"),
+    `# egen rad\n# CMS_API_URL=https://gammal.example (ersatt av sitecms-js init ${today()})\nCMS_API_URL=${baseUrl}\nCMS_API_KEY=${GOOD_KEY}\n`,
+  );
+  assert.match(res.stdout, new RegExp(`CMS_API_URL=${baseUrl.replace(/[.]/g, "\\.")} i \\.env\\.local \\(den gamla raden är utkommenterad\\)`));
+  assert.match(res.stdout, /Lägg CMS_API_KEY=… och CMS_API_URL=http:\/\/127\.0\.0\.1:\d+ som miljövariabler hos ditt webbhotell/);
+
+  // Nästa kommando utan CMS_API_URL i miljön hittar servern via .env.local.
+  reset();
+  const sync = await run(dir, ["sync"], { CMS_API_URL: undefined });
+  assert.equal(sync.code, 0, sync.stderr + sync.stdout);
+  assert.match(sync.stdout, new RegExp(`synkar sitecms\\.config\\.mjs → ${baseUrl.replace(/[.]/g, "\\.")}`));
+  assert.equal(state.requests.filter((r) => r.method === "POST").length, 1);
+
+  // Andra init: inget ändras.
+  const before = read(dir, ".env.local");
+  const again = await run(dir, ["init", "--no-install"], { CMS_API_URL: undefined });
+  assert.equal(again.code, 0, again.stderr + again.stdout);
+  assert.equal(read(dir, ".env.local"), before);
+  assert.match(again.stdout, /CMS_API_URL i \.env\.local \(fanns redan\)/);
 });
 
 test("collectionsForSync: Fas 2:s JSON-format — kända nycklar, ordning, inga undefined", () => {
@@ -363,7 +398,7 @@ test("runCli med envFile och syncScripts (som sitecms-nuxt): .env, .gitignore, p
   const cli = join(dir, "cli.mjs");
   const res = await run(dir, ["init", GOOD_KEY, "--no-install"], {}, cli);
   assert.equal(res.code, 0, res.stderr + res.stdout);
-  assert.equal(read(dir, ".env"), `CMS_API_KEY=${GOOD_KEY}\n`);
+  assert.equal(read(dir, ".env"), `CMS_API_KEY=${GOOD_KEY}\nCMS_API_URL=${baseUrl}\n`);
   assert.equal(existsSync(join(dir, ".env.local")), false, "envFile ersätter .env.local");
   assert.equal(read(dir, ".gitignore"), "node_modules\n.env\n");
   const pkg = JSON.parse(read(dir, "package.json"));

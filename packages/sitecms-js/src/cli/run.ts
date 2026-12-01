@@ -919,6 +919,18 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     else if (envEdit.result === "replaced") done.push(`CMS_API_KEY i ${envFile} (ny nyckel; den gamla raden är utkommenterad)`);
     else skipped.push(`CMS_API_KEY i ${envFile} (fanns redan)`);
 
+    // 6b. En annan server än sitecms.se (egen panel, lokal utveckling): CMS_API_URL
+    //     sparas bredvid nyckeln, annars går nästa kommando och bygget mot sitecms.se.
+    const customApiUrl = keyEnv.apiUrl !== DEFAULT_API_URL;
+    if (customApiUrl) {
+      const current = existsSync(envPath) ? readFileSync(envPath, "utf8") : null;
+      const urlEdit = upsertEnvText(current, "CMS_API_URL", keyEnv.apiUrl, today(), `${bin} init`);
+      if (urlEdit.result !== "unchanged") writeFileSync(envPath, urlEdit.text);
+      if (urlEdit.result === "created" || urlEdit.result === "appended") done.push(`CMS_API_URL=${keyEnv.apiUrl} i ${envFile}`);
+      else if (urlEdit.result === "replaced") done.push(`CMS_API_URL=${keyEnv.apiUrl} i ${envFile} (den gamla raden är utkommenterad)`);
+      else skipped.push(`CMS_API_URL i ${envFile} (fanns redan)`);
+    }
+
     // 7. .gitignore
     const gitResult = ensureGitignore(resolve(cwd, ".gitignore"));
     if (gitResult === "created") done.push(`.gitignore (med ${envFile})`);
@@ -1045,7 +1057,9 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     log("");
     log(
       c.bold("Nästa steg: ") +
-        "Lägg CMS_API_KEY=… som miljövariabel hos ditt webbhotell (Vercel, Netlify, Cloudflare, egen server …) och deploya.",
+        (customApiUrl
+          ? `Lägg CMS_API_KEY=… och CMS_API_URL=${keyEnv.apiUrl} som miljövariabler hos ditt webbhotell (Vercel, Netlify, Cloudflare, egen server …) och deploya.`
+          : "Lägg CMS_API_KEY=… som miljövariabel hos ditt webbhotell (Vercel, Netlify, Cloudflare, egen server …) och deploya."),
     );
     if (adapter.printNextSteps) adapter.printNextSteps(ctx);
     else if (pkg) printGenericNextSteps(ctx);
@@ -1118,7 +1132,8 @@ ${initHelp.map((l) => `      ${l}`).join("\n")}
 
 Miljövariabler
   CMS_API_KEY            Krävs. Finns under Integration i sitecms-panelen.
-  CMS_API_URL            Valfri, default ${DEFAULT_API_URL}.
+  CMS_API_URL            Valfri, default ${DEFAULT_API_URL}. Är den satt till en annan
+                         adress när init körs sparas den i ${envFile} bredvid nyckeln.
   CMS_SITE               Valfri (äldre slug-routes, som sitecms-next 0.2.x).
   CMS_REVALIDATE_SECRET  Valfri (äldre revalidate-hemlighet).
   SITE_URL               Valfri. Sajtens adress; skickas vid sync så att

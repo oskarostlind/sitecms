@@ -148,7 +148,8 @@ test("init: Next.js med src/app — skapar allt, bevarar prebuild och är idempo
   const first = await run(dir, ["init", GOOD_KEY]);
   assert.equal(first.code, 0, first.stderr + first.stdout);
 
-  assert.equal(read(dir, ".env.local"), `# lokalt\nOTHER=1\nCMS_API_KEY=${GOOD_KEY}\n`);
+  // CMS_API_URL pekar på mocken (inte sitecms.se) och sparas bredvid nyckeln.
+  assert.equal(read(dir, ".env.local"), `# lokalt\nOTHER=1\nCMS_API_KEY=${GOOD_KEY}\nCMS_API_URL=${baseUrl}\n`);
   assert.equal(read(dir, ".gitignore"), "node_modules\n.env.local\n");
   const route = read(dir, "src/app/api/sitecms/revalidate/route.ts");
   assert.match(route, /export \{ POST \} from "sitecms-next\/revalidate";/);
@@ -191,7 +192,7 @@ test("init: Next.js med src/app — skapar allt, bevarar prebuild och är idempo
   assert.equal(posts[0].body.siteUrl, undefined);
   assert.ok(state.requests.some((r) => r.url === "/api/v1/site/health"));
 
-  assert.match(first.stdout, /Lägg CMS_API_KEY=… som miljövariabel hos ditt webbhotell \(Vercel, Netlify, Cloudflare, egen server …\) och deploya\./);
+  assert.match(first.stdout, /Lägg CMS_API_KEY=… och CMS_API_URL=http:\/\/127\.0\.0\.1:\d+ som miljövariabler hos ditt webbhotell \(Vercel, Netlify, Cloudflare, egen server …\) och deploya\./);
   assert.match(first.stdout, /Skapat\/uppdaterat/);
 
   // Andra körningen: nyckeln tas från .env.local, inget ändras.
@@ -254,7 +255,7 @@ test("init: config från befintlig struktur, app/ utan TypeScript, annan nyckel 
   const ymd = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
   assert.equal(
     read(dir, ".env.local"),
-    `# export CMS_API_KEY=gammal (ersatt av sitecms-next init ${ymd})\nexport CMS_API_KEY=${GOOD_KEY}\nFOO=bar`,
+    `# export CMS_API_KEY=gammal (ersatt av sitecms-next init ${ymd})\nexport CMS_API_KEY=${GOOD_KEY}\nFOO=bar\nCMS_API_URL=${baseUrl}\n`,
   );
   assert.match(res.stdout, /den gamla raden är utkommenterad/);
 
@@ -615,7 +616,7 @@ test("init: utan package.json → fel med instruktion, inget skrivs; --force spa
 
   const forced = await run(dir, ["init", GOOD_KEY, "--force"]);
   assert.equal(forced.code, 0, forced.stderr + forced.stdout);
-  assert.equal(read(dir, ".env.local"), `CMS_API_KEY=${GOOD_KEY}\n`);
+  assert.equal(read(dir, ".env.local"), `CMS_API_KEY=${GOOD_KEY}\nCMS_API_URL=${baseUrl}\n`);
   assert.equal(read(dir, ".gitignore"), ".env.local\n");
   assert.deepEqual(Object.keys(tree(dir)).sort(), [".env.local", ".gitignore", "app/page.tsx"]);
   assert.match(forced.stdout, /Ingen package\.json \(--force\)/);

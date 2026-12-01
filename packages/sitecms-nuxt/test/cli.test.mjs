@@ -118,7 +118,7 @@ test("init: Nuxt-projekt — .env, modulen i nuxt.config, sitecms.config, prebui
   const first = await run(dir, ["init", GOOD_KEY, "--no-install"]);
   assert.equal(first.code, 0, first.stdout + first.stderr);
   assert.match(first.stdout, /Nyckeln gäller sajten "Testsajt"/);
-  assert.equal(read(dir, ".env"), `CMS_API_KEY=${GOOD_KEY}\n`, "Nuxt läser .env, inte .env.local");
+  assert.equal(read(dir, ".env"), `CMS_API_KEY=${GOOD_KEY}\nCMS_API_URL=${baseUrl}\n`, "Nuxt läser .env, inte .env.local");
   assert.equal(existsSync(join(dir, ".env.local")), false, "ingen .env.local som Nuxt ändå inte läser");
   assert.equal(read(dir, ".gitignore"), "node_modules\n.nuxt\n.env\n");
   assert.equal(

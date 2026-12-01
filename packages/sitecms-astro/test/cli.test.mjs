@@ -320,7 +320,7 @@ test("init: integrationen i astro.config, config gissad ur koden, prebuild och s
   const first = await run(dir, ["init", GOOD_KEY, "--no-install"]);
   assert.equal(first.code, 0, first.stderr + first.stdout);
 
-  assert.equal(read(dir, ".env.local"), `CMS_API_KEY=${GOOD_KEY}\n`);
+  assert.equal(read(dir, ".env.local"), `CMS_API_KEY=${GOOD_KEY}\nCMS_API_URL=${baseUrl}\n`);
   assert.equal(read(dir, ".gitignore"), "node_modules\n.env.local\n");
 
   const astroConfig = read(dir, "astro.config.mjs");
@@ -352,7 +352,7 @@ test("init: integrationen i astro.config, config gissad ur koden, prebuild och s
   assert.match(first.stdout, /Hämta innehåll/);
   assert.match(first.stdout, /getContent\(\{ request: Astro \}\)/);
   assert.match(first.stdout, /\/api\/sitecms\/preview, \/events och \/revalidate läggs till av integrationen/);
-  assert.match(first.stdout, /Lägg CMS_API_KEY=… som miljövariabel hos ditt webbhotell/);
+  assert.match(first.stdout, /Lägg CMS_API_KEY=… och CMS_API_URL=http:\/\/127\.0\.0\.1:\d+ som miljövariabler hos ditt webbhotell/);
   assert.doesNotMatch(first.stdout, /output är inte "server"/, "output: server behöver ingen deploy hook");
 
   // Andra körningen: inget ändras.

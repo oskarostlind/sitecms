@@ -120,7 +120,7 @@ test("init: SvelteKit med TypeScript — skapar endpoints, hooks, env, config, p
   const first = await run(dir, ["init", GOOD_KEY]);
   assert.equal(first.code, 0, first.stderr + first.stdout);
 
-  assert.equal(read(dir, ".env.local"), `# lokalt\nOTHER=1\nCMS_API_KEY=${GOOD_KEY}\n`);
+  assert.equal(read(dir, ".env.local"), `# lokalt\nOTHER=1\nCMS_API_KEY=${GOOD_KEY}\nCMS_API_URL=${baseUrl}\n`);
   assert.equal(read(dir, ".gitignore"), "node_modules\n.env.local\n");
   assert.match(read(dir, "src/routes/api/sitecms/revalidate/+server.ts"), /^export \{ revalidate as POST \} from "sitecms-sveltekit\/server";$/m);
   assert.match(read(dir, "src/routes/api/sitecms/events/+server.ts"), /^export \{ events as POST \} from "sitecms-sveltekit\/server";$/m);
