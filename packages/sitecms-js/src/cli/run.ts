@@ -42,7 +42,10 @@ export const CONFIG_NAMES = [
 ];
 
 export const DOCS_URL = "https://sitecms.se/docs";
-const BILLING_URL = "https://sitecms.se/admin/abonnemang";
+/** Abonnemangssidan i panelen som CMS_API_URL pekar på (default https://sitecms.se). */
+export function billingUrl(apiUrl: string = DEFAULT_API_URL): string {
+  return `${(apiUrl.trim() || DEFAULT_API_URL).replace(/\/+$/, "")}/admin/abonnemang`;
+}
 
 export type CliColors = {
   dim(s: string): string;
@@ -156,8 +159,11 @@ export function wrapText(text: string, width: number): string[] {
   return lines;
 }
 
-/** Texten i varningen när sync svarar `locked: true`. Serverns `message` används om den finns. */
-export function lockedWarningLines(serverMessage?: string): string[] {
+/**
+ * Texten i varningen när sync svarar `locked: true`. Serverns `message` används om den finns.
+ * Länken går till den konfigurerade panelens abonnemangssida (`apiUrl` = CMS_API_URL).
+ */
+export function lockedWarningLines(serverMessage?: string, apiUrl: string = DEFAULT_API_URL): string[] {
   const clean = (serverMessage ?? "")
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
@@ -170,7 +176,7 @@ export function lockedWarningLines(serverMessage?: string): string[] {
     ...wrapText(reason, 70),
     ...wrapText("Sajten fortsätter visa det innehåll som sparades senast, och bygget påverkas inte.", 70),
     "",
-    `Aktivera ett abonnemang: ${BILLING_URL}`,
+    `Aktivera ett abonnemang: ${billingUrl(apiUrl)}`,
   ];
 }
 
@@ -573,7 +579,7 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     // Låst sajt (kontot saknar abonnemang): servern svarar 200 med locked: true och skriver inget.
     // Varna tydligt men avsluta med exit 0 — kundens bygge får aldrig brytas av en obetald faktura.
     if (json!.locked === true) {
-      warnBox(lockedWarningLines(typeof json!.message === "string" ? json!.message : undefined));
+      warnBox(lockedWarningLines(typeof json!.message === "string" ? json!.message : undefined, env.apiUrl));
       return;
     }
 

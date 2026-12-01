@@ -13,6 +13,7 @@ import {
   collectionsForSync,
   findSyncScript,
   gitignoreMatches,
+  lockedWarningLines,
   schemaVersionFor,
   today,
   upsertEnvText,
@@ -293,6 +294,13 @@ test("init från befintlig struktur: sidor OCH samlingar med fält; sync direkt 
   assert.deepEqual(onlyPost.body.collections, [{ key: "faq", label: "FAQ", titleField: "fraga", fields: [{ key: "fraga", label: "Fråga" }] }]);
 });
 
+test("lockedWarningLines: länken till abonnemanget följer CMS_API_URL", () => {
+  assert.equal(lockedWarningLines().at(-1), "Aktivera ett abonnemang: https://sitecms.se/admin/abonnemang");
+  assert.equal(lockedWarningLines(undefined, "https://sitecms.se").at(-1), "Aktivera ett abonnemang: https://sitecms.se/admin/abonnemang");
+  assert.equal(lockedWarningLines("Låst.", "http://localhost:3000/").at(-1), "Aktivera ett abonnemang: http://localhost:3000/admin/abonnemang");
+  assert.equal(lockedWarningLines("Låst.", "https://cms.example.se").at(-1), "Aktivera ett abonnemang: https://cms.example.se/admin/abonnemang");
+});
+
 test("collectionsForSync: Fas 2:s JSON-format — kända nycklar, ordning, inga undefined", () => {
   assert.equal(collectionsForSync(undefined), undefined);
   assert.deepEqual(collectionsForSync([]), []);
@@ -392,7 +400,9 @@ test("sync: samlingar ger schemaversion 2 och Fas 2:s format, svaret skrivs ut; 
   const locked = await run(dir, ["sync", "--strict"], { CMS_API_KEY: GOOD_KEY });
   assert.equal(locked.code, 0);
   assert.match(locked.stderr, /panel är låst — inga fält synkades/);
-  assert.match(locked.stderr, /https:\/\/sitecms\.se\/admin\/abonnemang/);
+  // Länken går till panelen som CMS_API_URL pekar på (här mocken), inte sitecms.se.
+  assert.ok(locked.stderr.includes(`${baseUrl}/admin/abonnemang`), locked.stderr);
+  assert.doesNotMatch(locked.stderr, /https:\/\/sitecms\.se\/admin\/abonnemang/);
   assert.doesNotMatch(locked.stdout, /Skapade/);
 });
 

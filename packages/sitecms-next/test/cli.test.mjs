@@ -489,7 +489,9 @@ test("sync: låst sajt → varning (inte ✔-raden), exit 0 även med --strict",
     assert.match(res.stderr, /panel är låst — inga fält synkades/);
     assert.match(res.stderr, /Kontot saknar aktivt abonnemang — strukturen synkades inte/);
     assert.match(res.stderr, /fortsätter visa det innehåll som sparades senast/);
-    assert.match(res.stderr, /https:\/\/sitecms\.se\/admin\/abonnemang/);
+    // Länken går till panelen som CMS_API_URL pekar på (här mocken), inte sitecms.se.
+    assert.ok(res.stderr.includes(`${baseUrl}/admin/abonnemang`), res.stderr);
+    assert.doesNotMatch(res.stderr, /https:\/\/sitecms\.se\/admin\/abonnemang/);
     assert.doesNotMatch(res.stdout, /Skapade|✔/);
     assert.doesNotMatch(res.stdout, /Ingen revalidate-URL/);
   }
@@ -522,7 +524,7 @@ test("init: låst sajt → sync-varningen visas och init avslutas med exit 0", a
   const res = await run(dir, ["init", GOOD_KEY]);
   assert.equal(res.code, 0, res.stderr + res.stdout);
   assert.match(res.stderr, /panel är låst — inga fält synkades/);
-  assert.match(res.stderr, /https:\/\/sitecms\.se\/admin\/abonnemang/);
+  assert.ok(res.stderr.includes(`${baseUrl}/admin/abonnemang`), res.stderr);
   assert.doesNotMatch(res.stdout, /Synken misslyckades/);
 });
 
