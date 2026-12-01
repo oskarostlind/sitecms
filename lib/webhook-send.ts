@@ -3,6 +3,7 @@ import { db, apiKeys, sites } from "@/lib/db";
 import { buildWebhookRequest } from "@/lib/webhook";
 import { cleanDetail, postWebhook, type WebhookResult } from "@/lib/webhook-http";
 import { errorForLog } from "@/lib/webhook-url";
+import { e2eEnabled, e2eWebhookTargetCheck } from "@/lib/e2e";
 
 export type { WebhookResult } from "@/lib/webhook-http";
 
@@ -51,7 +52,9 @@ async function send(site: WebhookSite, timeoutMs: number): Promise<WebhookResult
     keyHashes: keys.map((k) => k.keyHash),
   });
   const hasCredentials = keys.length > 0 || Boolean(site.revalidateSecret);
-  return postWebhook(site.revalidateUrl, request, { timeoutMs, hasCredentials });
+  // Testläge (lib/e2e.ts): kundsajt-fixturen körs på loopback. Annars alltid den vanliga SSRF-kontrollen.
+  const checkTarget = e2eEnabled() ? e2eWebhookTargetCheck : undefined;
+  return postWebhook(site.revalidateUrl, request, { timeoutMs, hasCredentials, checkTarget });
 }
 
 /** Skickar webhooken och sparar utfallet på sajten. Kastar aldrig. */

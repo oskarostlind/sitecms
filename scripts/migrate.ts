@@ -8,11 +8,17 @@
  *
  * Skipped (with a warning) when DATABASE_URL is missing and SKIP_MIGRATE=1,
  * so a local `next build` without a database still works.
+ *
+ * DATABASE_DRIVER=pg (lokal Postgres, t.ex. e2e-harnessen, se lib/db/index.ts)
+ * kör samma filer, i samma ordning och med samma uppdelning i satser, men över
+ * `pg` i stället för Neons HTTP-driver. Utan DATABASE_DRIVER (Vercel) är
+ * beteendet oförändrat.
  */
 import { config } from "dotenv";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { neon } from "@neondatabase/serverless";
+import { Client } from "pg";
 
 config({ path: ".env.local" });
 
@@ -27,10 +33,54 @@ async function main() {
     throw new Error("[migrate] DATABASE_URL saknas. Sätt SKIP_MIGRATE=1 för att bygga utan databas.");
   }
 
-  const sql = neon(url);
+  const db = await connect(url);
+  try {
+    await run(db);
+  } finally {
+    await db.close();
+  }
+}
+
+/** Det migreringen behöver av en databas — en implementation per driver. */
+type MigrationDb = {
+  query(statement: string): Promise<unknown>;
+  appliedNames(): Promise<string[]>;
+  markApplied(name: string): Promise<void>;
+  close(): Promise<void>;
+};
+
+const CREATE_MIGRATIONS_TABLE = `CREATE TABLE IF NOT EXISTS "_migrations" ("name" text PRIMARY KEY, "applied_at" timestamp with time zone DEFAULT now() NOT NULL)`;
+
+async function connect(connectionString: string): Promise<MigrationDb> {
+  if (process.env.DATABASE_DRIVER === "pg") {
+    const client = new Client({ connectionString });
+    await client.connect();
+    await client.query(CREATE_MIGRATIONS_TABLE);
+    return {
+      query: (statement) => client.query(statement),
+      appliedNames: async () => (await client.query<{ name: string }>(`SELECT "name" FROM "_migrations"`)).rows.map((r) => r.name),
+      markApplied: async (name) => {
+        await client.query(`INSERT INTO "_migrations" ("name") VALUES ($1) ON CONFLICT DO NOTHING`, [name]);
+      },
+      close: () => client.end(),
+    };
+  }
+
+  // Neon (Vercel): exakt samma anrop som före pg-stödet.
+  const sql = neon(connectionString);
   await sql`CREATE TABLE IF NOT EXISTS "_migrations" ("name" text PRIMARY KEY, "applied_at" timestamp with time zone DEFAULT now() NOT NULL)`;
-  const appliedRows = (await sql`SELECT "name" FROM "_migrations"`) as { name: string }[];
-  const applied = new Set(appliedRows.map((r) => r.name));
+  return {
+    query: (statement) => sql.query(statement),
+    appliedNames: async () => ((await sql`SELECT "name" FROM "_migrations"`) as { name: string }[]).map((r) => r.name),
+    markApplied: async (name) => {
+      await sql`INSERT INTO "_migrations" ("name") VALUES (${name}) ON CONFLICT DO NOTHING`;
+    },
+    close: async () => {},
+  };
+}
+
+async function run(db: MigrationDb) {
+  const applied = new Set(await db.appliedNames());
 
   const dir = join(process.cwd(), "drizzle-manual");
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
@@ -42,9 +92,9 @@ async function main() {
     // Neon's HTTP driver runs one statement per query; DO $$ ... $$ blocks
     // contain semicolons, so split on statement boundaries at line starts only.
     for (const statement of splitStatements(body)) {
-      await sql.query(statement);
+      await db.query(statement);
     }
-    await sql`INSERT INTO "_migrations" ("name") VALUES (${file}) ON CONFLICT DO NOTHING`;
+    await db.markApplied(file);
   }
   console.log(`[migrate] klart — ${files.length} fil(er), ${files.filter((f) => !applied.has(f)).length} nya.`);
 }
