@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { ChevronRight, Library } from "lucide-react";
+import { BookOpen, ChevronRight, Library } from "lucide-react";
 import { hasPermission, requirePermission } from "@/lib/permissions/guard";
 import { listCollections } from "@/lib/collections/queries";
 import { visibleFields } from "@/lib/collections/validate";
 import { CodeBlock } from "@/components/admin/CodeBlock";
 import { COLLECTION_CONFIG_EXAMPLE } from "@/components/collections/collectionConfigExample";
 import { COLLECTION_FIELD_TYPES } from "@/lib/collections/types";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, PageHeader } from "@/components/ui";
+import { ButtonLink, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, PageHeader } from "@/components/ui";
 
 /**
  * Översikt över sajtens samlingar (egna innehållstyper). Har sajten inga
@@ -58,8 +58,13 @@ export default async function CollectionsPage({ params }: { params: Promise<{ si
           title="Inga samlingar ännu"
           description={
             isOwner
-              ? "Samlingar deklareras i kundsajtens sitecms.config och skapas här när sajten byggs (sitecms-next sync). Exemplet nedan ger en lista med medarbetare."
-              : "Den som byggt sajten kan lägga till samlingar, till exempel medarbetare eller projekt, som du sedan fyller i här."
+              ? "Samlingar skapas inte här i panelen. Den som utvecklar sajten deklarerar dem i kundsajtens sitecms.config, och de dyker upp här nästa gång sajten byggs (sitecms-next sync). Exemplet nedan ger en lista med medarbetare."
+              : "Samlingar skapas inte här i panelen. Den som utvecklar sajten lägger till dem, till exempel medarbetare eller projekt, och sedan fyller du i dem här."
+          }
+          action={
+            <ButtonLink href="/docs#samlingar" variant="secondary" size="sm" icon={<BookOpen />}>
+              Läs om samlingar i dokumentationen
+            </ButtonLink>
           }
           data-testid="collections-empty"
         />

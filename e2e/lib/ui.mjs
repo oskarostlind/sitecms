@@ -9,8 +9,8 @@ export async function waitToast(page, text, { timeout = 20000 } = {}) {
 }
 
 /**
- * Stänger alla toaster med deras stängknapp. Toasten nere till höger täcker sparraden i ~5 s och
- * pausar när musen är över den, så scenarierna stänger den innan nästa klick i sparraden.
+ * Stänger alla toaster med deras stängknapp. Toasten läggs ovanför sparraden (data-savebar) men kan
+ * täcka fält ovanför den i ~5 s och pausar när musen är över den, så scenarierna stänger den före nästa klick.
  */
 export async function dismissToasts(page) {
   const region = page.getByLabel("Aviseringar");

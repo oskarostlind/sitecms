@@ -451,7 +451,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
         )}
       </div>
 
-      <div className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-neutral-200 bg-white/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
+      <div data-savebar="" className="sticky bottom-0 z-10 -mx-4 mt-6 border-t border-neutral-200 bg-white/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p aria-live="polite" className="flex items-center gap-2 text-sm">
             <span aria-hidden className={cn("size-2 rounded-full", dirty ? "bg-amber-500" : "bg-neutral-300")} />

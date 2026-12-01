@@ -88,17 +88,67 @@ const toneStyles: Record<ToastTone, { icon: string; Icon: LucideIcon | null }> =
   danger: { icon: "text-red-600", Icon: CircleX },
 };
 
-/** Området i nedre högra hörnet där toasts visas. Renderas av `ToastProvider` som standard. */
+/**
+ * Hur högt den synliga sparraden (`[data-savebar]`, sticky nederst i redigerarna) når upp
+ * från fönstrets nederkant, i px — 0 när ingen sparrad syns. Mäts bara medan toasts visas
+ * (scroll, storlek, ändrad höjd på raden), så att toasten kan läggas ovanför raden i
+ * stället för att täcka dess knappar.
+ */
+function useSavebarOffset(active: boolean): number {
+  const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    let frame = 0;
+    let observed: Element | null = null;
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => schedule());
+    function measure() {
+      frame = 0;
+      const bar = document.querySelector("[data-savebar]");
+      if (bar !== observed) {
+        if (observed) resize?.unobserve(observed);
+        if (bar) resize?.observe(bar);
+        observed = bar;
+      }
+      if (!bar) return setOffset(0);
+      const rect = bar.getBoundingClientRect();
+      const visible = window.innerHeight - rect.top;
+      // Sparraden syns (helt eller delvis) i nederkant; begränsa så att toasten aldrig hamnar utanför.
+      setOffset(visible > 0 && rect.bottom > 0 ? Math.min(Math.round(visible), Math.round(window.innerHeight * 0.6)) : 0);
+    }
+    function schedule() {
+      if (!frame) frame = window.requestAnimationFrame(measure);
+    }
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true, capture: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      resize?.disconnect();
+      window.removeEventListener("scroll", schedule, { capture: true });
+      window.removeEventListener("resize", schedule);
+    };
+  }, [active]);
+  return active ? offset : 0;
+}
+
+/**
+ * Området i nedre högra hörnet där toasts visas. Renderas av `ToastProvider` som standard.
+ * Finns en sparrad (`data-savebar`) i bild läggs toasterna ovanför den, så att de aldrig
+ * täcker Spara/Publicera.
+ */
 export function ToastViewport({ className }: { className?: string }) {
   const state = useContext(ToastStateContext);
   if (!state) throw new Error("ToastViewport måste ligga inuti <ToastProvider>.");
   const { toasts, dismiss } = state;
+  const savebarOffset = useSavebarOffset(toasts.length > 0);
 
   return (
     <div
       aria-live="polite"
       aria-relevant="additions text"
       aria-label="Aviseringar"
+      data-toast-viewport=""
+      style={savebarOffset > 0 ? { bottom: savebarOffset + 8 } : undefined}
       className={cn(
         "pointer-events-none fixed inset-x-4 bottom-4 z-[100] flex flex-col items-stretch gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96",
         className,

@@ -319,8 +319,9 @@ export default function AdminShell({
           aria-label="Meny"
           inert={!drawerOpen}
           className={cn(
-            "fixed inset-y-0 left-0 z-40 w-[280px] max-w-[85vw] border-r border-white/10 bg-space-900 bg-linear-to-b from-space-900 to-space-950 text-ink shadow-2xl shadow-black/50 transition-transform duration-200 ease-out md:hidden",
-            drawerOpen ? "translate-x-0" : "-translate-x-full",
+            "fixed inset-y-0 left-0 z-40 w-[280px] max-w-[85vw] border-r border-white/10 bg-space-900 bg-linear-to-b from-space-900 to-space-950 text-ink transition-transform duration-200 ease-out md:hidden",
+            // Skuggan bara när menyn är öppen — annars syns den som en grå kant till vänster på mobil.
+            drawerOpen ? "translate-x-0 shadow-2xl shadow-black/50" : "-translate-x-full",
           )}
         >
           <SidebarContent {...sidebarProps} onClose={() => closeDrawer(true)} onNavigate={() => closeDrawer()} />

@@ -130,25 +130,23 @@ export default async function ServicesPage({
                     </div>
                     <div className="flex items-center gap-1">
                       <form action={moveService.bind(null, siteId, service.id, "up")}>
-                        <Button
-                          type="submit"
+                        <SubmitButton
                           variant="ghost"
                           size="sm"
                           className="px-2"
                           disabled={index === 0}
-                          aria-label="Flytta upp"
+                          aria-label={`Flytta tjänst ${index + 1} upp`}
                           title="Flytta upp"
                           icon={<ArrowUp />}
                         />
                       </form>
                       <form action={moveService.bind(null, siteId, service.id, "down")}>
-                        <Button
-                          type="submit"
+                        <SubmitButton
                           variant="ghost"
                           size="sm"
                           className="px-2"
                           disabled={index === rows.length - 1}
-                          aria-label="Flytta ner"
+                          aria-label={`Flytta tjänst ${index + 1} ner`}
                           title="Flytta ner"
                           icon={<ArrowDown />}
                         />

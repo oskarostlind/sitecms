@@ -591,7 +591,8 @@ sitecms-js 39, sitecms-next 81. Webbläsare: se integrationsrapporten.
 text (inte ett ev. standardspråksutkast). Samlings-API:t har ingen förhandsgranskning (som
 förut). Översättningsformuläret är ett vanligt server-formulär (ingen live-patch av
 förhandsgranskningen medan man skriver; den laddas om efter Spara). Toasten nere till höger
-täcker sparradens knapp i ~5 s efter en sparning (befintligt beteende, inte ändrat här).
+täckte sparradens knapp i ~5 s efter en sparning — rättat i fin-rest (2026-12-01): toasten läggs ovanför
+en synlig sparrad (`data-savebar`, mäts i `ToastViewport`).
 
 ### Behörighetsmatrisen — punkt A (branch `integ-perm`, 2026-11-30)
 
