@@ -41,15 +41,24 @@ const EN_FEATURE_NAMES: Record<string, string> = {
   sprak: "Multiple languages",
   samlingar: "Custom content types",
   roller: "Roles and permissions",
-  ramverk: "Packages for Next.js, Astro, Nuxt, SvelteKit and plain JavaScript",
+  ramverk: "More frameworks",
 };
 
 /**
  * `featureList` for the inline SoftwareApplication JSON-LD on the English pages:
- * the same features, in the same order, as the Swedish softwareJsonLd.
+ * the same features, in the same order, as SOFTWARE_FEATURE_LIST in lib/seo.ts
+ * (scripts/check-public.ts compares the lengths).
  */
 export function enFeatureList(): string[] {
-  return RELEASE_FEATURES.map((f) => EN_FEATURE_NAMES[f.key] ?? f.name);
+  return [
+    "Edit text, images, posts, services and prices",
+    ...RELEASE_FEATURES.map((f) => EN_FEATURE_NAMES[f.key] ?? f.name),
+    "Live preview",
+    "Quote requests with attachments",
+    "SEO score and cookie-free visitor statistics",
+    `npm packages for ${FRAMEWORKS.map((f) => (f.key === "js" ? "plain JavaScript" : EN_FRAMEWORK_NAMES[f.key])).join(", ")}`,
+    "Open REST API",
+  ];
 }
 
 /** "SEK 1,490". */

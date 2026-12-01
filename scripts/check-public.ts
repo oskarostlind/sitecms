@@ -23,6 +23,12 @@
  *   - title + " | sitecms" ≤ 60 tecken, description 110–160 tecken, datum ÅÅÅÅ-MM-DD (modified ≥ published)
  *   - sv↔en-par (pair/hreflang) är ömsesidiga och pekar på sidor som finns
  *   - ENTITY_DESCRIPTION läses av regexen i packages/scripts/readmes.mjs; FRAMEWORKS stämmer med paketens package.json
+ *     (version, bin, engines ordagrant, peerDependencies-majorer i `requires`)
+ *   - varje länk med #ankare till /docs, en sida, guide eller jämförelse pekar på ett id som finns
+ *   - title, description och h1 är unika (sidor, guider, jämförelser, engelska sidor och statiska sidors metadata)
+ *   - statiska sidors metadata: title + " | sitecms" ≤ 60 och description 110–160 tecken
+ *   - featureList i SoftwareApplication har lika många punkter på svenska och engelska
+ *   - begränsningslistorna US_LIMITS och EN_LIMITS har lika många punkter
  *
  * Varje träff skrivs som `grupp  fil:rad  [regel] text`. Exit 1 om någon träff finns i de valda grupperna.
  */
@@ -34,7 +40,8 @@ import { COMPARISONS } from "../lib/compare";
 import { EN_COMPARISONS } from "../lib/compare/en";
 import type { CompareEntry } from "../lib/compare/types";
 import { INCLUDED_FEATURES } from "../lib/billing/plans";
-import { EN_ENTITY_DESCRIPTION, EN_INCLUDED } from "../lib/en/facts";
+import { EN_ENTITY_DESCRIPTION, EN_INCLUDED, EN_LIMITS, enFeatureList } from "../lib/en/facts";
+import { US_LIMITS } from "../lib/compare/us";
 import { buildEnLlmsTxt } from "../lib/en/llms";
 import { EN_DOCS, EN_PAGES } from "../lib/en/pages";
 import { GUIDES } from "../lib/guides";
@@ -153,7 +160,17 @@ function locate(files: string[], needle: string): string {
 // 1. Förbjudna fraser
 // ---------------------------------------------------------------------------
 
-type Phrase = { rule: string; re: RegExp; /** Rader som matchar detta är tillåtna (t.ex. "skriv aldrig …"). */ unless?: RegExp };
+type Phrase = {
+  rule: string;
+  re: RegExp;
+  /** Rader som matchar detta är tillåtna (t.ex. "skriv aldrig …"). */
+  unless?: RegExp;
+  /** Bara filer som matchar detta skannas (standard: alla publika filer). */
+  files?: RegExp;
+};
+
+/** Texten på sajten och i paketen, inte historik och interna specar (CHANGELOG, docs/*.md). */
+const SITE_TEXT = /^(app|lib|components)\/|^README\.md$|^packages\//;
 
 const NEGATED = /aldrig|never|ALDRIG|NEVER|inte `npx sitecms`|finns inte på npm|doesNotMatch/;
 
@@ -183,12 +200,21 @@ export const FORBIDDEN: Phrase[] = [
   { rule: "en-bara-nextjs", re: /only (works with |for )?Next\.?js|Next\.js only|must be built (in|with) Next\.?js|Other frameworks can fetch[^.]*REST/i },
   { rule: "en-innehallstyper", re: /no custom content types|fixed building blocks|fixed set of blocks/i },
   { rule: "en-historik", re: /no version history|undo the (latest|last) change only/i },
+  // Rättat i slutredigeringen (fas 6): lat publicering sker även vid anrop till samlings-API:t.
+  { rule: "lat-publicering-utan-collections", re: /content- och posts-API|content-\/posts-API|content or posts API|content and posts API/i, files: SITE_TEXT },
+  // SvelteKit-kravet följer peerDependencies (^2 || ^3) i packages/sitecms-sveltekit.
+  { rule: "sveltekit-krav", re: /SvelteKit 2 (med|with) Svelte 5|SvelteKit 2 \(Svelte 5\)/ },
+  // Schemaläggningen behålls bara för den som har publiceringsrätt.
+  { rule: "schema-behalls", re: /tiden behålls när någon sparar|time is kept when (someone|anyone) saves/i },
+  // Överdrifter som koden inte håller.
+  { rule: "overdrift", re: /\b(omedelbart|garanterat|garanterar|instantly|guaranteed?)\b|obegränsat? (antal )?(sajter|språk|samlingar|poster|roller|versioner|historik)|unlimited (sites|languages|collections|entries|roles|versions|history)/i, unless: /aldrig|never|garanterar inte|inte garanter|not guarantee|no guarantee/i, files: SITE_TEXT },
 ];
 
 function scanPhrases() {
   for (const file of publicFiles()) {
     lines(file).forEach((line, i) => {
       for (const p of FORBIDDEN) {
+        if (p.files && !p.files.test(file)) continue;
         if (p.re.test(line) && !(p.unless && p.unless.test(line))) hit(`${file}:${i + 1}`, p.rule, line);
       }
     });
@@ -457,10 +483,26 @@ async function checkFacts() {
       hit(where, "ramverk-paket", `${f.pkg}: packages/${f.pkg}/package.json saknas`);
       continue;
     }
-    const pkg = JSON.parse(readFileSync(pj, "utf8")) as { version: string; bin?: Record<string, string>; engines?: { node?: string } };
+    const pkg = JSON.parse(readFileSync(pj, "utf8")) as {
+      version: string;
+      bin?: Record<string, string>;
+      engines?: { node?: string };
+      peerDependencies?: Record<string, string>;
+    };
     if (pkg.version !== f.version) hit(where, "ramverk-version", `${f.pkg}: FRAMEWORKS säger ${f.version}, package.json ${pkg.version}`);
     if (f.init !== `npx ${f.pkg} init` || !pkg.bin?.[f.pkg]) hit(where, "ramverk-init", `${f.pkg}: init "${f.init}" matchar inte bin i package.json`);
     if (!pkg.engines?.node?.includes(f.node)) hit(where, "ramverk-node", `${f.pkg}: node ${f.node} finns inte i engines "${pkg.engines?.node}"`);
+    if (pkg.engines?.node !== f.engines) hit(where, "ramverk-engines", `${f.pkg}: FRAMEWORKS.engines "${f.engines}" ≠ engines "${pkg.engines?.node}"`);
+    // Ramverkets majorversioner i peerDependencies ska stå i `requires` (t.ex. "^2.0.0 || ^3.0.0" → 2 och 3).
+    const peer = { nextjs: "next", astro: "astro", nuxt: "nuxt", sveltekit: "@sveltejs/kit", js: "" }[f.key];
+    if (peer) {
+      const range = pkg.peerDependencies?.[peer] ?? "";
+      const majors = [...range.matchAll(/(?:\^|>=)\s*(\d+)(?:\.(\d+))?/g)].map((m) => (m[0].startsWith(">=") && m[2] && m[2] !== "0" ? `${m[1]}.${m[2]}` : m[1]));
+      if (!majors.length) hit(where, "ramverk-peer", `${f.pkg}: hittar ingen version av ${peer} i peerDependencies`);
+      for (const v of majors) {
+        if (!new RegExp(`\\b${v.replace(".", "\\.")}\\b`).test(f.requires)) hit(where, "ramverk-peer", `${f.pkg}: requires "${f.requires}" nämner inte ${peer} ${v} (peerDependencies "${range}")`);
+      }
+    }
   }
 }
 
@@ -491,6 +533,10 @@ function checkFeatureLists() {
   for (const [name, re] of FEATURE_WORDS_EN) if (!re.test(en)) hit(locate(["lib/en/facts.ts"], "EN_INCLUDED"), "ingar-saknar", `EN_INCLUDED does not mention ${name}`);
   const feature = (softwareJsonLd as Record<string, unknown>).featureList;
   if (!Array.isArray(feature) && typeof feature !== "string") hit(locate(["lib/seo.ts"], "softwareJsonLd"), "featurelist-saknas", "softwareJsonLd saknar featureList");
+  if (Array.isArray(feature) && feature.length !== enFeatureList().length)
+    hit(locate(["lib/en/facts.ts"], "export function enFeatureList"), "featurelist-sv-en", `featureList: ${feature.length} punkter på svenska, ${enFeatureList().length} på engelska`);
+  if (US_LIMITS.length !== EN_LIMITS.length)
+    hit(locate(["lib/en/facts.ts"], "export const EN_LIMITS"), "begransningar-sv-en", `US_LIMITS har ${US_LIMITS.length} punkter, EN_LIMITS ${EN_LIMITS.length}`);
   for (const f of FRAMEWORKS) {
     const name = f.key === "js" ? "JavaScript" : f.name;
     if (!ENTITY_DESCRIPTION.includes(name)) hit(locate(["lib/site-facts.ts"], "ENTITY_DESCRIPTION ="), "entity-ramverk", `ENTITY_DESCRIPTION nämner inte ${name}`);
@@ -525,6 +571,123 @@ function checkDocsCoverage() {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// 9. Ankare (#…) som finns
+// ---------------------------------------------------------------------------
+
+/** id-attribut i en källfil (id="…" och id: "…"). */
+function idsInFile(file: string): Set<string> {
+  const text = readFileSync(join(ROOT, file), "utf8");
+  return new Set([...text.matchAll(/\bid(?:=|:\s*)"([a-z0-9][a-z0-9_-]*)"/gi)].map((m) => m[1]));
+}
+
+/** Ankarens mål per sökväg: /docs ur page.tsx, sidor/guider/jämförelser ur sina avsnitt. */
+function anchorTargets(): Map<string, Set<string>> {
+  const map = new Map<string, Set<string>>();
+  const withSuffix = (ids: string[], extra: string[] = []) => new Set([...ids, ...ids.map((i) => `${i}-h`), ...extra]);
+  map.set("/docs", idsInFile("app/(sv)/docs/page.tsx"));
+  // Statiska sidor: id:n i sidans egen fil (komponenter som sätter id själva räknas inte).
+  for (const file of publicFiles()) {
+    if (!/^app\/\((sv|en)\)\/(.*\/)?page\.tsx$/.test(file) || file.includes("[") || file.includes("/docs/")) continue;
+    const segs = file.split("/").slice(1, -1).filter((s) => !/^\(.*\)$/.test(s));
+    map.set("/" + segs.join("/"), idsInFile(file));
+  }
+  for (const d of allDocs()) {
+    const o = d.obj as { sections?: { id: string }[] };
+    const ids = (o.sections ?? []).map((s) => s.id);
+    map.set(d.path, withSuffix(ids, ["vanliga-fragor", "faq", "kallor-h", "lasvidare-h", "lasocksa-h"]));
+  }
+  return map;
+}
+
+/** Alla länkar med ankare i källfilerna och i llms-utdata: [källa, sökväg, ankare]. */
+function anchorLinks(): [string, string, string][] {
+  const out: [string, string, string][] = [];
+  const re = /(?:\]\(|href=["{`]*|https:\/\/sitecms\.se|\$\{DOCS_URL\})(\/[a-z0-9/_-]*)?#([a-z0-9][a-z0-9_-]*)/gi;
+  for (const file of publicFiles()) {
+    lines(file).forEach((line, i) => {
+      for (const m of line.matchAll(re)) {
+        let path = m[1] ?? "";
+        if (m[0].startsWith("${DOCS_URL}")) path = "/docs";
+        if (!path) {
+          // Ankare på samma sida: bara /docs-sidan kontrolleras (där finns alla id i samma fil).
+          if (file === "app/(sv)/docs/page.tsx") path = "/docs";
+          else continue;
+        }
+        out.push([`${file}:${i + 1}`, cleanPath(path), m[2]]);
+      }
+    });
+  }
+  return out;
+}
+
+function checkAnchors() {
+  const targets = anchorTargets();
+  for (const [where, path, anchor] of anchorLinks()) {
+    const ids = targets.get(path);
+    if (!ids) continue; // statiska sidor utan avsnitt (t.ex. /priser) kontrolleras inte här
+    if (!ids.has(anchor)) hit(where, "ankare-saknas", `${path}#${anchor} finns inte`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 10. Unika titlar, beskrivningar och h1; statiska sidors metadata
+// ---------------------------------------------------------------------------
+
+type Meta = { path: string; where: string; title?: string; description?: string; h1?: string; absolute?: boolean };
+
+/** Statiska sidor: `export const metadata` med strängliteraler (template literals utan ${} räknas också). */
+function staticMetas(): Meta[] {
+  const out: Meta[] = [];
+  const lit = `("(?:[^"\\\\]|\\\\.)*"|\`[^\`$]*\`)`;
+  for (const file of publicFiles()) {
+    if (!/^app\/\((sv|en)\)\/.*page\.tsx$/.test(file) || file.includes("[")) continue;
+    // Inloggning, registrering och engångslänkar är noindex (inte i sitemap) och räknas inte.
+    if (/\/(login|logout|signup|forgot|reset|verify|invite)\//.test(file)) continue;
+    const text = readFileSync(join(ROOT, file), "utf8");
+    const block = text.match(/export const metadata(?:: Metadata)? = \{([\s\S]*?)\n\};/);
+    if (!block) continue;
+    const segs = file.split("/").slice(1, -1).filter((s) => !/^\(.*\)$/.test(s));
+    const path = "/" + segs.join("/");
+    const abs = block[1].match(new RegExp(`title:\\s*\\{\\s*absolute:\\s*${lit}`));
+    const title = abs ?? block[1].match(new RegExp(`^\\s{2}title:\\s*${lit}`, "m"));
+    const desc = block[1].match(new RegExp(`^\\s{2}description:\\s*${lit}`, "m"));
+    const h1 = text.match(/<h1[^>]*>\s*([^<{]+?)\s*<\/h1>/);
+    const unq = (s?: string) => (s ? (JSON.parse(s.startsWith("`") ? JSON.stringify(s.slice(1, -1)) : s) as string) : undefined);
+    out.push({ path: path === "/" ? "/" : path, where: file, title: unq(title?.[1]), description: unq(desc?.[1]), h1: h1?.[1], absolute: !!abs });
+  }
+  return out;
+}
+
+function checkUnique() {
+  const metas: Meta[] = [
+    ...allDocs().map((d) => {
+      const o = d.obj as { title: string; description: string; h1: string };
+      return { path: d.path, where: locate(d.files, o.title), title: o.title, description: o.description, h1: o.h1 };
+    }),
+    ...staticMetas(),
+  ];
+  for (const m of metas.filter((x) => x.where.startsWith("app/"))) {
+    if (m.title) {
+      const t = m.absolute ? m.title : `${m.title} | sitecms`;
+      if (t.length > 60) hit(locate([m.where], m.title), "title-langd", `${m.path}: titel ${t.length} tecken (max 60)`);
+    }
+    if (m.description && (m.description.length < 110 || m.description.length > 160))
+      hit(locate([m.where], m.description.slice(0, 40)), "description-langd", `${m.path}: description ${m.description.length} tecken (110–160)`);
+  }
+  for (const key of ["title", "description", "h1"] as const) {
+    const seen = new Map<string, Meta>();
+    for (const m of metas) {
+      const v = m[key]?.trim().toLowerCase();
+      if (!v) continue;
+      const first = seen.get(v);
+      if (first) hit(locate([m.where.split(":")[0]], m[key]!.slice(0, 40)), `${key}-dubblett`, `${m.path} har samma ${key} som ${first.path}: "${m[key]}"`);
+      else seen.set(v, m);
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Körning
 // ---------------------------------------------------------------------------
@@ -555,6 +718,8 @@ async function main() {
   await checkFacts();
   checkFeatureLists();
   checkDocsCoverage();
+  checkAnchors();
+  checkUnique();
 
   const seen = new Set<string>();
   const shown = hits.filter((h) => {

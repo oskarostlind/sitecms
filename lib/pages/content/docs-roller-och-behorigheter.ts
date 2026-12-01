@@ -9,7 +9,7 @@ const ownerThings = Object.values(OWNER_CAPABILITY_LABELS)
 const page: ContentPage = {
   slug: "docs/roller-och-behorigheter",
   title: "Roller och behörigheter för utvecklare",
-  h1: "Hur fungerar roller och behörigheter i sitecms?",
+  h1: "Vilka behörigheter finns i sitecms, och vad betyder roller för utvecklaren?",
   description: `Ägare, redaktör och upp till ${LIMITS.roles} egna roller av ${LIMITS.permissions} behörigheter: vad varje behörighet ger, vad som alltid är ägarens och vad roller betyder för API-nyckeln.`,
   eyebrow: "Dokumentation",
   schema: "Article",
