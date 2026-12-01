@@ -61,8 +61,8 @@ function astroState(ctx: InitContext): AstroState {
   return ctx.state.astro as AstroState;
 }
 
-/** Finns det redan en struktur i sitecms? Då skapar den generiska init configen därifrån. */
-async function schemaHasPages(ctx: InitContext): Promise<boolean> {
+/** Finns det redan en struktur (sidor eller samlingar) i sitecms? Då skapar den generiska init configen därifrån. */
+async function schemaHasStructure(ctx: InitContext): Promise<boolean> {
   const key = (process.env.CMS_API_KEY ?? "").trim();
   if (!key) return false;
   try {
@@ -72,8 +72,8 @@ async function schemaHasPages(ctx: InitContext): Promise<boolean> {
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return false;
-    const json = (await res.json()) as { pages?: unknown };
-    return Array.isArray(json.pages) && json.pages.length > 0;
+    const json = (await res.json()) as { pages?: unknown; collections?: unknown };
+    return (Array.isArray(json.pages) && json.pages.length > 0) || (Array.isArray(json.collections) && json.collections.length > 0);
   } catch {
     return false;
   }
@@ -103,7 +103,7 @@ async function writeFiles(ctx: InitContext) {
   // 2. sitecms.config: finns strukturen i sitecms, eller en config, gör den generiska init det.
   //    Annars gissar vi ur koden; hittas inget faller den generiska init tillbaka på ett exempel.
   const hasConfig = CONFIG_NAMES.some((n) => existsSync(resolve(ctx.cwd, n)));
-  if (hasConfig || (await schemaHasPages(ctx))) return;
+  if (hasConfig || (await schemaHasStructure(ctx))) return;
   const pages = guessPagesFromSources(readSourceFiles(ctx.cwd));
   if (!pages.length) return;
   const path = resolve(ctx.cwd, ctx.useTs ? "sitecms.config.ts" : "sitecms.config.mjs");

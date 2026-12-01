@@ -286,6 +286,72 @@ type SchemaPageLike = {
   blocks?: { key: string; type?: string; label?: string | null; help?: string | null; default?: string }[];
 };
 
+/** En samling i svaret från GET …/schema (Fas 2). `hidden` = fält som inte längre deklareras. */
+type SchemaCollectionLike = {
+  key: string;
+  label: string;
+  singular?: string | null;
+  description?: string | null;
+  titleField?: string | null;
+  slug?: boolean;
+  sortable?: boolean;
+  fields?: {
+    key: string;
+    type?: string;
+    label?: string | null;
+    help?: string | null;
+    required?: boolean;
+    options?: { value: string; label?: string | null }[];
+    maxLength?: number | null;
+    multiline?: boolean;
+    min?: number | null;
+    max?: number | null;
+    integer?: boolean;
+    hidden?: boolean;
+  }[];
+};
+
+/**
+ * Samlingarna som rader i sitecms.config (indrag 4), så att en `sync` direkt
+ * efter init inte ändrar något: bara satta värden skrivs (sitecms fyller i
+ * samma standardvärden igen), dolda fält utelämnas (de är redan orphans i
+ * sitecms och förblir det), och ordningen är densamma som i sitecms.
+ */
+export function renderCollections(collections: SchemaCollectionLike[]): string[] {
+  const s = (v: unknown) => JSON.stringify(v);
+  const out: string[] = [];
+  for (const col of collections) {
+    out.push("    {", `      key: ${s(col.key)},`, `      label: ${s(col.label)},`);
+    if (col.singular && col.singular !== col.label) out.push(`      singular: ${s(col.singular)},`);
+    if (col.description) out.push(`      description: ${s(col.description)},`);
+    if (col.titleField) out.push(`      titleField: ${s(col.titleField)},`);
+    if (col.slug) out.push("      slug: true,");
+    if (col.sortable) out.push("      sortable: true,");
+    out.push("      fields: [");
+    for (const f of col.fields ?? []) {
+      if (f.hidden) continue;
+      const parts = [`key: ${s(f.key)}`];
+      if (f.type && f.type !== "text") parts.push(`type: ${s(f.type)}`);
+      if (f.label) parts.push(`label: ${s(f.label)}`);
+      if (f.help) parts.push(`help: ${s(f.help)}`);
+      if (f.required) parts.push("required: true");
+      if (Array.isArray(f.options)) {
+        const plain = f.options.every((o) => !o.label || o.label === o.value);
+        const options = f.options.map((o) => (plain ? s(o.value) : `{ value: ${s(o.value)}, label: ${s(o.label ?? o.value)} }`));
+        parts.push(`options: [${options.join(", ")}]`);
+      }
+      if (typeof f.maxLength === "number") parts.push(`maxLength: ${f.maxLength}`);
+      if (f.multiline) parts.push("multiline: true");
+      if (typeof f.min === "number") parts.push(`min: ${f.min}`);
+      if (typeof f.max === "number") parts.push(`max: ${f.max}`);
+      if (f.integer) parts.push("integer: true");
+      out.push(`        { ${parts.join(", ")} },`);
+    }
+    out.push("      ],", "    },");
+  }
+  return out;
+}
+
 const EXAMPLE_PAGES: SchemaPageLike[] = [
   {
     slug: "home",
@@ -787,7 +853,7 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     return "appended";
   }
 
-  function renderConfig(pages: SchemaPageLike[], fromSchema: boolean): string {
+  function renderConfig(pages: SchemaPageLike[], fromSchema: boolean, collections: SchemaCollectionLike[] = []): string {
     const s = (v: string) => JSON.stringify(v);
     const out = [`import { defineConfig } from "${adapter.packageName}";`, ""];
     out.push(
@@ -813,7 +879,9 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
       }
       out.push("      ],", "    },");
     }
-    out.push("  ],", "});", "");
+    out.push("  ],");
+    if (collections.length) out.push("  collections: [", ...renderCollections(collections), "  ],");
+    out.push("});", "");
     return out.join("\n");
   }
 
@@ -993,11 +1061,19 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
         skipped.push(`${rel(configPath)} (fanns redan)`);
       } else {
         const schema = await api(keyEnv, "GET", "/schema").catch(() => null);
-        const pages = schema?.status === 200 && Array.isArray(schema.json?.pages) ? (schema.json!.pages as SchemaPageLike[]) : [];
-        const fromSchema = pages.length > 0;
+        const ok = schema?.status === 200;
+        const pages = ok && Array.isArray(schema.json?.pages) ? (schema.json!.pages as SchemaPageLike[]) : [];
+        // Fas 2: samlingarna (med fält) följer med, annars skulle configen sakna dem.
+        const collections =
+          ok && Array.isArray(schema.json?.collections) ? (schema.json!.collections as SchemaCollectionLike[]) : [];
+        const fromSchema = pages.length > 0 || collections.length > 0;
         configPath = resolve(cwd, useTs ? "sitecms.config.ts" : "sitecms.config.mjs");
-        writeFileSync(configPath, renderConfig(fromSchema ? pages : EXAMPLE_PAGES, fromSchema));
-        done.push(`${rel(configPath)} (${fromSchema ? `${pages.length} ${pages.length === 1 ? "sida" : "sidor"} från sitecms` : "exempel"})`);
+        writeFileSync(configPath, renderConfig(fromSchema ? pages : EXAMPLE_PAGES, fromSchema, collections));
+        const what = [
+          ...(pages.length ? [`${pages.length} ${pages.length === 1 ? "sida" : "sidor"}`] : []),
+          ...(collections.length ? [`${collections.length} ${collections.length === 1 ? "samling" : "samlingar"}`] : []),
+        ];
+        done.push(`${rel(configPath)} (${fromSchema ? `${what.join(" och ")} från sitecms` : "exempel"})`);
       }
 
       const prebuild = addSyncToPrebuild(readFileSync(pkgPath, "utf8"), bin);

@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { run as runCommand } from "../lib/proc.mjs";
 import { FIXTURE_DIR, PACKAGE_DIR, RUN_DIR } from "../lib/env.mjs";
@@ -86,6 +86,37 @@ export async function run(t) {
     const viaSlug = await apiAt(t, `/api/v1/sites/${main.slug}/collections`, main.apiKey);
     t.equal(viaSlug.status, 200, "…och via /api/v1/sites/<slug>/collections");
     t.equal(viaSlug.data.collections.length, list.data.collections.length, "samma lista");
+  });
+
+  await t.step("`init` i ett tomt projekt bygger sitecms.config med sidor OCH samlingar; `sync` efteråt ändrar inget", async () => {
+    const project = join(dir, "init-rundtur");
+    rmSync(project, { recursive: true, force: true });
+    mkdirSync(join(project, "node_modules"), { recursive: true });
+    writeFileSync(join(project, "package.json"), JSON.stringify({ name: "init-rundtur", private: true }) + "\n");
+    symlinkSync(PACKAGE_DIR, join(project, "node_modules", "sitecms-next"), "dir");
+    // Utan CMS_API_KEY/SITE_URL i miljön (en tom variabel räknas som satt och skulle skugga .env.local).
+    const env = { ...t.ctx.env, CMS_API_URL: t.panelUrl };
+    for (const name of ["CMS_API_KEY", "CMS_SITE", "SITE_URL", "CMS_SITE_URL"]) delete env[name];
+    const strip = (s) => s.replace(/\u001b\[[0-9;]*m/g, "");
+    const init = await runCommand(process.execPath, [CLI, "init", main.apiKey, "--no-install"], { cwd: project, env, name: "cli-init-rundtur", check: false });
+    const initOut = strip(init.out);
+    t.equal(init.code, 0, `init exit-kod (${initOut})`);
+    const config = readFileSync(join(project, "sitecms.config.mjs"), "utf8");
+    t.includes(config, 'key: "medarbetare"', "samlingen finns i configen");
+    t.includes(config, 'titleField: "namn"', "titelfältet följer med");
+    t.includes(config, '{ key: "timpris", type: "number", label: "Timpris", min: 0 }', "fälten följer med");
+    t.includes(readFileSync(join(project, ".env.local"), "utf8"), `CMS_API_URL=${t.panelUrl}`, "CMS_API_URL sparad bredvid nyckeln");
+    t.includes(initOut, "Skapade 0 sidor och 0 fält, uppdaterade 0 sidor och 0 fält", "init:s sync ändrar inga sidor");
+    t.includes(initOut, "Samlingar: skapade 0, uppdaterade 0.", "init:s sync ändrar inga samlingar");
+    // Nästa kommando läser nyckeln och servern ur .env.local (inget i miljön).
+    const withoutApiUrl = { ...env };
+    delete withoutApiUrl.CMS_API_URL;
+    const again = await runCommand(process.execPath, [CLI, "sync"], { cwd: project, env: withoutApiUrl, name: "cli-sync-rundtur", check: false });
+    const againOut = strip(again.out);
+    t.equal(again.code, 0, `sync exit-kod (${againOut})`);
+    t.includes(againOut, `→ ${t.panelUrl}`, "sync går mot panelen från .env.local");
+    t.includes(againOut, "Skapade 0 sidor och 0 fält, uppdaterade 0 sidor och 0 fält", "sync ändrar inga sidor");
+    t.includes(againOut, "Samlingar: skapade 0, uppdaterade 0.", "sync ändrar inga samlingar");
   });
 
   await t.step("panelen: menyraden \"Medarbetare\" leder till samlingens lista", async () => {

@@ -22,7 +22,7 @@ const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(PKG_DIR, "dist", "cli.js");
 const GOOD_KEY = "sk_test_godkand";
 
-const state = { requests: [], locked: null, revalidateUrl: null, webhook: null, collectionsReport: null };
+const state = { requests: [], locked: null, revalidateUrl: null, webhook: null, collectionsReport: null, schema: null };
 let server;
 let baseUrl;
 const tempDirs = [];
@@ -51,7 +51,7 @@ before(async () => {
           webhook: state.webhook ?? { configured: false, lastStatus: null, lastAt: null, lastError: null },
         });
       }
-      if (req.method === "GET") return send(200, { version: 1, pages: [], lastSchemaSyncAt: null });
+      if (req.method === "GET") return send(200, state.schema ?? { version: 1, pages: [], lastSchemaSyncAt: null });
       if (state.locked) return send(200, { ok: true, locked: true, ...state.locked });
       if (body.version !== 1 && body.version !== 2) return send(400, { error: "Ogiltigt schema.", issues: ["version"] });
       return send(200, {
@@ -80,6 +80,7 @@ function reset() {
   state.revalidateUrl = null;
   state.webhook = null;
   state.collectionsReport = null;
+  state.schema = null;
 }
 
 /** `extraEnv` med värdet undefined tar bort variabeln (t.ex. CMS_API_URL, för att läsa den ur env-filen). */
@@ -191,6 +192,105 @@ test("init med en annan server än sitecms.se: CMS_API_URL sparas bredvid nyckel
   assert.equal(again.code, 0, again.stderr + again.stdout);
   assert.equal(read(dir, ".env.local"), before);
   assert.match(again.stdout, /CMS_API_URL i \.env\.local \(fanns redan\)/);
+});
+
+test("init från befintlig struktur: sidor OCH samlingar med fält; sync direkt efteråt skickar samma struktur", async () => {
+  reset();
+  // Som GET …/schema i sitecms: normaliserade fält (null/false), dolda fält och entryCount.
+  state.schema = {
+    version: 1,
+    lastSchemaSyncAt: null,
+    pages: [
+      {
+        slug: "home",
+        title: "Startsida",
+        description: null,
+        blocks: [{ key: "hero.title", type: "text", label: "Rubrik", help: null, hasValue: true }],
+      },
+    ],
+    collections: [
+      {
+        key: "team",
+        label: "Medarbetare",
+        singular: "Medarbetare",
+        description: null,
+        titleField: "namn",
+        slug: false,
+        sortable: true,
+        entryCount: 3,
+        fields: [
+          { key: "namn", type: "text", label: "Namn", help: null, required: true, maxLength: null, multiline: false },
+          { key: "bild", type: "image", label: "Porträtt", help: "Kvadratisk", required: false },
+          { key: "roll", type: "select", label: null, help: null, required: false, options: [{ value: "vd", label: "VD" }, { value: "säljare", label: "säljare" }] },
+          { key: "gammal", type: "text", label: "Gammalt", help: null, required: false, maxLength: null, multiline: false, hidden: true },
+        ],
+      },
+      {
+        key: "projekt",
+        label: "Projekt",
+        singular: "Projekt",
+        description: "Utförda jobb",
+        titleField: "titel",
+        slug: true,
+        sortable: false,
+        entryCount: 0,
+        fields: [
+          { key: "titel", type: "text", label: "Titel", help: null, required: true, maxLength: 80, multiline: false },
+          { key: "kvm", type: "number", label: "Yta", help: null, required: false, min: 0, max: null, integer: true },
+          { key: "taxa", type: "select", label: null, help: null, required: false, options: [{ value: "a", label: "a" }, { value: "b", label: "b" }] },
+        ],
+      },
+    ],
+  };
+  const dir = project({ "package.json": JSON.stringify({ name: "sajt", scripts: { build: "vite build" } }, null, 2) + "\n" });
+  const res = await run(dir, ["init", GOOD_KEY, "--no-install"]);
+  assert.equal(res.code, 0, res.stderr + res.stdout);
+  assert.match(res.stdout, /sitecms\.config\.mjs \(1 sida och 2 samlingar från sitecms\)/);
+  const config = read(dir, "sitecms.config.mjs");
+  assert.match(config, /från strukturen som redan finns i sitecms/);
+  assert.match(config, /^  collections: \[$/m);
+  assert.doesNotMatch(config, /gammal/, "dolda fält är redan orphans och tas inte med");
+
+  // Synken som init kör: samma sidor och samlingar som sitecms redan har.
+  const post = state.requests.find((r) => r.method === "POST");
+  assert.equal(post.body.version, 2);
+  assert.deepEqual(post.body.pages, [{ slug: "home", title: "Startsida", blocks: [{ key: "hero.title", label: "Rubrik" }] }]);
+  assert.deepEqual(post.body.collections, [
+    {
+      key: "team",
+      label: "Medarbetare",
+      titleField: "namn",
+      sortable: true,
+      fields: [
+        { key: "namn", label: "Namn", required: true },
+        { key: "bild", type: "image", label: "Porträtt", help: "Kvadratisk" },
+        { key: "roll", type: "select", options: [{ value: "vd", label: "VD" }, { value: "säljare", label: "säljare" }] },
+      ],
+    },
+    {
+      key: "projekt",
+      label: "Projekt",
+      description: "Utförda jobb",
+      titleField: "titel",
+      slug: true,
+      fields: [
+        { key: "titel", label: "Titel", required: true, maxLength: 80 },
+        { key: "kvm", type: "number", label: "Yta", min: 0, integer: true },
+        { key: "taxa", type: "select", options: ["a", "b"] },
+      ],
+    },
+  ]);
+
+  // Bara samlingar (inga sidor) räcker också för att bygga configen från sitecms.
+  reset();
+  state.schema = { version: 1, lastSchemaSyncAt: null, pages: [], collections: [{ key: "faq", label: "FAQ", singular: "FAQ", description: null, titleField: "fraga", slug: false, sortable: false, entryCount: 0, fields: [{ key: "fraga", type: "text", label: "Fråga", help: null, required: false }] }] };
+  const only = project({ "package.json": JSON.stringify({ name: "sajt" }) + "\n" });
+  const onlyRes = await run(only, ["init", GOOD_KEY, "--no-install"]);
+  assert.equal(onlyRes.code, 0, onlyRes.stderr + onlyRes.stdout);
+  assert.match(onlyRes.stdout, /\(1 samling från sitecms\)/);
+  const onlyPost = state.requests.find((r) => r.method === "POST");
+  assert.deepEqual(onlyPost.body.pages, []);
+  assert.deepEqual(onlyPost.body.collections, [{ key: "faq", label: "FAQ", titleField: "fraga", fields: [{ key: "fraga", label: "Fråga" }] }]);
 });
 
 test("collectionsForSync: Fas 2:s JSON-format — kända nycklar, ordning, inga undefined", () => {

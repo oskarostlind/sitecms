@@ -222,7 +222,7 @@ test("doctor-kontroller: integration, adapter, output och deploy hook", () => {
 // CLI mot mock-server
 // ---------------------------------------------------------------------------
 
-const state = { schemaPages: [], revalidateUrl: null, requests: [], webhook: { configured: false, lastStatus: null, lastAt: null, lastError: null } };
+const state = { schemaPages: [], schemaCollections: [], revalidateUrl: null, requests: [], webhook: { configured: false, lastStatus: null, lastAt: null, lastError: null } };
 let server;
 let baseUrl;
 const tempDirs = [];
@@ -244,7 +244,7 @@ before(async () => {
       if (m[1] === "health") {
         return send(200, { ok: true, site: { name: "Testsajt", slug: "testsajt" }, pages: state.schemaPages.length, lastSchemaSyncAt: null, revalidateUrl: state.revalidateUrl, webhook: state.webhook });
       }
-      if (req.method === "GET") return send(200, { version: 1, pages: state.schemaPages, lastSchemaSyncAt: null });
+      if (req.method === "GET") return send(200, { version: 1, pages: state.schemaPages, lastSchemaSyncAt: null, collections: state.schemaCollections });
       return send(200, { ok: true, created: { pages: body.pages.length, blocks: 2 }, updated: { pages: 0, blocks: 0 }, orphans: [], revalidateUrl: null });
     });
   });
@@ -259,6 +259,7 @@ after(() => {
 
 function reset() {
   state.schemaPages = [];
+  state.schemaCollections = [];
   state.revalidateUrl = null;
   state.webhook = { configured: false, lastStatus: null, lastAt: null, lastError: null };
   state.requests = [];
@@ -379,6 +380,25 @@ test("init: strukturen som redan finns i sitecms vinner över gissningen ur kode
   assert.match(config, /slug: "om-oss"/);
   assert.doesNotMatch(config, /hero\.title/);
   assert.match(config, /från strukturen som redan finns i sitecms/);
+});
+
+test("init: bara samlingar i sitecms räcker — configen byggs från sitecms (med samlingarna), inte ur koden", async () => {
+  reset();
+  state.schemaCollections = [
+    { key: "faq", label: "FAQ", singular: "FAQ", description: null, titleField: "fraga", slug: false, sortable: false, entryCount: 0, fields: [{ key: "fraga", type: "text", label: "Fråga", help: null, required: true }] },
+  ];
+  const dir = project({
+    "package.json": JSON.stringify(PKG_JSON) + "\n",
+    "astro.config.mjs": ASTRO_CONFIG,
+    "src/pages/index.astro": INDEX_ASTRO,
+  });
+  const res = await run(dir, ["init", GOOD_KEY, "--no-install"]);
+  assert.equal(res.code, 0, res.stderr + res.stdout);
+  const config = read(dir, "sitecms.config.mjs");
+  assert.match(config, /från strukturen som redan finns i sitecms/);
+  assert.match(config, /key: "faq"/);
+  assert.match(config, /\{ key: "fraga", label: "Fråga", required: true \}/);
+  assert.doesNotMatch(config, /hero\.title/);
 });
 
 test("init: inget att gissa ur koden → exempelconfig som i den generiska init", async () => {
