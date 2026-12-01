@@ -184,6 +184,21 @@ export const publishRequests = pgTable("publish_requests", {
   uniqueIndex("publish_requests_entity_idx").on(table.siteId, table.entityType, table.entityId, table.locale),
 ]);
 
+/**
+ * "Begär publicering": mejlkvot per användare och sajt (granskningen, fynd 8,
+ * drizzle-manual/0017). Fast fönster: `window_start` + `count`, uppräknat
+ * atomiskt i lib/permissions/publish-request.ts.
+ */
+export const publishRequestQuota = pgTable("publish_request_quota", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  siteId: uuid("site_id").notNull().references(() => sites.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull().default(0),
+}, (table) => [
+  uniqueIndex("publish_request_quota_site_user_idx").on(table.siteId, table.userId),
+]);
+
 // ---------------------------------------------------------------------------
 // pages
 // ---------------------------------------------------------------------------

@@ -37,6 +37,7 @@ import {
   memberships,
   pages,
   posts,
+  publishRequestQuota,
   publishRequests,
   quoteRequests,
   seoMeta,
@@ -52,6 +53,7 @@ import { ACTION_MATRIX, type MatrixRow } from "../lib/permissions/matrix";
 import { FORBIDDEN_PERMISSION_MESSAGE, getCustomRoleNav, getSiteAccess, requirePageViewById } from "../lib/permissions/guard";
 import { filterActivityRows, listPendingPublishRequests, requireCollectionView, requireEntityView, requireHistoryView } from "../lib/permissions/content-guard";
 import { SITE_LOCKED_MESSAGE, isSiteLocked } from "../lib/billing/guard";
+import { notifyPublishRequest } from "../lib/permissions/publish-request";
 import { recordRevision, saveEntity, getDraft, loadLive } from "../lib/content/store";
 import { servicesEntityId, applyPagePatch, type PageData } from "../lib/content/model";
 import type { AuthUser } from "../lib/guard";
@@ -964,6 +966,38 @@ async function main() {
     setUser(null);
     assert.ok(again.ok && again.draft?.scheduledAt, "redaktörens sparning behåller schemaläggningen");
     assert.ok((await getDraft(targets[0].t))?.scheduledAt);
+  });
+
+  await test("granskning 8: Begär publicering — högst 10 mejlutskick per användare och sajt och timme, begäran sparas ändå", async () => {
+    const s = await freshSite(true);
+    const s2 = await freshSite(true);
+    const home: ContentEntity = { type: "page", pageSlug: "home" };
+    const request = (siteId: string, by: User, entityId = randomUUID()) =>
+      notifyPublishRequest({ siteId, entity: home, entityType: "page", entityId, entityLabel: "sidan Startsida", path: `/admin/sites/${siteId}`, requestedBy: by });
+    const quiet = console.error;
+    console.error = () => {};
+    try {
+      const results = [];
+      for (let i = 0; i < 11; i += 1) results.push(await request(s.id, people.Skribent));
+      assert.deepEqual(results.slice(0, 10).map((r) => r.rateLimited), Array(10).fill(false), "de tio första får mejla");
+      assert.equal(results[10].rateLimited, true, "den elfte får inget mejl");
+      assert.equal(results[10].userLimited, true);
+      assert.equal(results[10].mailed, 0);
+      const saved = await db.select().from(publishRequests).where(eq(publishRequests.siteId, s.id));
+      assert.equal(saved.length, 11, "alla begäranden sparas");
+      // Kvoten gäller per användare och sajt.
+      assert.equal((await request(s2.id, people.Skribent)).rateLimited, false, "annan sajt: egen kvot");
+      assert.equal((await request(s.id, people["redaktör"])).rateLimited, false, "annan användare: egen kvot");
+      // Enhetens timspärr förbrukar ingen plats i kvoten.
+      const same = randomUUID();
+      assert.equal((await request(s2.id, people.Skribent, same)).rateLimited, false);
+      for (let i = 0; i < 5; i += 1) assert.equal((await request(s2.id, people.Skribent, same)).userLimited, undefined);
+      // Efter en timme börjar ett nytt fönster.
+      await db.update(publishRequestQuota).set({ windowStart: new Date(Date.now() - 61 * 60 * 1000) }).where(eq(publishRequestQuota.siteId, s.id));
+      assert.equal((await request(s.id, people.Skribent)).rateLimited, false, "nytt fönster");
+    } finally {
+      console.error = quiet;
+    }
   });
 
   console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);

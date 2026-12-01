@@ -1,6 +1,6 @@
 import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { memberships, publishRequests, siteRoles, sites, users } from "@/lib/db/schema";
+import { memberships, publishRequestQuota, publishRequests, siteRoles, sites, users } from "@/lib/db/schema";
 import { sendMail } from "@/lib/mail";
 import { publishRequestEmail } from "@/lib/emails";
 import { logActivity } from "@/lib/audit";
@@ -8,6 +8,7 @@ import { appUrl } from "@/lib/app-url";
 import type { AuthUser } from "@/lib/guard";
 import {
   PUBLISH_REQUEST_MAIL_INTERVAL_MS,
+  PUBLISH_REQUEST_USER_MAIL_LIMIT,
   publishRequestRecipients,
   type ContentEntity,
   type PublishCandidate,
@@ -24,7 +25,9 @@ import {
  *
  * Markerar utkastet (rad i publish_requests, samma nyckel som content_drafts)
  * och mejlar dem som kan publicera enheten — högst ett mejl per enhet och
- * timme. Kastar aldrig för mejlfel.
+ * timme, och högst PUBLISH_REQUEST_USER_MAIL_LIMIT mejlutskick per användare
+ * och sajt och timme (begäran sparas ändå, bara mejlet uteblir). Kastar
+ * aldrig för mejlfel.
  */
 
 export type PublishRequestInput = {
@@ -43,7 +46,52 @@ export type PublishRequestInput = {
   requestedBy: AuthUser;
 };
 
-export type PublishRequestResult = { marked: true; mailed: number; rateLimited: boolean };
+export type PublishRequestResult = {
+  marked: true;
+  mailed: number;
+  rateLimited: boolean;
+  /** Additivt: användarens mejlkvot för sajten är slut för timmen. */
+  userLimited?: boolean;
+};
+
+/**
+ * Tar en plats i användarens mejlkvot för sajten, atomiskt (en sats, radlåset
+ * vid ON CONFLICT serialiserar samtidiga begäranden). Fast fönster på en
+ * timme. null = kvoten är slut; annars fönstret som platsen togs i (för återbetalning).
+ */
+async function claimUserMailQuota(siteId: string, userId: string, now: Date): Promise<Date | null> {
+  const cutoff = new Date(now.getTime() - PUBLISH_REQUEST_MAIL_INTERVAL_MS).toISOString();
+  const nowIso = now.toISOString();
+  const expired = sql`${publishRequestQuota.windowStart} < ${cutoff}::timestamptz`;
+  const rows = await db
+    .insert(publishRequestQuota)
+    .values({ siteId, userId, windowStart: now, count: 1 })
+    .onConflictDoUpdate({
+      target: [publishRequestQuota.siteId, publishRequestQuota.userId],
+      set: {
+        windowStart: sql`case when ${expired} then ${nowIso}::timestamptz else ${publishRequestQuota.windowStart} end`,
+        count: sql`case when ${expired} then 1 else ${publishRequestQuota.count} + 1 end`,
+      },
+      setWhere: sql`${expired} or ${publishRequestQuota.count} < ${PUBLISH_REQUEST_USER_MAIL_LIMIT}`,
+    })
+    .returning({ windowStart: publishRequestQuota.windowStart });
+  return rows[0]?.windowStart ?? null;
+}
+
+/** Lämnar tillbaka en plats (enhetens timspärr hindrade mejlet ändå). */
+async function refundUserMailQuota(siteId: string, userId: string, windowStart: Date): Promise<void> {
+  await db
+    .update(publishRequestQuota)
+    .set({ count: sql`${publishRequestQuota.count} - 1` })
+    .where(
+      and(
+        eq(publishRequestQuota.siteId, siteId),
+        eq(publishRequestQuota.userId, userId),
+        eq(publishRequestQuota.windowStart, windowStart),
+        sql`${publishRequestQuota.count} > 0`,
+      ),
+    );
+}
 
 export async function notifyPublishRequest(input: PublishRequestInput): Promise<PublishRequestResult> {
   const locale = input.locale ?? "";
@@ -75,8 +123,12 @@ export async function notifyPublishRequest(input: PublishRequestInput): Promise<
     detail: `Bad om publicering av ${input.entityLabel}`,
   });
 
-  // 2. Hastighetsbegränsning, atomiskt: bara den som lyckas flytta
-  //    last_notified_at får skicka (samma regel som publishRequestMailDue).
+  // 2a. Användarens kvot för sajten (högst PUBLISH_REQUEST_USER_MAIL_LIMIT utskick per timme).
+  const quotaWindow = await claimUserMailQuota(input.siteId, input.requestedBy.id, now);
+  if (!quotaWindow) return { marked: true, mailed: 0, rateLimited: true, userLimited: true };
+
+  // 2b. Hastighetsbegränsning per enhet, atomiskt: bara den som lyckas flytta
+  //     last_notified_at får skicka (samma regel som publishRequestMailDue).
   const cutoff = new Date(now.getTime() - PUBLISH_REQUEST_MAIL_INTERVAL_MS);
   const claimed = await db
     .update(publishRequests)
@@ -88,7 +140,10 @@ export async function notifyPublishRequest(input: PublishRequestInput): Promise<
       ),
     )
     .returning({ id: publishRequests.id });
-  if (claimed.length === 0) return { marked: true, mailed: 0, rateLimited: true };
+  if (claimed.length === 0) {
+    await refundUserMailQuota(input.siteId, input.requestedBy.id, quotaWindow);
+    return { marked: true, mailed: 0, rateLimited: true };
+  }
 
   // 3. Mottagare: medlemmar som själva kan publicera enheten.
   const [site] = await db.select({ name: sites.name }).from(sites).where(eq(sites.id, input.siteId)).limit(1);

@@ -587,6 +587,9 @@ export function roleChoiceValue(choice: { role: FixedRole; customRoleId: string 
 /** Högst ett mejl per enhet och timme. */
 export const PUBLISH_REQUEST_MAIL_INTERVAL_MS = 60 * 60 * 1000;
 
+/** Högst så många mejl per användare och sajt och timme (begäran sparas ändå). */
+export const PUBLISH_REQUEST_USER_MAIL_LIMIT = 10;
+
 export function publishRequestMailDue(lastNotifiedAt: Date | null | undefined, now: Date): boolean {
   if (!lastNotifiedAt) return true;
   return now.getTime() - lastNotifiedAt.getTime() >= PUBLISH_REQUEST_MAIL_INTERVAL_MS;
