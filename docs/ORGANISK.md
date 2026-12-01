@@ -67,7 +67,7 @@ Allt innehåll är serverrenderat (verifierat med curl utan JavaScript). Priser 
 - Lägg gärna till en språkväxlare i sidhuvudet. Footern länkar till `/en`.
 - Granska de nio nya jämförelserna om tre månader (`reviewed` är 2026-11-30). Sidorna om sitecms i jämförelserna är uppdaterade för release 1.0; uppgifter om konkurrenterna är orörda.
 - Paketen `sitecms-astro`, `sitecms-nuxt`, `sitecms-sveltekit` och `sitecms-js` samt `sitecms-next` 0.7.0 måste publiceras på npm **innan** sajten deployas, annars pekar texterna på kommandon som ger 404 (`npx sitecms-astro init` m.fl.). Adaptrarna är nya (0.1.0).
-- Repot saknar fortfarande licensfil på toppnivå. Paketen är MIT.
+- ~~Repot saknar fortfarande licensfil på toppnivå.~~ Klart: `LICENSE` i roten (appen proprietär, alla rättigheter förbehållna; paketen under `packages/` MIT).
 
 ## Checklista: det bara Oskar kan göra
 
@@ -102,7 +102,7 @@ Nuläge (kontrollerat 2026-11-30): GitHub-repot `oskarostlind/sitecms` är publi
 - [ ] Byt repots hemsida till `https://sitecms.se`.
 - [ ] Byt beskrivningen till exakt entitetsbeskrivningen (se nedan), eller en kortare variant med samma ord.
 - [ ] Lägg till topics: `cms`, `headless-cms`, `nextjs`, `astro`, `nuxt`, `sveltekit`, `app-router`, `react`, `sweden`, `swedish`.
-- [ ] Repot saknar licensfil på toppnivå (bara paketet har MIT). Bestäm om repot ska ha en licens och skriv det i så fall. Tills dess står det inte "öppen källkod" om själva tjänsten någonstans, och det ska det inte göra.
+- [x] Licens på toppnivå: `LICENSE` i roten säger att appen (allt utanför `packages/`) är proprietär med alla rättigheter förbehållna, att källkoden är synlig för insyn men inte får kopieras, drivas som tjänst, säljas eller distribueras utan skriftligt tillstånd, och att paketen under `packages/` är MIT. Rotens `package.json` har `"license": "UNLICENSED"`. Det står fortfarande inte "öppen källkod" om själva tjänsten någonstans, och det ska det inte göra.
 - [ ] Paketens README:er är klara (`node packages/scripts/readmes.mjs --write` skriver de gemensamma delarna ur `lib/site-facts.ts` och `lib/billing/plans.ts`, `--check` kontrollerar). Förslaget nedan är bara en kortversion av dem. Publicera paketen så att npm-sidorna uppdateras.
 - [ ] Länka `/om` från din egen GitHub-profil (`github.com/oskarostlind`) och LinkedIn. Det knyter ihop Person-noden i JSON-LD med profilerna.
 

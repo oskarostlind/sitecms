@@ -123,3 +123,13 @@ SITECMS_API_KEY=… SITECMS_SITE=<sajtens slug> node scripts/smoke-prod.mjs [--b
 - Nyckeln läses bara från miljön och skrivs aldrig ut (text från servern rensas från den). Använd en nyckel för en testsajt, t.ex. "E2E Test (kan raderas)".
 - Som alla GET mot content-API:t kan anropen publicera förfallna schemalagda utkast (lat publicering).
 - `--base` pekar mot en annan miljö, t.ex. `http://localhost:3000` eller en miljö som startats med `npm run e2e -- --keep`.
+
+## Licens
+
+Appen (allt i repot utanför `packages/`: panelen, API:t, sajten sitecms.se, skript och dokumentation) är upphovsrättsskyddad
+och proprietär, se [`LICENSE`](LICENSE). Källkoden är synlig för insyn och för att följa utvecklingen, men får inte kopieras,
+drivas som tjänst, säljas eller distribueras utan skriftligt tillstånd. Säkerhetsrapporter och förslag är välkomna.
+Rotens `package.json` har `"license": "UNLICENSED"` och `"private": true`.
+
+npm-paketen under `packages/` (`sitecms-js`, `sitecms-next`, `sitecms-astro`, `sitecms-nuxt`, `sitecms-sveltekit`) är
+MIT-licensierade enligt sina egna `LICENSE`-filer.
