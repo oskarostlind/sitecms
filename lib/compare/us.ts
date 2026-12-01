@@ -28,7 +28,7 @@ export const US = {
     "Live-förhandsgranskning av sidor: den riktiga sajten visas bredvid fälten, visar utkastet och uppdateras medan redaktören skriver. Klicka-för-att-redigera på markerade element. I Astro, Nuxt, SvelteKit och ren JavaScript kräver den att sidan renderas på servern vid varje anrop, inte i förväg. Inlägg och poster i egna innehållstyper kan inte förhandsgranskas på kundsajten.",
   i18n: `Upp till ${LIMITS.locales} språk per sajt. Texter översätts fält för fält i panelen, och API:t lämnar ut ett språk med \`?locale=\` och faller tillbaka på standardspråket där en översättning saknas. Bilder, nummer och val delas mellan språken. Routing och hreflang på sajten bygger utvecklaren, och panelen är på svenska.`,
   model: `Sidor med fält, inlägg och tjänster, plus egna innehållstyper (samlingar) som utvecklaren deklarerar i konfigurationen: högst ${LIMITS.collections} samlingar, ${LIMITS.fields} fält per samling och ${n(LIMITS.entries)} poster per samling. Fälttyperna är text, formaterad text, bild, nummer, ja/nej, datum, val och länk. Inga relationer mellan innehållstyper.`,
-  drafts: "Utkastläge väljs per sajt (på för nya sajter). Ändringar sparas då som utkast och syns på sajten först när någon publicerar dem. Ett utkast kan schemaläggas upp till ett år fram och publiceras vid vald tid, med några minuters fördröjning.",
+  drafts: "Utkastläge väljs per sajt (på för nya sajter). Ändringar sparas då som utkast och syns på sajten först när någon publicerar dem. Ett utkast kan schemaläggas upp till ett år fram och publiceras vid vald tid.",
   history: `Varje ändring som går live sparas som en version som går att jämföra fält för fält och återställa. De ${LIMITS.revisionCount} senaste versionerna och alla från de senaste ${LIMITS.revisionDays} dagarna sparas, i alla planer.`,
   roles: `Ägare och redaktör, plus upp till ${LIMITS.roles} egna roller per sajt byggda av ${LIMITS.permissions} behörigheter, till exempel bara vissa sidor eller samlingar, eller spara utkast utan att få publicera. Inställningar, medlemmar och abonnemang kan bara ägaren hantera. Obegränsat antal redaktörer.`,
   api: "REST-API för sidor, inlägg, tjänster och egna innehållstyper, med `?locale=` för språk. Ingen GraphQL.",
@@ -49,7 +49,7 @@ export const US_LIMITS = [
   "Ingen hemsidebyggare och ingen dra-och-släpp-sidbyggare: redaktören fyller i fält och utvecklaren äger layouten. Inget e-handelssystem, och det fungerar inte för WordPress-, Wix- eller Squarespace-sajter.",
   `Inga relationer mellan innehållstyper och inget GraphQL-API. Egna innehållstyper har fasta gränser: ${LIMITS.collections} samlingar, ${LIMITS.fields} fält och ${n(LIMITS.entries)} poster per samling.`,
   `Panelen och supporten finns bara på svenska. Flera språk (upp till ${LIMITS.locales}) gäller innehållet, routing och hreflang på sajten bygger utvecklaren, och etiketterna i valfält översätts inte.`,
-  "Bara sidor kan förhandsgranskas på kundsajten, inte inlägg eller poster i egna innehållstyper. Schemalagd publicering sker med några minuters fördröjning.",
+  "Bara sidor kan förhandsgranskas på kundsajten, inte inlägg eller poster i egna innehållstyper. Schemalagd publicering sker inom någon minut efter vald tid, inte på sekunden.",
   "Inget arbetsflöde med flera godkännandesteg. En roll utan publiceringsrätt kan spara utkast och begära publicering, mer än så finns inte.",
   `En ung produkt med en utvecklare bakom, utan stora kundcase eller certifieringar att luta sig mot. Paketen för ${adapterVersions} är nya (version ${adapterVersion}).`,
 ];

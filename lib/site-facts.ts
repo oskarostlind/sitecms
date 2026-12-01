@@ -119,7 +119,7 @@ export const RELEASE_FEATURES: readonly ReleaseFeature[] = [
     key: "schemalagt",
     slug: "schemalagd-publicering",
     name: "Schemalagd publicering",
-    summary: "Ett utkast kan publiceras vid vald tid, med några minuters fördröjning, upp till ett år fram.",
+    summary: "Ett utkast kan publiceras vid vald tid, upp till ett år fram.",
   },
   {
     key: "historik",

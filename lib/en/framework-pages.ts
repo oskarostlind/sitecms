@@ -83,7 +83,7 @@ function limitsSection(extra: string): { id: string; heading: string; blocks: Gu
           ["Languages per site", String(LIMITS.locales)],
           ["Custom roles per site", `${LIMITS.roles}, built from ${LIMITS.permissions} permissions`],
           ["Version history", `The ${LIMITS.revisionCount} latest versions of each item, plus every version from the last ${LIMITS.revisionDays} days`],
-          ["Scheduled publishing", "2 minutes to 1 year ahead, published with a few minutes' delay"],
+          ["Scheduled publishing", "2 minutes to 1 year ahead, published at the chosen time"],
           ["Posts and editors", "No limit"],
         ],
       },

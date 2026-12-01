@@ -412,7 +412,7 @@ export const contentDrafts = pgTable("content_drafts", {
   baseRevisionId: uuid("base_revision_id"),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  // UTC. Publiceras av /api/cron/publish och lat publicering (lib/content/store.ts).
+  // UTC. Publiceras av /api/cron/publish (QStash vid tiden, lib/qstash.ts) och lat publicering (lib/content/store.ts).
   scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
   scheduledBy: uuid("scheduled_by").references(() => users.id, { onDelete: "set null" }),
   // Senaste content.draft_saved i aktivitetsloggen (högst en per enhet och 10 min).

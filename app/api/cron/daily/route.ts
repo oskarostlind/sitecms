@@ -7,10 +7,17 @@ import { purgeOldVisitors } from "@/lib/traffic";
 import { sendTrialMails, type TrialMailSummary } from "@/lib/billing/mails";
 import { appUrl } from "@/lib/app-url";
 import { isCronAuthorized } from "@/lib/cron-auth";
-import { publishDue, pruneRevisions } from "@/lib/content/store";
+import { publishDue, pruneRevisions, scheduledWakeTimes } from "@/lib/content/store";
+import { schedulePublishWake } from "@/lib/qstash";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
+
+/**
+ * Hur långt fram dagliga cronen beställer QStash-väckningar för schemalagda utkast.
+ * Ett dygn + marginal, så att nästa körning (även lite sen) överlappar.
+ */
+const WAKE_WINDOW_MS = 26 * 60 * 60 * 1000;
 
 /** Så många PageSpeed-anrop som körs parallellt. */
 const BATCH_SIZE = 5;
@@ -32,9 +39,12 @@ const PAGESPEED_DEADLINE_MS = 240_000;
  *   1. purgeOldVisitors()  — raderar traffic_visitors äldre än 2 dagar
  *   1b. sendTrialMails()   — provperiodsmejl (docs/BILLING.md), bara när
  *       betalning är påslagen; körs före SEO så att PSI-deadlinen inte tar dem
- *   1c. publishDue() + pruneRevisions() — reserv för schemalagda utkast om
- *       /api/cron/publish inte kan köras var 5:e minut, och rensning av gamla
- *       revisioner (docs/RELEASE-1.0.md fas 1)
+ *   1c. publishDue() + pruneRevisions() — reserv för schemalagda utkast (om en
+ *       QStash-väckning uteblivit eller QStash inte är konfigurerat), och rensning
+ *       av gamla revisioner (docs/RELEASE-1.0.md fas 1)
+ *   1d. schedulePublishWake() per distinkt publiceringsminut de närmaste 26
+ *       timmarna — täcker utkast schemalagda mer än 7 dagar fram (QStash-gränsen)
+ *       och läker tappade leveranser. Utan QStash-nycklar: inget görs ("skipped").
  *   2. runSeoScore för alla sajter, PSI i grupper om 5 med Promise.allSettled;
  *      sajter utan domän får content-only.
  * Ett fel stoppar aldrig resten. Svarar med en JSON-sammanfattning.
@@ -78,6 +88,20 @@ export async function GET(request: Request) {
     prunedRevisions = await pruneRevisions();
   } catch (err) {
     console.error("cron/daily: pruneRevisions misslyckades", err instanceof Error ? err.message : err);
+  }
+
+  // 1d. QStash-väckningar för de närmaste 26 timmarna. Egen deduplicering per körning
+  // (datum), så att en leverans som tappats kan beställas om; en extra leverans hittar
+  // bara inget förfallet.
+  const publishWakes = { queued: 0, skipped: 0, failed: 0 };
+  try {
+    const wakeNow = new Date();
+    const runKey = `daily${wakeNow.toISOString().slice(0, 10).replaceAll("-", "")}`;
+    for (const at of await scheduledWakeTimes({ now: wakeNow, withinMs: WAKE_WINDOW_MS })) {
+      publishWakes[await schedulePublishWake(at, { now: wakeNow, dedupSuffix: runKey })] += 1;
+    }
+  } catch (err) {
+    console.error("cron/daily: scheduledWakeTimes misslyckades", err instanceof Error ? err.message : err);
   }
 
   // 2. SEO-poäng för alla sajter.
@@ -129,11 +153,11 @@ export async function GET(request: Request) {
 
   const ms = Date.now() - started;
   console.log(
-    `cron/daily: rensade ${purgedVisitors} besökarrader, poängsatte ${scored} sajter (${contentOnly} content-only p.g.a. deadline), ${failed.length} fel, ${ms} ms`,
+    `cron/daily: rensade ${purgedVisitors} besökarrader, ${publishWakes.queued} publiceringsväckningar beställda, poängsatte ${scored} sajter (${contentOnly} content-only p.g.a. deadline), ${failed.length} fel, ${ms} ms`,
   );
 
   return NextResponse.json(
-    { purgedVisitors, billingMails, scheduledPublished, prunedRevisions, scored, contentOnly, failed, ms },
+    { purgedVisitors, billingMails, scheduledPublished, prunedRevisions, publishWakes, scored, contentOnly, failed, ms },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

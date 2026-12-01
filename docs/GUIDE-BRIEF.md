@@ -59,8 +59,8 @@ Sant om sitecms (release 1.0, december 2026; siffror ur koden via `LIMITS` och
   sajten har utkastläge (revalidering).
 - **Utkastläge** väljs per sajt av ägaren: nya sajter har det på, befintliga av.
   Då sparas ändringar som utkast och går live när någon publicerar.
-- **Schemalagd publicering:** ett utkast publiceras vid vald tid, med några
-  minuters fördröjning (minst två minuter, högst ett år fram).
+- **Schemalagd publicering:** ett utkast publiceras vid vald tid, inom någon
+  minut (minst två minuter, högst ett år fram).
 - **Versionshistorik:** de 50 senaste versionerna och alla från de senaste 90
   dagarna per sida, inlägg, tjänster, SEO-rad och post; jämför fält för fält och
   återställ. Aktivitetslogg som visar vem som ändrade vad och när.

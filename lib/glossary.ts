@@ -125,7 +125,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     id: "schemalagd-publicering",
     term: "Schemalagd publicering",
     definition:
-      "Schemalagd publicering betyder att ett utkast publiceras av sig självt vid en vald tid. I sitecms sker det med några minuters fördröjning, och tiden kan sättas upp till ett år fram.",
+      "Schemalagd publicering betyder att ett utkast publiceras av sig självt vid en vald tid. I sitecms sker det inom någon minut efter vald tid, och tiden kan sättas upp till ett år fram.",
     more: { href: "/funktioner/schemalagd-publicering", label: "Schemalagd publicering" },
     guide: { href: "/guider/schemalagga-inlagg-pa-hemsidan", label: "Guide: schemalägga inlägg och kampanjer" },
   },

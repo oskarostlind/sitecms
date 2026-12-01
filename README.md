@@ -50,8 +50,9 @@ i `lib/site-facts.ts`.
 
 - **Utkast och publicering:** valbart per sajt (`sites.draft_mode`), nya sajter på, befintliga av. Med utkastläge på sparas
   ändringar som utkast och syns först vid Publicera. Utan utkastläge går Spara live direkt som före 1.0.
-- **Schemalagd publicering:** ett utkast publiceras vid vald tid (minst 2 minuter fram, högst ett år), med några minuters
-  fördröjning (`/api/cron/publish` var 5:e minut plus lat publicering).
+- **Schemalagd publicering:** ett utkast publiceras vid vald tid (minst 2 minuter fram, högst ett år). Upstash QStash anropar
+  `POST /api/cron/publish` vid den schemalagda tiden (ingen pollning). Utan QStash-nycklar gäller lat publicering plus
+  dagliga cronen, alltså med längre fördröjning. Se "Schemalagd publicering (QStash)" nedan.
 - **Versionshistorik:** varje publicering är en version som går att jämföra och återställa; de 50 senaste och allt yngre än 90 dagar
   per innehåll sparas (dagliga cronen rensar).
 - **Flera språk:** upp till 10 per sajt, översättning fält för fält med fallback till standardspråket. Panelen är bara på svenska.
@@ -88,6 +89,25 @@ Env (sitecms):
 
 Utan `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` låses ingenting, inga betalmejl skickas och abonnemangssidan visar
 "Betalning öppnar snart". Provperiodsmejlen går via den dagliga cronen och kräver `APP_URL`, `RESEND_API_KEY`, `MAIL_FROM`.
+
+## Schemalagd publicering (QStash)
+
+Kontrakt: `docs/RELEASE-1.0.md` ("Schemalagd publicering via QStash"). När ett utkast schemaläggs beställer
+`lib/qstash.ts` en fördröjd leverans hos Upstash QStash till `${APP_URL}/api/cron/publish` (POST, signerad).
+Dagliga cronen beställer väckningar för de närmaste 26 timmarna (täcker tider mer än 7 dagar fram och tappade
+leveranser). `GET /api/cron/publish` med `Authorization: Bearer ${CRON_SECRET}` kör samma sak manuellt.
+
+Env (sitecms):
+
+| Variabel | |
+|---|---|
+| `QSTASH_TOKEN` | Token för att publicera meddelanden. Utan den beställs inga väckningar (lokalt, test, preview). |
+| `QSTASH_CURRENT_SIGNING_KEY` | Signeringsnyckel för att verifiera leveranser. Utan båda nycklarna svarar POST 401. |
+| `QSTASH_NEXT_SIGNING_KEY` | Nästa signeringsnyckel (nyckelrotation). |
+| `QSTASH_URL` | Valfri. Regionspecifik QStash-adress (sätts av Vercel-integrationen); annars SDK:ns standard. |
+| `APP_URL` | Krävs. Panelens publika adress, t.ex. `https://sitecms.se`; leveransadressen och signaturens mål byggs av den. |
+
+`npm run test:qstash` — beställning, gränser och signaturverifiering utan nätverk.
 
 ## E2E
 

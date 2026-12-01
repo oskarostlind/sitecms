@@ -65,10 +65,12 @@ Beteende:
   skriv revision, ta bort utkastet, skicka revalidate-webhooken (som idag). Sidlistan och
   översikten visar märket "Utkast" / "Schemalagd 20 dec 08:00".
 - Schemaläggning: `scheduled_at` på utkastet (svensk tid i UI, UTC i DB, minst 2 min fram, högst
-  1 år). Publiceras av `GET /api/cron/publish` (CRON_SECRET, var 5:e minut i vercel.json) OCH
+  1 år). Publiceras vid den schemalagda tiden av `POST /api/cron/publish`, som Upstash QStash
+  anropar (händelsestyrt, ingen pollning — se "Schemalagd publicering via QStash" nedan), OCH
   lat: varje anrop till content-/posts-API:t och varje panelladdning för sajten publicerar
-  förfallna utkast först (billig indexerad fråga, max 20 per anrop). Går cronen inte att köra
-  så ofta på Vercel-planen ska lat publicering + dagliga cronen räcka för korrekthet.
+  förfallna utkast först (billig indexerad fråga, max 20 per anrop). Utan QStash-nycklar räcker
+  lat publicering + dagliga cronen för korrekthet (med längre fördröjning).
+  `GET /api/cron/publish` (CRON_SECRET) finns kvar för manuell körning och e2e.
   En låst sajt publicerar INTE schemalagda utkast (de ligger kvar och markeras "väntar – sajten är låst").
 - Inlägg: `posts.published` finns kvar och betyder "syns på sajten". Utkast för ett redan
   publicerat inlägg ändrar inte det publicerade förrän Publicera. Nytt inlägg i draft_mode
@@ -986,3 +988,37 @@ villkorade satser — inga interaktiva transaktioner.
 (`db.batch`) använder samma satser; de villkorade satserna (claimDraft, claimUnpublished,
 kvot-upserten) är vanlig SQL utan sessionstillstånd, men har inte provkörts mot Neon i den här
 omgången.
+
+## Schemalagd publicering via QStash (2026-12-01)
+
+Tidigare körde Vercel Cron `/api/cron/publish` var 5:e minut. Varje körning frågade databasen och
+höll Neon vaken dygnet runt. Nu är publiceringen händelsestyrd:
+
+- **Beställning:** `scheduleDraft` (lib/content/store.ts) — den enda platsen där `scheduled_at` sätts
+  till ett datum, för alla enhetstyper och språk — anropar efter lyckad skrivning
+  `schedulePublishWake(at)` (lib/qstash.ts). Den publicerar ett QStash-meddelande till
+  `${APP_URL}/api/cron/publish` (POST) med `notBefore` = slutet av den schemalagda minuten + 5 s,
+  så att `scheduled_at <= now` säkert gäller vid leveransen. Deduplicerings-id `publish-<unix-minut>`:
+  flera utkast samma minut ger en leverans. Anropet väntas in men kastar aldrig: fel loggas och ger
+  `"failed"`, och schemaläggningen i panelen lyckas ändå.
+- **Ingen avbeställning:** vid avbokning eller ombokning ligger den gamla leveransen kvar; den hittar
+  inget förfallet och avslutar.
+- **Gränser:** saknas `QSTASH_TOKEN` eller `APP_URL` (lokalt, test, preview) görs inget anrop
+  (`"skipped"`). Ligger tiden mer än 7 dagar fram (`QSTASH_MAX_DELAY_MS`, gratisplanens maxfördröjning)
+  hoppas den också över — dagliga cronen tar den.
+- **Leverans:** `POST /api/cron/publish` kräver giltig `Upstash-Signature` (verifieras med
+  `QSTASH_CURRENT_SIGNING_KEY`/`QSTASH_NEXT_SIGNING_KEY` och adressen `${APP_URL}/api/cron/publish`),
+  annars 401, och kör sedan samma `publishDue({ limit: 200 })` som GET. Ett 500-svar gör att QStash
+  försöker igen. En signatur kan spelas upp inom 5 minuter; ofarligt, eftersom en körning bara
+  publicerar det som redan är förfallet.
+- **Dagliga cronen** (`/api/cron/daily`, 03:15 UTC): efter `publishDue()` beställs en väckning per
+  distinkt publiceringsminut de närmaste 26 timmarna (`scheduledWakeTimes`). Det täcker utkast
+  schemalagda längre fram än 7 dagar och läker tappade leveranser (egen deduplicering per körning,
+  `publish-<minut>-dailyÅÅÅÅMMDD`). Antalet står i `publishWakes: { queued, skipped, failed }`
+  (additivt fält i svaret). Fel stoppar inte resten av jobbet.
+- **Reserver som förut:** lat publicering (`publishDueLazily`) i API-läsvägarna och panelen, och
+  `publishDue()` i dagliga cronen.
+- **vercel.json:** bara `/api/cron/daily` ligger kvar.
+- **Env:** `QSTASH_TOKEN`, `QSTASH_CURRENT_SIGNING_KEY`, `QSTASH_NEXT_SIGNING_KEY`, valfri `QSTASH_URL`
+  (regionspecifik, sätts av Vercel-integrationen) och `APP_URL` (krävs).
+- **Test:** `npm run test:qstash` (ingen databas, inget nätverk).

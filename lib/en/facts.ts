@@ -106,7 +106,7 @@ export const EN_LIMITS: readonly string[] = [
   "Not a website builder and no drag-and-drop page builder: the editor fills in fields and the developer owns the layout. Not an e-commerce system, and it does not work for WordPress, Wix or Squarespace sites.",
   `No relations between content types and no GraphQL API. Custom content types have fixed limits: ${LIMITS.collections} collections, ${LIMITS.fields} fields and ${LIMITS.entries.toLocaleString("en-GB")} entries per collection.`,
   `The panel and support are in Swedish only. Multiple languages (up to ${LIMITS.locales}) apply to the content, routing and hreflang on the site are built by the developer, and select option labels are not translated.`,
-  "Only pages can be previewed on the customer's site, not posts or entries in custom content types. Scheduled publishing happens with a delay of a few minutes.",
+  "Only pages can be previewed on the customer's site, not posts or entries in custom content types. Scheduled publishing happens within a minute or so of the chosen time, not to the second.",
   "No multi-step approval workflow. A role without the right to publish can save drafts and request publishing, and that is all.",
   `A young product with one developer behind it, without large customer cases or certifications to lean on. The ${FRAMEWORKS.filter((f) => f.key !== "nextjs" && f.key !== "js").map((f) => f.name).join(", ").replace(/, ([^,]+)$/, " and $1")} packages are new (version ${FRAMEWORKS.find((f) => f.key === "astro")?.version ?? "0.1.0"}).`,
 ];

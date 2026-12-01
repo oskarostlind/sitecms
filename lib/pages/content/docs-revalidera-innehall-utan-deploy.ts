@@ -104,7 +104,7 @@ const page: ContentPage = {
     },
     {
       q: "Hur lång tid tar det innan ändringen syns?",
-      a: "Webhooken skickas när kunden sparar, eller publicerar om sajten har utkastläge, och har en timeout på 5 sekunder. Nästa besök efter tömningen hämtar nytt innehåll. Ett schemalagt utkast publiceras med några minuters fördröjning.",
+      a: "Webhooken skickas när kunden sparar, eller publicerar om sajten har utkastläge, och har en timeout på 5 sekunder. Nästa besök efter tömningen hämtar nytt innehåll. Ett schemalagt utkast publiceras vid vald tid, inom någon minut.",
     },
     {
       q: "Behöver jag skriva revalidate-routen själv?",

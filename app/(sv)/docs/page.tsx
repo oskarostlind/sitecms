@@ -1556,8 +1556,8 @@ export default function DocsPage() {
                   utkastläge skapas opublicerat.
                 </li>
                 <li>
-                  <strong>Schemalagt</strong> publiceras vid vald tid, med några minuters fördröjning: ett jobb körs var
-                  femte minut, och varje anrop till content-, posts- och collections-API:t publicerar förfallna utkast
+                  <strong>Schemalagt</strong> publiceras vid vald tid, inom någon minut: ett jobb startas vid den
+                  schemalagda tiden, och varje anrop till content-, posts- och collections-API:t publicerar förfallna utkast
                   först. Kan ett utkast inte publiceras (till exempel ett tomt obligatoriskt fält) tas schemaläggningen
                   bort och utkastet ligger kvar. En låst sajt (inget abonnemang) publicerar inte schemalagda utkast; de
                   ligger kvar och publiceras när sajten låses upp. Sparar någon utan publiceringsrätt i ett schemalagt

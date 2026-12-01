@@ -299,7 +299,7 @@ export const HANTVERKARE = industry({
       blocks: [
         {
           type: "p",
-          text: "Ja, om sajten har [utkastläge](/funktioner/utkast-och-publicering). Skriv meddelandet och telefontiderna för semestern, spara och klicka på **Schemalägg**. Välj dag och klockslag, så publiceras ändringen då, med några minuters fördröjning. När semestern är slut schemalägger du tillbaka de vanliga tiderna på samma sätt, eller återställer den förra versionen från [historiken](/funktioner/versionshistorik). Läs mer om [schemalagd publicering](/funktioner/schemalagd-publicering).",
+          text: "Ja, om sajten har [utkastläge](/funktioner/utkast-och-publicering). Skriv meddelandet och telefontiderna för semestern, spara och klicka på **Schemalägg**. Välj dag och klockslag, så publiceras ändringen då. När semestern är slut schemalägger du tillbaka de vanliga tiderna på samma sätt, eller återställer den förra versionen från [historiken](/funktioner/versionshistorik). Läs mer om [schemalagd publicering](/funktioner/schemalagd-publicering).",
         },
       ],
     },

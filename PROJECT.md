@@ -8,7 +8,7 @@ Prototypens kontrakt längre ned (Scope, Definition of done, Autonomiläge, Dead
 
 Release 1.0 innehåller, och allt ingår i alla planer:
 
-- **Utkast och publicering**, valbart per sajt (nya sajter på, befintliga av), med **schemalagd publicering** (vald tid, några minuters fördröjning, högst ett år fram) och **versionshistorik** (de 50 senaste versionerna per innehåll och allt yngre än 90 dagar, jämför och återställ).
+- **Utkast och publicering**, valbart per sajt (nya sajter på, befintliga av), med **schemalagd publicering** (vald tid, händelsestyrt via QStash, högst ett år fram) och **versionshistorik** (de 50 senaste versionerna per innehåll och allt yngre än 90 dagar, jämför och återställ).
 - **Flera språk:** upp till 10 per sajt, översättning fält för fält, `?locale=` i API:t med fallback till standardspråket. Panelen är bara på svenska.
 - **Egna innehållstyper (samlingar):** högst 20 samlingar, 30 fält och 2 000 poster per samling. Inga relationer mellan innehållstyper.
 - **Roller:** ägare, redaktör och upp till 20 egna roller per sajt av 11 behörigheter, med "Begär publicering" för roller som inte får publicera.

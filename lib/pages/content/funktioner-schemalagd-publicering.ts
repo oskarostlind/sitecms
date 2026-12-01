@@ -7,11 +7,11 @@ const page: ContentPage = {
   title: "Schemalagd publicering i sitecms",
   h1: "Hur schemalägger jag en publicering i sitecms?",
   description:
-    "Spara ändringen som utkast, klicka på Schemalägg och välj datum och tid. sitecms publicerar vid vald tid, med några minuters fördröjning. Steg och gränser.",
+    "Spara ändringen som utkast, klicka på Schemalägg och välj datum och tid. sitecms publicerar vid vald tid. Steg och gränser.",
   eyebrow: "Funktioner",
   schema: "Article",
   answer:
-    "Spara ändringen som ett utkast, klicka på Schemalägg i sparraden och välj datum och klockslag i svensk tid. sitecms publicerar utkastet vid den tiden, med några minuters fördröjning, och sajten uppdateras som vid en vanlig publicering. Tiden måste ligga minst två minuter och högst ett år fram. Schemaläggning kräver att sajten har utkastläge.",
+    "Spara ändringen som ett utkast, klicka på Schemalägg i sparraden och välj datum och klockslag i svensk tid. sitecms publicerar utkastet vid den tiden, inom någon minut, och sajten uppdateras som vid en vanlig publicering. Tiden måste ligga minst två minuter och högst ett år fram. Schemaläggning kräver att sajten har utkastläge.",
   published: RELEASE_DATE,
   modified: RELEASE_DATE,
   sections: [
@@ -63,7 +63,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Vid vald tid, med några minuters fördröjning. En schemalagd körning på servern publicerar utkast vars tid har passerat. Dessutom publiceras förfallna utkast när panelen öppnas för sajten och när sajten hämtar innehåll, inlägg eller poster från API:t, så en publicering blir inte liggande om den schemalagda körningen dröjer.",
+          text: "Vid vald tid, inom någon minut. En körning på servern startas vid den schemalagda tiden och publicerar utkast vars tid har passerat. Dessutom publiceras förfallna utkast när panelen öppnas för sajten och när sajten hämtar innehåll, inlägg eller poster från API:t, så en publicering blir inte liggande om den schemalagda körningen dröjer.",
         },
         {
           type: "p",
@@ -78,7 +78,7 @@ const page: ContentPage = {
             ["Senast", "Ett år fram i tiden"],
             ["Tidszon i panelen", "Svensk tid (sommartid och vintertid hanteras)"],
             ["Schemaläggningar per utkast", "En"],
-            ["Fördröjning", "Några minuter efter vald tid"],
+            ["Fördröjning", "Inom någon minut efter vald tid"],
           ],
         },
       ],
@@ -123,7 +123,7 @@ const page: ContentPage = {
           type: "ul",
           items: [
             "**Ingen schemaläggning utan utkastläge.** I direktläge går varje sparning ut direkt, och knappen Schemalägg finns inte.",
-            "**Ingen minutexakt publicering.** Räkna med några minuters fördröjning efter vald tid.",
+            "**Ingen sekundexakt publicering.** Räkna med upp till någon minut efter vald tid.",
             "**Ingen schemalagd avpublicering.** Ett erbjudande som ska bort vid en viss tid tar du bort eller avpublicerar själv, eller så schemalägger du en ny version av sidan utan erbjudandet.",
             "**Ingen kalendervy.** Schemalagda utkast syns som märken i listorna och på översikten under Opublicerade ändringar.",
             "**Ingen schemaläggning av borttagningar, sortering eller nya sidor och fält.** De sker direkt.",
@@ -135,7 +135,7 @@ const page: ContentPage = {
   faq: [
     {
       q: "Kan jag schemalägga ett inlägg i sitecms?",
-      a: "Ja. Skriv inlägget, klicka på Spara och sedan på Schemalägg. Inlägget blir synligt och får sitt publiceringsdatum när tiden inträffar, med några minuters fördröjning.",
+      a: "Ja. Skriv inlägget, klicka på Spara och sedan på Schemalägg. Inlägget blir synligt och får sitt publiceringsdatum när tiden inträffar, inom någon minut.",
     },
     {
       q: "Vilken tidszon gäller?",
