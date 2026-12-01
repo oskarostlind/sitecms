@@ -11,6 +11,9 @@ Patch för Next.js 16 med `cacheComponents` (standard i `create-next-app`). Inga
   i Next.js 14–15 eller utan `cacheComponents`.
 - README: avsnitt om `cacheComponents` (`"use cache"` + `cacheTag("sitecms")` runt
   hämtningen, så att revalidate-routen fortfarande tömmer cachen).
+- Kräver `sitecms-js` ^0.1.1 (CLI:t): `init` sparar `CMS_API_URL` i `.env.local` när den
+  inte är `https://sitecms.se`, tar med samlingarna när `sitecms.config` byggs från sajtens
+  befintliga struktur, och varningen om låst panel länkar till den konfigurerade panelen.
 
 ## 0.7.0
 

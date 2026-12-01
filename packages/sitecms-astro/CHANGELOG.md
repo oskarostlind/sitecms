@@ -12,6 +12,11 @@ Patch. Inga API-ändringar.
   en egen rad med `})` på nästa, i stället för `integrations: [sitecms()],});`.
 - Dokumentation: `getStaticPaths` med `output: "server"` kräver `export const prerender = true`,
   och felraden i panelen för en statisk sajt utan deploy hook beskrivs som den ser ut.
+- `init`: finns det bara samlingar (inga sidor) i sitecms byggs `sitecms.config` från sitecms
+  i stället för att gissas ur koden.
+- Kräver `sitecms-js` ^0.1.1 (CLI:t): `init` sparar `CMS_API_URL` i `.env.local` när den
+  inte är `https://sitecms.se`, tar med samlingarna när `sitecms.config` byggs från sajtens
+  befintliga struktur, och varningen om låst panel länkar till den konfigurerade panelen.
 
 ## 0.1.0
 

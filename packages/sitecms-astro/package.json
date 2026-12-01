@@ -69,7 +69,7 @@
   "sideEffects": false,
   "license": "MIT",
   "dependencies": {
-    "sitecms-js": "^0.1.0"
+    "sitecms-js": "^0.1.1"
   },
   "peerDependencies": {
     "astro": ">=5.0.0"

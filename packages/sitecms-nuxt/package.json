@@ -1,6 +1,6 @@
 {
   "name": "sitecms-nuxt",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connect a Nuxt site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-nuxt init): Nuxt module, typed composables, live preview, cookie-free analytics, schema sync CLI. Built on sitecms-js. Koppla en Nuxt-sajt till sitecms med en nyckel och ett kommando: Nuxt-modul, composables, live-förhandsgranskning, cookiefri trafikmätning och CLI för schema-sync.",
   "type": "module",
   "main": "./dist/module.js",
@@ -28,7 +28,7 @@
   "license": "MIT",
   "dependencies": {
     "@nuxt/kit": "^4.0.0",
-    "sitecms-js": "^0.1.0"
+    "sitecms-js": "^0.1.1"
   },
   "peerDependencies": {
     "nuxt": "^4.0.0"

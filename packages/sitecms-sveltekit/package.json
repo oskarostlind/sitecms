@@ -1,6 +1,6 @@
 {
   "name": "sitecms-sveltekit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connect a SvelteKit site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-sveltekit init): typed client, revalidate/events/preview endpoints, live preview, cookie-free analytics, schema sync CLI. Built on sitecms-js. Koppla en SvelteKit-sajt till sitecms med en nyckel och ett kommando: typad klient, endpoints, live-förhandsgranskning, cookiefri trafikmätning och CLI för schema-sync.",
   "type": "module",
   "main": "./dist/index.js",
@@ -39,7 +39,7 @@
   "sideEffects": false,
   "license": "MIT",
   "dependencies": {
-    "sitecms-js": "^0.1.0"
+    "sitecms-js": "^0.1.1"
   },
   "peerDependencies": {
     "@sveltejs/kit": "^2.0.0 || ^3.0.0",

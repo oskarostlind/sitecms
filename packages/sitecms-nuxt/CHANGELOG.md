@@ -1,5 +1,14 @@
 # Ändringslogg
 
+## 0.1.1
+
+Patch. Inga API-ändringar.
+
+- Kräver `sitecms-js` ^0.1.1 (CLI:t): `init` sparar `CMS_API_URL` i `.env` när den inte är
+  `https://sitecms.se`, tar med samlingarna när `sitecms.config` byggs från sajtens
+  befintliga struktur, och varningen om låst panel länkar till den konfigurerade panelen.
+- README: menyraden heter "SEO & Trafik" (stod "SEK & Trafik").
+
 ## 0.1.0
 
 Första versionen.

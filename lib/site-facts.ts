@@ -64,9 +64,9 @@ export type Framework = {
 export const FRAMEWORKS: readonly Framework[] = [
   { key: "nextjs", name: "Next.js", pkg: "sitecms-next", version: "0.7.1", init: "npx sitecms-next init", requires: "Next.js 14.2 eller senare med App Router", node: "18.17", engines: ">=18.17" },
   { key: "astro", name: "Astro", pkg: "sitecms-astro", version: "0.1.1", init: "npx sitecms-astro init", requires: "Astro 5 eller senare", node: "18.17.1", engines: "^18.17.1 || ^20.3.0 || >=22.0.0" },
-  { key: "nuxt", name: "Nuxt", pkg: "sitecms-nuxt", version: "0.1.0", init: "npx sitecms-nuxt init", requires: "Nuxt 4", node: "20.19", engines: "^20.19.0 || >=22.12.0" },
-  { key: "sveltekit", name: "SvelteKit", pkg: "sitecms-sveltekit", version: "0.1.0", init: "npx sitecms-sveltekit init", requires: "SvelteKit 2 eller 3 med Svelte 5", node: "18.17", engines: ">=18.17" },
-  { key: "js", name: "Ren JavaScript", pkg: "sitecms-js", version: "0.1.0", init: "npx sitecms-js init", requires: "Inget ramverk, Node 18.17 eller senare", node: "18.17", engines: ">=18.17" },
+  { key: "nuxt", name: "Nuxt", pkg: "sitecms-nuxt", version: "0.1.1", init: "npx sitecms-nuxt init", requires: "Nuxt 4", node: "20.19", engines: "^20.19.0 || >=22.12.0" },
+  { key: "sveltekit", name: "SvelteKit", pkg: "sitecms-sveltekit", version: "0.1.1", init: "npx sitecms-sveltekit init", requires: "SvelteKit 2 eller 3 med Svelte 5", node: "18.17", engines: ">=18.17" },
+  { key: "js", name: "Ren JavaScript", pkg: "sitecms-js", version: "0.1.1", init: "npx sitecms-js init", requires: "Inget ramverk, Node 18.17 eller senare", node: "18.17", engines: ">=18.17" },
 ];
 
 /** "Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript" */
