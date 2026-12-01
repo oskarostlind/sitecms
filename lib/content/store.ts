@@ -1195,18 +1195,61 @@ export async function hasDueDrafts(siteId: string, now: Date = new Date()): Prom
   return rows.length > 0;
 }
 
-export type PublishDueSummary = { published: number; skippedLocked: number; failed: number; sites: string[] };
+export type PublishDueSummary = {
+  published: number;
+  skippedLocked: number;
+  failed: number;
+  /** Additivt: utkast som aldrig kan publiceras (t.ex. obligatoriskt fält tomt) — schemaläggningen togs bort. */
+  stopped: number;
+  sites: string[];
+};
 
 /**
  * Publicerar förfallna schemalagda utkast (äldst först, högst `limit`).
- * Låsta sajter hoppas över — deras utkast ligger kvar. En schemalagd
- * publicering vinner över en konflikt (användaren bad uttryckligen om den),
- * men två samtidiga körningar (cron + lat) kan aldrig publicera samma utkast
- * två gånger: den andra hittar inget utkast eller får unique violation.
+ *
+ * Låsta sajter filtreras bort i själva frågan, så att `limit` bara räknar
+ * publicerbara rader och en låst sajt aldrig blockerar kön för andra. Deras
+ * utkast ligger kvar schemalagda och publiceras när sajten låses upp
+ * (`skippedLocked` = antalet som väntar). Ett utkast som aldrig kan publiceras
+ * (`invalid`: oläsbart, eller en post med tomt obligatoriskt fält) får sin
+ * schemaläggning borttagen och en aktivitetsrad — utkastet finns kvar och
+ * körs inte om vid varje anrop. Tillfälliga fel (konflikt, databasfel)
+ * försöks igen nästa gång.
+ *
+ * En schemalagd publicering vinner över en konflikt (användaren bad
+ * uttryckligen om den), men två samtidiga körningar (cron + lat) kan aldrig
+ * publicera samma utkast två gånger (claimDraft).
+ *
+ * `isLocked` byter ut billing-kontrollen (tester).
  */
-export async function publishDue(options: { siteId?: string; limit?: number; now?: Date } = {}): Promise<PublishDueSummary> {
+export async function publishDue(
+  options: { siteId?: string; limit?: number; now?: Date; isLocked?: (siteId: string) => Promise<boolean> } = {},
+): Promise<PublishDueSummary> {
   const now = options.now ?? new Date();
   const limit = Math.max(1, Math.min(options.limit ?? 20, 500));
+  const isLocked = options.isLocked ?? isSiteLocked;
+  const dueWhere = and(
+    isNotNull(contentDrafts.scheduledAt),
+    lte(contentDrafts.scheduledAt, now),
+    ...(options.siteId ? [eq(contentDrafts.siteId, options.siteId)] : []),
+  );
+  const summary: PublishDueSummary = { published: 0, skippedLocked: 0, failed: 0, stopped: 0, sites: [] };
+
+  // 1. Sajterna med förfallna utkast, och vilka av dem som är låsta.
+  const dueSites = await db.selectDistinct({ siteId: contentDrafts.siteId }).from(contentDrafts).where(dueWhere);
+  if (dueSites.length === 0) return summary;
+  const locked: string[] = [];
+  for (const { siteId } of dueSites) if (await isLocked(siteId)) locked.push(siteId);
+  if (locked.length > 0) {
+    const [row] = await db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(contentDrafts)
+      .where(and(dueWhere, inArray(contentDrafts.siteId, locked)));
+    summary.skippedLocked = Number(row?.n ?? 0);
+  }
+  if (locked.length === dueSites.length) return summary;
+
+  // 2. Publicerbara rader: låsta sajter är bortfiltrerade före LIMIT.
   const due = await db
     .select({
       siteId: contentDrafts.siteId,
@@ -1216,29 +1259,14 @@ export async function publishDue(options: { siteId?: string; limit?: number; now
       scheduledBy: contentDrafts.scheduledBy,
     })
     .from(contentDrafts)
-    .where(
-      and(
-        isNotNull(contentDrafts.scheduledAt),
-        lte(contentDrafts.scheduledAt, now),
-        ...(options.siteId ? [eq(contentDrafts.siteId, options.siteId)] : []),
-      ),
-    )
+    .where(and(dueWhere, ...(locked.length > 0 ? [notInArray(contentDrafts.siteId, locked)] : [])))
     .orderBy(asc(contentDrafts.scheduledAt))
     .limit(limit);
 
-  const summary: PublishDueSummary = { published: 0, skippedLocked: 0, failed: 0, sites: [] };
-  if (due.length === 0) return summary;
-
-  const lockCache = new Map<string, boolean>();
   const actorCache = new Map<string, Actor>();
   const touched = new Set<string>();
 
   for (const item of due) {
-    if (!lockCache.has(item.siteId)) lockCache.set(item.siteId, await isSiteLocked(item.siteId));
-    if (lockCache.get(item.siteId)) {
-      summary.skippedLocked += 1;
-      continue;
-    }
     let actor: Actor = null;
     if (item.scheduledBy) {
       if (!actorCache.has(item.scheduledBy)) {
@@ -1247,14 +1275,16 @@ export async function publishDue(options: { siteId?: string; limit?: number; now
       }
       actor = actorCache.get(item.scheduledBy) ?? null;
     }
+    const ref: EntityRef = { siteId: item.siteId, type: item.type, entityId: item.entityId, locale: item.locale };
     try {
-      const result = await publishDraft(
-        { siteId: item.siteId, type: item.type, entityId: item.entityId, locale: item.locale },
-        { actor, force: true, kind: "scheduled", skipRevalidate: true, now },
-      );
+      const result = await publishDraft(ref, { actor, force: true, kind: "scheduled", skipRevalidate: true, now });
       if (result.ok) {
         summary.published += 1;
         touched.add(item.siteId);
+      } else if (result.code === "invalid") {
+        // Permanent: kan aldrig publiceras som det ser ut. Utkastet ligger kvar, schemaläggningen tas bort.
+        summary.stopped += 1;
+        await stopSchedule(ref, now, result.error);
       } else if (result.code !== "no-draft" && result.code !== "conflict" && result.code !== "not-found") {
         // not-found: enheten är borttagen (eller ett kvarlämnat entity_id som "all") — publishDraft har städat utkastet.
         summary.failed += 1;
@@ -1269,6 +1299,24 @@ export async function publishDue(options: { siteId?: string; limit?: number; now
   for (const siteId of touched) await triggerSiteRevalidation(siteId);
   summary.sites = Array.from(touched);
   return summary;
+}
+
+/** Tar bort schemaläggningen på ett utkast som inte kan publiceras och skriver en aktivitetsrad. */
+async function stopSchedule(ref: EntityRef, now: Date, reason: string): Promise<void> {
+  const cleared = await db
+    .update(contentDrafts)
+    .set({ scheduledAt: null, scheduledBy: null })
+    .where(and(entityWhere(contentDrafts, ref), isNotNull(contentDrafts.scheduledAt), lte(contentDrafts.scheduledAt, now)))
+    .returning({ id: contentDrafts.id });
+  if (cleared.length === 0) return; // någon annan hann ändra schemaläggningen
+  const live = await loadLive(ref).catch(() => null);
+  await logActivity({
+    userId: SYSTEM_USER_ID,
+    userEmail: SYSTEM_EMAIL,
+    siteId: ref.siteId,
+    action: "content.schedule_canceled",
+    detail: `Schemalagd publicering stoppades: ${live?.title ?? ref.entityId} — ${reason} Utkastet finns kvar.`,
+  });
 }
 
 /**

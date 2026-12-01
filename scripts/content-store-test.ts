@@ -306,6 +306,57 @@ async function main() {
     assert.equal(body.pages[0].blocks.find((b) => b.key === "hero.title")?.value, "Lat");
     assert.equal(await publishDueLazily(siteA.id), 0, "inget kvar");
   });
+  await test("granskning 3: låsta sajter blockerar inte kön, ett utkast som aldrig kan publiceras stoppas (utkastet kvar)", async () => {
+    await db.delete(contentDrafts).where(inArray(contentDrafts.siteId, [siteA.id, siteB.id]));
+    const [pageB] = await db.insert(pages).values({ siteId: siteB.id, slug: "kö", title: "Kösida" }).returning();
+    await db.insert(blocks).values({ siteId: siteB.id, pageId: pageB.id, key: "hero.title", type: "text", value: "B live", sortOrder: 0 });
+    // En egen sida på sajt A (sist i ordningen) så att resten av testerna ser samma live-läge.
+    const [pageQ] = await db.insert(pages).values({ siteId: siteA.id, slug: "ko-a", title: "Kösida A", sortOrder: 99 }).returning();
+    await db.insert(blocks).values({ siteId: siteA.id, pageId: pageQ.id, key: "hero.title", type: "text", value: "A live", sortOrder: 0 });
+    // Tider långt bak i tiden: inga andra testdata i databasen är förfallna "då".
+    const at = (iso: string) => new Date(iso);
+    const now = at("2001-06-01T00:00:00Z");
+    await db.insert(contentDrafts).values([
+      // Sajt B (låst) har de äldsta raderna.
+      { siteId: siteB.id, entityType: "page", entityId: pageB.id, locale: "", data: { blocks: { "hero.title": { value: "B schemalagd" } } }, scheduledAt: at("2000-12-01T00:00:00Z") },
+      { siteId: siteB.id, entityType: "services", entityId: siteB.id, locale: "", data: { items: [] }, scheduledAt: at("2000-12-02T00:00:00Z") },
+      // Sajt A: ett utkast som aldrig går att publicera (oläsbart) och ett giltigt.
+      { siteId: siteA.id, entityType: "seo", entityId: "home", locale: "", data: "inte ett SEO-utkast", scheduledAt: at("2001-01-01T00:00:00Z") },
+      { siteId: siteA.id, entityType: "page", entityId: pageQ.id, locale: "", data: { blocks: { "hero.title": { value: "A schemalagd" } } }, scheduledAt: at("2001-01-02T00:00:00Z") },
+    ]);
+    await db.insert(seoMeta).values({ siteId: siteA.id, pageSlug: "home", title: "Gammal" }).onConflictDoNothing();
+    const lockedB = async (id: string) => id === siteB.id;
+
+    const first = await publishDue({ limit: 2, now, isLocked: lockedB });
+    assert.equal(first.published, 1, JSON.stringify(first));
+    assert.equal(first.stopped, 1);
+    assert.equal(first.skippedLocked, 2);
+    const [q] = await db.select({ value: blocks.value }).from(blocks).where(eq(blocks.pageId, pageQ.id));
+    assert.equal(q.value, "A schemalagd", "sajt A:s giltiga utkast kom fram trots den låsta sajten");
+    const stopped = await getDraft({ siteId: siteA.id, type: "seo", entityId: "home" });
+    assert.ok(stopped, "utkastet som inte kan publiceras finns kvar");
+    assert.equal(stopped.scheduledAt, null, "men är inte schemalagt längre");
+    const logs = await db
+      .select({ detail: auditLogs.detail })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.siteId, siteA.id), eq(auditLogs.action, "content.schedule_canceled")));
+    assert.ok(logs.some((l) => l.detail?.startsWith("Schemalagd publicering stoppades")), "aktivitetsrad");
+
+    // Nästa körning: inget körs om; den låsta sajtens utkast väntar kvar schemalagda.
+    const second = await publishDue({ limit: 2, now, isLocked: lockedB });
+    assert.deepEqual([second.published, second.stopped, second.failed, second.skippedLocked], [0, 0, 0, 2]);
+    const waiting = await db.select().from(contentDrafts).where(eq(contentDrafts.siteId, siteB.id));
+    assert.equal(waiting.filter((d) => d.scheduledAt).length, 2);
+
+    // Upplåst: utkasten publiceras.
+    const unlocked = await publishDue({ limit: 2, now, isLocked: async () => false });
+    assert.equal(unlocked.published, 2, JSON.stringify(unlocked));
+    const [b] = await db.select({ value: blocks.value }).from(blocks).where(eq(blocks.pageId, pageB.id));
+    assert.equal(b.value, "B schemalagd");
+    await db.delete(contentDrafts).where(inArray(contentDrafts.siteId, [siteA.id, siteB.id]));
+    await db.delete(seoMeta).where(eq(seoMeta.siteId, siteA.id));
+    await db.delete(pages).where(eq(pages.id, pageQ.id));
+  });
 
   await test("förhandsgranskningen: utkast ovanpå live, osparat ovanpå det", async () => {
     const { createPreviewSession, replacePreviewOverrides } = await import("../lib/preview");
