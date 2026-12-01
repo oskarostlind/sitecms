@@ -9,8 +9,8 @@ miljövariabel (`CMS_API_KEY`):
 
 | Ramverk | Paket | Krav | Kommando |
 |---|---|---|---|
-| Next.js | `sitecms-next` 0.7.0 | Next.js 14.2+ med App Router, Node 18.17+ | `npx sitecms-next init <api-nyckel>` |
-| Astro | `sitecms-astro` 0.1.0 | Astro 5+, Node 18.17.1+ | `npx sitecms-astro init <api-nyckel>` |
+| Next.js | `sitecms-next` 0.7.1 | Next.js 14.2+ med App Router, Node 18.17+ | `npx sitecms-next init <api-nyckel>` |
+| Astro | `sitecms-astro` 0.1.1 | Astro 5+, Node 18.17.1+ | `npx sitecms-astro init <api-nyckel>` |
 | Nuxt | `sitecms-nuxt` 0.1.0 | Nuxt 4, Node 20.19+ | `npx sitecms-nuxt init <api-nyckel>` |
 | SvelteKit | `sitecms-sveltekit` 0.1.0 | SvelteKit 2 eller 3 med Svelte 5, Node 18.17+ | `npx sitecms-sveltekit init <api-nyckel>` |
 | Ren JavaScript | `sitecms-js` 0.1.0 | inget ramverk, Node 18.17+ | `npx sitecms-js init <api-nyckel>` |

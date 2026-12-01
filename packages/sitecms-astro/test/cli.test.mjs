@@ -37,6 +37,16 @@ test("astro.config: tom integrations-lista, utan integrations, inline och flerra
   assert.equal(none.result, "added");
   assert.equal(none.text, `import { defineConfig } from "astro/config";\nimport node from "@astrojs/node";\n${IMPORT}\n\nexport default defineConfig({\n  integrations: [sitecms()],\n  output: "server",\n  adapter: node({ mode: "standalone" }),\n});\n`);
 
+  // Astros minimal-mall (npm create astro -- --template minimal): tomt objekt.
+  const minimal = addIntegrationToAstroConfig("// @ts-check\nimport { defineConfig } from 'astro/config';\n\n// https://astro.build/config\nexport default defineConfig({});\n");
+  assert.equal(minimal.result, "added");
+  assert.equal(
+    minimal.text,
+    "// @ts-check\nimport { defineConfig } from 'astro/config';\nimport sitecms from 'sitecms-astro/integration';\n\n// https://astro.build/config\nexport default defineConfig({\n  integrations: [sitecms()],\n});\n",
+  );
+  const spaced = addIntegrationToAstroConfig('import { defineConfig } from "astro/config";\nexport default defineConfig({ });\n');
+  assert.equal(spaced.text, `import { defineConfig } from "astro/config";\n${IMPORT}\nexport default defineConfig({\n  integrations: [sitecms()],\n});\n`);
+
   const inline = addIntegrationToAstroConfig('import { defineConfig } from "astro/config";\nimport mdx from "@astrojs/mdx";\nexport default defineConfig({ integrations: [mdx()] });\n');
   assert.equal(inline.result, "added");
   assert.match(inline.text, /integrations: \[sitecms\(\), mdx\(\)\]/);
@@ -51,7 +61,7 @@ test("astro.config: enkla citattecken utan semikolon, CRLF och flerradiga import
   const single = addIntegrationToAstroConfig("import { defineConfig } from 'astro/config'\nexport default defineConfig({})\n");
   assert.equal(single.result, "added");
   assert.match(single.text, /^import \{ defineConfig \} from 'astro\/config'\nimport sitecms from 'sitecms-astro\/integration'\n/);
-  assert.match(single.text, /defineConfig\(\{\n {2}integrations: \[sitecms\(\)\],\}\)/);
+  assert.match(single.text, /defineConfig\(\{\n {2}integrations: \[sitecms\(\)\],\n\}\)\n$/);
 
   const crlf = addIntegrationToAstroConfig('import { defineConfig } from "astro/config";\r\n\r\nexport default defineConfig({\r\n  site: "https://kund.se",\r\n});\r\n');
   assert.equal(crlf.result, "added");

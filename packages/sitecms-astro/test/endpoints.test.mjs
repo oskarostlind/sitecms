@@ -132,7 +132,9 @@ test("revalidate: deploy hook anropas med POST när den är satt (option eller e
   assert.equal(calls[1].url, "https://api.vercel.com/v1/integrations/deploy/prj_1/hook");
 });
 
-test("revalidate: deploy hook som svarar fel → 502 utan att läcka URL:en", async () => {
+test("revalidate: deploy hook som svarar fel → 502 utan att läcka URL:en (inte heller i loggen)", async (t) => {
+  const logged = [];
+  t.mock.method(console, "error", (...args) => logged.push(args.join(" ")));
   const secret = "https://api.vercel.com/v1/integrations/deploy/prj_1/hemlig-token";
   const res = await createRevalidateEndpoint({ apiKey: KEY, deployHookUrl: secret, fetch: async () => new Response("nej", { status: 404 }) })({ request: webhook() });
   assert.equal(res.status, 502);
@@ -151,6 +153,9 @@ test("revalidate: deploy hook som svarar fel → 502 utan att läcka URL:en", as
   })({ request: webhook() });
   assert.equal(unreachable.status, 502);
   assert.match((await unreachable.json()).error, /gick inte att nå/);
+  assert.equal(logged.length, 2);
+  assert.match(logged[0], /revalidate svarade 502: Deploy hooken \(api\.vercel\.com\) svarade HTTP 404/);
+  assert.ok(!logged.join("\n").includes("hemlig-token"), "hookens URL hamnar aldrig i loggen");
 });
 
 test("revalidate: ogiltig deploy hook (http mot extern värd, inloggning i URL) nekas", async () => {
@@ -163,10 +168,15 @@ test("revalidate: ogiltig deploy hook (http mot extern värd, inloggning i URL) 
   assert.equal(validDeployHook("http://example.com/h"), null);
 });
 
-test("revalidate: statisk sajt utan deploy hook → 500 med tydlig förklaring; med hook → ok", async () => {
+test("revalidate: statisk sajt utan deploy hook → 500 med tydlig förklaring (även i serverloggen); med hook → ok", async (t) => {
+  const logged = [];
+  t.mock.method(console, "error", (...args) => logged.push(args.join(" ")));
   const POST = createRevalidateEndpoint({ apiKey: KEY, staticOutput: true });
   const res = await POST({ request: webhook() });
   assert.equal(res.status, 500);
+  // Panelens felrad visar bara "Svarade HTTP 500 … kolla dess loggar" — förklaringen ska stå där.
+  assert.equal(logged.length, 1, "en rad i serverloggen");
+  assert.match(logged[0], /^sitecms: revalidate svarade 500: Sajten är statisk/);
   const json = await res.json();
   assert.equal(json.revalidated, false);
   assert.equal(json.error, STATIC_WITHOUT_HOOK_MESSAGE);
@@ -177,6 +187,7 @@ test("revalidate: statisk sajt utan deploy hook → 500 med tydlig förklaring; 
   const unauth = await POST({ request: webhook("annan") });
   assert.equal(unauth.status, 401);
   assert.doesNotMatch(await unauth.text(), /deploy hook/i);
+  assert.equal(logged.length, 1, "fel signatur loggar inte förklaringen");
 
   const withHook = await createRevalidateEndpoint({ apiKey: KEY, staticOutput: true, deployHookUrl: "https://hooks.example.test/x", fetch: async () => new Response(null, { status: 200 }) })({ request: webhook() });
   assert.equal(withHook.status, 200);

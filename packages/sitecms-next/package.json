@@ -1,6 +1,6 @@
 {
   "name": "sitecms-next",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Connect a Next.js site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-next init): typed client, live preview, quote requests, cookie-free analytics, schema sync CLI. Built on sitecms-js. Koppla en sajt till sitecms med en nyckel och ett kommando: typad klient, live-förhandsgranskning, offertförfrågningar, cookiefri trafikmätning och CLI för schema-sync. Inga tredjepartsberoenden.",
   "type": "module",
   "main": "./dist/index.js",

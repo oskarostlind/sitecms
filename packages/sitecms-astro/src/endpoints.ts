@@ -123,7 +123,8 @@ export const STATIC_WITHOUT_HOOK_MESSAGE =
  * svarar `{ revalidated: true, now, cacheCleared, deployHook }`.
  *
  * Statisk sajt utan deploy hook → 500 `{ revalidated: false, error }` med en förklaring; deploy hooken
- * svarar fel eller kan inte nås → 502.
+ * svarar fel eller kan inte nås → 502. Förklaringen skrivs också med `console.error` i serverloggen,
+ * eftersom panelens felrad för 5xx bara säger "Svarade HTTP 500 … kolla dess loggar".
  */
 export function createRevalidateEndpoint(options: RevalidateEndpointOptions = {}) {
   return async function POST(context: EndpointContext): Promise<Response> {
@@ -151,6 +152,9 @@ export function createRevalidateEndpoint(options: RevalidateEndpointOptions = {}
       });
     } catch (err) {
       if (err instanceof Refusal) {
+        // Panelen visar bara "Svarade HTTP 500/502 … kolla dess loggar" för 5xx, så förklaringen
+        // måste också stå i serverloggen (meddelandet innehåller bara hookens värdnamn, aldrig URL:en).
+        console.error(`sitecms: revalidate svarade ${err.status}: ${err.message}`);
         return json({ revalidated: false, error: err.message, deployHook: err.deployHook }, err.status);
       }
       throw err;

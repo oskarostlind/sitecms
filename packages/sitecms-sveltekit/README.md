@@ -265,6 +265,8 @@ sida är statisk och kan inte visa osparade ändringar (hooken körs inte heller
    att panelen får bädda in sajten (och tar bort `X-Frame-Options`, som annars blockerar iframen).
    Har sajten redan en egen `frame-ancestors` lämnas den; en annan CSP kompletteras. Vill du
    bara öppna sajten för panelen i förhandsgranskning: `createSitecmsHandle({ frameHeaders: "preview" })`.
+   Panelens origins är som standard origin för `CMS_API_URL` (annars `https://sitecms.se`) och
+   `https://www.sitecms.se`; en egen lista ersätter dem: `createSitecmsHandle({ panelOrigins: ["https://panel.example"] })`.
 2. Layoutdata (token följer aldrig med till webbläsaren, bara panelens origin):
 
    ```ts

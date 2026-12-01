@@ -68,7 +68,7 @@ const page: ContentPage = {
         { type: "code", lang: "astro", filename: "src/pages/index.astro", code: astroPageSnippet() },
         {
           type: "p",
-          text: "Dynamiska adresser som byggs statiskt hämtar listan i `getStaticPaths`:",
+          text: "Dynamiska adresser som byggs statiskt hämtar listan i `getStaticPaths`. Med `output: \"server\"` (som i konfigurationen ovan) ignorerar Astro `getStaticPaths` med en varning i bygget om sidan inte har `export const prerender = true`. Utan raden renderas sidan vid varje anrop i stället.",
         },
         {
           type: "code",
@@ -76,6 +76,8 @@ const page: ContentPage = {
           filename: "src/pages/blogg/[slug].astro",
           code: `---
 import { getPost, getPosts } from "sitecms-astro";
+
+export const prerender = true; // behövs med output: "server"
 
 export async function getStaticPaths() {
   return (await getPosts()).map((p) => ({ params: { slug: p.slug } }));
@@ -107,7 +109,7 @@ if (!post) return new Response("Inlägget finns inte.", { status: 404 });
         },
         {
           type: "p",
-          text: "Med `output: \"static\"` och en adapter men utan deploy hook svarar revalidate-routen med ett fel som förklarar vad som saknas, så att det syns i panelen i stället för ett falskt \"ok\". Hur deploy hooks fungerar står i [dokumentationen](/docs#deploy-hooks).",
+          text: "Med `output: \"static\"` och en adapter men utan deploy hook svarar revalidate-routen 500 i stället för ett falskt \"ok\". Panelens felrad visar \"Svarade HTTP 500. Felet uppstod på kundsajten — kolla dess loggar.\", och förklaringen av vad som saknas står i svaret och i sajtens serverlogg (från sitecms-astro 0.1.1). Hur deploy hooks fungerar står i [dokumentationen](/docs#deploy-hooks).",
         },
       ],
     },
