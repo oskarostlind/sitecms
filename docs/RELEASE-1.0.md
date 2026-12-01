@@ -112,7 +112,8 @@ Avvikelser och preciseringar:
 - **Schemalagd publicering vinner över konflikt** (`force`): användaren bad uttryckligen
   om den. Två samtidiga körningar (cron + lat) kan ändå aldrig publicera samma utkast två gånger:
   publiceringens transaktion börjar med att ta bort utkastraden och fäller hela batchen
-  (division med noll, 22012) om den redan är borta (`claimDraft` i lib/content/store.ts).
+  (division med noll, 22012) om den redan är borta — eller har ändrats sedan den lästes
+  (versionsmarkören `updated_at`, se "Granskning och rättningar") (`claimDraft` i lib/content/store.ts).
   Radlåset gör att den andra väntar och sedan ser att raden är borta — även när den läste
   senaste revisionen efter att den första skrivit (rättat i release-final; tidigare räckte inte
   det unika indexet på föregångaren i det fallet). Den andra får `code: "no-draft"`.
@@ -882,7 +883,11 @@ testsajterna har språken sv + en. Sidornas vägar provas genom att anropa samma
   medvetet bara finns i SQL: `content_revisions_parent_idx` (unikt på enhet +
   `coalesce(parent_revision_id, …)`, konfliktskyddet), `content_revisions (created_at)`, två
   partiella index på `content_drafts.scheduled_at`, samt `auth_tokens (user_id)` och
-  `users (created_at)` från 0001–0012.
+  `users (created_at)` från 0001–0012. *(Rättat i granskningen: alla dessa index deklareras nu
+  även i `lib/db/schema.ts`, se "Granskning och rättningar".)*
+- **0017** (granskningen, fynd 8): `publish_request_quota` — additiv och idempotent
+  (`CREATE TABLE IF NOT EXISTS`, constraints i `DO $$ … $$`, `CREATE UNIQUE INDEX IF NOT EXISTS`),
+  deklarerad i `lib/db/schema.ts`. Körd två gånger i rad mot en databas från 0001–0016: 1 ny, sedan 0 nya.
 
 ## Fas 6 — dokumentation och marknadssidor
 
@@ -895,3 +900,69 @@ jämförelsesidor uppdateras så varje påstående stämmer med vad som nu finns
 Oberoende granskning (agent som inte sett koden skrivas) av säkerhet (behörighet × billing ×
 tenant-isolering på varje ny route/action), datamodell och bakåtkompatibilitet. Full `npm run e2e`.
 Efter merge: rökprov i produktion på sajten "E2E Test (kan raderas)".
+
+## Granskning och rättningar (release-final, 2026-12-01)
+
+En oberoende granskning hittade 13 fynd. Alla är rättade i grenen `release-final`, ett fynd per
+commit (`Granskning N: …`), och varje rättning har ett test i `npm run test:content:db` eller
+`npm run test:permissions:db` (namn som börjar med "granskning N") som faller utan rättningen.
+Allt fungerar med både neon-http (en `db.batch`) och pg (en transaktion) via `runAtomic` och
+villkorade satser — inga interaktiva transaktioner.
+
+1. **Sparning i ett schemalagt utkast utan publiceringsrätt** (blockerande). `saveEntity` tar
+   `canPublish` (obligatoriskt; actions skickar `hasPublishRight(åtkomst)` från
+   lib/permissions/guard.ts). Utan publiceringsrätt nollas `scheduled_at`/`scheduled_by` i SAMMA
+   upsert som texten skrivs; den som har rätten behåller schemaläggningen. Gäller sidor, inlägg,
+   tjänster, SEO, poster och översättningar (alla går via `saveEntity`). Aktivitetsraden
+   `content.schedule_canceled` skrivs och sparsvaret får additivt `scheduleCleared`; sid- och
+   postredigeraren visar direkt att schemaläggningen är borta (sparsvarets `draft.scheduledAt`),
+   övriga vyer efter omladdning. Återställ i utkastläge nollade redan schemaläggningen; Begär
+   publicering ändrar inte utkastet.
+2. **Sparning under pågående publicering.** `claimDraft` villkoras på utkastets versionsmarkör
+   (`updated_at` exakt, epoch med mikrosekunder; utkast skrivs med `clock_timestamp()`) och, vid
+   schemalagd publicering, på att utkastet fortfarande är schemalagt och förfallet. Ändrades
+   utkastet läses det om och publiceringen görs en gång till (schemalagd, "Publicera alla") eller
+   svarar med konflikt (manuell). Ingen sparning försvinner tyst och en äldre version går aldrig
+   live över en nyare.
+3. **`publishDue`-kön.** Låsta sajter filtreras bort i frågan (NOT IN före LIMIT), så att limit
+   bara räknar publicerbara rader; deras utkast ligger kvar schemalagda och publiceras när sajten
+   låses upp. Ett utkast som aldrig kan publiceras (`invalid`) får schemaläggningen borttagen och
+   en aktivitetsrad; utkastet finns kvar. Sammanfattningen får additivt `stopped`.
+4. **Lat publicering i GET väntar inte på webhooken.** `publishDueLazily` skickar revalidate-
+   webhooken med `after()` (utanför en request utan await); samtidiga anrop för samma sajt i
+   samma process slås ihop. Cron-routerna väntar som förut.
+5. **Index bara i SQL.** `content_revisions_parent_idx`, `content_revisions_created_idx`,
+   `content_drafts_site_scheduled_idx`, `content_drafts_scheduled_idx` — och även
+   `auth_tokens_user_idx` (0002) och `users_created_at_idx` (0003) — deklareras i
+   `lib/db/schema.ts`. pg_dump av en databas från bara `drizzle-kit export` jämfört med 940ba13:s
+   grundschema + 0001–0017: alla 39 index identiska, och hela schemat identiskt så när som på
+   kolumnordningen. (`drizzle-kit push` mot den migrerade databasen
+   vill fortfarande släppa och återskapa `content_revisions_parent_idx` och
+   `site_roles_site_name_idx` — uttrycksindex jämförs textuellt — och släppa `_migrations`;
+   produktionen använder `db:migrate`, inte `db:push`.)
+6. **Förhandsgranskningen och behörighet.** Content-API:t filtrerar sajtens utkast (och språkens)
+   med `previewDraftAccess(sajt, preview_sessions.user_id)`: bara enheter användaren får
+   redigera. Behörigheten slås upp vid varje anrop — ingen ny kolumn, befintliga sessioner och
+   paketens protokoll oförändrade. Ägare/admin och redaktörer utan egen roll ser allt som förut.
+7. **Samlings-API:t** kör lat publicering (alla tre routerna, båda varianterna) som content/posts.
+8. **Begär publicering** — högst `PUBLISH_REQUEST_USER_MAIL_LIMIT` (10) mejlutskick per användare
+   och sajt och timme (fast fönster, migration 0017, atomisk upsert). Begäran sparas alltid.
+9. **Radera inlägg/post utan publiceringsrätt** — guarden returnerar `onlyUnpublished` och
+   DELETE:n villkoras på `published = false`; publicerades enheten emellan raderas ingenting
+   (`?error=forbidden-permission`).
+10. **Ångra** sätter `undone_at` med en villkorad UPDATE … WHERE `undone_at IS NULL` innan
+    ångringen görs och fortsätter bara om en rad markerades (släpps om ångringen misslyckas).
+11. **Sajtens layout** kör `publishDueLazily` först efter medlemskapskontrollen (`getSiteRole`).
+12. **`updateBlocks`** — `affectedPages` (aktivitetsloggens sidtitel) filtreras på site_id.
+13. **Kvar från hopslagningen:** (a) publicering utan utkast av ett opublicerat inlägg/en
+    opublicerad post villkoras på `published = false` (`claimUnpublished`) — en vinner, en revision;
+    (b) `saveEntity` skriver aldrig live utan publiceringsrätt, oavsett `draftMode`, och
+    updateBlocks/savePost/updateSeoMeta använder guardens utkastläge.
+
+**Beslutat att inte ändra:** 400 `locale_unknown` för okänt `?locale=` (enligt kontraktet) och
+`collections: []` i GET schema (additivt).
+
+**Inte kört mot Neon:** testerna och e2e körs mot lokal Postgres med pg-drivern. Neon-vägen
+(`db.batch`) använder samma satser; de villkorade satserna (claimDraft, claimUnpublished,
+kvot-upserten) är vanlig SQL utan sessionstillstånd, men har inte provkörts mot Neon i den här
+omgången.
