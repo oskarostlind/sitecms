@@ -1080,6 +1080,22 @@ async function main() {
     assert.equal(await homeValue(), "Förfallen");
   });
 
+  await test("granskning 12: aktivitetsloggen för updateBlocks nämner bara sajtens egna sidor", async () => {
+    const s = await freshSite(false);
+    const other = await freshSite(false);
+    setUser(people["ägare"]);
+    const result = await pageActions.updateBlocks(s.id, [
+      { blockId: s.homeBlockId, value: "Ny rubrik" },
+      { blockId: other.aboutBlockId, value: "Intrång" },
+    ]);
+    setUser(null);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    const [log] = await db.select({ detail: auditLogs.detail }).from(auditLogs).where(and(eq(auditLogs.siteId, s.id), eq(auditLogs.action, "blocks.update")));
+    assert.ok(log?.detail?.endsWith("på Startsida"), `loggraden räknade med en annan sajts sida: ${log?.detail}`);
+    const [foreign] = await db.select({ value: blocks.value }).from(blocks).where(eq(blocks.id, other.aboutBlockId));
+    assert.equal(foreign.value, "Om", "den andra sajtens block rördes inte");
+  });
+
   console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);
   if (errorSamples.size) {
     console.log("Fel efter guarden (guarden släppte igenom, testdatan räckte inte hela vägen — förväntat för vissa):");

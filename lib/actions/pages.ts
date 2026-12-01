@@ -135,11 +135,12 @@ export async function updateBlocks(
   let undoId: string | null = null;
 
   try {
+    // Bara sajtens egna block och sidor (ett block-id från en annan sajt ignoreras som ovan).
     const affectedPages = await db
       .selectDistinct({ title: pages.title })
       .from(blocks)
-      .innerJoin(pages, eq(blocks.pageId, pages.id))
-      .where(inArray(blocks.id, blockIds));
+      .innerJoin(pages, and(eq(blocks.pageId, pages.id), eq(pages.siteId, siteId)))
+      .where(and(inArray(blocks.id, blockIds), eq(blocks.siteId, siteId)));
 
     const pageLabel =
       affectedPages.length === 1
