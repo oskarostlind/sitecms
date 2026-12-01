@@ -152,6 +152,10 @@ const hero = computed(() => (content.value ? image(content.value, "home", "hero.
 </template>
 ```
 
+Sidan ligger i `app/pages/index.vue` och visas bara om `app/app.vue` renderar
+`<NuxtPage />`. Nuxts minimal-mall (`npm create nuxt`) har `<NuxtWelcome />` där: byt
+den mot `<NuxtPage />`, annars ser du fortfarande välkomstsidan.
+
 Composables (auto-importeras, använder `useAsyncData` — innehållet renderas på servern,
 följer med i payloaden och hämtas om av `refreshNuxtData()`):
 

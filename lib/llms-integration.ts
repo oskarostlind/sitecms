@@ -32,6 +32,8 @@ import {
   npmPostsSnippet,
   npmRevalidateSnippet,
   npmSeoSnippet,
+  npmCacheComponentsSnippet,
+  npmImagesConfigSnippet,
   npmUsageSnippet,
   nuxtConfigSnippet,
   nuxtPageSnippet,
@@ -127,6 +129,14 @@ Format (version 1, sidor och fält; samlingar se nedan):
 ### Läsa innehållet
 
 ${code("tsx", npmUsageSnippet())}
+
+\`next/image\` kräver att bildvärden finns i \`images.remotePatterns\` (bilder som kunden laddar upp ligger på Vercel Blob), annars svarar \`/_next/image\` 400:
+
+${code("ts", npmImagesConfigSnippet())}
+
+Next.js 16 med \`cacheComponents: true\` (standard i create-next-app): lägg hämtningen i \`"use cache"\` med \`cacheTag("sitecms")\`, annars stoppar \`next build\` ("uncached or runtime data during prerendering"). Dynamiska routes behöver \`generateStaticParams()\` eller \`<Suspense>\`; \`<SitecmsAnalytics />\` kräver sitecms-next 0.7.1+.
+
+${code("tsx", npmCacheComponentsSnippet())}
 
 - \`getContent({ locale? })\` → hela sajten: \`{ site, pages, services, seo }\`.
 - \`text(content, sida, nyckel, fallback?)\` → sträng.
