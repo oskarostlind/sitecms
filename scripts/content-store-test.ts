@@ -73,6 +73,19 @@ const SLUG_B = "content-test-b";
 const EMAIL = "content-test@sitecms.local";
 const EMAIL_WRITER = "content-test-skribent@sitecms.local";
 
+/**
+ * Antal frågor som väntar på ett lås just nu. Egen anslutning ur poolen
+ * (autocommit): pg_stat_activity läses som en ögonblicksbild per
+ * transaktion, så frågan får inte ställas i en öppen transaktion.
+ */
+async function lockWaiters(): Promise<number> {
+  const result = await db.execute(
+    sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and pid <> pg_backend_pid()`,
+  );
+  const rows = (Array.isArray(result) ? result : (result as unknown as { rows: { n: number }[] }).rows) as { n: number }[];
+  return Number(rows[0]?.n ?? 0);
+}
+
 let passed = 0;
 async function test(name: string, fn: () => Promise<void> | void) {
   try {
@@ -83,6 +96,12 @@ async function test(name: string, fn: () => Promise<void> | void) {
     console.error(`  ✗ ${name}`);
     throw err;
   }
+}
+
+/** Baslinjerevision för en enhet (som när ett inlägg skapas i panelen). */
+async function recordRevisionForTest(ref: { siteId: string; type: "post"; entityId: string }) {
+  const { recordRevision } = await import("../lib/content/store");
+  await recordRevision(ref, "direct", null);
 }
 
 async function setSiteDraftMode(siteId: string, on: boolean) {
@@ -243,8 +262,8 @@ async function main() {
         const pending = publish();
         // Vänta tills publiceringen blockeras av radlåset (den har då läst den gamla versionen).
         for (let i = 0; i < 200; i += 1) {
-          const { rows } = await other.query("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
-          if (rows[0].n > 0) break;
+          const waiting = await lockWaiters();
+          if (waiting > 0) break;
           await new Promise((resolve) => setTimeout(resolve, 10));
         }
         await other.query("commit");
@@ -490,6 +509,48 @@ async function main() {
     assert.equal((await db.select().from(posts).where(eq(posts.id, postA.id)))[0].title, "Nyhet");
     assert.ok((await publishDraft(postRef, { actor, skipRevalidate: true })).ok);
     assert.equal((await db.select().from(posts).where(eq(posts.id, postA.id)))[0].title, "Ny titel");
+  });
+
+  await test("granskning 13a: opublicerat inlägg utan utkast publiceras två gånger samtidigt → en vinner, en revision", async () => {
+    const [fresh] = await db.insert(posts).values({ siteId: siteA.id, slug: "kapplopning", title: "Kapplöpning", published: false }).returning();
+    const ref = { siteId: siteA.id, type: "post" as const, entityId: fresh.id };
+    await recordRevisionForTest(ref);
+    const before = (await listRevisions(ref)).length;
+    const x1 = new PgClient({ connectionString: process.env.DATABASE_URL });
+    const x2 = new PgClient({ connectionString: process.env.DATABASE_URL });
+    await x1.connect();
+    await x2.connect();
+    const lockWaits = async (n: number) => {
+      for (let i = 0; i < 300; i += 1) {
+        const waiting = await lockWaiters();
+        if (waiting >= n) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      throw new Error(`väntade på ${n} låsväntande frågor`);
+    };
+    try {
+      // A blockeras på inläggets radlås när den ska skriva (har läst att inlägget är opublicerat).
+      await x1.query("begin");
+      await x1.query("update posts set title = title where id = $1", [fresh.id]);
+      const a = publishDraft(ref, { actor, skipRevalidate: true });
+      await lockWaits(1);
+      // B läser live (opublicerat) och blockeras sedan innan den läser senaste revisionen.
+      await x2.query("begin");
+      await x2.query("lock table content_drafts in access exclusive mode");
+      const b = publishDraft(ref, { actor, skipRevalidate: true });
+      await lockWaits(2);
+      // A blir klar (publicerat + revision) medan B väntar; sedan släpps B.
+      await x1.query("commit");
+      const ra = await a;
+      await x2.query("commit");
+      const rb = await b;
+      assert.equal([ra, rb].filter((r) => r.ok).length, 1, JSON.stringify([ra, rb]));
+      assert.ok(!rb.ok && rb.code === "no-draft", JSON.stringify(rb));
+      assert.equal((await listRevisions(ref)).length, before + 1, "exakt en ny revision");
+    } finally {
+      await x1.end();
+      await x2.end();
+    }
   });
 
   console.log("tjänster och SEO");

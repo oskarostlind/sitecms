@@ -25,7 +25,7 @@ process.env.AUTH_SECRET ||= "permissions-db-test";
 
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, like } from "drizzle-orm";
+import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { Client as PgClient } from "pg";
 import { db } from "../lib/db";
 import {
@@ -576,6 +576,19 @@ function siteBoundWrites(): MatrixRow[] {
 
 // ---------------------------------------------------------------------------
 
+/**
+ * Antal frågor som väntar på ett lås just nu. Egen anslutning ur poolen
+ * (autocommit): pg_stat_activity läses som en ögonblicksbild per
+ * transaktion, så frågan får inte ställas i en öppen transaktion.
+ */
+async function lockWaiters(): Promise<number> {
+  const result = await db.execute(
+    sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and pid <> pg_backend_pid()`,
+  );
+  const rows = (Array.isArray(result) ? result : (result as unknown as { rows: { n: number }[] }).rows) as { n: number }[];
+  return Number(rows[0]?.n ?? 0);
+}
+
 let passed = 0;
 async function test(name: string, fn: () => Promise<void>) {
   try {
@@ -1013,8 +1026,8 @@ async function main() {
         await other.query(`update ${table} set published = true, published_at = now() where id = $1`, [id]);
         const pending = run(`radera ${table}`, action);
         for (let i = 0; i < 300; i += 1) {
-          const { rows } = await other.query("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
-          if (rows[0].n > 0) break;
+          const waiting = await lockWaiters();
+          if (waiting > 0) break;
           await new Promise((resolve) => setTimeout(resolve, 10));
         }
         await other.query("commit");

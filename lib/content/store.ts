@@ -684,6 +684,20 @@ function claimDraft(q: Q, ref: EntityRef, claim: DraftClaim): BatchItem<"pg"> {
   ) as unknown as BatchItem<"pg">;
 }
 
+/**
+ * Första satsen när ett opublicerat inlägg/en opublicerad post publiceras utan
+ * utkast: låser raden och kastar (22012) om den redan är publicerad, så att
+ * bara EN av två samtidiga publiceringar vinner och bara en revision skrivs.
+ * Radlåset gör att den andra väntar och sedan prövar `published = false` mot
+ * den nya versionen (READ COMMITTED).
+ */
+function claimUnpublished(q: Q, ref: EntityRef): BatchItem<"pg"> {
+  const table = ref.type === "post" ? posts : entries;
+  return q.execute(
+    sql`with claimed as (update ${table} set ${sql.identifier("updated_at")} = now() where ${table.id} = ${ref.entityId} and ${table.siteId} = ${ref.siteId} and ${table.published} = false returning 1) select 1 / (select count(*)::int from claimed) as claimed`,
+  ) as unknown as BatchItem<"pg">;
+}
+
 /** Postgres division_by_zero (22012), även när drivrutinen lindat in felet i `cause`. */
 function isDivisionByZero(err: unknown): boolean {
   let current: unknown = err;
@@ -708,6 +722,8 @@ async function writeLive<T extends EntityType>(
     actor: Actor;
     /** Publicering av ett utkast: raden tas (villkorat på versionen) först i transaktionen. */
     claim?: DraftClaim;
+    /** Publicering utan utkast av ett opublicerat inlägg/en opublicerad post: villkorat på published = false. */
+    claimUnpublished?: boolean;
     retry: boolean;
     /** Poster: sätt published/published_at i samma transaktion. */
     publish?: boolean;
@@ -727,6 +743,7 @@ async function writeLive<T extends EntityType>(
         // samma utkast kan aldrig publiceras två gånger — inte heller när den
         // andra läste senaste revisionen efter att den första skrivit.
         ...(input.claim ? [claimDraft(q, ref, input.claim)] : []),
+        ...(input.claimUnpublished ? [claimUnpublished(q, ref)] : []),
         ...applyQueries(q, ref, live.data, input.next, {
           publish: input.publish,
           actorId: input.actor?.userId ?? null,
@@ -739,7 +756,7 @@ async function writeLive<T extends EntityType>(
       return { ok: true, revisionId, previousRevisionId: parent };
     } catch (err) {
       // Utkastet är borta (publicerat av någon annan) eller ändrat sedan det lästes.
-      if (input.claim && isDivisionByZero(err)) return { ok: false, claimLost: true };
+      if ((input.claim || input.claimUnpublished) && isDivisionByZero(err)) return { ok: false, claimLost: true };
       if (!isUniqueViolation(err)) throw err;
       const fresh = await loadLive(ref);
       if (!fresh) return { ok: false, conflict: true };
@@ -1039,14 +1056,17 @@ async function publishDraftOnce<T extends EntityType>(
     kind,
     actor: options.actor,
     claim: draft ? { draftId: draft.id, version: draft.version, ...(kind === "scheduled" ? { dueAt: now } : {}) } : undefined,
+    // Utan utkast publiceras ett opublicerat inlägg/en opublicerad post som det är — bara en gång.
+    claimUnpublished: !draft,
     retry: false,
     publish: ref.type === "entry" && !isTranslationRef(ref),
   });
   if (!result.ok && "claimLost" in result) {
     // Antingen hann en samtidig publicering (cron + lat, två flikar) före med samma
     // utkast, eller så sparade någon i utkastet medan vi publicerade.
+    if (!draft) return { ok: false, code: "no-draft", error: "Det har redan publicerats." };
     const current = await getDraft(ref);
-    if (!current || current.id !== draft?.id) return { ok: false, code: "no-draft", error: "Utkastet har redan publicerats." };
+    if (!current || current.id !== draft.id) return { ok: false, code: "no-draft", error: "Utkastet har redan publicerats." };
     return "changed";
   }
   if (!result.ok) {

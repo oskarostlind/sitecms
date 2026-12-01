@@ -302,8 +302,13 @@ export async function publishEntry({ siteId, collection, entryId, actor }: Entry
   const [entry] = await db
     .update(entries)
     .set({ published: true, publishedAt: existing.publishedAt ?? now, updatedBy: actor.userId, updatedAt: now })
-    .where(and(eq(entries.id, existing.id), eq(entries.siteId, siteId), eq(entries.collectionId, collection.id)))
+    // Villkorat: två samtidiga klick publicerar (och loggar) bara en gång.
+    .where(and(eq(entries.id, existing.id), eq(entries.siteId, siteId), eq(entries.collectionId, collection.id), eq(entries.published, false)))
     .returning();
+  if (!entry) {
+    const fresh = await loadEntry(siteId, collection.id, entryId);
+    return fresh ? { ok: true, entry: fresh } : { ok: false, error: NOT_FOUND };
+  }
 
   await logActivity({
     userId: actor.userId,
