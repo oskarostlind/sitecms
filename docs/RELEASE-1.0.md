@@ -423,7 +423,8 @@ skrivande rad ska gå via `requireWritePermission`/`requireEntityWrite` så bill
   getPost/getEntries/getEntry/health, `locale`-stöd), typer, hjälpare (`text/image/block/seo`),
   `defineConfig`, webhook-verifiering, offertförfrågningar, `hashIp`, förhandsgranskningens
   protokoll + en ramverksoberoende klientskript-modul, analytics-klient (vanilla), CLI
-  `npx sitecms` (`init` generiskt, `sync`, `doctor`).
+  `npx sitecms-js` (`init` generiskt, `sync`, `doctor`). (npm avvisade namnet `sitecms` — skriv
+  aldrig `npx sitecms`.)
 - `packages/sitecms-next` byggs om ovanpå `sitecms-js` med OFÖRÄNDRAT publikt API (alla 80+
   befintliga tester ska gå igenom oförändrade) + nytt: `locale`, `getEntries`, `getEntry`,
   `collections` i config. Version 0.7.0.
@@ -448,6 +449,20 @@ skrivande rad ska gå via `requireWritePermission`/`requireEntityWrite` så bill
 > och bildfält som `{ value, html }` / `{ value, alt }`. `sync` skickar `version: 2` när
 > configen har `collections`. Kvar: Astro/Nuxt/SvelteKit-adaptrarna och fixtures.
 > *Integrationen:* klientens typer följer nu serverns faktiska form (se "Integration" nedan).
+
+> **Läge (branch `integ-paket`):** `fas5-astro`, `fas5-nuxt`, `fas5-sveltekit` sammanslagna (alla fem
+> paket är workspaces; låset omgenererat utan versionsbyten). sitecms-js fick adaptrarnas önskemål:
+> `env`-option (objekt/funktion, läses vid anropet) på handlers, `verifyPreviewToken` och
+> `previewFrameHeaders(origins, { env })`; pixeln skickar `application/json` (`contentType`-option;
+> sitecms-next behåller `text/plain`); `getContent({ previewToken })`; läscache
+> `createSitecms({ cache: { ttlSeconds } })` + `clearCache()`; `runCli({ envFile, syncScripts })`,
+> `gitignoreMatches`, `today`. Generiska CLI:t heter `sitecms-js`. Adaptrarnas nödlösningar är borta
+> (Astros egen cache, Nuxts .env-kod, SvelteKits panel-origin), Nuxt sätter `frame-ancestors` vid
+> körning och SvelteKit använder `refreshAll` när den finns. README:ernas intro och prisavsnitt
+> genereras av `packages/scripts/readmes.mjs`. Publicering: `scripts/publish-packages.sh` hoppar bara
+> över paket som beror på ett misslyckat. **Vid sammanslagning med main:** radera `packages/sitecms/`
+> (platshållaren) och `.github/workflows/publish-sitecms.yml`. Exkludera `e2e/fixtures` i rotens
+> tsconfig (fixturerna har `@ts-nocheck` tills dess). Ej provat mot riktiga Vercel/Netlify/Cloudflare.
 
 ## Integration (branch `integ`, 2026-11-30)
 

@@ -12,6 +12,33 @@ export function env(name: string): string {
   }
 }
 
+/**
+ * Var en handler läser sina variabler när `process.env` inte räcker
+ * (Cloudflare Workers, Deno Deploy, ramverkens egna env-moduler): ett objekt
+ * med variablerna som egenskaper (`$env/dynamic/private`, `locals.runtime.env`,
+ * `useRuntimeConfig()` …) eller en funktion `(name) => värde`.
+ */
+export type EnvSource = object | ((name: string) => string | null | undefined);
+
+/** Trimmat värde ur `source`, eller tom sträng. En källa som kastar räknas som tom. */
+function pickFrom(source: EnvSource | null | undefined, name: string): string {
+  if (!source) return "";
+  try {
+    const value = typeof source === "function" ? source(name) : (source as Record<string, unknown>)[name];
+    return typeof value === "string" ? value.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Variabeln vid anropet: först ur `source` (om den har ett icke-tomt värde),
+ * annars ur `process.env`. Läses varje gång — aldrig vid bygget.
+ */
+export function envFrom(source: EnvSource | null | undefined, name: string): string {
+  return pickFrom(source, name) || env(name);
+}
+
 /** true utanför produktion. Läser exakt `process.env.NODE_ENV` så att bundlers kan ersätta uttrycket. */
 export function isDev(): boolean {
   try {

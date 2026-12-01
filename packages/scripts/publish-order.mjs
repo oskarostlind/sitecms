@@ -13,7 +13,15 @@
  *       att en adapter aldrig publiceras innan kärnan den kräver gick att
  *       installera. Avbryter med exit 1 efter ~3 minuter.
  *
- * Inga beroenden; körs av .github/workflows/publish-packages.yml.
+ *   node scripts/publish-order.mjs --blocked-by <katalog> [misslyckad …]
+ *       Skriver ut de av paketets beroenden i repot (direkta eller
+ *       indirekta) som finns bland de misslyckade/överhoppade katalogerna,
+ *       en per rad. Tomt = paketet kan publiceras. Så hoppar workflowen över
+ *       de paket som beror på ett misslyckat, men publicerar de oberoende.
+ *
+ * Bara paketen i "workspaces" räknas (inte t.ex. en platshållare under
+ * packages/ som inte är en workspace). Inga beroenden; körs av
+ * .github/workflows/publish-packages.yml.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -66,6 +74,34 @@ export function publishOrder(pkgs) {
   return order;
 }
 
+/** Alla beroenden i repot (transitivt) för paketet `dir`, som kataloger. */
+export function internalDepsOf(pkgs, dir) {
+  const byName = new Map(pkgs.map((p) => [p.name, p]));
+  const start = pkgs.find((p) => p.dir === dir || p.name === dir);
+  if (!start) throw new Error(`Okänt paket: ${dir}`);
+  const seen = new Set();
+  const walk = (p) => {
+    for (const dep of p.internal) {
+      const target = byName.get(dep.name);
+      if (target && !seen.has(target.dir)) {
+        seen.add(target.dir);
+        walk(target);
+      }
+    }
+  };
+  walk(start);
+  return [...seen];
+}
+
+/** De av `failed` (kataloger eller namn) som `dir` beror på i repot. */
+export function blockedBy(pkgs, dir, failed) {
+  const deps = internalDepsOf(pkgs, dir);
+  const failedDirs = new Set(
+    failed.map((f) => pkgs.find((p) => p.dir === f || p.name === f)?.dir ?? f).filter(Boolean),
+  );
+  return deps.filter((d) => failedDirs.has(d));
+}
+
 function onNpm(spec) {
   try {
     const out = execFileSync("npm", ["view", spec, "version", "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
@@ -102,8 +138,11 @@ async function waitForDeps(dir) {
 const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const i = process.argv.indexOf("--wait-deps");
+  const b = process.argv.indexOf("--blocked-by");
   if (i >= 0) {
     await waitForDeps(process.argv[i + 1]);
+  } else if (b >= 0) {
+    for (const dir of blockedBy(workspaces(), process.argv[b + 1], process.argv.slice(b + 2))) console.log(dir);
   } else {
     for (const p of publishOrder(workspaces())) console.log(p.dir);
   }

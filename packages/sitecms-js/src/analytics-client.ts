@@ -49,12 +49,29 @@ export function isBotUserAgent(userAgent: string | null | undefined): boolean {
   return BOT_UA.test(userAgent || "");
 }
 
-/** Skickar en sidvisning med `sendBeacon` (text/plain, ingen preflight), annars `fetch keepalive`. */
-export function sendPageview(endpoint: string, payload: AnalyticsPayload): void {
+/**
+ * Content-Type för sidvisningarna. `application/json` (default) går igenom
+ * ramverkens CSRF-/origin-skydd för formulär (Astro `security.checkOrigin`,
+ * SvelteKit `csrf.checkOrigin`), som stoppar `text/plain`-POST när origin inte
+ * matchar (t.ex. bakom en proxy). Routen är alltid på sajtens egen origin, så
+ * ingen CORS-preflight behövs. `text/plain;charset=UTF-8` är det äldre
+ * formatet (sitecms-next behåller det); `handleEvents` tar emot båda.
+ */
+export const ANALYTICS_CONTENT_TYPE = "application/json";
+
+export type SendPageviewOptions = {
+  /** Default `application/json`. */
+  contentType?: string;
+};
+
+/** Skickar en sidvisning med `sendBeacon`, annars `fetch keepalive`. */
+export function sendPageview(endpoint: string, payload: AnalyticsPayload, options: SendPageviewOptions = {}): void {
   const body = JSON.stringify(payload);
+  const contentType = options.contentType?.trim() || ANALYTICS_CONTENT_TYPE;
   try {
     if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
-      const blob = new Blob([body], { type: "text/plain;charset=UTF-8" });
+      // Äldre webbläsare kastar på en Blob med annan typ än text/plain — då tar fetch över.
+      const blob = new Blob([body], { type: contentType });
       if (navigator.sendBeacon(endpoint, blob)) return;
     }
   } catch {
@@ -66,7 +83,7 @@ export function sendPageview(endpoint: string, payload: AnalyticsPayload): void 
       body,
       keepalive: true,
       credentials: "omit",
-      headers: { "content-type": "text/plain;charset=UTF-8" },
+      headers: { "content-type": contentType },
     }).catch(() => {});
   } catch {
     // Inget att göra — pixeln får aldrig störa sidan.
@@ -87,6 +104,8 @@ export type StartAnalyticsOptions = {
    * popstate). Default true. Sätt false om ramverkets router anropar `track()`.
    */
   history?: boolean;
+  /** Content-Type för sidvisningarna. Default `application/json` (se `ANALYTICS_CONTENT_TYPE`). */
+  contentType?: string;
 };
 
 export type AnalyticsController = {
@@ -131,7 +150,7 @@ export function startAnalytics(options: StartAnalyticsOptions = {}): AnalyticsCo
     if (referrer) payload.r = referrer.slice(0, 2000);
     const q = utmQuery(window.location.search);
     if (q) payload.q = q;
-    sendPageview(endpoint, payload);
+    sendPageview(endpoint, payload, { contentType: options.contentType });
   };
 
   const cleanups: (() => void)[] = [];

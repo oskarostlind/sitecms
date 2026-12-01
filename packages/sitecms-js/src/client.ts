@@ -6,6 +6,8 @@
 import { env, warnOnce } from "./env.js";
 import { block, image, seo, text } from "./helpers.js";
 import { PREVIEW_HEADER, cleanPreviewLocale } from "./constants.js";
+import { cacheGet, cacheSet, cacheSettings, clearCache as clearCacheStore } from "./cache.js";
+import type { CacheOptions } from "./cache.js";
 import type {
   CollectionSummary,
   Content,
@@ -103,12 +105,30 @@ export type SitecmsOptions = {
   requestInit?: (kind: RequestKind) => Record<string, unknown> | undefined;
   /** Namn i felmeddelanden (för adaptrar, t.ex. "sitecms-next"). Default "sitecms-js". */
   clientName?: string;
+  /**
+   * Valfri läscache i minnet: lyckade läsanrop sparas `ttlSeconds` sekunder.
+   * Av som standard. Förhandsgranskning, offertanrop och `health()` cachas
+   * aldrig. Töm den med `cms.clearCache()` (eller `clearCache()` från
+   * `sitecms-js` för alla klienter), t.ex. i revalidate-webhooken.
+   */
+  cache?: CacheOptions | false;
 };
 
 /** Valfritt per anrop: språk. */
 export type LocaleOptions = {
   /** Språk för just det här anropet (ersätter klientens `locale`). */
   locale?: string;
+};
+
+/** Valfritt per anrop till `getContent`: språk och förhandsgranskningens token. */
+export type ContentOptions = LocaleOptions & {
+  /**
+   * Preview-token för just det här anropet (t.ex. ur requestens cookie), så att
+   * en adapter kan dela en klient mellan samtidiga requests. En sträng ersätter
+   * klientens `previewToken`; `null`/`false`/tom sträng → publicerat innehåll.
+   * Utelämnad → klientens `previewToken`.
+   */
+  previewToken?: string | null | false;
 };
 
 export type EntriesOptions = LocaleOptions & {
@@ -165,10 +185,16 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
   if (!options.apiKey) throw new Error(`${name}: apiKey saknas (CMS_API_KEY).`);
 
   const base = apiBase(options.apiUrl, options.site);
+  const cache = cacheSettings(options.cache);
+  const cachePrefix = `${options.apiKey}\n${base}`;
   const initFor = (kind: RequestKind) => options.requestInit?.(kind) ?? DEFAULT_INIT[kind];
   const localeFor = (opts?: LocaleOptions) => cleanLocale(opts?.locale) ?? defaultLocale;
 
-  async function request<T>(path: string, { allow404 = false } = {}): Promise<T | null> {
+  async function request<T>(path: string, { allow404 = false, cacheable = true } = {}): Promise<T | null> {
+    const cacheKey = cache && cacheable ? `${cachePrefix}${path}` : null;
+    const cached = cacheKey ? cacheGet(cacheKey) : null;
+    if (cached !== null) return JSON.parse(cached) as T;
+
     const init = { headers: { "x-api-key": options.apiKey }, ...initFor("read") } as RequestInit;
     const res = await doFetch(`${base}${path}`, init);
 
@@ -179,7 +205,11 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
       throw new SitecmsError(`sitecms: ${body?.error ?? res.statusText} (HTTP ${res.status}, ${path})`, res.status);
     }
 
-    return (await res.json()) as T;
+    if (!cacheKey) return (await res.json()) as T;
+    const text = await res.text();
+    const data = JSON.parse(text) as T;
+    cacheSet(cacheKey, text, cache!);
+    return data;
   }
 
   const readToken = options.previewToken || null;
@@ -200,13 +230,21 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
    * (ingen token, utgången token eller fel) — då används vanligt innehåll.
    * `pathFor` får förhandsgranskningens språk (undefined = inget valt).
    */
-  async function previewContent(pathFor: (previewLocale: string | undefined) => string): Promise<Content | null> {
-    if (!readToken) return null;
-    let token: string | null | undefined;
-    try {
-      token = await readToken();
-    } catch {
-      return null;
+  async function previewContent(
+    pathFor: (previewLocale: string | undefined) => string,
+    explicit?: string | null | false,
+  ): Promise<Content | null> {
+    let token: string | null | undefined | false;
+    if (explicit !== undefined) {
+      // Token för just det här anropet (adaptrar som delar klienten mellan requests).
+      token = explicit;
+    } else {
+      if (!readToken) return null;
+      try {
+        token = await readToken();
+      } catch {
+        return null;
+      }
     }
     token = typeof token === "string" ? token.trim() : "";
     if (!token) return null;
@@ -325,13 +363,16 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
 
     /**
      * Hela sajtens innehåll: sidor med block, tjänster och SEO. Med en
-     * preview-token (se `previewToken`) med osparade ändringar och utan cache.
+     * preview-token (klientens `previewToken`, eller `opts.previewToken` för
+     * just det här anropet) med osparade ändringar och utan cache.
      */
-    async getContent(opts: LocaleOptions = {}): Promise<Content> {
+    async getContent(opts: ContentOptions = {}): Promise<Content> {
       const explicit = cleanLocale(opts.locale);
       // I förhandsgranskning: anropets språk > panelens valda språk > klientens språk.
-      const preview = await previewContent((previewLocale) =>
-        withQuery("/content", { locale: explicit ?? previewLocale ?? defaultLocale }),
+      // Sökvägen byggs först när token är läst (previewContent), så språkkällan läses bara i preview.
+      const preview = await previewContent(
+        (previewLocale) => withQuery("/content", { locale: explicit ?? previewLocale ?? defaultLocale }),
+        opts.previewToken,
       );
       if (preview) return preview;
       return (await request<Content>(withQuery("/content", { locale: localeFor(opts) })))!;
@@ -393,7 +434,15 @@ export function createSitecms(input: Partial<SitecmsOptions> = {}) {
 
     /** Verifierar nyckeln (och slug om den används). Kastar SitecmsError (401/404) om något är fel. */
     async health(): Promise<Health> {
-      return (await request<Health>("/health"))!;
+      return (await request<Health>("/health", { cacheable: false }))!;
+    },
+
+    /**
+     * Tömmer läscachen för den här klientens nyckel och adress (se `cache`).
+     * Returnerar antalet borttagna svar (0 när cachen är av).
+     */
+    clearCache(): number {
+      return clearCacheStore(cachePrefix);
     },
 
     block,

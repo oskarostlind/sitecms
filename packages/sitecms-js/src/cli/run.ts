@@ -9,7 +9,7 @@
  *
  * Det enda som krävs är CMS_API_KEY. CMS_API_URL (default https://sitecms.se)
  * och CMS_SITE (äldre slug-routes) är valfria. Variablerna läses från
- * miljön, eller från .env.local / .env i projektroten.
+ * miljön, eller från .env.local / .env i projektroten (adapterns `envFile` först).
  */
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
@@ -94,6 +94,17 @@ export type CliAdapter = {
   initHelp?: string[];
   /** Byggkommandot i Yarn 2+-tipset, t.ex. "next build". */
   buildCommand?: string;
+  /**
+   * Env-filen som `init` sparar CMS_API_KEY i och lägger i .gitignore, och som
+   * läses först. Default ".env.local"; Nuxt läser bara ".env".
+   */
+  envFile?: string;
+  /**
+   * Fler pre-scripts som ska köra `<bin> sync` utöver prebuild, t.ex.
+   * `["pregenerate"]` (Nuxt: `nuxt generate` kör inte prebuild). Läggs före
+   * huvudscriptet (`generate`) och hoppas över om det redan kör sync.
+   */
+  syncScripts?: string[];
   /** true om paketversionen i package.json är för gammal och ska uppgraderas. */
   isOutdated?(range: string): boolean;
   /** Ramverkets filer (routes o.s.v.), efter installationen. Skriv aldrig över befintliga filer. */
@@ -246,8 +257,18 @@ export function collectionSyncLines(report: unknown): SyncLine[] {
   return lines;
 }
 
-/** Enkel .gitignore-matchning för filer i projektroten. */
-function gitignoreMatches(pattern: string, file: string): boolean {
+/** Dagens datum (lokal tid) som YYYY-MM-DD, t.ex. i kommentaren när en nyckel ersätts. */
+export function today(date: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * Enkel .gitignore-matchning för filer i projektroten: true om mönstret (en
+ * rad ur .gitignore) täcker `file`. Stöder `*`, `?` och inledande `/` eller `**`-prefix;
+ * mönster med `/` i mitten eller som slutar på `/` (kataloger) matchar inte.
+ */
+export function gitignoreMatches(pattern: string, file: string): boolean {
   if (pattern.endsWith("/")) return false;
   const p = pattern.replace(/^\//, "").replace(/^\*\*\//, "");
   if (p.includes("/")) return false;
@@ -287,9 +308,12 @@ type Env = { apiUrl: string; site: string; apiKey: string };
 export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.slice(2)): Promise<void> {
   const bin = adapter.bin;
   const npx = adapter.npx ?? bin;
+  const envFile = adapter.envFile?.trim() || ".env.local";
+  /** Env-filerna som läses, i prioritetsordning (adapterns först). */
+  const envFiles = [...new Set([envFile, ".env.local", ".env"])];
   const cwd = process.cwd();
   const args = argv;
-  /** Variabler som var satta innan .env.local/.env lästes in. */
+  /** Variabler som var satta innan env-filerna lästes in. */
   const shellEnv = new Set(Object.keys(process.env).filter((k) => (process.env[k] ?? "").trim() !== ""));
   const VALUE_OPTIONS = new Set(["config"]);
   const positionals: string[] = [];
@@ -324,9 +348,9 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
   const rel = (path: string) => relative(cwd, path).split("\\").join("/") || ".";
   const envVar = (name: string) => (process.env[name] ?? "").trim();
 
-  /** Laddar .env.local och .env utan att skriva över befintliga variabler. */
+  /** Laddar env-filerna (adapterns `envFile`, .env.local, .env) utan att skriva över befintliga variabler. */
   function loadEnvFiles() {
-    for (const file of [".env.local", ".env"]) {
+    for (const file of envFiles) {
       const path = resolve(cwd, file);
       if (!existsSync(path)) continue;
       for (const raw of readFileSync(path, "utf8").split(/\r?\n/)) {
@@ -447,7 +471,7 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
           "Nyckeln finns under Integration för sajten i sitecms-panelen.",
         ]);
       } else {
-        console.error(c.yellowErr("⚠ CMS_API_KEY saknas (miljövariabel eller .env.local)."));
+        console.error(c.yellowErr(`⚠ CMS_API_KEY saknas (miljövariabel eller ${envFile}).`));
       }
       if (flag("strict")) fail("Avbryter (--strict).");
       log(c.dim(`Hoppar över schema-sync. Kör \`npx ${npx} init\`, eller använd --strict för att låta bygget faila.`));
@@ -553,7 +577,7 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
 
   async function check() {
     const env =
-      readEnv() ?? fail(`CMS_API_KEY saknas. Kör \`npx ${npx} init\` eller sätt CMS_API_KEY (miljövariabel eller .env.local).`);
+      readEnv() ?? fail(`CMS_API_KEY saknas. Kör \`npx ${npx} init\` eller sätt CMS_API_KEY (miljövariabel eller ${envFile}).`);
     const { status, json } = await api(env, "GET", "/health");
     if (status === 401) fail(`API-nyckeln godkändes inte av ${describeTarget(env)} (HTTP 401): ${String(json?.error ?? "")}`);
     if (status !== 200) fail(`HTTP ${status}: ${String(json?.error ?? "okänt fel")}`);
@@ -569,11 +593,11 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
   // doctor
   // -------------------------------------------------------------------------
 
-  /** Var en variabel kommer ifrån: miljön, eller .env.local/.env. */
+  /** Var en variabel kommer ifrån: miljön, eller env-filerna. */
   function envSource(name: string): string {
     if (shellEnv.has(name)) return "miljön";
     const where: string[] = [];
-    for (const file of [".env.local", ".env"]) {
+    for (const file of envFiles) {
       const path = resolve(cwd, file);
       if (existsSync(path) && envFileValues(readFileSync(path, "utf8"), name).some(Boolean)) where.push(file);
     }
@@ -632,7 +656,7 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     // Miljövariabler
     const env = readEnv();
     if (env) ok(`CMS_API_KEY finns (${envSource("CMS_API_KEY")}, ${shortKey(env.apiKey)})`);
-    else error("CMS_API_KEY saknas", `Kör \`npx ${npx} init <nyckel>\` eller sätt CMS_API_KEY i .env.local och hos webbhotellet.`);
+    else error("CMS_API_KEY saknas", `Kör \`npx ${npx} init <nyckel>\` eller sätt CMS_API_KEY i ${envFile} och hos webbhotellet.`);
     if (envVar("CMS_API_URL")) log(c.dim(`  CMS_API_URL=${envVar("CMS_API_URL")} (${envSource("CMS_API_URL")})`));
     if (envVar("CMS_SITE")) {
       warn(`CMS_SITE=${envVar("CMS_SITE")} är satt (${envSource("CMS_SITE")})`, "Den behövs inte längre — nyckeln identifierar sajten. Ta bort den.");
@@ -723,7 +747,7 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     if (!process.stdin.isTTY) {
       fail(
         "Ingen API-nyckel angiven.\n" +
-          `  Kör \`npx ${npx} init <nyckel>\` eller sätt CMS_API_KEY i miljön/.env.local.\n` +
+          `  Kör \`npx ${npx} init <nyckel>\` eller sätt CMS_API_KEY i miljön/${envFile}.\n` +
           "  Nyckeln finns under Integration för sajten i sitecms-panelen.",
       );
     }
@@ -745,15 +769,9 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     }
   }
 
-  function today(): string {
-    const d = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  }
-
   function ensureGitignore(path: string): "created" | "appended" | "ok" {
     if (!existsSync(path)) {
-      writeFileSync(path, ".env.local\n");
+      writeFileSync(path, `${envFile}\n`);
       return "created";
     }
     const text = readFileSync(path, "utf8");
@@ -761,11 +779,11 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => l && !l.startsWith("#") && !l.startsWith("!"))
-      .some((p) => gitignoreMatches(p, ".env.local"));
+      .some((p) => gitignoreMatches(p, envFile));
     if (covered) return "ok";
     const eol = text.includes("\r\n") ? "\r\n" : "\n";
     const sep = text === "" || text.endsWith("\n") ? "" : eol;
-    writeFileSync(path, `${text}${sep}.env.local${eol}`);
+    writeFileSync(path, `${text}${sep}${envFile}${eol}`);
     return "appended";
   }
 
@@ -824,11 +842,11 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
       fail(
         `Hittar ingen package.json i ${cwd}.\n` +
           `  Kör \`npx ${npx} init\` i projektets rotkatalog (där package.json finns).\n` +
-          "  Vill du ändå bara spara CMS_API_KEY i .env.local här: lägg till --force.",
+          `  Vill du ändå bara spara CMS_API_KEY i ${envFile} här: lägg till --force.`,
       );
     }
 
-    // 2. Nyckel: argument → CMS_API_KEY (miljö/.env.local) → fråga.
+    // 2. Nyckel: argument → CMS_API_KEY (miljö/env-filen) → fråga.
     const key = (positionals[1] ?? "").trim() || envVar("CMS_API_KEY") || (await promptKey());
 
     // 3. Validera mot sitecms. Allt init gör använder nyckel-routerna
@@ -875,15 +893,15 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
       notes.push(`Ta bort CMS_SITE (${where} och hos webbhotellet) — nyckeln identifierar sajten.`);
     }
 
-    // 5. En annan CMS_API_KEY i .env.local ersätts bara efter bekräftelse.
-    const envPath = resolve(cwd, ".env.local");
+    // 5. En annan CMS_API_KEY i env-filen ersätts bara efter bekräftelse.
+    const envPath = resolve(cwd, envFile);
     const envText = existsSync(envPath) ? readFileSync(envPath, "utf8") : null;
     const otherKeys = envText === null ? [] : envFileValues(envText, "CMS_API_KEY").filter((v) => v !== key);
     if (otherKeys.length && !force) {
-      const question = `.env.local har redan en annan CMS_API_KEY (${shortKey(otherKeys[0])}). Ersätta den? Den gamla raden kommenteras ut.`;
+      const question = `${envFile} har redan en annan CMS_API_KEY (${shortKey(otherKeys[0])}). Ersätta den? Den gamla raden kommenteras ut.`;
       if (!process.stdin.isTTY) {
         fail(
-          `.env.local har redan en annan CMS_API_KEY (${shortKey(otherKeys[0])}).\n` +
+          `${envFile} har redan en annan CMS_API_KEY (${shortKey(otherKeys[0])}).\n` +
             "  Kör med --force för att ersätta den (den gamla raden kommenteras ut, inget raderas).\n" +
             "  Inget har ändrats.",
         );
@@ -893,19 +911,19 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
 
     process.env.CMS_API_KEY = key;
 
-    // 6. .env.local
+    // 6. env-filen (default .env.local)
     const envEdit = upsertEnvText(envText, "CMS_API_KEY", key, today(), `${bin} init`);
     if (envEdit.result !== "unchanged") writeFileSync(envPath, envEdit.text);
-    if (envEdit.result === "created") done.push(".env.local (CMS_API_KEY)");
-    else if (envEdit.result === "appended") done.push("CMS_API_KEY i .env.local");
-    else if (envEdit.result === "replaced") done.push("CMS_API_KEY i .env.local (ny nyckel; den gamla raden är utkommenterad)");
-    else skipped.push("CMS_API_KEY i .env.local (fanns redan)");
+    if (envEdit.result === "created") done.push(`${envFile} (CMS_API_KEY)`);
+    else if (envEdit.result === "appended") done.push(`CMS_API_KEY i ${envFile}`);
+    else if (envEdit.result === "replaced") done.push(`CMS_API_KEY i ${envFile} (ny nyckel; den gamla raden är utkommenterad)`);
+    else skipped.push(`CMS_API_KEY i ${envFile} (fanns redan)`);
 
     // 7. .gitignore
     const gitResult = ensureGitignore(resolve(cwd, ".gitignore"));
-    if (gitResult === "created") done.push(".gitignore (med .env.local)");
-    else if (gitResult === "appended") done.push(".env.local i .gitignore");
-    else skipped.push(".gitignore (täcker redan .env.local)");
+    if (gitResult === "created") done.push(`.gitignore (med ${envFile})`);
+    else if (gitResult === "appended") done.push(`${envFile} i .gitignore`);
+    else skipped.push(`.gitignore (täcker redan ${envFile})`);
 
     const useTs = existsSync(resolve(cwd, "tsconfig.json"));
 
@@ -980,10 +998,21 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
       if (existsSync(resolve(cwd, ".yarnrc.yml")) && (prebuild.result !== "ok" || prebuild.foundIn === "prebuild")) {
         notes.push(`Yarn 2+ kör inte prebuild — ändra build till "${bin} sync && ${adapter.buildCommand ?? "<byggkommandot>"}".`);
       }
+      // Adapterns extra pre-scripts (t.ex. pregenerate), samma regler som prebuild.
+      for (const script of adapter.syncScripts ?? []) {
+        if (!/^pre[a-z0-9:_-]+$/i.test(script) || script === "prebuild") continue;
+        const edit = addSyncToPrebuild(readFileSync(pkgPath, "utf8"), bin, script);
+        if (edit.result === "ok") {
+          skipped.push(`${script} (scripts.${edit.foundIn} kör redan ${bin} sync)`);
+        } else {
+          writeFileSync(pkgPath, edit.text);
+          done.push(edit.result === "added" ? `"${script}": "${bin} sync" i package.json` : `${bin} sync i befintlig ${script}`);
+        }
+      }
 
-      // 11. Synka direkt (egen process: läser .env.local och configen som ett
+      // 11. Synka direkt (egen process: läser env-filen och configen som ett
       //     vanligt bygge). CMS_SITE="" → nyckel-routerna även om en gammal
-      //     CMS_SITE finns kvar (en tom variabel skrivs inte över från .env.local).
+      //     CMS_SITE finns kvar (en tom variabel skrivs inte över från env-filen).
       log("");
       const r = spawnSync(process.execPath, [adapter.cliFile, "sync"], {
         stdio: "inherit",
@@ -1035,8 +1064,18 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
   }
 
   function printGenericNextSteps(ctx: InitContext) {
-    if (ctx.dependencies.next && adapter.packageName === "sitecms-js") {
-      log(c.yellow("  ⚠ Next.js-projekt: använd hellre sitecms-next (npx sitecms-next init) — färdiga routes och komponenter."));
+    if (adapter.packageName === "sitecms-js") {
+      const adapters: [dep: string, framework: string, pkg: string][] = [
+        ["next", "Next.js", "sitecms-next"],
+        ["astro", "Astro", "sitecms-astro"],
+        ["nuxt", "Nuxt", "sitecms-nuxt"],
+        ["@sveltejs/kit", "SvelteKit", "sitecms-sveltekit"],
+      ];
+      for (const [dep, framework, pkg] of adapters) {
+        if (ctx.dependencies[dep]) {
+          log(c.yellow(`  ⚠ ${framework}-projekt: använd hellre ${pkg} (npx ${pkg} init) — färdiga routes och komponenter.`));
+        }
+      }
     }
     log("");
     log(c.bold("Hämta innehåll") + c.dim(" (på serversidan — nyckeln får aldrig nå webbläsaren):"));
@@ -1055,13 +1094,13 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
   function help() {
     const initHelp = adapter.initHelp ?? [
       "Kopplar projektet: verifierar API-nyckeln, sparar CMS_API_KEY i",
-      `.env.local, installerar ${adapter.packageName}, skapar sitecms.config och`,
+      `${envFile}, installerar ${adapter.packageName}, skapar sitecms.config och`,
       `lägger till "prebuild": "${bin} sync" och synkar. Skriver ut nästa steg`,
       "(klient, webhook-, preview- och events-route).",
       "Körs i katalogen med package.json (--force: spara ändå bara nyckeln).",
-      "Kan köras flera gånger. sitecms.config skrivs aldrig över; .env.local,",
+      `Kan köras flera gånger. sitecms.config skrivs aldrig över; ${envFile},`,
       ".gitignore och package.json kompletteras med en rad var. En annan",
-      "CMS_API_KEY i .env.local ersätts bara efter bekräftelse eller med --force,",
+      `CMS_API_KEY i ${envFile} ersätts bara efter bekräftelse eller med --force,`,
       "och den gamla raden kommenteras ut i stället för att raderas.",
     ];
     log(`${adapter.title ?? `${bin} — koppla en sajt till sitecms`}

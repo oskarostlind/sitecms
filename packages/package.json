@@ -4,13 +4,18 @@
   "description": "npm-paketen för sitecms (npm workspaces). Ordningen i \"workspaces\" är beroendeordningen: sitecms-js först, sedan adaptrarna.",
   "workspaces": [
     "sitecms-js",
-    "sitecms-next"
+    "sitecms-next",
+    "sitecms-astro",
+    "sitecms-nuxt",
+    "sitecms-sveltekit"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
     "typecheck": "npm run build -w sitecms-js && npm run typecheck --workspaces",
     "test": "npm test --workspaces",
-    "publish-order": "node scripts/publish-order.mjs"
+    "publish-order": "node scripts/publish-order.mjs",
+    "test:scripts": "node --test scripts/publish-order.test.mjs scripts/readmes.test.mjs",
+    "readmes": "node scripts/readmes.mjs"
   },
   "engines": {
     "node": ">=18.17"

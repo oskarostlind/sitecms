@@ -16,6 +16,8 @@ routerna och samma CLI-utskrifter. Allt nytt är additivt.
   `<SitecmsPreview />`, trafikpixelns regler och CLI-motorn kommer därifrån;
   kvar här är det Next-specifika (cache-taggar, draft mode, React-komponenterna,
   `revalidateTag`, routerna som `init` skapar).
+- Trafikpixeln skickar fortfarande `text/plain` (uttryckligen; kärnans standard är
+  `application/json`), så befintliga sajter ser exakt samma anrop.
 - `locale`: `createSitecms({ locale: "en" })` eller per anrop
   `getContent({ locale })`, `getPosts({ locale })`, `getPost(slug, { locale })`.
   Skickas som `?locale=` bara när det är satt.

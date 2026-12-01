@@ -44,7 +44,6 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "sitecms": "./dist/cli.js",
     "sitecms-js": "./dist/cli.js"
   },
   "files": [

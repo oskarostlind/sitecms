@@ -4,18 +4,22 @@
  *   import { handleEvents } from "sitecms-js/analytics";
  *   export const POST = (request: Request) => handleEvents(request);   // /api/sitecms/events
  *
- * Läser `{ p, r, q }` från webbläsaren (max 2 kB), lägger till user agent,
+ * Läser `{ p, r, q }` från webbläsaren (max 2 kB, JSON i bodyn oavsett
+ * Content-Type: `application/json` som `sitecms-js/analytics-client` skickar,
+ * eller `text/plain` från sitecms-next och äldre klienter), lägger till user agent,
  * IP och land från anropet och skickar vidare till sitecms med API-nyckeln.
  * Nyckeln når aldrig webbläsaren och sitecms lagrar bara dagsaggregat
  * (aldrig IP, user agent eller råevents). Svarar alltid 204.
  */
 import { apiBase } from "./client.js";
-import { env } from "./env.js";
+import { envFrom } from "./env.js";
+import type { EnvSource } from "./env.js";
 import { ANALYTICS_ROUTE_PATH } from "./constants.js";
 
 export { ANALYTICS_ROUTE_PATH };
-export { isBotUserAgent, shouldTrack, utmQuery } from "./analytics-client.js";
+export { ANALYTICS_CONTENT_TYPE, isBotUserAgent, shouldTrack, utmQuery } from "./analytics-client.js";
 export type { AnalyticsPayload } from "./analytics-client.js";
+export type { EnvSource };
 
 /** Max storlek på body från webbläsaren (bytes). */
 const MAX_BODY_BYTES = 2048;
@@ -104,6 +108,11 @@ export type HandleEventsOptions = {
   ua?: string;
   /** Landskod (ISO 3166-1 alpha-2). Default x-vercel-ip-country/cf-ipcountry. */
   country?: string;
+  /**
+   * Läs CMS_API_KEY, CMS_API_URL och CMS_SITE härifrån före `process.env`, vid
+   * varje anrop (plattformar utan `process.env`). Uttryckliga värden går före.
+   */
+  env?: EnvSource;
 };
 
 /**
@@ -116,7 +125,7 @@ export type HandleEventsOptions = {
  */
 export async function handleEvents(request: Request, options: HandleEventsOptions = {}): Promise<Response> {
   const explicitKey = options.apiKey !== undefined;
-  const apiKey = (options.apiKey ?? env("CMS_API_KEY")).trim();
+  const apiKey = (options.apiKey ?? envFrom(options.env, "CMS_API_KEY")).trim();
   if (!apiKey) return noContent();
 
   const declared = Number(request.headers.get("content-length") ?? 0);
@@ -148,7 +157,10 @@ export async function handleEvents(request: Request, options: HandleEventsOption
   const c = (options.country ?? clientCountry(headers)).trim();
   if (c) event.c = c;
 
-  const base = apiBase(options.apiUrl ?? env("CMS_API_URL"), options.site ?? (explicitKey ? "" : env("CMS_SITE")));
+  const base = apiBase(
+    options.apiUrl ?? envFrom(options.env, "CMS_API_URL"),
+    options.site ?? (explicitKey ? "" : envFrom(options.env, "CMS_SITE")),
+  );
   const doFetch = options.fetch ?? globalThis.fetch;
   const timeout = timeoutSignal(options.timeoutMs ?? FORWARD_TIMEOUT_MS);
   try {

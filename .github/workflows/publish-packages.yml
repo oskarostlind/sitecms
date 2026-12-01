@@ -5,11 +5,16 @@ name: Publicera npm-paketen
 # sitecms-next): höj "version" för att släppa en ny version. Kan även köras
 # manuellt från Actions-fliken.
 #
+# Paketen: sitecms-js, sitecms-next, sitecms-astro, sitecms-nuxt och
+# sitecms-sveltekit — exakt de som står i "workspaces" i packages/package.json.
+# Annat under packages/ (t.ex. en platshållare som inte är en workspace) rörs inte.
+#
 # Ordning: packages/scripts/publish-order.mjs sorterar paketen efter beroenden
-# inom repot, så sitecms-js publiceras före adaptrarna (sitecms-next …). Innan
-# en adapter publiceras väntar --wait-deps tills versionen den kräver av
-# sitecms-js (t.ex. ^0.1.0) går att installera från npm, och misslyckas
-# kärnans publicering stoppar `set -e` resten.
+# inom repot, så sitecms-js publiceras före adaptrarna. Ett paket vars version
+# redan finns på npm hoppas över. Innan en adapter publiceras väntar --wait-deps
+# tills versionen den kräver av sitecms-js (t.ex. ^0.1.0) går att installera från
+# npm. Misslyckas ett paket hoppar packages/scripts/publish-packages.sh över alla
+# som beror på det (oberoende paket publiceras ändå) och jobbet blir rött.
 #
 # Kräver secret NPM_TOKEN (granular access token med publish-rätt till alla paketen).
 on:
@@ -65,15 +70,11 @@ jobs:
         run: |
           [ -n "$NODE_AUTH_TOKEN" ] || { echo "::error::Secret NPM_TOKEN saknas. Lägg den under Settings → Secrets and variables → Actions → Repository secrets."; exit 1; }
       - if: steps.plan.outputs.packages != ''
+        name: Publiceringsskriptets egna tester
+        run: node --test scripts/publish-order.test.mjs
+      - if: steps.plan.outputs.packages != ''
         name: Typkontroll, test och publicering, ett paket i taget
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           PACKAGES: ${{ steps.plan.outputs.packages }}
-        run: |
-          set -euo pipefail
-          for dir in $PACKAGES; do
-            echo "::group::$dir"
-            node scripts/publish-order.mjs --wait-deps "$dir"
-            (cd "$dir" && npm run typecheck && npm test && npm publish --access public --provenance)
-            echo "::endgroup::"
-          done
+        run: bash scripts/publish-packages.sh

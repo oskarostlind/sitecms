@@ -130,15 +130,18 @@ function escapeRegExp(value: string): string {
 }
 
 /**
- * Mönstret för `<bin> sync` i ett script. För det generiska `sitecms` räknas
- * även adaptrarnas `sitecms-next sync`, `sitecms-astro sync` o.s.v.
+ * Mönstret för `<bin> sync` i ett script. För det generiska `sitecms-js` (och
+ * det äldre namnet `sitecms`) räknas även adaptrarnas `sitecms-next sync`,
+ * `sitecms-astro sync` o.s.v.
  */
-export function syncCommandPattern(bin = "sitecms"): RegExp {
-  return bin === "sitecms" ? /\bsitecms(?:-[a-z0-9]+)?\s+sync\b/ : new RegExp(`\\b${escapeRegExp(bin)}\\s+sync\\b`);
+export function syncCommandPattern(bin = "sitecms-js"): RegExp {
+  return bin === "sitecms" || bin === "sitecms-js"
+    ? /\bsitecms(?:-[a-z0-9]+)?\s+sync\b/
+    : new RegExp(`\\b${escapeRegExp(bin)}\\s+sync\\b`);
 }
 
 /** Namnet på ett script som redan kör `<bin> sync` (prebuild och build först), annars null. */
-export function findSyncScript(scripts: unknown, bin = "sitecms"): string | null {
+export function findSyncScript(scripts: unknown, bin = "sitecms-js"): string | null {
   const re = syncCommandPattern(bin);
   if (!scripts || typeof scripts !== "object") return null;
   const entries = Object.entries(scripts as Record<string, unknown>);
@@ -254,22 +257,30 @@ export type PrebuildEdit =
  * Lägger till `<bin> sync` i scripts.prebuild med så liten ändring som
  * möjligt. Kör något script redan `<bin> sync` (t.ex. build) ändras
  * inget. BOM, radslut, indrag och avslutande radbrytning bevaras.
+ *
+ * `script` väljer ett annat pre-script, t.ex. `"pregenerate"` (Nuxt: `nuxt
+ * generate` kör inte prebuild). Då räknas bara det scriptet och huvudscriptet
+ * (`generate`) som "kör redan sync", och det nya läggs före huvudscriptet.
  */
-export function addSyncToPrebuild(raw: string, bin = "sitecms"): PrebuildEdit {
+export function addSyncToPrebuild(raw: string, bin = "sitecms-js", script = "prebuild"): PrebuildEdit {
   const { bom, text, data } = parsePackageJson(raw);
   const scripts = (data.scripts && typeof data.scripts === "object" ? data.scripts : {}) as Record<string, unknown>;
-  const foundIn = findSyncScript(scripts, bin);
+  const main = script.replace(/^pre/, "") || "build";
+  const foundIn =
+    script === "prebuild"
+      ? findSyncScript(scripts, bin)
+      : findSyncScript(Object.fromEntries(Object.entries(scripts).filter(([k]) => k === script || k === main)), bin);
   if (foundIn) return { result: "ok", foundIn, text: raw };
 
   const command = `${bin} sync`;
-  const current = scripts.prebuild;
+  const current = scripts[script];
   const value = typeof current === "string" && current.trim() ? `${current} && ${command}` : command;
   const result: "added" | "extended" = current === undefined ? "added" : "extended";
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
 
   let edited: string | null = null;
   try {
-    edited = surgicalEdit(text, value, eol);
+    edited = surgicalEdit(text, value, eol, script, main);
   } catch {
     edited = null;
   }
@@ -281,51 +292,52 @@ export function addSyncToPrebuild(raw: string, bin = "sitecms"): PrebuildEdit {
       const { scripts: s, ...rest } = after;
       const { scripts: _before, ...restBefore } = data;
       valid =
-        (s as Record<string, unknown>)?.prebuild === value &&
+        (s as Record<string, unknown>)?.[script] === value &&
         JSON.stringify(rest) === JSON.stringify(restBefore) &&
         Object.keys(s as object).length === Object.keys(scripts).length + (current === undefined ? 1 : 0);
     } catch {
       valid = false;
     }
   }
-  if (!edited || !valid) edited = reserialize(text, data, scripts, value, eol);
+  if (!edited || !valid) edited = reserialize(text, data, scripts, value, eol, script, main);
   return { result, text: (bom ? "﻿" : "") + edited };
 }
 
-function surgicalEdit(text: string, value: string, eol: string): string | null {
+function surgicalEdit(text: string, value: string, eol: string, script: string, main: string): string | null {
   const root = scanJson(text);
   if (root.kind !== "object") return null;
   const scriptsMember = member(root, "scripts");
   const v = JSON.stringify(value);
+  const k = JSON.stringify(script);
 
   if (scriptsMember) {
     const scripts = scriptsMember.node;
     if (scripts.kind !== "object") return null;
-    const prebuild = member(scripts, "prebuild");
-    if (prebuild) {
+    const existing = member(scripts, script);
+    if (existing) {
       // Byt bara värdet.
-      return text.slice(0, prebuild.valueStart) + v + text.slice(prebuild.valueEnd);
+      return text.slice(0, existing.valueStart) + v + text.slice(existing.valueEnd);
     }
-    const build = member(scripts, "build");
+    const build = member(scripts, main);
     if (build) {
-      // Före build, med samma blanktecken och kolon-stil som build-raden.
+      // Före huvudscriptet (build), med samma blanktecken och kolon-stil som dess rad.
       const lead = leadingWhitespace(text, build);
       const colon = text.slice(build.keyEnd, build.valueStart);
-      const insert = `"prebuild"${colon}${v},${lead}`;
+      const insert = `${k}${colon}${v},${lead}`;
       return text.slice(0, build.keyStart) + insert + text.slice(build.keyStart);
     }
     const last = scripts.members.at(-1);
     if (last) {
       const lead = leadingWhitespace(text, last);
       const colon = text.slice(last.keyEnd, last.valueStart);
-      return text.slice(0, last.valueEnd) + `,${lead}"prebuild"${colon}${v}` + text.slice(last.valueEnd);
+      return text.slice(0, last.valueEnd) + `,${lead}${k}${colon}${v}` + text.slice(last.valueEnd);
     }
     // Tomt scripts-objekt.
     const lead = leadingWhitespace(text, scriptsMember);
     const inner = lead.includes("\n") ? lead.slice(lead.lastIndexOf("\n") + 1) : "";
     const unit = indentUnit(text);
     const colon = text.slice(scriptsMember.keyEnd, scriptsMember.valueStart);
-    const obj = lead.includes("\n") ? `{${eol}${inner}${unit}"prebuild"${colon}${v}${eol}${inner}}` : `{ "prebuild"${colon}${v} }`;
+    const obj = lead.includes("\n") ? `{${eol}${inner}${unit}${k}${colon}${v}${eol}${inner}}` : `{ ${k}${colon}${v} }`;
     return text.slice(0, scripts.start) + obj + text.slice(scripts.end);
   }
 
@@ -338,9 +350,9 @@ function surgicalEdit(text: string, value: string, eol: string): string | null {
   if (lead.includes("\n")) {
     const inner = lead.slice(lead.lastIndexOf("\n") + 1);
     const unit = indentUnit(text);
-    obj = `{${eol}${inner}${unit}"prebuild"${colon}${v}${eol}${inner}}`;
+    obj = `{${eol}${inner}${unit}${k}${colon}${v}${eol}${inner}}`;
   } else {
-    obj = `{ "prebuild"${colon}${v} }`;
+    obj = `{ ${k}${colon}${v} }`;
   }
   return text.slice(0, last.valueEnd) + `,${lead}"scripts"${colon}${obj}` + text.slice(last.valueEnd);
 }
@@ -350,14 +362,22 @@ function indentUnit(text: string): string {
 }
 
 /** Reserv: serialisera om hela filen med samma indrag, radslut och avslutande radbrytning. */
-function reserialize(text: string, data: JsonObject, scripts: Record<string, unknown>, value: string, eol: string): string {
+function reserialize(
+  text: string,
+  data: JsonObject,
+  scripts: Record<string, unknown>,
+  value: string,
+  eol: string,
+  script: string,
+  main: string,
+): string {
   let nextScripts: Record<string, unknown>;
-  if ("prebuild" in scripts || !("build" in scripts)) {
-    nextScripts = { ...scripts, prebuild: value };
+  if (script in scripts || !(main in scripts)) {
+    nextScripts = { ...scripts, [script]: value };
   } else {
     nextScripts = {};
     for (const [k, v] of Object.entries(scripts)) {
-      if (k === "build") nextScripts.prebuild = value;
+      if (k === main) nextScripts[script] = value;
       nextScripts[k] = v;
     }
   }
@@ -398,11 +418,11 @@ export type EnvUpsert = { result: "created" | "appended" | "replaced" | "unchang
 /**
  * Sätter NAME=value i en env-fils text utan att röra andra rader. En rad med
  * ett annat värde raderas inte utan kommenteras ut:
- *   # CMS_API_KEY=gammal (ersatt av sitecms init 2026-10-21)
+ *   # CMS_API_KEY=gammal (ersatt av sitecms-js init 2026-10-21)
  * `by` är kommandot som står i kommentaren. Anroparen avgör om ett annat
  * värde får ersättas (fråga / --force).
  */
-export function upsertEnvText(existing: string | null, name: string, value: string, date: string, by = "sitecms init"): EnvUpsert {
+export function upsertEnvText(existing: string | null, name: string, value: string, date: string, by = "sitecms-js init"): EnvUpsert {
   if (existing === null) return { result: "created", text: `${name}=${value}\n`, replaced: [] };
   const eol = existing.includes("\r\n") ? "\r\n" : "\n";
   const re = envLineRe(name);

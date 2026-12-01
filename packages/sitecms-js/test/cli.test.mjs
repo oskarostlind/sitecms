@@ -1,4 +1,4 @@
-// Det generiska CLI:t (dist/cli.js, kommandot `sitecms`) mot en lokal mock av sitecms.
+// Det generiska CLI:t (dist/cli.js, kommandot `sitecms-js`) mot en lokal mock av sitecms.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
@@ -7,7 +7,16 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addSyncToPrebuild, collectionSyncLines, collectionsForSync, findSyncScript, schemaVersionFor, upsertEnvText } from "../dist/cli/index.js";
+import {
+  addSyncToPrebuild,
+  collectionSyncLines,
+  collectionsForSync,
+  findSyncScript,
+  gitignoreMatches,
+  schemaVersionFor,
+  today,
+  upsertEnvText,
+} from "../dist/cli/index.js";
 
 const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const CLI = join(PKG_DIR, "dist", "cli.js");
@@ -73,9 +82,9 @@ function reset() {
   state.collectionsReport = null;
 }
 
-function run(cwd, args, extraEnv = {}) {
+function run(cwd, args, extraEnv = {}, cli = CLI) {
   return new Promise((resolvePromise) => {
-    const child = spawn(process.execPath, [CLI, ...args], {
+    const child = spawn(process.execPath, [cli, ...args], {
       cwd,
       env: { PATH: process.env.PATH, HOME: cwd, CMS_API_URL: baseUrl, ...extraEnv },
       stdio: ["ignore", "pipe", "pipe"],
@@ -105,16 +114,17 @@ const read = (dir, name) => readFileSync(join(dir, name), "utf8");
 
 test("hjälpare: bin-parametern i prebuild, sync-mönster och env-kommentar", () => {
   const edit = addSyncToPrebuild('{\n  "scripts": {\n    "build": "astro build"\n  }\n}\n');
-  assert.equal(edit.text, '{\n  "scripts": {\n    "prebuild": "sitecms sync",\n    "build": "astro build"\n  }\n}\n');
+  assert.equal(edit.text, '{\n  "scripts": {\n    "prebuild": "sitecms-js sync",\n    "build": "astro build"\n  }\n}\n');
   assert.equal(addSyncToPrebuild('{"scripts":{"build":"x"}}', "sitecms-astro").text, '{"scripts":{"prebuild":"sitecms-astro sync","build":"x"}}');
-  // Generiska `sitecms` räknar även adaptrarnas sync; en adapter bara sin egen.
+  // Generiska `sitecms-js` (och äldre `sitecms`) räknar även adaptrarnas sync; en adapter bara sin egen.
+  assert.equal(findSyncScript({ build: "sitecms sync && x" }), "build");
   assert.equal(findSyncScript({ build: "sitecms-next sync && next build" }), "build");
   assert.equal(findSyncScript({ build: "sitecms sync && x" }, "sitecms-next"), null);
   assert.equal(findSyncScript({ build: "npx sitecms-js sync" }), "build");
   assert.equal(findSyncScript({ build: "mysitecms sync" }), null);
   assert.equal(
     upsertEnvText("CMS_API_KEY=a\n", "CMS_API_KEY", "b", "2026-11-30").text,
-    "# CMS_API_KEY=a (ersatt av sitecms init 2026-11-30)\nCMS_API_KEY=b\n",
+    "# CMS_API_KEY=a (ersatt av sitecms-js init 2026-11-30)\nCMS_API_KEY=b\n",
   );
   assert.equal(schemaVersionFor({ pages: [] }), 1);
   assert.equal(schemaVersionFor({ pages: [], collections: [] }), 1);
@@ -133,9 +143,11 @@ test("init (generiskt, --no-install): env, gitignore, config från sitecms-js, p
   assert.equal(read(dir, ".gitignore"), ".env.local\n");
   const config = read(dir, "sitecms.config.mjs");
   assert.match(config, /^import \{ defineConfig \} from "sitecms-js";$/m);
-  assert.match(config, /`sitecms init`/);
+  assert.match(config, /`sitecms-js init`/);
   const pkg = JSON.parse(read(dir, "package.json"));
-  assert.equal(pkg.scripts.prebuild, "sitecms sync");
+  assert.equal(pkg.scripts.prebuild, "sitecms-js sync");
+  // Astro-projekt: tipset om adaptern.
+  assert.match(res.stdout, /Astro-projekt: använd hellre sitecms-astro \(npx sitecms-astro init\)/);
   assert.match(res.stdout, /Installera paketet: npm install sitecms-js@\^0\.1/);
   assert.match(res.stdout, /handleRevalidateWebhook/);
   assert.match(res.stdout, /deploy hook/);
@@ -270,7 +282,7 @@ test("doctor: allt grönt, varningar och fel (exit 1 vid fel)", async () => {
   const ok = await run(dir, ["doctor"]);
   assert.equal(ok.code, 0, ok.stderr + ok.stdout);
   assert.match(ok.stdout, /✔ sitecms-js \^0\.1\.0 i package\.json/);
-  assert.match(ok.stdout, /✔ scripts\.prebuild kör sitecms sync/);
+  assert.match(ok.stdout, /✔ scripts\.prebuild kör sitecms-js sync/);
   assert.match(ok.stdout, /✔ CMS_API_KEY finns \(\.env\.local/);
   assert.match(ok.stdout, /✔ sitecms\.config\.mjs: 1 sida, 1 fält/);
   assert.match(ok.stdout, /Ansluten till "Testsajt"/);
@@ -294,9 +306,80 @@ test("help och okänt kommando", async () => {
   const dir = project({});
   const help = await run(dir, ["--help"]);
   assert.equal(help.code, 0);
-  assert.match(help.stdout, /sitecms init \[nyckel\]/);
-  assert.match(help.stdout, /sitecms doctor/);
+  assert.match(help.stdout, /sitecms-js init \[nyckel\]/);
+  assert.match(help.stdout, /sitecms-js doctor/);
+  assert.doesNotMatch(help.stdout, /npx sitecms(?!-)/, "paketet sitecms finns inte på npm");
   const unknown = await run(dir, ["nope"]);
   assert.equal(unknown.code, 1);
-  assert.match(unknown.stderr, /Okänt kommando "nope"\. Kör sitecms help\./);
+  assert.match(unknown.stderr, /Okänt kommando "nope"\. Kör sitecms-js help\./);
+});
+
+test("hjälpare: addSyncToPrebuild med annat pre-script (pregenerate), gitignoreMatches och today", () => {
+  // pregenerate läggs före generate, och prebuild räknas inte som "kör redan sync".
+  const raw = '{\n  "scripts": {\n    "prebuild": "sitecms-nuxt sync",\n    "build": "nuxt build",\n    "generate": "nuxt generate"\n  }\n}\n';
+  const edit = addSyncToPrebuild(raw, "sitecms-nuxt", "pregenerate");
+  assert.equal(edit.result, "added");
+  assert.equal(
+    edit.text,
+    '{\n  "scripts": {\n    "prebuild": "sitecms-nuxt sync",\n    "build": "nuxt build",\n    "pregenerate": "sitecms-nuxt sync",\n    "generate": "nuxt generate"\n  }\n}\n',
+  );
+  assert.equal(addSyncToPrebuild(edit.text, "sitecms-nuxt", "pregenerate").result, "ok");
+  // Befintligt pregenerate förlängs; generate som redan kör sync räknas.
+  assert.equal(
+    addSyncToPrebuild('{"scripts":{"pregenerate":"x"}}', "sitecms-nuxt", "pregenerate").text,
+    '{"scripts":{"pregenerate":"x && sitecms-nuxt sync"}}',
+  );
+  assert.deepEqual(addSyncToPrebuild('{"scripts":{"generate":"sitecms-nuxt sync && nuxt generate"}}', "sitecms-nuxt", "pregenerate").result, "ok");
+  // Utan generate: sist i scripts.
+  assert.equal(addSyncToPrebuild('{"scripts":{"dev":"nuxt dev"}}', "sitecms-nuxt", "pregenerate").text, '{"scripts":{"dev":"nuxt dev","pregenerate":"sitecms-nuxt sync"}}');
+
+  assert.equal(gitignoreMatches(".env", ".env"), true);
+  assert.equal(gitignoreMatches(".env*", ".env.local"), true);
+  assert.equal(gitignoreMatches("/.env.local", ".env.local"), true);
+  assert.equal(gitignoreMatches("**/.env", ".env"), true);
+  assert.equal(gitignoreMatches(".env.local", ".env"), false);
+  assert.equal(gitignoreMatches("config/.env", ".env"), false);
+  assert.equal(gitignoreMatches("node_modules/", ".env"), false);
+  assert.equal(today(new Date(2026, 0, 5)), "2026-01-05");
+  assert.match(today(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("runCli med envFile och syncScripts (som sitecms-nuxt): .env, .gitignore, pregenerate, läser .env först", async () => {
+  reset();
+  const adapterCli = [
+    'import { runCli } from "sitecms-js/cli";',
+    'import { fileURLToPath } from "node:url";',
+    "await runCli({",
+    '  bin: "sitecms-x", packageName: "sitecms-js", version: "0.2.0", cliFile: fileURLToPath(import.meta.url),',
+    '  envFile: ".env", syncScripts: ["pregenerate", "inte-pre", "prebuild"],',
+    "});",
+    "",
+  ].join("\n");
+  const dir = project({
+    "package.json": JSON.stringify({ name: "nuxt-sajt", scripts: { build: "nuxt build", generate: "nuxt generate" } }, null, 2) + "\n",
+    ".gitignore": "node_modules\n",
+    "cli.mjs": adapterCli,
+  });
+  const cli = join(dir, "cli.mjs");
+  const res = await run(dir, ["init", GOOD_KEY, "--no-install"], {}, cli);
+  assert.equal(res.code, 0, res.stderr + res.stdout);
+  assert.equal(read(dir, ".env"), `CMS_API_KEY=${GOOD_KEY}\n`);
+  assert.equal(existsSync(join(dir, ".env.local")), false, "envFile ersätter .env.local");
+  assert.equal(read(dir, ".gitignore"), "node_modules\n.env\n");
+  const pkg = JSON.parse(read(dir, "package.json"));
+  assert.equal(pkg.scripts.prebuild, "sitecms-x sync");
+  assert.equal(pkg.scripts.pregenerate, "sitecms-x sync");
+  assert.equal(pkg.scripts["inte-pre"], undefined, "bara pre-scripts");
+  assert.deepEqual(Object.keys(pkg.scripts), ["prebuild", "build", "pregenerate", "generate"]);
+  assert.match(res.stdout, /"pregenerate": "sitecms-x sync" i package\.json/);
+
+  // Andra körningen: inget ändras, och .env läses före .env.local.
+  writeFileSync(join(dir, ".env.local"), "CMS_API_KEY=sk_fel_i_env_local\n");
+  const doctor = await run(dir, ["doctor"], {}, cli);
+  assert.match(doctor.stdout, /✔ CMS_API_KEY finns \(\.env och \.env\.local/);
+  assert.match(doctor.stdout, /Ansluten till "Testsajt"/, doctor.stdout + doctor.stderr);
+  const again = await run(dir, ["init", "--no-install"], {}, cli);
+  assert.equal(again.code, 0, again.stderr + again.stdout);
+  assert.match(again.stdout, /pregenerate \(scripts\.pregenerate kör redan sitecms-x sync\)/);
+  assert.match(again.stdout, /CMS_API_KEY i \.env \(fanns redan\)/);
 });

@@ -1,0 +1,126 @@
+{
+  "name": "sitecms-astro",
+  "version": "0.1.0",
+  "description": "Connect an Astro site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-astro init): typed client, integration with revalidate/preview/events endpoints, live preview, quote requests, cookie-free analytics, schema sync CLI. Built on sitecms-js. Koppla en Astro-sajt till sitecms med en nyckel och ett kommando: typad klient, integration med revalidate-, preview- och events-endpoints, live-förhandsgranskning, offertförfrågningar, cookiefri trafikmätning och CLI för schema-sync.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./integration": {
+      "types": "./dist/integration.d.ts",
+      "import": "./dist/integration.js",
+      "default": "./dist/integration.js"
+    },
+    "./endpoints": {
+      "types": "./dist/endpoints.d.ts",
+      "import": "./dist/endpoints.js",
+      "default": "./dist/endpoints.js"
+    },
+    "./middleware": {
+      "types": "./dist/middleware.d.ts",
+      "import": "./dist/middleware.js",
+      "default": "./dist/middleware.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
+    },
+    "./routes/revalidate": {
+      "types": "./dist/routes/revalidate.d.ts",
+      "import": "./dist/routes/revalidate.js",
+      "default": "./dist/routes/revalidate.js"
+    },
+    "./routes/events": {
+      "types": "./dist/routes/events.d.ts",
+      "import": "./dist/routes/events.js",
+      "default": "./dist/routes/events.js"
+    },
+    "./routes/preview": {
+      "types": "./dist/routes/preview.d.ts",
+      "import": "./dist/routes/preview.js",
+      "default": "./dist/routes/preview.js"
+    },
+    "./routes/middleware": {
+      "types": "./dist/routes/middleware.d.ts",
+      "import": "./dist/routes/middleware.js",
+      "default": "./dist/routes/middleware.js"
+    },
+    "./SitecmsAnalytics.astro": "./components/SitecmsAnalytics.astro",
+    "./env": {
+      "types": "./env.d.ts"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src",
+    "components",
+    "env.d.ts",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "license": "MIT",
+  "dependencies": {
+    "sitecms-js": "^0.1.0"
+  },
+  "peerDependencies": {
+    "astro": ">=5.0.0"
+  },
+  "engines": {
+    "node": "^18.17.1 || ^20.3.0 || >=22.0.0"
+  },
+  "keywords": [
+    "sitecms",
+    "cms",
+    "astro",
+    "astro-integration",
+    "withastro",
+    "headless",
+    "headless-cms",
+    "preview",
+    "live-preview",
+    "analytics",
+    "privacy-friendly",
+    "swedish",
+    "small-business",
+    "content-management"
+  ],
+  "scripts": {
+    "build:core": "npm run build --prefix ../sitecms-js",
+    "build": "npm run build:core && tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "prepublishOnly": "npm run clean && npm run build",
+    "typecheck": "npm run build:core && tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "astro": "^7.4.13",
+    "typescript": "^5.6.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/oskarostlind/sitecms.git",
+    "directory": "packages/sitecms-astro"
+  },
+  "homepage": "https://sitecms.se",
+  "bugs": {
+    "url": "https://github.com/oskarostlind/sitecms/issues"
+  },
+  "author": "Oskar Östlind",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "bin": {
+    "sitecms-astro": "./dist/cli.js"
+  }
+}
