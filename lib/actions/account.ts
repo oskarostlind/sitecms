@@ -6,7 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { db, memberships, users } from "@/lib/db";
 import { requireUser } from "@/lib/guard";
 import { cancelSubscriptionsForDeletion } from "@/lib/billing/cancel";
-import { deleteUserAccount } from "@/lib/account-deletion";
+import { DELETED_USER_LABEL, deleteUserAccount } from "@/lib/account-deletion";
 import { logActivity } from "@/lib/audit";
 import { signOut } from "@/lib/auth";
 
@@ -123,15 +123,16 @@ export async function closeAccountAction(formData: FormData): Promise<void> {
     redirect("/admin/konto?error=billing-cancel");
   }
 
+  // Utan adress: kontot raderas direkt efteråt och loggen anonymiseras (lib/account-deletion.ts).
   await logActivity({
     userId: user.id,
-    userEmail: user.email,
+    userEmail: DELETED_USER_LABEL,
     siteId: null,
     action: "account.delete",
-    detail: `Avslutade sitt konto (${user.email})`,
+    detail: "Avslutade sitt konto",
   });
 
-  await deleteUserAccount(user.id);
+  await deleteUserAccount(user.id, user.email);
 
   await signOut({ redirectTo: "/login?closed=1" });
 }

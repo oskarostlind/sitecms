@@ -1113,7 +1113,7 @@ async function main() {
     assert.equal(foreign.value, "Om", "den andra sajtens block rördes inte");
   });
 
-  await test("kontoradering anonymiserar release 1.0:s spår (revisioner, begäranden, poster, översättningar) — admin raderar och användaren själv", async () => {
+  await test("kontoradering anonymiserar release 1.0:s spår (revisioner, begäranden, poster, översättningar) och e-posten i aktivitetsloggen — admin raderar och användaren själv", async () => {
     const s = await freshSite(true);
     const [adminRow] = await db
       .insert(users)
@@ -1141,6 +1141,16 @@ async function main() {
         .insert(contentTranslations)
         .values({ siteId: s.id, entityType: "page", entityId: s.homeId, locale: "en", data: {}, updatedBy: victim.id })
         .onConflictDoUpdate({ target: [contentTranslations.siteId, contentTranslations.entityType, contentTranslations.entityId, contentTranslations.locale], set: { updatedBy: victim.id } });
+      // Aktivitetsloggen: en egen rad och en rad av ägaren som nämner adressen (annat skiftläge).
+      const [ownLog] = await db
+        .insert(auditLogs)
+        .values({ userId: victim.id, userEmail: victim.email, siteId: s.id, action: "blocks.update", detail: "Ändrade texten på Startsida" })
+        .returning({ id: auditLogs.id });
+      const [mentionLog] = await db
+        .insert(auditLogs)
+        .values({ userId: owner.id, userEmail: owner.email, siteId: s.id, action: "members.invite", detail: `Bjöd in ${victim.email.toUpperCase()} som redaktör` })
+        .returning({ id: auditLogs.id });
+      const logsBefore = new Date(Date.now() - 1000);
 
       let url: string | null = null;
       if (how === "admin raderar") {
@@ -1178,6 +1188,27 @@ async function main() {
         .from(contentRevisions)
         .where(eq(contentRevisions.createdByEmail, victim.email));
       assert.deepEqual(leaks, [], `${how}: ingen revision bär adressen`);
+
+      const [own] = await db.select().from(auditLogs).where(eq(auditLogs.id, ownLog.id));
+      assert.equal(own.userEmail, DELETED_USER_LABEL, `${how}: egna loggrader får "Borttagen användare"`);
+      assert.equal(own.detail, "Ändrade texten på Startsida", `${how}: fritext utan adress rörs inte`);
+      const [mention] = await db.select().from(auditLogs).where(eq(auditLogs.id, mentionLog.id));
+      assert.equal(mention.userEmail, owner.email, `${how}: andras loggrader behåller sin avsändare`);
+      assert.equal(mention.detail, `Bjöd in ${DELETED_USER_LABEL} som redaktör`, `${how}: adressen i andras fritext ersätts`);
+      const logLeaks = await db
+        .select({ id: auditLogs.id, action: auditLogs.action, detail: auditLogs.detail })
+        .from(auditLogs)
+        .where(sql`lower(${auditLogs.userEmail}) = lower(${victim.email}) or strpos(lower(coalesce(${auditLogs.detail}, '')), lower(${victim.email})) > 0`);
+      assert.deepEqual(logLeaks, [], `${how}: ingen loggrad bär adressen — inte heller raderingens egen rad`);
+      const deletionAction = how === "admin raderar" ? "users.delete" : "account.delete";
+      const deletionLogs = await db
+        .select({ detail: auditLogs.detail, userEmail: auditLogs.userEmail })
+        .from(auditLogs)
+        .where(and(eq(auditLogs.action, deletionAction), sql`${auditLogs.createdAt} >= ${logsBefore}`));
+      assert.equal(deletionLogs.length, 1, `${how}: raderingen loggas en gång`);
+      assert.ok(!deletionLogs[0].detail?.includes("Ska Raderas"), `${how}: raderingens rad saknar namnet`);
+      if (how === "användaren avslutar själv") assert.equal(deletionLogs[0].userEmail, DELETED_USER_LABEL);
+      else assert.equal(deletionLogs[0].userEmail, admin.email);
     }
     // Andras revisioner rörs inte.
     const [kept] = await db.select().from(contentRevisions).where(eq(contentRevisions.id, ownerRevision));

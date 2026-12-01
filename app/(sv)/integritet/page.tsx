@@ -68,6 +68,9 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Aktivitetslogg:</strong> vem som ändrade vad och när, så att ändringar kan följas upp och ångras.
+                Avslutar du ditt konto eller tas det bort, ersätts din e-postadress i loggen med &quot;Borttagen
+                användare&quot; – både på dina egna rader och där adressen nämns i andras (till exempel en inbjudan). Själva
+                raderingen loggas utan namn och e-postadress.
               </li>
               <li>
                 <strong>Var du hittade oss:</strong> vid ditt första besök sparar vi vilken sida du kom ifrån (till exempel

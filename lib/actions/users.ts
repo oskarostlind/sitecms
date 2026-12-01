@@ -111,14 +111,15 @@ export async function deleteUserAction(userId: string): Promise<void> {
     redirect("/admin/anvandare?error=billing-cancel");
   }
 
-  await deleteUserAccount(userId);
+  await deleteUserAccount(userId, target.email);
 
   await logActivity({
     userId: admin.id,
     userEmail: admin.email,
     siteId: null,
     action: "users.delete",
-    detail: `Tog bort användaren "${target.name}" (${target.email})`,
+    // Varken namn eller adress: kontot är raderat och loggen anonymiserad (lib/account-deletion.ts).
+    detail: target.role === "admin" ? "Tog bort ett administratörskonto" : "Tog bort ett användarkonto",
   });
 
   revalidatePath("/admin/anvandare");
