@@ -187,6 +187,7 @@ const anna = await getEntry("medarbetare", "anna");    // slug eller id, eller n
     },
   ],
   related: [
+    { href: "/guider/egna-innehallstyper-utan-databas", label: "Läs mer: egna innehållstyper utan egen databas", note: "Guide som jämför vägarna." },
     { href: "/docs/hamta-egna-innehallstyper-api", label: "Hämta egna innehållstyper från API:t", note: "Referens för utvecklaren." },
     { href: "/funktioner/flera-sprak", label: "Flera språk", note: "Text i poster kan översättas." },
     { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter", note: "Ge åtkomst till vissa samlingar." },

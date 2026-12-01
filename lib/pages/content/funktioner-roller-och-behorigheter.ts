@@ -174,6 +174,7 @@ const page: ContentPage = {
     },
   ],
   related: [
+    { href: "/guider/lata-flera-redigera-hemsidan", label: "Läs mer: låta flera anställda redigera hemsidan", note: "Guide om roller och godkännande, oavsett system." },
     { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering", note: "Grunden för Begär publicering." },
     { href: "/for-byraer", label: "sitecms för byråer", note: "Roller för kund och byrå." },
     { href: "/docs/roller-och-behorigheter", label: "Roller och behörigheter i dokumentationen" },

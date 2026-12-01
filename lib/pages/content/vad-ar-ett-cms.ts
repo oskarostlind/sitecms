@@ -53,6 +53,10 @@ const page: ContentPage = {
         },
         {
           type: "p",
+          text: "Fyra guider visar hur det går till i praktiken, oavsett system: [ångra en ändring på hemsidan](/guider/angra-andring-pa-hemsidan), [schemalägga inlägg och kampanjer](/guider/schemalagga-inlagg-pa-hemsidan), [låta flera anställda redigera hemsidan](/guider/lata-flera-redigera-hemsidan) och [göra hemsidan flerspråkig](/guider/flersprakig-hemsida).",
+        },
+        {
+          type: "p",
           text: "Det du oftast inte ändrar i ett CMS är sajtens uppbyggnad, till exempel hur sidorna ser ut eller vilka funktioner som finns. Det är medvetet. Det gör att du inte kan ha sönder något när du uppdaterar en text. Hur man gör steg för steg beskrivs i guiden [ändra text på hemsidan](/guider/andra-text-pa-hemsidan).",
         },
       ],
@@ -224,6 +228,7 @@ const page: ContentPage = {
     { href: "/for-utvecklare", label: "sitecms för utvecklare", note: "Koppla en sajt på ungefär tio minuter." },
     { href: "/funktioner", label: "Funktioner i sitecms", note: "Utkast, historik, språk och roller." },
     { href: "/basta-cms-for-smaforetag", label: "Bästa CMS för småföretag", note: "Ärlig översikt över vägarna." },
+    { href: "/for", label: "sitecms för olika branscher", note: "Bygg, hantverk, redovisning, frisör och restaurang." },
   ],
   cta: {
     title: "Har en utvecklare byggt din sajt?",

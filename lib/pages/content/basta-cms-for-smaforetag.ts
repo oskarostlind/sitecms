@@ -131,6 +131,7 @@ const page: ContentPage = {
   related: [
     { href: "/basta-cms-for-nextjs", label: "Bästa CMS för Next.js", note: "För utvecklare." },
     { href: "/for-foretag", label: "sitecms för företag" },
+    { href: "/for", label: "sitecms för olika branscher" },
     { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
     { href: "/priser", label: "Priser" },
   ],

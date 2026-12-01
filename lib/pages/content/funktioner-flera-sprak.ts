@@ -164,6 +164,7 @@ const posts = await getPosts({ locale: "en" });`,
     },
   ],
   related: [
+    { href: "/guider/flersprakig-hemsida", label: "Läs mer: flerspråkig hemsida", note: "Guide om adresser, hreflang och översättning." },
     { href: "/docs/flera-sprak-locale-api", label: "Flera språk med ?locale=", note: "API-referensen för utvecklaren." },
     { href: "/funktioner/egna-innehallstyper", label: "Egna innehållstyper", note: "Text i samlingar översätts också." },
     { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering", note: "Gäller varje språk för sig." },

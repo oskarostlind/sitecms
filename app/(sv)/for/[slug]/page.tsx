@@ -24,7 +24,7 @@ export default async function Page({ params }: Props) {
   return (
     <ContentPageView
       page={page}
-      trail={[{ label: "sitecms", href: "/" }, { label: page.title }]}
+      trail={[{ label: "sitecms", href: "/" }, { label: "Branscher", href: "/for" }, { label: page.title }]}
     />
   );
 }
