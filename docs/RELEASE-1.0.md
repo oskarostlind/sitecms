@@ -33,7 +33,7 @@ Scenarier skrivs som små filer under `e2e/`. Baslinje: inloggning, redigera blo
 kundsajten, inlägg skapa/publicera, medlemsinbjudan, låst sajt (billing), schema-sync via CLI.
 Utan Stripe-nycklar. Ska gå att köra i en ren container utan nätverk utöver npm-registret.
 
-**Så fungerar harnessen (implementerad):** `embedded-postgres` (riktig PG 18, pinnad devDependency) →
+**Så fungerar harnessen (implementerad):** `embedded-postgres` (riktig PG 18, pinnad i `e2e/package.json` med eget lås — inte i rotens beroenden; installeras av harnessen första gången) →
 bas-schema via `drizzle-kit export --sql` + `drizzle-manual/` via `scripts/migrate.ts` (pg-läge) → `e2e/seed.ts`
 (slumpade lösenord/nycklar) → `next build`/`next start` av panelen → fixturen i `e2e/fixtures/next` →
 10 scenarier i `e2e/scenarios/` med egen minirunner och Playwright-biblioteket. Testspecifik kod (mejl-utkorg,

@@ -1,0 +1,8 @@
+{
+  "name": "sitecms-e2e",
+  "private": true,
+  "description": "Egna beroenden för e2e-harnessen (npm run e2e i roten). Installeras automatiskt av e2e/lib/postgres.mjs första gången; rotens npm install drar inte in dem.",
+  "dependencies": {
+    "embedded-postgres": "18.3.0-beta.17"
+  }
+}
