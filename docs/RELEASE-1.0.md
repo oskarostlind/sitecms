@@ -959,6 +959,22 @@ villkorade satser — inga interaktiva transaktioner.
     (b) `saveEntity` skriver aldrig live utan publiceringsrätt, oavsett `draftMode`, och
     updateBlocks/savePost/updateSeoMeta använder guardens utkastläge.
 
+**Efter granskningen (integrationen, 2026-12-01):**
+
+- **Kontoradering** (`deleteUserAction`, `closeAccountAction` → `lib/account-deletion.ts`): i samma
+  transaktion som kontot raderas sätts `content_revisions.created_by` till null och
+  `created_by_email` till "Borttagen användare" (null betyder "systemet" i historiken),
+  `publish_requests.requested_by_email` till "Borttagen användare" (NOT NULL), och
+  `entries.created_by/updated_by` och `content_translations.updated_by` (uuid utan FK) till null.
+  Resten sköts som förut av FK: utkastens `updated_by/scheduled_by` och `publish_requests.requested_by`
+  (set null), kvoten, förhandsgranskningar och medlemskap (cascade). `audit_logs` behålls som
+  kontoraderingen alltid har gjort — release 1.0 lade inga nya person-fält på aktivitetsraderna.
+  Test i `test:permissions:db` ("kontoradering anonymiserar …").
+- **E2E:** scenario `20-granskning` provar fynd 1, 3, 6, 7 och 8 (inklusive Begär publicering på
+  ett översättningsspråk och kvoten) samt översättning av tjänster och SEO i webbläsaren. Cron-
+  routens svar har fortfarande bara `published`/`skippedLocked`/`failed` — `publishDue`:s `stopped`
+  syns i aktivitetsloggen, inte i cron-svaret.
+
 **Beslutat att inte ändra:** 400 `locale_unknown` för okänt `?locale=` (enligt kontraktet) och
 `collections: []` i GET schema (additivt).
 
