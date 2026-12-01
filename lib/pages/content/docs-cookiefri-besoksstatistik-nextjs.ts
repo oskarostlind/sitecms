@@ -11,7 +11,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Skapa routen \`app/api/sitecms/events/route.ts\` med en rad och lägg \`<SitecmsAnalytics />\` sist i \`<body>\`. Mätningen använder inga cookies, ingen localStorage och inget tredjepartsskript, och sitecms lagrar bara dagssummor, aldrig IP-adress eller user agent. Resultatet visas i panelen under SEO & Trafik. Kräver sitecms-next 0.6 eller senare.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "uppsattning",
@@ -27,6 +27,10 @@ const page: ContentPage = {
         {
           type: "p",
           text: "Komponenten renderar ingenting i förhandsgranskningen (draft mode). Inga nya miljövariabler behövs: routen använder `CMS_API_KEY`.",
+        },
+        {
+          type: "p",
+          text: "I andra ramverk är mätningen inbyggd i paketet: Astro-integrationen och Nuxt-modulen lägger till routen och skriptet själva, och i SvelteKit lägger du `<SitecmsAnalytics />` i layouten. Se [Astro](/docs/lagga-till-cms-i-astro), [Nuxt](/docs/lagga-till-cms-i-nuxt) och [SvelteKit](/docs/lagga-till-cms-i-sveltekit).",
         },
       ],
     },

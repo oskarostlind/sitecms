@@ -9,9 +9,9 @@ const page: ContentPage = {
     "Hämta SEO-titel, beskrivning och delningsbild per sida från sitecms och använd dem i Next.js generateMetadata, så att kunden kan ändra dem själv utan ny deploy.",
   eyebrow: "Dokumentation",
   schema: "Article",
-  answer: `Hämta innehållet med \`getContent()\`, läs sidans SEO-fält med \`seo(content, "sida")\` och returnera dem från \`generateMetadata\`. Du får \`title\`, \`description\` och \`ogImage\`, eller \`null\` om kunden inte fyllt i något. Kunden ändrar dem i panelen under SEO, och ändringen syns inom sekunder utan ny deploy.`,
+  answer: `Hämta innehållet med \`getContent()\`, läs sidans SEO-fält med \`seo(content, "sida")\` och returnera dem från \`generateMetadata\`. Du får \`title\`, \`description\` och \`ogImage\`, eller \`null\` om kunden inte fyllt i något. Kunden ändrar dem i panelen under SEO, och ändringen syns utan ny deploy när hen sparar, eller publicerar om sajten har utkastläge.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "enkelt",
@@ -60,6 +60,10 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
         {
           type: "p",
           text: "Per sida kan kunden ändra SEO-titel och beskrivning i panelen, och sidan får en SEO-poäng som visar vad som saknas. Du bestämmer vilka sidor som finns och läser fälten i koden. Ger du `seo()` en sida som saknas får du `null`.",
+        },
+        {
+          type: "p",
+          text: "Har sajten [flera språk](/docs/flera-sprak-locale-api) översätts SEO-titel och beskrivning per språk: hämta med `getContent({ locale })`, så ger `seo()` språkets värden med fallback till standardspråket. Delningsbilden delas mellan språken. Samma `seo()` finns i paketen för Astro, Nuxt, SvelteKit och ren JavaScript.",
         },
         {
           type: "tip",

@@ -11,7 +11,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Skicka formuläret från en server action med \`submitQuoteRequest()\` från \`sitecms-next\`, och bilagor först med \`uploadQuoteAttachment()\`. Förfrågan hamnar i panelen och kan mejlas till sajtens kontaktadress. Namn, svenskt telefonnummer, e-post, jobbtyp, beskrivning och samtycke krävs, och besökarens uppgifter sparas bara i panelen. Kräver sitecms-next 0.5 eller senare.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "vad-ar-det",
@@ -20,7 +20,7 @@ const page: ContentPage = {
         {
           type: "ul",
           items: [
-            "Förfrågan sparas i panelen och visas där för ägare och redaktörer.",
+            "Förfrågan sparas i panelen och visas där för ägare, redaktörer och [egna roller](/docs/roller-och-behorigheter) med behörigheten att läsa förfrågningar.",
             "Har sajten fyllt i \"E-post för förfrågningar\" under Inställningar mejlas den dit. Annars svarar API:t med `emailStatus: \"skipped\"`, och förfrågan finns ändå i panelen.",
             "Förfrågningar raderas efter 12 månader.",
             "Förfrågningar tas emot även om sajtens panel är låst: besökarnas förfrågningar ska aldrig tappas.",
@@ -95,7 +95,7 @@ const page: ContentPage = {
   faq: [
     {
       q: "Hur skickar jag ett kontaktformulär till sitecms?",
-      a: "Med `submitQuoteRequest()` från `sitecms-next` i en server action. Förfrågan sparas i panelen och mejlas till sajtens kontaktadress om den är ifylld.",
+      a: "Med `submitQuoteRequest()` från `sitecms-next` i en server action. Förfrågan sparas i panelen och mejlas till sajtens kontaktadress om den är ifylld. Samma funktion finns i klienten i `sitecms-astro`, `sitecms-nuxt` (`useSitecms(event)`), `sitecms-sveltekit` (`sitecms(event)`) och `sitecms-js`, alltid på servern.",
     },
     {
       q: "Är det ett offertformulär eller ett kontaktformulär?",
