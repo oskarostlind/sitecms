@@ -303,7 +303,7 @@ cache — samma som draft mode i andra ramverk. Token verifieras alltid mot site
 
 ## Trafik
 
-Besökare, sidvisningar, sidor, källor, länder och enheter visas i panelen under **SEK & Trafik** — utan cookies, utan
+Besökare, sidvisningar, sidor, källor, länder och enheter visas i panelen under **SEO & Trafik** — utan cookies, utan
 skript från tredje part och utan cookie-meddelande. På som standard (`analytics: true`); inga nya
 miljövariabler — routen använder samma `CMS_API_KEY`.
 
