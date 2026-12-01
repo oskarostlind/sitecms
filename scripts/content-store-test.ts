@@ -201,7 +201,7 @@ async function main() {
       const before = (await listRevisions(pageRef)).length;
       // Förskjutna starter: den sista startar ofta efter att den första redan har skrivit.
       const results = await Promise.all(
-        [0, 1, 2].map(async (i) => {
+        [0, 1, 2].map(async (i): Promise<Awaited<ReturnType<typeof publishDraft>>> => {
           if (i > 0) await new Promise((resolve) => setTimeout(resolve, i * 3));
           return publishDraft(pageRef, { actor, force: true, skipRevalidate: true });
         }),
