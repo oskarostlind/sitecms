@@ -14,6 +14,7 @@ import {
   articleJsonLd,
   breadcrumbJsonLd,
   faqJsonLd,
+  hreflangAlternates,
   personJsonLd,
   SITE_NAME,
   SITE_URL,
@@ -26,7 +27,7 @@ export const metadata: Metadata = {
   title: "Priser: 30 dagar gratis, inget kort",
   description:
     "Priser för sitecms: tre planer efter antal sajter, alla funktioner i alla planer. 30 dagar gratis utan kort, ingen bindningstid och ingen moms ovanpå.",
-  alternates: { canonical: "/priser" },
+  alternates: { canonical: "/priser", languages: hreflangAlternates("/priser", "/en/pricing") },
   openGraph: { type: "website", url: "/priser", title: "Priser för sitecms", description: "Tre planer efter antal sajter. 30 dagar gratis, inget kort." },
 };
 

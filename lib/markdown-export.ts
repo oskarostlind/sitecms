@@ -17,7 +17,7 @@ export function md(text: string): string {
 
 const cell = (t: string) => md(t).replace(/\|/g, "\\|").replace(/\n/g, " ");
 
-function blockMd(b: GuideBlock): string {
+export function blockMd(b: GuideBlock): string {
   switch (b.type) {
     case "p":
       return md(b.text);
@@ -44,20 +44,20 @@ function blockMd(b: GuideBlock): string {
   }
 }
 
-function sectionsMd(sections: GuideSection[]): string {
+export function sectionsMd(sections: GuideSection[]): string {
   return sections.map((s) => `## ${s.heading}\n\n${s.blocks.map(blockMd).join("\n\n")}`).join("\n\n");
 }
 
-function faqMd(faq: GuideFaq[]): string {
+export function faqMd(faq: GuideFaq[], heading = "Vanliga frågor"): string {
   if (!faq.length) return "";
-  return `## Vanliga frågor\n\n${faq.map((f) => `### ${f.q}\n\n${md(f.a)}`).join("\n\n")}`;
+  return `## ${heading}\n\n${faq.map((f) => `### ${f.q}\n\n${md(f.a)}`).join("\n\n")}`;
 }
 
-function sourcesMd(sources?: { title: string; url: string }[]): string {
+export function sourcesMd(sources?: { title: string; url: string }[]): string {
   return sources?.length ? `## Källor\n\n${sources.map((s) => `- [${s.title}](${s.url})`).join("\n")}` : "";
 }
 
-const join = (...parts: string[]) => parts.filter(Boolean).join("\n\n") + "\n";
+export const join = (...parts: string[]) => parts.filter(Boolean).join("\n\n") + "\n";
 
 export function guideToMarkdown(g: Guide): string {
   return join(

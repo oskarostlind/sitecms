@@ -80,9 +80,9 @@ export function SpaceHero({
 }
 
 /** Brödsmulor för mörkt hero-band. Sista posten är aktuell sida. */
-export function SpaceBreadcrumbs({ items }: { items: { label: string; href?: string }[] }) {
+export function SpaceBreadcrumbs({ items, label = "Brödsmulor" }: { items: { label: string; href?: string }[]; label?: string }) {
   return (
-    <nav aria-label="Brödsmulor" className="text-sm text-ink-muted">
+    <nav aria-label={label} className="text-sm text-ink-muted">
       <ol className="flex flex-wrap items-center gap-1.5">
         {items.map((item, i) => {
           const last = i === items.length - 1;
@@ -117,6 +117,14 @@ const NAV = [
   { key: "docs", href: "/docs", label: "Dokumentation" },
 ] as const;
 
+/** Engelska sidor (/en/…): egen meny och sidfot. Panelen och supporten är på svenska. */
+const NAV_EN = [
+  { key: "priser", href: "/en/pricing", label: "Pricing" },
+  { key: "jamfor", href: "/en/compare", label: "Compare" },
+  { key: "docs", href: "/en/docs", label: "Docs" },
+  { key: "fakta", href: "/en/what-is-sitecms", label: "What is sitecms?" },
+] as const;
+
 /**
  * Header + footer för guiderna, dokumentationen och integritetssidan.
  * Server-renderad: alla länkar syns för crawlern. På mobil hamnar huvudmenyn
@@ -125,28 +133,32 @@ const NAV = [
 export function GuideShell({
   children,
   active,
+  locale = "sv",
 }: {
   children: React.ReactNode;
   /** Markera aktuell sektion i huvudmenyn. */
-  active?: (typeof NAV)[number]["key"];
+  active?: "priser" | "jamfor" | "guider" | "docs" | "fakta";
+  locale?: "sv" | "en";
 }) {
   const year = new Date().getFullYear();
+  const en = locale === "en";
+  const nav = en ? NAV_EN : NAV;
   return (
     <div className="flex min-h-screen flex-col bg-neutral-50 text-neutral-900">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-space-950 text-ink">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 sm:flex-nowrap sm:px-6">
           <Link
-            href="/"
-            aria-label="sitecms startsida"
+            href={en ? "/en" : "/"}
+            aria-label={en ? "sitecms home" : "sitecms startsida"}
             className="flex h-14 shrink-0 items-center rounded-md sm:h-16"
           >
             <Logo tone="dark" size={26} />
           </Link>
           <nav
-            aria-label="Huvudmeny"
+            aria-label={en ? "Main menu" : "Huvudmeny"}
             className="order-last -mx-4 flex w-[calc(100%+2rem)] items-center gap-6 border-t border-white/10 px-4 py-2.5 text-sm font-medium sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0 sm:py-0"
           >
-            {NAV.map((item) => {
+            {nav.map((item) => {
               const current = active === item.key;
               return (
                 <Link
@@ -163,15 +175,15 @@ export function GuideShell({
               );
             })}
           </nav>
-          <nav aria-label="Konto" className="ml-auto flex h-14 items-center gap-1 sm:h-16 sm:gap-2">
+          <nav aria-label={en ? "Account" : "Konto"} className="ml-auto flex h-14 items-center gap-1 sm:h-16 sm:gap-2">
             <Link
               href="/login"
               className="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-white/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70"
             >
-              Logga in
+              {en ? "Log in" : "Logga in"}
             </Link>
             <Link href="/signup" className={pillClassName({ size: "sm" })}>
-              Skapa konto
+              {en ? "Create account" : "Skapa konto"}
             </Link>
           </nav>
         </div>
@@ -185,42 +197,82 @@ export function GuideShell({
           <div className="space-y-3 sm:col-span-1">
             <Logo tone="dark" size={26} />
             <p className="max-w-xs leading-relaxed text-ink-muted">
-              Innehållshantering för småföretag och deras utvecklare.
+              {en
+                ? "A Swedish headless CMS for small business websites built in Next.js. The panel and support are in Swedish."
+                : "Innehållshantering för småföretag och deras utvecklare."}
             </p>
           </div>
-          <FooterCol
-            title="Guider"
-            links={[
-              { href: "/guider#smaforetag", label: "För småföretag" },
-              { href: "/guider#utvecklare", label: "För utvecklare" },
-              { href: "/guider/andra-text-pa-hemsidan", label: "Ändra text på hemsidan" },
-              { href: "/guider/byta-bild-pa-hemsidan", label: "Byta bild på hemsidan" },
-            ]}
-          />
-          <FooterCol
-            title="Produkt"
-            links={[
-              { href: "/", label: "Startsida" },
-              { href: "/priser", label: "Priser" },
-              { href: "/jamfor", label: "Jämför CMS" },
-              { href: "/docs", label: "Dokumentation" },
-              { href: "/signup", label: "Skapa konto" },
-              { href: "/login", label: "Logga in" },
-            ]}
-          />
-          <FooterCol
-            title="Läs mer"
-            links={[
-              { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
-              { href: "/for-foretag", label: "För företag" },
-              { href: "/for-utvecklare", label: "För utvecklare" },
-              { href: "/ordlista", label: "Ordlista" },
-              { href: "/fakta", label: "Fakta" },
-              { href: "/om", label: "Om sitecms" },
-              { href: "/integritet", label: "Integritet" },
-              { href: "mailto:info@oskarostlind.se", label: "Kontakt" },
-            ]}
-          />
+          {en ? (
+            <>
+              <FooterCol
+                title="Product"
+                links={[
+                  { href: "/en", label: "Home" },
+                  { href: "/en/pricing", label: "Pricing" },
+                  { href: "/en/compare", label: "Compare CMS" },
+                  { href: "/en/docs", label: "Docs" },
+                  { href: "/signup", label: "Create account (Swedish)" },
+                ]}
+              />
+              <FooterCol
+                title="Learn more"
+                links={[
+                  { href: "/en/what-is-sitecms", label: "What is sitecms?" },
+                  { href: "/en/compare/sanity", label: "sitecms or Sanity" },
+                  { href: "/en/compare/payload", label: "sitecms or Payload" },
+                ]}
+              />
+              <FooterCol
+                title="Other"
+                links={[
+                  { href: "/", label: "Svenska" },
+                  { href: "/om", label: "About (Swedish)" },
+                  { href: "mailto:info@oskarostlind.se", label: "Contact" },
+                ]}
+              />
+            </>
+          ) : (
+            <>
+              <FooterCol
+                title="Guider"
+                links={[
+                  { href: "/guider#smaforetag", label: "För småföretag" },
+                  { href: "/guider#utvecklare", label: "För utvecklare" },
+                  { href: "/guider/andra-text-pa-hemsidan", label: "Ändra text på hemsidan" },
+                  { href: "/guider/byta-bild-pa-hemsidan", label: "Byta bild på hemsidan" },
+                ]}
+              />
+              <FooterCol
+                title="Produkt"
+                links={[
+                  { href: "/", label: "Startsida" },
+                  { href: "/priser", label: "Priser" },
+                  { href: "/jamfor", label: "Jämför CMS" },
+                  { href: "/docs", label: "Dokumentation" },
+                  { href: "/signup", label: "Skapa konto" },
+                  { href: "/login", label: "Logga in" },
+                ]}
+              />
+              <FooterCol
+                title="Läs mer"
+                links={[
+                  { href: "/vad-ar-ett-cms", label: "Vad är ett CMS?" },
+                  { href: "/for-foretag", label: "För företag" },
+                  { href: "/for-utvecklare", label: "För utvecklare" },
+                  { href: "/for-byraer", label: "För byråer" },
+                  { href: "/byta", label: "Byta CMS" },
+                  { href: "/for/byggforetag", label: "För byggföretag" },
+                  { href: "/for/restaurang", label: "För restauranger" },
+                  { href: "/en", label: "English" },
+                  { href: "/ordlista", label: "Ordlista" },
+                  { href: "/fakta", label: "Fakta" },
+                  { href: "/om", label: "Om sitecms" },
+                  { href: "/integritet", label: "Integritet" },
+                  { href: "mailto:info@oskarostlind.se", label: "Kontakt" },
+                ]}
+              />
+            </>
+          )}
         </div>
         <p className="mx-auto mt-12 max-w-6xl border-t border-white/10 pt-6 text-xs text-ink-subtle">
           &copy; {year} sitecms

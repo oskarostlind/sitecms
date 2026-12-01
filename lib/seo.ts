@@ -120,6 +120,8 @@ export function articleJsonLd(opts: {
   published: string;
   modified: string;
   type?: "Article" | "AboutPage" | "WebPage";
+  /** Språk för inLanguage. Standard svenska. */
+  lang?: "sv" | "en";
 }): JsonLd {
   const url = absoluteUrl(opts.path);
   return {
@@ -128,7 +130,7 @@ export function articleJsonLd(opts: {
     headline: opts.headline,
     name: opts.headline,
     description: opts.description,
-    inLanguage: "sv-SE",
+    inLanguage: opts.lang === "en" ? "en" : "sv-SE",
     datePublished: opts.published,
     dateModified: opts.modified,
     url,
@@ -154,4 +156,13 @@ export function faqJsonLd(path: string, faq: { q: string; a: string }[], plain: 
 /** Serialiserar en eller flera noder som ett @graph-dokument för <script type="application/ld+json">. */
 export function jsonLdScript(...nodes: JsonLd[]): string {
   return JSON.stringify({ "@context": "https://schema.org", "@graph": nodes }).replace(/</g, "\\u003c");
+}
+
+/**
+ * hreflang-par mellan svenska och engelska sidor (Next metadata: alternates.languages).
+ * Båda sidorna i ett par måste ange båda, annars ignorerar Google länkarna.
+ * x-default pekar på den svenska sidan: sitecms är byggt för svenska småföretag.
+ */
+export function hreflangAlternates(sv: string, en: string): Record<string, string> {
+  return { sv, en, "x-default": sv };
 }

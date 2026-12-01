@@ -1,3 +1,4 @@
+import { hreflangAlternates } from "@/lib/seo";
 import type { CSSProperties, ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,7 +16,7 @@ export const metadata: Metadata = {
   title: { absolute: "sitecms – låt kunden redigera hemsidan själv" },
   description:
     "Svenskt CMS för småföretag: ändra texter, bilder, nyheter och priser på hemsidan själv. Utvecklaren kopplar Next.js-sajten på tio minuter. 30 dagar gratis, inget kort.",
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", languages: hreflangAlternates("/", "/en") },
   openGraph: {
     title: "sitecms – låt kunden redigera hemsidan själv",
     description:

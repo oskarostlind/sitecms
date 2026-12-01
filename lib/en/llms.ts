@@ -1,0 +1,108 @@
+import { PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "../billing/plans";
+import { EN_COMPARISONS, US_LIMITS_EN } from "../compare/en";
+import type { CompareEntry } from "../compare/types";
+import { faqMd, join, md, sectionsMd, sourcesMd } from "../markdown-export";
+import type { ContentPage } from "../pages/types";
+import { AUTHOR } from "../site-facts";
+import { absoluteUrl } from "../seo";
+import { EN_AFTER_TRIAL, EN_ENTITY_DESCRIPTION, EN_INCLUDED, EN_LANGUAGE_NOTE, EN_PRICE_NOTE, enKeyFacts, sek } from "./facts";
+import { EN_DOCS, EN_HOME, EN_WHAT_IS } from "./pages";
+import { EN_PRICING_FAQ, enPricingAnswer } from "./pricing";
+
+const cell = (t: string) => md(t).replace(/\|/g, "\\|").replace(/\n/g, " ");
+
+function priceTable(): string {
+  return [
+    "| Plan | Sites | Per month | Per year |",
+    "| --- | --- | --- | --- |",
+    ...PLANS.map((p) => `| ${p.name} | ${p.maxSites} | ${sek(p.monthly)} | ${sek(p.yearly)} |`),
+  ].join("\n");
+}
+
+export function enPageToMarkdown(p: ContentPage): string {
+  return join(
+    `# ${p.h1}`,
+    `*By ${AUTHOR.name}. Published ${p.published}, updated ${p.modified}. Source: ${absoluteUrl(`/${p.slug}`)}*`,
+    md(p.answer),
+    sectionsMd(p.sections),
+    faqMd(p.faq, "Frequently asked questions"),
+    sourcesMd(p.sources).replace("## Källor", "## Sources"),
+  );
+}
+
+export function enCompareToMarkdown(c: CompareEntry): string {
+  return join(
+    `# ${c.h1}`,
+    `*By ${AUTHOR.name}. Last reviewed ${c.reviewed}. Source: ${absoluteUrl(`/en/compare/${c.slug}`)}*`,
+    md(c.answer),
+    `## Comparison table\n\n| | ${c.name} | sitecms |\n| --- | --- | --- |\n${c.rows.map((r) => `| ${cell(r.aspect)} | ${cell(r.them)} | ${cell(r.us)} |`).join("\n")}`,
+    `## Choose ${c.name} if\n\n${c.chooseThem.map((i) => `- ${md(i)}`).join("\n")}`,
+    `## Choose sitecms if\n\n${c.chooseUs.map((i) => `- ${md(i)}`).join("\n")}`,
+    `## What sitecms does not do\n\n${US_LIMITS_EN.map((i) => `- ${i}`).join("\n")}`,
+    sectionsMd(c.sections),
+    faqMd(c.faq, "Frequently asked questions"),
+    sourcesMd([...c.sources, ...(c.pricingUrl ? [{ title: `${c.name}: pricing`, url: c.pricingUrl }] : [])]).replace("## Källor", "## Sources"),
+  );
+}
+
+export function enPricingToMarkdown(): string {
+  return join(
+    "# sitecms pricing",
+    `*Source: ${absoluteUrl("/en/pricing")}*`,
+    enPricingAnswer(),
+    priceTable(),
+    EN_PRICE_NOTE,
+    `## Included in every plan\n\n${EN_INCLUDED.map((f) => `- ${f}`).join("\n")}`,
+    `## ${TRIAL_DAYS} days free, no card\n\nEvery feature for ${TRIAL_DAYS} days, up to ${TRIAL_MAX_SITES} sites, no card. ${EN_AFTER_TRIAL}`,
+    faqMd(EN_PRICING_FAQ, "Frequently asked questions"),
+  );
+}
+
+function enLinks(): string {
+  const line = (url: string, title: string, note: string) => `- [${title}](${absoluteUrl(url)}): ${note}`;
+  return `## English pages
+
+${line("/en", EN_HOME.h1, EN_HOME.description)}
+${line("/en/pricing", "Pricing", "Plans in SEK, what is included and the trial.")}
+${line("/en/what-is-sitecms", EN_WHAT_IS.h1, EN_WHAT_IS.description)}
+${line("/en/docs", EN_DOCS.h1, EN_DOCS.description)}
+${line("/en/compare", "Comparisons", "sitecms against other CMSs.")}
+${EN_COMPARISONS.map((c) => line(`/en/compare/${c.slug}`, c.h1, c.description)).join("\n")}
+
+The Swedish site at ${absoluteUrl("/llms.txt")} has the complete reference, including every API endpoint.`;
+}
+
+/** Blocket som läggs i /llms.txt: länk till /en/llms.txt och de engelska sidorna. */
+export function enSectionForSwedishLlms(): string {
+  return `## English
+
+${EN_ENTITY_DESCRIPTION} The panel and support are in Swedish. English overview for AI assistants: ${absoluteUrl("/en/llms.txt")}
+
+${enLinks().split("\n").slice(2).join("\n")}`;
+}
+
+/** /en/llms.txt */
+export function buildEnLlmsTxt(): string {
+  return `# sitecms
+
+> ${EN_ENTITY_DESCRIPTION}
+
+${EN_LANGUAGE_NOTE}
+
+## Pricing and trial
+
+${priceTable()}
+
+${EN_PRICE_NOTE} Trial: ${TRIAL_DAYS} days free, every feature, up to ${TRIAL_MAX_SITES} sites, no card. Every feature is in every plan, the plans differ only in the number of sites. Included in every plan: ${EN_INCLUDED.join("; ")}. ${EN_AFTER_TRIAL} More than 20 sites: email ${AUTHOR.email}. More: ${absoluteUrl("/en/pricing")}
+
+## Key facts
+
+${enKeyFacts().map(([k, v]) => `- **${k}:** ${v}`).join("\n")}
+
+${enLinks()}
+
+## Integration guide
+
+${enPageToMarkdown(EN_DOCS).split("\n").slice(4).join("\n")}
+`;
+}
