@@ -357,6 +357,45 @@ async function main() {
     await db.delete(seoMeta).where(eq(seoMeta.siteId, siteA.id));
     await db.delete(pages).where(eq(pages.id, pageQ.id));
   });
+  await test("granskning 4: lat publicering i GET väntar inte på revalidate-webhooken (och pingar en gång)", async () => {
+    // En kundsajt på loopback som svarar först efter 3 s (webhooken har 5 s timeout).
+    const { createServer } = await import("node:http");
+    let hits = 0;
+    const server = createServer((req, res) => {
+      hits += 1;
+      req.resume();
+      setTimeout(() => res.end("ok"), 3000);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as { port: number }).port;
+    // Testläge (lib/e2e.ts) släpper igenom webhooken till loopback.
+    process.env.SITECMS_E2E = "1";
+    await db.update(sites).set({ revalidateUrl: `http://127.0.0.1:${port}/api/revalidate` }).where(eq(sites.id, siteA.id));
+    try {
+      const live = (await loadLive(pageRef))!;
+      const before = await blockValue("hero.title");
+      await saveEntity(pageRef, applyPagePatch(live.data, [{ key: "hero.title", value: "Lat utan väntan" }]), { canPublish: true, draftMode: true, actor });
+      await scheduleDraft(pageRef, new Date(Date.now() + 5 * 60 * 1000), { actor });
+      await db.update(contentDrafts).set({ scheduledAt: new Date(Date.now() - 1000) }).where(eq(contentDrafts.siteId, siteA.id));
+      const started = Date.now();
+      const responses = await Promise.all([0, 1].map(() => keyContentGET(new Request("http://localhost/api/v1/site/content", { headers: { "x-api-key": key } }))));
+      const elapsed = Date.now() - started;
+      const bodies = (await Promise.all(responses.map((r) => r.json()))) as { pages: { blocks: { key: string; value: string }[] }[] }[];
+      assert.ok(elapsed < 2000, `svaret väntade på webhooken (${elapsed} ms)`);
+      assert.ok(bodies.some((b) => b.pages[0].blocks.find((x) => x.key === "hero.title")?.value === "Lat utan väntan"));
+      // Webhooken skickas ändå — i bakgrunden, en gång.
+      for (let i = 0; i < 100 && hits === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 3500));
+      assert.equal(hits, 1, "exakt ett anrop till kundsajten");
+      // Tillbaka till föregående live-läge för testerna efter.
+      const back = (await loadLive(pageRef))!;
+      await saveEntity(pageRef, applyPagePatch(back.data, [{ key: "hero.title", value: before ?? "" }]), { canPublish: true, draftMode: false, actor });
+    } finally {
+      delete process.env.SITECMS_E2E;
+      await db.update(sites).set({ revalidateUrl: null }).where(eq(sites.id, siteA.id));
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 
   await test("förhandsgranskningen: utkast ovanpå live, osparat ovanpå det", async () => {
     const { createPreviewSession, replacePreviewOverrides } = await import("../lib/preview");

@@ -44,7 +44,7 @@ import { sanitizeTranslationData, type TranslationData } from "@/lib/i18n/shapes
 import { getTranslation } from "@/lib/i18n/store";
 import { logActivity } from "@/lib/audit";
 import { isSiteLocked } from "@/lib/billing/guard";
-import { triggerSiteRevalidation } from "@/lib/revalidate";
+import { triggerSiteRevalidation, triggerSiteRevalidationInBackground } from "@/lib/revalidate";
 import {
   DEFAULT_LOCALE_KEY,
   servicesEntityId,
@@ -1220,10 +1220,17 @@ export type PublishDueSummary = {
  * uttryckligen om den), men två samtidiga körningar (cron + lat) kan aldrig
  * publicera samma utkast två gånger (claimDraft).
  *
- * `isLocked` byter ut billing-kontrollen (tester).
+ * `isLocked` byter ut billing-kontrollen (tester). `revalidate: "background"`
+ * skickar webhooken utan att vänta på den (läsvägar, se publishDueLazily).
  */
 export async function publishDue(
-  options: { siteId?: string; limit?: number; now?: Date; isLocked?: (siteId: string) => Promise<boolean> } = {},
+  options: {
+    siteId?: string;
+    limit?: number;
+    now?: Date;
+    isLocked?: (siteId: string) => Promise<boolean>;
+    revalidate?: "await" | "background";
+  } = {},
 ): Promise<PublishDueSummary> {
   const now = options.now ?? new Date();
   const limit = Math.max(1, Math.min(options.limit ?? 20, 500));
@@ -1296,7 +1303,10 @@ export async function publishDue(
     }
   }
 
-  for (const siteId of touched) await triggerSiteRevalidation(siteId);
+  for (const siteId of touched) {
+    if (options.revalidate === "background") triggerSiteRevalidationInBackground(siteId);
+    else await triggerSiteRevalidation(siteId);
+  }
   summary.sites = Array.from(touched);
   return summary;
 }
@@ -1320,14 +1330,15 @@ async function stopSchedule(ref: EntityRef, now: Date, reason: string): Promise<
 }
 
 /**
- * Lat publicering: körs före content-/posts-API:t och när panelen laddas för
- * sajten. Kostar en indexerad fråga när inget är schemalagt; fel sväljs —
- * API:t och panelen ska alltid svara.
+ * Lat publicering: körs före content-/posts-/collections-API:t och när panelen
+ * laddas för sajten. Kostar en indexerad fråga när inget är schemalagt; fel
+ * sväljs — API:t och panelen ska alltid svara. Revalidate-webhooken skickas i
+ * bakgrunden (after()): svaret väntar aldrig på kundens sajt.
  */
 export async function publishDueLazily(siteId: string): Promise<number> {
   try {
     if (!(await hasDueDrafts(siteId))) return 0;
-    return (await publishDue({ siteId, limit: 20 })).published;
+    return (await publishDue({ siteId, limit: 20, revalidate: "background" })).published;
   } catch (err) {
     console.error(`publishDueLazily: sajt ${siteId}`, err);
     return 0;

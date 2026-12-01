@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { eq } from "drizzle-orm";
 import { db, sites } from "@/lib/db";
 import { deliverSiteWebhook } from "@/lib/webhook-send";
@@ -44,5 +45,44 @@ export async function triggerSiteRevalidation(siteId: string): Promise<void> {
   } catch (err) {
     // Logga aldrig revalidate-URL:en (kan vara en hemlig deploy hook) — errorForLog maskerar URL:er.
     console.error(`triggerSiteRevalidation failed for site ${siteId}: ${errorForLog(err)}`);
+  }
+}
+
+/**
+ * Webhooken i bakgrunden — för läsvägar (lat publicering i API:ts GET och när
+ * panelen laddas) som inte får vänta upp till 5 s på kundens sajt. Körs via
+ * `after()` (Next.js håller funktionen vid liv tills den är klar); utanför en
+ * request (skript, tester) startas den utan await. Kastar aldrig.
+ *
+ * Samtidiga anrop för samma sajt i samma process slås ihop: pågår ett anrop
+ * redan körs EN omgång till när det är klart (så att den senaste ändringen
+ * alltid når sajten), i stället för ett anrop per begäran.
+ */
+export function triggerSiteRevalidationInBackground(siteId: string): void {
+  const run = () => coalescedRevalidation(siteId);
+  try {
+    after(run);
+  } catch {
+    void run();
+  }
+}
+
+const inFlight = new Map<string, { again: boolean }>();
+
+async function coalescedRevalidation(siteId: string): Promise<void> {
+  const running = inFlight.get(siteId);
+  if (running) {
+    running.again = true;
+    return;
+  }
+  const state = { again: false };
+  inFlight.set(siteId, state);
+  try {
+    do {
+      state.again = false;
+      await triggerSiteRevalidation(siteId);
+    } while (state.again);
+  } finally {
+    inFlight.delete(siteId);
   }
 }
