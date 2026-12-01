@@ -834,7 +834,7 @@ testsajterna har språken sv + en. Sidornas vägar provas genom att anropa samma
 | `admin/tillvaxt/page.tsx` | `page` | läser | admin | requireAdmin() | nej (läser) |
 | `admin/sites/new/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser() | nej (läser) |
 | `admin/reveal/consume/route.ts` | `POST` | skriver | ingen inloggning | ingen — raderar bara den egna engångscookien | ingen sajt |
-| `admin/sites/[siteId]/layout.tsx` | `layout` | läser | ingen inloggning | ingen behörighet (lat publicering av förfallna utkast); varje sida kontrollerar själv | nej (läser) |
+| `admin/sites/[siteId]/layout.tsx` | `layout` | läser | inloggad (eget konto) | inloggad; lat publicering av förfallna utkast bara efter medlemskapskontroll (getSiteRole); varje sida kontrollerar själv | nej (läser) |
 | `admin/sites/[siteId]/page.tsx` | `page` | läser | medlem (alla roller) | requireSiteAccessDetails; kort, genvägar, utkast (filterEntityItems), Väntar på publicering (listPendingPublishRequests) och logg (filterActivityRows) per behörighet | nej (läser) |
 | `admin/sites/[siteId]/aktivitet/page.tsx` | `page` | läser | medlem (alla roller) | requireSiteAccessDetails + filterActivityRows; Ångra bara med history.restore + content.publish | nej (läser) |
 | `admin/sites/[siteId]/forfragningar/page.tsx` | `page` | läser | quotes.view | requirePermission(siteId, "quotes.view") | nej (läser) |

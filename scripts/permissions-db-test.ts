@@ -1060,6 +1060,26 @@ async function main() {
     assert.equal(post.title, "Publicerat");
   });
 
+  await test("granskning 11: sajtens layout publicerar förfallna utkast bara för medlemmar", async () => {
+    const s = await freshSite(true);
+    const { default: SiteLayout } = await import("../app/(sv)/admin/sites/[siteId]/layout");
+    setUser(people["ägare"]);
+    await pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "Förfallen" }]);
+    setUser(null);
+    const { contentDrafts } = await import("../lib/db/schema");
+    await db.update(contentDrafts).set({ scheduledAt: new Date(Date.now() - 60_000) }).where(eq(contentDrafts.siteId, s.id));
+    const homeValue = async () => (await db.select({ value: blocks.value }).from(blocks).where(eq(blocks.id, s.homeBlockId)))[0].value;
+    // Inloggad men inte medlem: inget publiceras (och layouten själv redirectar inte).
+    setUser(people.outsider);
+    await SiteLayout({ children: null, params: Promise.resolve({ siteId: s.id }) });
+    assert.equal(await homeValue(), "Hej", "en icke-medlem satte igång publiceringen");
+    // Medlem (vilken roll som helst): förfallna utkast publiceras.
+    setUser(people["Säljare"]);
+    await SiteLayout({ children: null, params: Promise.resolve({ siteId: s.id }) });
+    setUser(null);
+    assert.equal(await homeValue(), "Förfallen");
+  });
+
   console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);
   if (errorSamples.size) {
     console.log("Fel efter guarden (guarden släppte igenom, testdatan räckte inte hela vägen — förväntat för vissa):");
