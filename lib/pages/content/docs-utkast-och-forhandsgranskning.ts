@@ -9,7 +9,7 @@ const page: ContentPage = {
   slug: "docs/utkast-och-forhandsgranskning",
   title: "Utkast och förhandsgranskning för utvecklare",
   h1: "Hur fungerar utkast och förhandsgranskning för utvecklaren?",
-  description: "Vad utkastläget i sitecms betyder för kundsajten: API:t lämnar bara ut publicerat innehåll, förhandsgranskningen visar utkastet och webhooken går vid publicering.",
+  description: "Vad utkastläget i sitecms betyder för kundsajten: API:t lämnar bara ut publicerat innehåll, förhandsgranskningen visar utkastet, webhooken går vid publicering.",
   eyebrow: "Dokumentation",
   schema: "Article",
   answer: "Med utkastläge sparas kundens ändringar som utkast. Innehålls-API:t lämnar fortfarande bara ut det publicerade, och revalidate-webhooken skickas när något publiceras. Live-förhandsgranskningen i panelen visar utkastet ovanpå det publicerade. Kundsajten behöver inga ändringar för utkastläget. Inlägg kan inte förhandsgranskas på kundsajten.",
