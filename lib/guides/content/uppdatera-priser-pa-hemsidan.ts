@@ -9,7 +9,7 @@ const guide: Guide = {
     "Så uppdaterar du tjänstepriser på hemsidan utan att missa något: regler om moms och \"från\"-priser, var priset gömmer sig och hur du meddelar en prishöjning.",
   primaryQuery: "uppdatera priser på hemsidan",
   published: "2026-10-18",
-  modified: "2026-10-18",
+  modified: "2026-12-01",
   intro: [
     "För att uppdatera priser på hemsidan ändrar du först prislistan i ditt redigeringsverktyg och sedan varje annat ställe där samma pris står: tjänstesidor, PDF:er, Google Företagsprofil och bokningssystem. Säljer du till privatpersoner ska priset anges inklusive moms.",
     "Den här guiden gäller tjänstepriser för småföretag, inte e-handel. Den går igenom reglerna, en checklista för var priserna finns och hur du berättar om en prishöjning.",
@@ -127,7 +127,7 @@ const guide: Guide = {
         {
           type: "tip",
           title: "Byggd av en byrå?",
-          text: "Ligger priserna i koden får du be utvecklaren om varje ändring, vilket kostar tid och pengar (se [vad en textändring kostar](/guider/vad-kostar-en-textandring)). Är sajten byggd i Next.js kan utvecklaren lägga priserna som redigerbara fält i ett CMS som [sitecms](/docs), så att du ändrar dem själv.",
+          text: "Ligger priserna i koden får du be utvecklaren om varje ändring, vilket kostar tid och pengar (se [vad en textändring kostar](/guider/vad-kostar-en-textandring)). Är sajten byggd i Next.js eller ett liknande ramverk kan utvecklaren lägga priserna som redigerbara fält i ett CMS som [sitecms](/for-foretag), så att du ändrar dem själv. Nya priser kan då [schemaläggas](/funktioner/schemalagd-publicering) till den dag de börjar gälla.",
         },
       ],
     },

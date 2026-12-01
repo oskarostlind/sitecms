@@ -9,7 +9,7 @@ const guide: Guide = {
     "Därför finns det ingen inloggning på en hemsida byggd i Next.js eller React, och tre sätt att kunna ändra texterna själv. Med färdigt mejl till utvecklaren.",
   primaryQuery: "hemsida byggd i react ändra text",
   published: "2026-10-18",
-  modified: "2026-10-18",
+  modified: "2026-12-01",
   intro: [
     "Inte direkt. På en hemsida byggd i Next.js eller React sitter texterna oftast i koden, så det finns ingen inloggning där du kan ändra dem.",
     "Det går att ändra på. Antingen ber du utvecklaren om varje ändring, låter utvecklaren koppla in ett redigeringsverktyg (ett så kallat headless CMS) eller bygger om sajten i en hemsidebyggare. Här är vad varje väg innebär och exakt vad du ska be utvecklaren om.",
@@ -117,7 +117,7 @@ const guide: Guide = {
           type: "ul",
           items: [
             "**[Sanity](https://www.sanity.io/pricing)**, **[Storyblok](https://storyblok.com/pricing)** och **[Contentful](https://contentful.com/plans)** är etablerade, internationella headless CMS med färdiga kopplingar till Next.js. Alla tre har en gratisnivå med begränsningar, till exempel i antal användare. Kolla deras prissidor för aktuella villkor.",
-            "**sitecms** är ett svenskt alternativ byggt för Next.js-sajter. Utvecklaren kopplar sajten med ett npm-paket och bjuder in dig som redaktör. Du ändrar texter, bilder och priser i fasta fält, kan inte råka ha sönder layouten och kan ångra senaste ändringen. Det går att prova i 30 dagar utan kort, och tekniken beskrivs i [dokumentationen](/docs). Priser finns på [prissidan](/priser).",
+            "**sitecms** är ett svenskt alternativ med paket för Next.js och för Astro, Nuxt och SvelteKit. Utvecklaren kopplar sajten med ett npm-paket och bjuder in dig som redaktör. Du ändrar texter, bilder och priser i fasta fält i en svensk panel och kan inte råka ha sönder layouten. Med [utkastläge](/funktioner/utkast-och-publicering) syns ändringen först när du publicerar, och tidigare versioner går att återställa. Det går att prova i 30 dagar utan kort, och tekniken beskrivs i [dokumentationen](/docs). Priser finns på [prissidan](/priser).",
           ],
         },
       ],

@@ -10,7 +10,7 @@ const guide: Guide = {
     "Hemsidebyggare, WordPress eller ett CMS till en skräddarsydd sajt? Så väljer ett litet företag, med en jämförelsetabell och frågor att ställa först.",
   primaryQuery: "cms eller hemsidebyggare",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   intro: [
     "En hemsidebyggare passar när du vill göra sajten själv och mallarna räcker. Ett CMS passar när sajten byggs av en utvecklare och du ändå ska kunna ändra innehållet. WordPress ligger mitt emellan: ett komplett system som du själv driftar.",
     "Valet handlar om tre saker: vem som bygger sajten, hur mycket du vill kunna ändra och vem som ska sköta tekniken efteråt.",
@@ -77,7 +77,7 @@ const guide: Guide = {
         },
         {
           type: "p",
-          text: `Exempel: en byggfirma med en sajt i Next.js som ska kunna ändra tjänstelistan själv. sitecms är ett svenskt CMS för sådana sajter. ${TRIAL_PHRASE}, och [priserna finns här](/priser). Det passar bara sajter byggda i Next.js, så fråga din utvecklare först.`,
+          text: `Exempel: en byggfirma med en sajt i Next.js som ska kunna ändra tjänstelistan och lägga upp referensjobb själv. sitecms är ett svenskt CMS för sådana sajter, med paket för Next.js, Astro, Nuxt, SvelteKit och ren JavaScript. ${TRIAL_PHRASE}, och [priserna finns här](/priser). Det passar bara sajter som en utvecklare har byggt i kod, så fråga din utvecklare först. Vad det kan och inte kan står på [funktionssidan](/funktioner).`,
         },
       ],
     },
