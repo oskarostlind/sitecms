@@ -1,4 +1,5 @@
 import type { CompareEntry } from "../types";
+import { LIMITS } from "../../site-facts";
 import { US } from "../us";
 
 const entry: CompareEntry = {
@@ -9,15 +10,15 @@ const entry: CompareEntry = {
   description:
     "Storyblok eller sitecms? En visuell editor mot strukturerade fält, plus prismodell, flera språk och när Storyblok är det bättre valet.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   reviewed: "2026-11-30",
   answer:
-    "Välj Storyblok om redaktörerna ska bygga och flytta sidor visuellt i en editor, eller om sajten behöver flera språk. Välj sitecms om kunden bara ska fylla i texter, bilder, nyheter och priser i färdiga fält på en liten Next.js-sajt. Storyblok är byggt för redaktionellt arbete på sidnivå, sitecms för enkelhet.",
+    "Välj Storyblok om redaktörerna ska bygga och flytta sidor visuellt i en editor. Välj sitecms om kunden bara ska fylla i texter, bilder, nyheter och priser i färdiga fält på en liten sajt byggd i kod, till exempel i Next.js eller Astro. Storyblok är byggt för redaktionellt arbete på sidnivå, sitecms för enkelhet.",
   summary:
     "Headless CMS som tjänst med en visuell editor där den riktiga sajten visas i en iframe och går att klicka i. Visual Editor ingår på alla planer.",
   pricingModel:
     "Fyra nivåer från en gratisplan till Premium och Elite. Vissa planer har pris per extra användarplats, och gränser på språk, trafik och API-anrop skiljer mellan nivåerna.",
-  bestFor: "Redaktörer som vill bygga och ordna sidor visuellt, och projekt som behöver flera språk.",
+  bestFor: "Redaktörer som vill bygga och ordna sidor visuellt av block som utvecklaren har förberett.",
   officialUrl: "https://www.storyblok.com/",
   pricingUrl: "https://www.storyblok.com/pricing",
   rows: [
@@ -60,13 +61,13 @@ const entry: CompareEntry = {
   chooseThem: [
     "Redaktörerna ska kunna bygga och flytta runt sidor själva, inte bara fylla i fält.",
     "Kunden vill klicka direkt på sajten för att ändra den.",
-    "Sajten ska finnas på flera språk.",
     "Det är flera redaktörer som arbetar tillsammans med arbetsflöden.",
   ],
   chooseUs: [
     "Du vill att layouten ska vara låst och att kunden bara kan ändra innehåll.",
     "Sajten är liten och du vill ha få, tydliga fält i stället för en sidbyggare.",
     "Du vill ha ett fast pris per sajt utan pris per användare.",
+    "Du vill ha flera språk utan att antalet språk styrs av planen.",
   ],
   sections: [
     {
@@ -91,7 +92,7 @@ const entry: CompareEntry = {
     },
     {
       q: "Kan sitecms hantera flera språk som Storyblok?",
-      a: "Nej. Storyblok har flerspråkighet på alla planer, men sitecms har inte stöd för flera språkversioner av innehåll.",
+      a: `Ja, [upp till ${LIMITS.locales} språk per sajt](/funktioner/flera-sprak) i alla planer. Storyblok har flerspråkighet på alla planer, men antalet språk begränsas av planen och den fria har två. I sitecms översätts fälten, medan sidornas uppbyggnad är densamma på alla språk.`,
     },
     {
       q: "Vilket är enklast för en icke-teknisk kund?",
