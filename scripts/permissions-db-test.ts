@@ -1041,6 +1041,25 @@ async function main() {
     assert.equal((await db.select().from(posts).where(inArray(posts.id, [extra.id, s.draftPostId]))).length, 0);
   });
 
+  await test("granskning 10: Ångra två gånger samtidigt — bara en ångring går igenom", async () => {
+    const s = await freshSite(false);
+    setUser(people["ägare"]);
+    await run("savePost", () => postActions.savePost(fd({ siteId: s.id, postId: s.publishedPostId, title: "Ändrad titel" })));
+    const [log] = await db
+      .select({ id: auditLogs.id })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.siteId, s.id), eq(auditLogs.action, "posts.update")));
+    assert.ok(log, "ångringsbar loggpost");
+    const results = await Promise.all([0, 1, 2].map(() => undoActions.undoActivity(log.id)));
+    setUser(null);
+    assert.equal(results.filter((r) => r.ok).length, 1, JSON.stringify(results));
+    assert.ok(results.filter((r) => !r.ok).every((r) => !r.ok && r.error === "Ändringen är redan ångrad."), JSON.stringify(results));
+    const undoLogs = await db.select().from(auditLogs).where(and(eq(auditLogs.siteId, s.id), eq(auditLogs.action, "activity.undo")));
+    assert.equal(undoLogs.length, 1, "en enda ångring loggad");
+    const [post] = await db.select({ title: posts.title }).from(posts).where(eq(posts.id, s.publishedPostId));
+    assert.equal(post.title, "Publicerat");
+  });
+
   console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);
   if (errorSamples.size) {
     console.log("Fel efter guarden (guarden släppte igenom, testdatan räckte inte hela vägen — förväntat för vissa):");

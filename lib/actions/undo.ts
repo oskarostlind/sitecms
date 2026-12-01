@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { auditLogs, blocks, posts } from "@/lib/db/schema";
@@ -127,7 +127,8 @@ async function applyUndo(siteId: string, data: UndoData, actor: { userId: string
 /**
  * Ångrar en ändring utifrån ögonblicksbilden i aktivitetsloggen.
  *
- * Varje post kan bara ångras en gång (undoneAt sätts), och åtkomsten
+ * Varje post kan bara ångras en gång (undoneAt sätts atomiskt innan
+ * ångringen görs — villkorad UPDATE … WHERE undone_at IS NULL), och åtkomsten
  * kontrolleras mot sajten som posten hör till — en kund kan aldrig ångra
  * något på någon annans sajt. Själva ångrandet loggas i sin tur, så
  * historiken förblir komplett.
@@ -160,12 +161,33 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
     return { ok: false, error: "Den här händelsen går inte att ångra." };
   }
 
+  // Markera posten som ångrad FÖRST, atomiskt: bara den som flyttar undone_at
+  // från NULL får ångra (två samtidiga klick ångrar aldrig två gånger).
+  const undoneAt = new Date();
+  const claimed = await db
+    .update(auditLogs)
+    .set({ undoneAt })
+    .where(and(eq(auditLogs.id, logId), isNull(auditLogs.undoneAt)))
+    .returning({ id: auditLogs.id });
+  if (claimed.length !== 1) {
+    return { ok: false, error: "Ändringen är redan ångrad." };
+  }
+
   let detail: string;
 
   try {
     detail = await applyUndo(entry.siteId, entry.undoData, { userId: user.id, email: user.email });
   } catch (err) {
     console.error("undoActivity: kunde inte återställa", err);
+    // Ångringen gick inte igenom — släpp markeringen så att den kan provas igen.
+    try {
+      await db
+        .update(auditLogs)
+        .set({ undoneAt: null })
+        .where(and(eq(auditLogs.id, logId), eq(auditLogs.undoneAt, undoneAt)));
+    } catch (releaseErr) {
+      console.error("undoActivity: kunde inte släppa markeringen", releaseErr);
+    }
     return { ok: false, error: "Kunde inte ångra ändringen. Försök igen." };
   }
 
@@ -175,15 +197,6 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
     }
   } catch (err) {
     console.error("undoActivity: kunde inte skriva revision", err);
-  }
-
-  try {
-    await db
-      .update(auditLogs)
-      .set({ undoneAt: new Date() })
-      .where(eq(auditLogs.id, logId));
-  } catch (err) {
-    console.error("undoActivity: kunde inte markera posten som ångrad", err);
   }
 
   await logActivity({
