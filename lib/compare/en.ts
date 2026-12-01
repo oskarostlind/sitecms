@@ -27,6 +27,8 @@ const US = {
   roles: `Owner and editor, plus up to ${LIMITS.roles} custom roles per site built from ${LIMITS.permissions} permissions, for example only certain pages or collections, or saving drafts without the right to publish. Settings, members and billing stay with the owner. Unlimited editors.`,
   api: "A REST API for pages, posts, services and custom content types, with `?locale=` for languages. No GraphQL.",
   ops: "No operations for you. The developer only runs the customer's website.",
+  update:
+    "The change shows within seconds of the customer saving, or publishing if the site has draft mode. The panel calls the site's revalidate route, so no new deploy is needed. A fully static site has to be rebuilt, for example through a deploy hook.",
 };
 
 /** Same list as EN_LIMITS in lib/en/facts.ts (one English truth, mirror of US_LIMITS). */
@@ -378,7 +380,528 @@ const contentful: CompareEntry = {
   ],
 };
 
-export const EN_COMPARISONS: CompareEntry[] = [sanity, payload, strapi, contentful];
+const storyblok: CompareEntry = {
+  slug: "storyblok",
+  name: "Storyblok",
+  title: "sitecms or Storyblok",
+  h1: "sitecms or Storyblok: a visual editor or simple fields?",
+  description:
+    "Storyblok or sitecms? A visual editor against structured fields, plus pricing model, multiple languages and when Storyblok is the better choice.",
+  published: "2026-12-01",
+  modified: "2026-12-01",
+  reviewed: "2026-11-30",
+  answer:
+    "Choose Storyblok if the editors should build and rearrange pages visually in an editor. Choose sitecms if the customer only needs to fill in text, images, news and prices in fixed fields on a small site built in code, for example with Astro, Nuxt, SvelteKit or Next.js. Storyblok is built for editorial work at page level, sitecms for simplicity.",
+  summary:
+    "A headless CMS as a service with a visual editor where the real site is shown in an iframe and can be clicked. The Visual Editor is included in every plan.",
+  pricingModel:
+    "Four tiers from a free plan to Premium and Elite. Some plans charge per extra user seat, and the limits on languages, traffic and API calls differ between tiers.",
+  bestFor: "Editors who want to build and arrange pages visually from blocks the developer has prepared.",
+  officialUrl: "https://www.storyblok.com/",
+  pricingUrl: "https://www.storyblok.com/pricing",
+  rows: [
+    { aspect: "What it is", them: "A headless CMS as a service, focused on visual editing of pages.", us: US.type },
+    {
+      aspect: "Pricing model",
+      them: "A free plan, two paid plans billed monthly or yearly, and Premium and Elite on quote. Limits on users, languages, traffic and API calls. See their pricing page.",
+      us: US.pricing,
+    },
+    {
+      aspect: "How the editor works",
+      them: "The Visual Editor: the site is shown in an iframe and the editor clicks in it to open the right block in the editor. Pages are built from blocks.",
+      us: US.edit,
+    },
+    {
+      aspect: "Preview",
+      them: "Included in every plan. The site has to be set up with Storyblok's library and a preview bridge, and the preview needs HTTPS.",
+      us: US.preview,
+    },
+    { aspect: "Next.js", them: "Works with Next.js, but you build the components that correspond to Storyblok's blocks.", us: US.nextjs },
+    { aspect: "Multiple languages", them: "Included in every plan. The number of languages is limited by plan, and the free plan has two.", us: US.i18n },
+    { aspect: "Flexibility", them: "High. Blocks and components are modelled, and the editor combines them.", us: US.model },
+  ],
+  chooseThem: [
+    "The editors should be able to build and move pages around themselves, not just fill in fields.",
+    "The customer wants to click straight on the site to change it.",
+    "Several editors work together with workflows.",
+  ],
+  chooseUs: [
+    "You want the layout to be locked, so the customer can only change content.",
+    "The site is small and you want a few clear fields instead of a page builder.",
+    "You want a fixed price per site without a price per user.",
+    "You want multiple languages without the number of languages depending on the plan.",
+  ],
+  sections: [
+    {
+      id: "free-pages-or-fixed-fields",
+      heading: "Free-form pages or fixed fields?",
+      blocks: [
+        {
+          type: "p",
+          text: "The main difference is how much the editor is allowed to change. In Storyblok the editor builds pages from blocks the developer has prepared, which gives freedom but also more ways to make a page look odd. In sitecms there are only the fields the developer has exposed, so the layout is fixed. Which is better depends on the customer: a marketing department often wants the freedom, a hairdresser or a builder usually wants the safety.",
+        },
+      ],
+    },
+  ],
+  faq: [
+    {
+      q: "Is Storyblok free?",
+      a: "There is a free plan, Starter, which is described as limited and meant for testing and personal projects. It has limits on users and languages, among other things. See Storyblok's pricing page for the current limits.",
+    },
+    {
+      q: "Does sitecms have a visual editor?",
+      a: "Not a page builder. sitecms has live preview, where the site is shown next to the fields and updates as the editor types, and click-to-edit on marked elements. The editor does not rebuild pages.",
+    },
+    {
+      q: "Can sitecms handle multiple languages like Storyblok?",
+      a: `Yes, [up to ${LIMITS.locales} languages per site](/en/features#languages) in every plan. Storyblok has multiple languages in every plan, but the number of languages is limited by plan and the free plan has two. In sitecms the fields are translated, while the structure of the pages is the same in every language.`,
+    },
+    {
+      q: "Which is simplest for a non-technical customer?",
+      a: "For a customer who only changes text and prices, sitecms is simpler because there are fewer choices. For a customer who builds pages, Storyblok fits better.",
+    },
+  ],
+  sources: [
+    { title: "Storyblok – Pricing", url: "https://www.storyblok.com/pricing" },
+    { title: "Storyblok – Visual Editor", url: "https://www.storyblok.com/docs/concepts/visual-editor" },
+  ],
+};
+
+const prismic: CompareEntry = {
+  slug: "prismic",
+  name: "Prismic",
+  title: "sitecms or Prismic",
+  h1: "sitecms or Prismic: slices or fixed fields?",
+  description:
+    "Prismic or sitecms? Slices and the Page Builder against fixed fields: pricing per repository, multiple languages, preview and when Prismic fits better.",
+  published: "2026-12-01",
+  modified: "2026-12-01",
+  reviewed: "2026-11-30",
+  answer:
+    "Choose Prismic if the editors should build pages from reusable sections (slices). Choose sitecms if the customer only needs to fill in fixed fields for text, images, news and prices on a small site built in code, at a fixed price per site. Prismic gives the editor more freedom, sitecms gives you fewer things to set up.",
+  summary:
+    "A headless CMS as a service where pages are built from slices: reusable sections that the developer defines and the editor puts together.",
+  pricingModel:
+    "One plan per repository, that is per workspace with its own content and users. The tiers raise the limits on users, languages, API calls and bandwidth. The free plan has hard caps, and some paid tiers let you exceed the limits for a fee.",
+  bestFor: "Marketing teams who want to put pages together from sections themselves, often in several languages.",
+  officialUrl: "https://prismic.io/",
+  pricingUrl: "https://www.prismic.io/pricing",
+  rows: [
+    {
+      aspect: "What it is",
+      them: "A headless CMS as a service. Pages are built from slices, and each slice gets a React component in your code.",
+      us: US.type,
+    },
+    {
+      aspect: "Pricing model",
+      them: "Priced per repository (a workspace with its own content and users). The tiers raise the limits on users, languages, API calls and bandwidth. The free plan has caps and is locked when they are exceeded, and some paid tiers allow going over for a fee. See their pricing page for amounts.",
+      us: US.pricing,
+    },
+    {
+      aspect: "How the editor works",
+      them: "The editor builds pages from slices. The Page Builder shows live thumbnails of each slice while the content is written.",
+      us: US.edit,
+    },
+    {
+      aspect: "Preview",
+      them: "Both a live preview (a route that renders individual slices) and a preview of the whole site with draft mode, documented for Next.js.",
+      us: US.preview,
+    },
+    { aspect: "Next.js", them: "A documented integration built around the App Router, with automatically generated types.", us: US.nextjs },
+    {
+      aspect: "Multiple languages",
+      them: "Supported in every plan. The number of languages is limited by tier. In the Next.js guide the language is a route segment (`app/[lang]`).",
+      us: US.i18n,
+    },
+    { aspect: "Flexibility", them: "High for page layout: slices are unlimited in every plan, as are document types and files.", us: US.model },
+  ],
+  chooseThem: [
+    "The editors should be able to build and change the structure of pages themselves, with sections such as hero, text and calls to action.",
+    "You want a preview of individual sections while the content is being written.",
+    "You are a marketing team with several users and want to pay per workspace.",
+  ],
+  chooseUs: [
+    "The site is small and the customer only needs to change text, images, news and prices.",
+    "You do not want the customer to be able to change the structure of the pages, only the content of fixed fields.",
+    "You want an unlimited number of editors at a fixed price per site.",
+    "You would rather not model slices and build components for them.",
+  ],
+  sections: [
+    {
+      id: "slices-or-fields",
+      heading: "What is the difference between slices and fixed fields?",
+      blocks: [
+        {
+          type: "p",
+          text: "With Prismic the editor puts a page together from sections you have built, and can add, move and remove them. That gives freedom, but also a more complicated interface and more things that can change. With sitecms the page has fixed fields, such as heading, introduction and image, and the editor fills them in. It is less flexible and harder to get wrong.",
+        },
+      ],
+    },
+  ],
+  faq: [
+    {
+      q: "Is Prismic free?",
+      a: "There is a free plan with caps on users, languages, API calls and bandwidth, and projects are locked if they exceed it. The paid tiers raise the limits. Current limits and amounts are on Prismic's pricing page.",
+    },
+    {
+      q: "Does Prismic have preview?",
+      a: "Yes, preview is included in every plan according to their pricing page, both a live preview of slices and a preview of the whole site. sitecms also has live preview, but with fixed fields instead of slices.",
+    },
+    {
+      q: "Does Prismic support multiple languages?",
+      a: `Yes, in every plan, but the number of languages is limited by tier. sitecms has [up to ${LIMITS.locales} languages per site](/en/features#languages) in every plan.`,
+    },
+    {
+      q: "Can I move from Prismic to sitecms?",
+      a: "Yes, if the content fits fixed fields, posts, services and custom content types. Pages built from slices do not fit, because the editor in sitecms cannot change the structure of pages, and then you should stay. There is no automatic import.",
+    },
+  ],
+  sources: [
+    { title: "Prismic – Pricing", url: "https://www.prismic.io/pricing" },
+    { title: "Prismic Docs – Next.js", url: "https://www.prismic.io/docs/nextjs" },
+  ],
+};
+
+const datocms: CompareEntry = {
+  slug: "datocms",
+  name: "DatoCMS",
+  title: "sitecms or DatoCMS",
+  h1: "sitecms or DatoCMS: a GraphQL CMS or a ready-made panel?",
+  description:
+    "DatoCMS or sitecms? A pricing model with add-ons and usage, GraphQL, languages and preview, and when DatoCMS fits better than a ready-made panel.",
+  published: "2026-12-01",
+  modified: "2026-12-01",
+  reviewed: "2026-11-30",
+  answer:
+    "Choose DatoCMS if you want a flexible headless CMS with GraphQL and your own models, and are prepared to build fetching and preview yourself. Choose sitecms if you want a ready-made panel for text, images, news, prices and simpler custom content types on a small site, at a fixed price per site. DatoCMS is a building block, sitecms is a finished solution.",
+  summary:
+    "A headless CMS as a service with a GraphQL API for content, custom models and multiple languages, priced as a base plus add-ons by usage.",
+  pricingModel:
+    "The plans Free, Professional and Enterprise. Professional has a base that includes one project, with add-ons per project, editor, language and model and usage-based charges for records, bandwidth and API calls. Free has hard caps, while Professional has soft limits for a fee.",
+  bestFor: "Developers and agencies who want a flexible, API-driven CMS with GraphQL and custom content models.",
+  officialUrl: "https://www.datocms.com/",
+  pricingUrl: "https://www.datocms.com/pricing",
+  rows: [
+    {
+      aspect: "What it is",
+      them: "A headless CMS as a service with a GraphQL Content Delivery API. Content is fetched with queries, for example through the package @datocms/cda-client.",
+      us: US.type,
+    },
+    {
+      aspect: "Pricing model",
+      them: "Free, Professional and Enterprise. Professional has a base with one project, add-ons per project, editor, language and model, plus usage (records, bandwidth, API calls). Free has hard caps, Professional can be exceeded for a fee. See their pricing page for amounts.",
+      us: US.pricing,
+    },
+    {
+      aspect: "How the editor works",
+      them: "The editors work in the DatoCMS web app with models the developer builds. The number of collaborators per project is set by the plan.",
+      us: US.edit,
+    },
+    { aspect: "Preview", them: "The documentation has guides for Next.js draft mode, real-time updates and visual editing.", us: US.preview },
+    { aspect: "Next.js", them: "The documentation is based on the App Router and shows fetching in server components.", us: US.nextjs },
+    { aspect: "Multiple languages", them: "Languages (locales) are a quota in the plans, with more as add-ons.", us: US.i18n },
+    {
+      aspect: "Discounts",
+      them: "Teachers, students and non-profits get 50 per cent off, and agency partners 30 per cent, according to their pricing page.",
+      us: "No special discounts. Every feature is in every plan, and annual billing costs ten months instead of twelve.",
+    },
+  ],
+  chooseThem: [
+    "You want to fetch content with GraphQL and model your own content types.",
+    "You want to build visual editing and draft mode, and have the time for it.",
+    "You are prepared to calculate usage (records, bandwidth, API calls) to know the cost.",
+  ],
+  chooseUs: [
+    "The site is small and the customer only needs to change text, images, news and prices.",
+    "You want a ready-made panel without building models and fetching.",
+    "You want a fixed price per site instead of a base plus add-ons and usage.",
+    "You want an unlimited number of editors without a fee per editor.",
+    "You want multiple languages and custom content types without add-ons per language and model.",
+  ],
+  sections: [],
+  faq: [
+    {
+      q: "Is DatoCMS free?",
+      a: "There is a free plan without a card, but with hard caps on records, bandwidth and API calls, among other things. If you go over, the service stops accepting more. The paid Professional plan has soft limits for a fee. See DatoCMS's pricing page for the current limits.",
+    },
+    {
+      q: "Does DatoCMS use GraphQL?",
+      a: "Yes, content is fetched through a GraphQL Content Delivery API. sitecms has a REST API and no GraphQL.",
+    },
+    {
+      q: "Does DatoCMS support multiple languages?",
+      a: `Yes, languages are a quota in the plans, with more as add-ons. sitecms has [up to ${LIMITS.locales} languages per site](/en/features#languages) at no extra cost.`,
+    },
+    {
+      q: "What does DatoCMS cost compared with sitecms?",
+      a: "The models differ: DatoCMS charges a base plus add-ons and usage, sitecms a fixed price per account by number of sites. Calculate with your actual usage on DatoCMS's pricing page.",
+    },
+  ],
+  sources: [
+    { title: "DatoCMS – Pricing", url: "https://www.datocms.com/pricing" },
+    { title: "DatoCMS Docs – Next.js", url: "https://www.datocms.com/docs/next-js" },
+  ],
+};
+
+const directus: CompareEntry = {
+  slug: "directus",
+  name: "Directus",
+  title: "sitecms or Directus",
+  h1: "sitecms or Directus: a database-driven backend or a ready-made CMS?",
+  description:
+    "Directus or sitecms? A backend on top of your own database against a ready-made CMS as a service: licence, operations, pricing and when Directus is stronger.",
+  published: "2026-12-01",
+  modified: "2026-12-01",
+  reviewed: "2026-11-30",
+  answer:
+    "Choose Directus if you want a backend on top of your own database with REST and GraphQL, flows and role-based access, and can run it yourself or through their cloud service. Choose sitecms if you only need a ready-made panel for text, images, news and prices on a small site built in code. Directus is a backend to build on, sitecms is a finished solution.",
+  summary:
+    "A backend platform that connects to your database and provides REST and GraphQL APIs, an SDK, real-time, authentication, file handling, automations and a web interface for data.",
+  pricingModel:
+    "Can be run yourself with Docker, or as Directus Cloud. The cloud plans Core, Team and Enterprise are priced by the number of seats and collections, among other things, and the licence decides which limits and features are free.",
+  bestFor: "Developers who want a data-driven backend on top of their own database, with their own models and access rules.",
+  officialUrl: "https://directus.com/",
+  pricingUrl: "https://directus.com/pricing",
+  rows: [
+    {
+      aspect: "What it is",
+      them: "A backend platform that connects to your database and provides REST and GraphQL, an SDK, real-time, authentication and file handling, with a Data Studio for the team.",
+      us: US.type,
+    },
+    {
+      aspect: "Licence",
+      them: "Monospace Sustainable Core License (MSCL). According to the licence text, all use except competing use is allowed, and the software becomes available under GPL-3.0 four years after release. Their pages say that the core can be run without a licence, while higher limits and extra features need a paid licence.",
+      us: "The npm packages are MIT-licensed. The service itself is closed, run by us, and cannot be run on your own server.",
+    },
+    {
+      aspect: "Pricing model",
+      them: "Free to run yourself (according to their FAQ). The cloud plans Core, Team and Enterprise are priced by seats, collections, flows and how long history is kept, among other things. Core has a cap of three seats. See their pricing page for amounts.",
+      us: US.pricing,
+    },
+    {
+      aspect: "Operations and maintenance",
+      them: "Run it yourself with Docker, or use Directus Cloud, which is fully managed with automatic updates.",
+      us: US.ops,
+    },
+    {
+      aspect: "How the editor works",
+      them: "Data Studio, a web app for managing content, files, users and dashboards, with access rules per role.",
+      us: US.edit,
+    },
+    {
+      aspect: "Version history",
+      them: "How long history is kept in Directus Cloud is one of the things that differ between the cloud plans, according to their pricing page.",
+      us: US.history,
+    },
+    { aspect: "API", them: "REST and GraphQL, plus an SDK and real-time.", us: US.api },
+    { aspect: "Flexibility", them: "High. You connect it to your database and model collections and automations (Flows).", us: US.model },
+  ],
+  chooseThem: [
+    "You want a backend on top of your own database, not just website content.",
+    "You need GraphQL, real-time, automations or detailed access rules.",
+    "You want to run everything yourself on your own infrastructure.",
+    "The content is shared between a website, an app and other systems.",
+  ],
+  chooseUs: [
+    "You would rather not run a database and a backend for every customer.",
+    "The site is small and the customer only changes text, images, news and prices.",
+    "You want a ready-made panel and a fixed price per site.",
+    "You want a simple code and licence situation: MIT for the packages, a service for the rest.",
+  ],
+  sections: [],
+  faq: [
+    {
+      q: "Is Directus free?",
+      a: "According to the Directus FAQ, it is free to run yourself. The cloud service costs money, in the plans Core, Team and Enterprise. Their licence says that higher limits and extra features need a paid licence, so read it before you build something commercial.",
+    },
+    {
+      q: "Which licence does Directus have?",
+      a: "The Monospace Sustainable Core License (MSCL-1.0). According to the licence text, all use except competing use is allowed, and the software becomes available under GPL-3.0 four years after release. Read the licence yourself for your use.",
+    },
+    {
+      q: "Is sitecms simpler than Directus?",
+      a: "For a small business site, yes: sitecms is a ready-made panel with fields and custom content types that you declare in code. Directus is a broader backend that you configure and run, which gives more freedom but more to look after.",
+    },
+    {
+      q: "Can Directus be used as the CMS for a website built in code?",
+      a: "Yes, it provides REST and GraphQL APIs that a site can fetch from. You build fetching, caching and preview yourself.",
+    },
+  ],
+  sources: [
+    { title: "Directus – Pricing", url: "https://directus.com/pricing" },
+    { title: "Directus Docs – Overview", url: "https://directus.com/docs/getting-started/overview" },
+    { title: "Directus – License", url: "https://directus.com/license" },
+  ],
+};
+
+const tinacms: CompareEntry = {
+  slug: "tinacms",
+  name: "TinaCMS",
+  title: "sitecms or TinaCMS",
+  h1: "sitecms or TinaCMS: a Git-based CMS or a hosted service?",
+  description:
+    "TinaCMS or sitecms? Content as files in your Git repository against a hosted CMS with an API: pricing, visual editing, operations and when TinaCMS fits better.",
+  published: "2026-12-01",
+  modified: "2026-12-01",
+  reviewed: "2026-11-30",
+  answer:
+    "Choose TinaCMS if you want the content to live as files in your Git repository and be edited visually, with full control over the data. Choose sitecms if you want a ready-made panel where the content lives in a service and the site updates without a new deploy. TinaCMS makes the content part of the code, sitecms keeps it outside.",
+  summary:
+    "An open-source, Git-based headless CMS. When someone saves, a commit is made in your repository, and the content is stored as JSON, Markdown and MDX files.",
+  pricingModel:
+    "The software is open source. TinaCloud, the hosted backend, has the tiers Free, Team, Business and Enterprise, priced per project. The free tier has caps on users and bandwidth, and the higher tiers add more users, workflow and support. You can also host the backend yourself.",
+  bestFor: "Developers who want content as files in Git, with visual editing on React sites.",
+  officialUrl: "https://tina.io/",
+  pricingUrl: "https://tina.io/pricing",
+  rows: [
+    {
+      aspect: "What it is",
+      them: "An open-source, Git-based headless CMS. Saving in the CMS creates a commit, and the content is JSON, Markdown and MDX files that you manage as code.",
+      us: US.type,
+    },
+    {
+      aspect: "Pricing model",
+      them: "The software is open source. TinaCloud has the tiers Free, Team, Business and Enterprise, priced per project. The free tier has caps on users and bandwidth. See their pricing page for amounts.",
+      us: US.pricing,
+    },
+    {
+      aspect: "Where the content lives",
+      them: "In your Git repository, without a database of its own. You can also host the backend yourself.",
+      us: "With sitecms, fetched over the API. It is not in the customer's repository.",
+    },
+    { aspect: "How the editor works", them: "Visual editing on React sites, where the editor sees changes in real time.", us: US.edit },
+    {
+      aspect: "Update after a change",
+      them: "The change becomes a commit. How quickly the site shows it depends on how it is built and deployed.",
+      us: US.update,
+    },
+    { aspect: "Preview", them: "Visual editing in real time for React sites.", us: US.preview },
+    { aspect: "Operations", them: "Use TinaCloud or host the backend yourself.", us: US.ops },
+  ],
+  chooseThem: [
+    "You want the content to live as files in the repository and be versioned with the code.",
+    "You want to be able to self-host the backend and not tie the content to a service.",
+    "You want visual editing directly on the site.",
+    "You are comfortable with a change becoming a commit and a new build.",
+  ],
+  chooseUs: [
+    "You want the customer's changes to show on the site within seconds of saving, or of publishing on a site with draft mode, without a new build.",
+    "The customer is not technical and should not have to deal with Git, and you want to keep content out of the customer's repository.",
+    "You want a ready-made panel with fields, posts, services, custom content types and quote requests.",
+    "You want drafts and version history in the panel, without the customer having to understand Git.",
+    "You want a fixed price per site without a fee per user.",
+  ],
+  sections: [],
+  faq: [
+    {
+      q: "Is TinaCMS free?",
+      a: "The software is open source, and TinaCloud has a free tier for trying it out, with caps on users and bandwidth. The paid tiers are priced per project. See TinaCMS's pricing page for the current limits.",
+    },
+    {
+      q: "Where is the content stored in TinaCMS?",
+      a: "As JSON, Markdown and MDX files in your Git repository. According to Tina, this does not tie you to a proprietary database.",
+    },
+    {
+      q: "Do changes show on the site right away?",
+      a: "Every change becomes a commit in the repository, so it depends on how the site builds and deploys. With sitecms the site updates within seconds when the customer saves, or publishes if the site has draft mode, through revalidation and without a new build.",
+    },
+    {
+      q: "Can I move from TinaCMS to sitecms?",
+      a: "Yes, if the content fits pages with fields, posts, services and custom content types, but there is no automatic import. You declare the fields in the sitecms config and enter the content in the panel.",
+    },
+  ],
+  sources: [
+    { title: "TinaCMS – Pricing", url: "https://tina.io/pricing" },
+    { title: "TinaCMS – Docs", url: "https://tina.io/docs/" },
+  ],
+};
+
+const decap: CompareEntry = {
+  slug: "decap-cms",
+  name: "Decap CMS",
+  title: "sitecms or Decap CMS",
+  h1: "sitecms or Decap CMS: Git-based and free, or a hosted panel?",
+  description:
+    "Decap CMS or sitecms? A free Git-based CMS under the MIT licence against a hosted service: sign-in, operations, languages and when Decap fits better.",
+  published: "2026-12-01",
+  modified: "2026-12-01",
+  reviewed: "2026-11-30",
+  answer:
+    "Choose Decap CMS if you want a free, open CMS where the content lives in your Git repository and you can set up authentication yourself. Choose sitecms if you want a ready-made panel without a Git account for the customer, where changes show within seconds when they are saved or published, and with quote requests. Decap costs nothing in licences but puts the work on you, sitecms costs a monthly fee and takes the work away.",
+  summary:
+    "An open, Git-based CMS under the MIT licence. It is a React app that you add to the site, and it saves content through GitHub, GitLab or Bitbucket.",
+  pricingModel:
+    "The software is free and open (MIT). You need a Git account and a way to sign in, and you build and run the rest yourself.",
+  bestFor: "Developers who want a free, simple CMS for static sites where the content lives in Git.",
+  officialUrl: "https://decapcms.org/",
+  pricingUrl: null,
+  rows: [
+    {
+      aspect: "What it is",
+      them: "Open source for your Git workflow. A React app that you add to the site and connect to a backend, and that uses the GitHub, GitLab or Bitbucket API.",
+      us: US.type,
+    },
+    { aspect: "Licence and price", them: "MIT licence. Free to use, but you are responsible for setup and operations.", us: US.pricing },
+    {
+      aspect: "How the editor signs in",
+      them: "Through GitHub, GitLab or Bitbucket, with more backends such as Azure, Gitea/Forgejo and Git Gateway in the documentation. How well it suits non-technical editors depends on the backend you choose.",
+      us: "The editor is invited by email and signs in to the panel. No Git account is needed.",
+    },
+    {
+      aspect: "How the editor works",
+      them: "An admin page on the site with fields that you define in a configuration file. An editorial workflow is available as a feature.",
+      us: US.edit,
+    },
+    {
+      aspect: "Update after a change",
+      them: "The change becomes a commit in the repository. The site shows it once it has been built and deployed.",
+      us: US.update,
+    },
+    {
+      aspect: "Next.js",
+      them: "There is a Next.js guide, and Decap is platform-agnostic and works with most static site generators.",
+      us: US.nextjs,
+    },
+    { aspect: "Multiple languages", them: "The documentation has a configuration page for i18n support.", us: US.i18n },
+  ],
+  chooseThem: [
+    "You want a free CMS under a common open-source licence and no subscription.",
+    "The content should live as files in the repository and be versioned with the code.",
+    "The editors are comfortable with, or already have, Git accounts.",
+    "You have time to set up authentication and the build.",
+  ],
+  chooseUs: [
+    "The customer should sign in with an email address and not need a Git account.",
+    "You want changes to show within seconds when they are saved or published, without a new build.",
+    "You want quote requests, visitor statistics and live preview ready-made.",
+    "You want someone else to run the panel, and are prepared to pay a monthly fee per site.",
+  ],
+  sections: [],
+  faq: [
+    {
+      q: "Is Decap CMS free?",
+      a: "Yes, it is open source under the MIT licence. You pay nothing for the software, but you set up sign-in and the build yourself.",
+    },
+    {
+      q: "How do I install Decap CMS?",
+      a: "According to the introduction, you add two files to the site and connect the backend, either in your build or by linking to a CDN. How to configure fields and sign-in is described in their installation and configuration guides.",
+    },
+    {
+      q: "Does Decap CMS work with static site generators?",
+      a: "Decap is described as platform-agnostic and has a Next.js guide. Changes are saved as commits in the repository, so they show once the site has been built and deployed.",
+    },
+    {
+      q: "Does the customer need a GitHub account to use Decap?",
+      a: "Sign-in is based on providers such as GitHub, GitLab or Bitbucket, with more options in the documentation. In sitecms the customer is invited by email and needs no Git account.",
+    },
+  ],
+  sources: [
+    { title: "Decap CMS – Intro", url: "https://decapcms.org/docs/intro/" },
+    { title: "Decap CMS", url: "https://decapcms.org/" },
+  ],
+};
+
+export const EN_COMPARISONS: CompareEntry[] = [sanity, payload, strapi, contentful, storyblok, prismic, datocms, directus, tinacms, decap];
 
 export function enCompareFor(slug: string): CompareEntry | undefined {
   return EN_COMPARISONS.find((c) => c.slug === slug);
