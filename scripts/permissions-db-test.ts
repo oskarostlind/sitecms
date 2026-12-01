@@ -5,7 +5,7 @@
  *
  * Anropar VARJE skrivande server action som gäller en sajt (raderna i
  * lib/permissions/matrix.ts) som var och en av rollerna
- *   ägare · redaktör · "Skribent" (posts.edit + pages.edit:[home]) ·
+ *   ägare · redaktör · "Skribent" (posts.edit + pages.edit:[home] + collections.edit:[medarbetare]) ·
  *   "Säljare" (quotes.view) · medlem i en annan sajt
  * i utkastläge och utan utkastläge, och jämför tillåtet/nekat med matrisens
  * krav (requirementAllows). Därefter: alla skrivningar på en låst sajt
@@ -84,7 +84,8 @@ const EMAIL_DOMAIN = "@perm-db-test.local";
 type RoleName = "ägare" | "redaktör" | "Skribent" | "Säljare" | "annan sajt";
 const ROLES: RoleName[] = ["ägare", "redaktör", "Skribent", "Säljare", "annan sajt"];
 
-const WRITER_PERMISSIONS: PermissionSet = { "posts.edit": true, "pages.edit": ["home"] };
+// Skribenten får spara men INTE publicera: inlägg, sidan home och samlingen medarbetare.
+const WRITER_PERMISSIONS: PermissionSet = { "posts.edit": true, "pages.edit": ["home"], "collections.edit": ["medarbetare"] };
 const SELLER_PERMISSIONS: PermissionSet = { "quotes.view": true };
 
 type User = AuthUser;
@@ -132,7 +133,8 @@ async function freshSite(draftMode: boolean, owner: User = people["ägare"]): Pr
   const name = `Behörighetstest ${counter}`;
   const [site] = await db
     .insert(sites)
-    .values({ name, slug: `${SLUG_PREFIX}${counter}-${randomUUID().slice(0, 8)}`, draftMode, createdByUserId: owner.id })
+    // Två språk så att översättningarna (`locale: "en"`) går hela vägen.
+    .values({ name, slug: `${SLUG_PREFIX}${counter}-${randomUUID().slice(0, 8)}`, draftMode, createdByUserId: owner.id, locales: ["sv", "en"] })
     .returning({ id: sites.id });
   const siteId = site.id;
   const [writerRole] = await db.insert(siteRoles).values({ siteId, name: "Skribent", permissions: WRITER_PERMISSIONS }).returning({ id: siteRoles.id });
@@ -326,11 +328,11 @@ const FIXTURES: Record<string, Variant[]> = {
     { label: "ny", prepare: (s) => ({ call: () => collectionActions.saveEntryAction(s.id, "medarbetare", null, { values: { namn: "Cia" } }), entities: [ENTRY] }) },
     { label: "opublicerad", prepare: (s) => ({ call: () => collectionActions.saveEntryAction(s.id, "medarbetare", s.draftEntryId, { values: { namn: "Bo 2" } }), entities: [ENTRY] }) },
     {
-      label: "publicerad (live)",
+      // Utkastläge: utkast (redigeringsrätt räcker). Annars live + content.publish.
+      label: "publicerad",
       prepare: (s) => ({
         call: () => collectionActions.saveEntryAction(s.id, "medarbetare", s.publishedEntryId, { values: { namn: "Anna 2" } }),
         entities: [ENTRY],
-        draftMode: false,
       }),
     },
   ],
@@ -411,10 +413,10 @@ const FIXTURES: Record<string, Variant[]> = {
     },
   ],
   "lib/actions/translations.ts#saveTranslationAction": [
-    { label: "home", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.homeId, fd({})), entities: [HOME], draftMode: false }) },
-    { label: "om-oss", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.aboutId, fd({})), entities: [ABOUT], draftMode: false }) },
-    { label: "inlägg", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "post", s.publishedPostId, fd({})), entities: [POST], draftMode: false }) },
-    { label: "tjänster", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "services", s.id, fd({})), entities: [SERVICES], draftMode: false }) },
+    { label: "home", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.homeId, fd({})), entities: [HOME] }) },
+    { label: "om-oss", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "page", s.aboutId, fd({})), entities: [ABOUT] }) },
+    { label: "inlägg", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "post", s.publishedPostId, fd({})), entities: [POST] }) },
+    { label: "tjänster", prepare: (s) => ({ call: () => translationActions.saveTranslationAction(s.id, "en", "services", s.id, fd({})), entities: [SERVICES] }) },
   ],
   "lib/actions/publish-request.ts#requestPublishAction": contentVariants((t) => publishRequestActions.requestPublishAction(t)),
   "lib/actions/media.ts#deleteMedia": [{ label: "", prepare: (s) => ({ call: () => mediaActions.deleteMedia(s.id, s.mediaId) }) }],
@@ -716,8 +718,8 @@ async function main() {
     assert.deepEqual(filterActivityRows(writer, rows).map((r) => r.action), ["posts.update", "content.published"]);
     assert.equal(filterActivityRows(editor, rows).length, 4);
     const nav = await getCustomRoleNav(people.Skribent);
-    assert.deepEqual(nav[s.id]?.keys, ["pages.edit", "posts.edit"]);
-    assert.equal(nav[s.id]?.collections, null);
+    assert.deepEqual(nav[s.id]?.keys, ["pages.edit", "posts.edit", "collections.edit"]);
+    assert.deepEqual(nav[s.id]?.collections, ["medarbetare"]);
     assert.equal((await getCustomRoleNav(people["redaktör"]))[s.id], undefined, "redaktör utan egen roll: menyn som idag");
   });
 
@@ -731,6 +733,63 @@ async function main() {
     assert.equal((live?.data as PageData).blocks["hero.title"].value, "Hej");
     void applyPagePatch;
     void saveEntity;
+  });
+
+  await test("spara men inte publicera (utkastläge PÅ): Skribent sparar utkast för sida, inlägg, post och översättning — publicering nekas", async () => {
+    const s = await freshSite(true);
+    setUser(people.Skribent);
+    // Sida (home)
+    const page = await pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "Utkast" }]);
+    assert.equal(page.ok && page.mode, "draft", JSON.stringify(page));
+    // Inlägg (publicerat): utkast, det publicerade orört
+    await run("savePost", () => postActions.savePost(fd({ siteId: s.id, postId: s.publishedPostId, title: "Utkasttitel" })));
+    assert.ok(await getDraft({ siteId: s.id, type: "post", entityId: s.publishedPostId }), "inläggsutkast");
+    // Post (publicerad): utkast
+    const entry = await collectionActions.saveEntryAction(s.id, "medarbetare", s.publishedEntryId, { values: { namn: "Anna (utkast)" } });
+    assert.equal(entry.ok && entry.mode, "draft", JSON.stringify(entry));
+    // Översättningar (sida och post): utkast på språket
+    for (const [type, id, field, value] of [
+      ["page", s.homeId, "block:hero.title", "Hello"],
+      ["entry", s.publishedEntryId, "entry:namn", "Anna EN"],
+    ] as const) {
+      const outcome = await run("saveTranslationAction", () => translationActions.saveTranslationAction(s.id, "en", type, id, fd({ [field]: value })));
+      assert.equal(outcome, "tillåten", `översättning ${type}`);
+      assert.ok(await getDraft({ siteId: s.id, type, entityId: id, locale: "en" }), `översättningsutkast ${type}`);
+    }
+    // Publicera nekas för alla
+    const targets = [
+      { siteId: s.id, type: "page" as const, entityId: s.homeId },
+      { siteId: s.id, type: "post" as const, entityId: s.publishedPostId },
+      { siteId: s.id, type: "entry" as const, entityId: s.publishedEntryId },
+      { siteId: s.id, type: "page" as const, entityId: s.homeId, locale: "en" },
+      { siteId: s.id, type: "entry" as const, entityId: s.publishedEntryId, locale: "en" },
+    ];
+    for (const t of targets) {
+      const r = await contentActions.publishContent(t);
+      assert.equal(!r.ok && r.code, "forbidden", `publicera ${t.type} ${t.locale ?? ""}`);
+      const sch = await contentActions.scheduleContent(t, tomorrow, "08:00");
+      assert.equal(!sch.ok && sch.code, "forbidden", `schemalägg ${t.type} ${t.locale ?? ""}`);
+    }
+    const pub = await collectionActions.setEntryPublishedAction(s.id, "medarbetare", s.publishedEntryId, true);
+    assert.equal(pub.ok, false, "setEntryPublishedAction(true) nekas");
+    setUser(null);
+    // Live orört
+    const [block] = await db.select({ value: blocks.value }).from(blocks).where(eq(blocks.id, s.homeBlockId));
+    assert.equal(block.value, "Hej");
+    const [post] = await db.select({ title: posts.title }).from(posts).where(eq(posts.id, s.publishedPostId));
+    assert.equal(post.title, "Publicerat");
+    const [e] = await db.select({ data: entries.data }).from(entries).where(eq(entries.id, s.publishedEntryId));
+    assert.deepEqual(e.data, { namn: "Anna" });
+  });
+
+  await test("spara men inte publicera (utkastläge AV): Skribent kan inte spara live (sida, inlägg, post, översättning)", async () => {
+    const s = await freshSite(false);
+    setUser(people.Skribent);
+    assert.equal(await run("updateBlocks", () => pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "x" }])), "nekad");
+    assert.equal(await run("savePost", () => postActions.savePost(fd({ siteId: s.id, postId: s.publishedPostId, title: "x" }))), "nekad");
+    assert.equal(await run("saveEntryAction", () => collectionActions.saveEntryAction(s.id, "medarbetare", s.publishedEntryId, { values: { namn: "x" } })), "nekad");
+    assert.equal(await run("saveTranslationAction", () => translationActions.saveTranslationAction(s.id, "en", "page", s.homeId, fd({ "block:hero.title": "x" }))), "nekad");
+    setUser(null);
   });
 
   console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);

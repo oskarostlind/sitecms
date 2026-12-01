@@ -620,20 +620,22 @@ behörigheten — inte via menyn, direkt-URL eller direkt POST till en server ac
     för varje enhet i `undo_data`, oavsett utkastläge. Knappen visas bara med de behörigheterna.
   - Förhandsgranskningen: `pages.edit` (start), redigeringsrätt för varje berörd sida (overrides) —
     ingen publicering, den syns bara för användaren själv. `endPreviewSession`: alla medlemmar.
-  - **Översättningar och poster sparas i dag live** (`lib/i18n/save.ts`, `lib/collections/store.ts`):
-    därför räknas spara som "utan utkastläge" (`TRANSLATIONS_SAVE_AS_DRAFT = false`,
-    `ENTRIES_SAVE_AS_DRAFT = false` i `content-guard.ts`; för poster bara när posten är publicerad).
-    **Sätt flaggorna till `true` när sammanslagningen med utkast för poster/översättningar är klar.**
+  - **Översättningar och poster** sparas som utkast i utkastläge sedan integrationen B–C, så
+    enhetens vanliga "spara" gäller (redigeringsrätt i utkastläge, annars även `content.publish`).
+    Flaggorna `TRANSLATIONS_SAVE_AS_DRAFT`/`ENTRIES_SAVE_AS_DRAFT` är borttagna (release-final).
+    En roll med redigeringsrätt men utan `content.publish` kan alltså spara utkast för sidor,
+    inlägg, poster och översättningar men inte publicera/schemalägga dem.
 - **Begär publicering:** `requestPublishAction` (`lib/actions/publish-request.ts`): redigeringsrätt,
   utkastläge, rollen saknar `content.publish`, utkastet finns → `notifyPublishRequest` (mejl högst
   en gång per enhet och timme). Sparraden (`DraftBar` prop `access` från `draftAccessFor`) döljer
   Publicera/Schemalägg/Avbryt och visar "Begär publicering"/"Påminn om publicering" + märket
-  "Publicering begärd av <namn>". Publicera/Förkasta anropar `clearPublishRequestFor`. Översikten
+  "Publicering begärd av <namn>". Publicera/Förkasta tar bort begäran i lagringslagrets atomiska batch
+  (`publishDraft`/`discardDraft`, lib/content/store.ts). Översikten
   visar "Väntar på publicering" (`listPendingPublishRequests`: bara begäranden vars utkast finns
   kvar — schemalagd publicering via cron lämnar alltså ingen spökrad — och som användaren själv
   får publicera, `canPublishEntity`). **Konvention:** `publish_requests.locale = ''` för
-  standardspråket (`requestLocale()` översätter Fas 1:s `DEFAULT_LOCALE`), `entity_id` = samma som
-  `content_drafts` (tjänster: det id store:n använder; efter bytet sajtens id).
+  standardspråket (arkitektbeslut 2; `storedRequestLocale()` gör om sparradens riktiga språkkod via
+  lib/i18n/locale-key.ts), `entity_id` = samma som `content_drafts` (tjänster: sajtens id).
 - **Menyn och listorna:** `getCustomRoleNav` → `{ keys, collections }`; AdminShell visar bara rollens
   samlingar. Sidlistan per slug, samlingslistan per nyckel, översättningsöversikten per enhet.
   Översikten: "Opublicerade ändringar" per enhet (`filterEntityItems`), "Redigera startsidan" = första

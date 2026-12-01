@@ -232,27 +232,18 @@ export async function checkEntryAction(siteId: string, collectionKey: string, ac
 }
 
 /**
- * Poster sparas i dag direkt (lib/collections/store.ts saveEntry, inga utkast
- * för poster ännu): en PUBLICERAD post ändras då live → kräver publicering;
- * en ny/opublicerad post syns inte → redigeringsrätt räcker i utkastläge.
- * Sätts till true när integrationen låter poster bli utkast — då gäller
- * enhetens vanliga "spara".
+ * Spara en post (saveEntryAction). Sedan integrationen B sparas en befintlig
+ * post som utkast i utkastläge (lib/collections/store.ts saveEntry →
+ * saveEntity) och en ny post skapas alltid opublicerad — enhetens vanliga
+ * "spara" gäller alltså: utkastläge → collections.edit[nyckel], annars även
+ * content.publish (canSaveEntity). Publicera går via setEntryPublishedAction
+ * eller sparradens publishContent ("publish").
  */
-export const ENTRIES_SAVE_AS_DRAFT = false;
-
 export async function checkEntrySave(siteId: string, collectionKey: string, entryId: string | null): Promise<EntityCheck> {
-  let published = false;
-  if (!ENTRIES_SAVE_AS_DRAFT && typeof entryId === "string" && UUID.test(entryId)) {
-    const [row] = await db
-      .select({ published: entries.published })
-      .from(entries)
-      .where(and(eq(entries.id, entryId), eq(entries.siteId, siteId)))
-      .limit(1);
-    published = row?.published === true;
-  }
+  void entryId; // posten slås upp med site_id + samlingen i lagringslagret
   const entity: ContentEntity | null =
     typeof collectionKey === "string" && collectionKey ? { type: "entry", collectionKey } : null;
-  return checkEntityAction(siteId, entity, "save", published ? { draftMode: false } : {});
+  return checkEntityAction(siteId, entity, "save");
 }
 
 /**
@@ -300,21 +291,18 @@ export async function checkUndoAction(siteId: string, undoData: unknown): Promis
 }
 
 /**
- * Översättningar sparas i dag alltid live (lib/i18n/save.ts → publishTranslation).
- * När integrationen låter översättningar bli utkast i utkastläge sätts den här
- * till true — då räcker redigeringsrätt i utkastläge, precis som för enheten.
+ * Översättning: samma behörighet som enheten den översätter, på alla språk.
+ * Sedan integrationen C sparas översättningen som utkast i utkastläge
+ * (lib/i18n/save.ts → saveEntity) — då räcker redigeringsrätt; utan
+ * utkastläge skrivs den live och kräver även content.publish.
  */
-export const TRANSLATIONS_SAVE_AS_DRAFT = false;
-
-/** Översättning: samma behörighet som enheten den översätter. */
 export async function requireTranslationSave(
   siteId: string,
   entityType: string,
   entityId: string,
 ): Promise<SiteAccessDetails & { draftMode: boolean }> {
   const entity = await resolveContentEntity(siteId, entityType, entityId);
-  const draftMode = TRANSLATIONS_SAVE_AS_DRAFT ? await readDraftMode(siteId) : false;
-  return requireEntityAction(siteId, entity, "save", { draftMode });
+  return requireEntityAction(siteId, entity, "save");
 }
 
 /** Läs-sidor för en enhet (historiken, översättningsvyn). */
