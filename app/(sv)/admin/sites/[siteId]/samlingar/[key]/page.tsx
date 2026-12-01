@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Library, Plus, Search } from "lucide-react";
 import { requireCollectionView } from "@/lib/permissions/content-guard";
+import { hasPublishRight } from "@/lib/permissions/guard";
 import { getCollectionByKey, listEntriesForPanel } from "@/lib/collections/queries";
 import { entryTitle, visibleFields } from "@/lib/collections/validate";
 import type { EntryImageValue } from "@/lib/collections/types";
@@ -30,7 +31,7 @@ export default async function CollectionEntriesPage({
 }) {
   const { siteId, key: rawKey } = await params;
   const query = await searchParams;
-  await requireCollectionView(siteId, rawKey);
+  const access = await requireCollectionView(siteId, rawKey);
 
   const key = decodeURIComponent(rawKey);
   const collection = await getCollectionByKey(siteId, key);
@@ -86,7 +87,10 @@ export default async function CollectionEntriesPage({
     { value: "draft", label: "Utkast", count: counts.draft },
   ];
   const totalPages = Math.max(1, Math.ceil(matching / PAGE_SIZE));
-  const canReorder = collection.sortable && status === "all" && !q;
+  // Ordningen skrivs direkt till sajten (moveEntryAction/reorderVisibleEntriesAction kräver content.publish):
+  // utan publiceringsrätt visas inga grepp eller pilar som ändå bara skulle ge ett fel.
+  const mayReorder = collection.sortable && hasPublishRight(access);
+  const canReorder = mayReorder && status === "all" && !q;
   const singular = collection.singular.toLowerCase();
   const errorParam = first(query.error);
 
@@ -173,7 +177,10 @@ export default async function CollectionEntriesPage({
             </form>
           </div>
 
-          {collection.sortable && !canReorder ? (
+          {collection.sortable && !mayReorder ? (
+            <p className="text-xs text-neutral-500">Ordningen kan bara ändras av den som får publicera.</p>
+          ) : null}
+          {mayReorder && !canReorder ? (
             <p className="text-xs text-neutral-500">
               Rensa sökning och filter för att ändra ordningen.{" "}
               <Link href={basePath} className="text-brand-700 underline-offset-2 hover:underline">

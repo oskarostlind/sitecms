@@ -321,7 +321,7 @@ const ROWS = [
 ];
 
 const STATS = [
-  { value: "< 60 s", label: "från publicering till live" },
+  { value: "1 klick", label: "för att publicera en ändring" },
   { value: "0", label: "rader kod för kunden" },
   { value: "10 min", label: "att koppla en sajt" },
   { value: "100 %", label: "självbetjäning" },
@@ -349,6 +349,7 @@ const FOOTER_COLS = [
     title: "Övrigt",
     links: [
       { label: "Guider", href: "/guider" },
+      { label: "Branscher", href: "/for" },
       { label: "Vad är ett CMS?", href: "/vad-ar-ett-cms" },
       { label: "Fakta", href: "/fakta" },
       { label: "Om sitecms", href: "/om" },

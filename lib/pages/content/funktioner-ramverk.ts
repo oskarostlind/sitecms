@@ -167,6 +167,10 @@ const page: ContentPage = {
     },
   ],
   related: [
+    { href: "/basta-cms-for-astro", label: "Bästa CMS för Astro", note: "Ärlig översikt med alternativen." },
+    { href: "/basta-cms-for-nuxt", label: "Bästa CMS för Nuxt", note: "Ärlig översikt med alternativen." },
+    { href: "/basta-cms-for-sveltekit", label: "Bästa CMS för SvelteKit", note: "Ärlig översikt med alternativen." },
+    { href: "/guider/valja-cms-at-kund-astro-nuxt-sveltekit", label: "Läs mer: CMS åt kunden i Astro, Nuxt eller SvelteKit", note: "Guide för frilansare och byråer." },
     { href: "/docs/lagga-till-cms-i-astro", label: "Lägga till ett CMS i Astro" },
     { href: "/docs/lagga-till-cms-i-nuxt", label: "Lägga till ett CMS i Nuxt" },
     { href: "/docs/lagga-till-cms-i-sveltekit", label: "Lägga till ett CMS i SvelteKit" },

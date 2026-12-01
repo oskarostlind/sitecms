@@ -1,5 +1,6 @@
 "use client";
 
+import { useFormStatus } from "react-dom";
 import { Button, type ButtonProps } from "@/components/ui";
 
 type ConfirmButtonProps = {
@@ -19,7 +20,7 @@ type ConfirmButtonProps = {
 /**
  * En submit-knapp (ui `Button`) som ber om bekräftelse innan den omgivande
  * `<form>`-en (vanligtvis kopplad till en radera/destruktiv server action)
- * faktiskt skickas.
+ * faktiskt skickas. Visar laddningsläge medan formuläret skickas.
  */
 export function ConfirmButton({
   confirmText,
@@ -30,6 +31,7 @@ export function ConfirmButton({
   icon,
   ...rest
 }: ConfirmButtonProps) {
+  const { pending } = useFormStatus();
   return (
     <Button
       type="submit"
@@ -37,6 +39,7 @@ export function ConfirmButton({
       size={size}
       icon={icon}
       className={className}
+      loading={pending}
       {...rest}
       onClick={(event) => {
         if (!window.confirm(confirmText)) {

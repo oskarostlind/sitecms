@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.1
+
+Patch. Inga API-ändringar.
+
+- Revalidate-routen skriver förklaringen till serverloggen (`console.error`) när den svarar
+  500 (statisk sajt utan deploy hook) eller 502 (deploy hooken svarade fel). Panelens felrad
+  visar för 5xx bara "Svarade HTTP 500 … kolla dess loggar", och loggen var tom. Bara
+  hookens värdnamn loggas, aldrig URL:en.
+- `init` i Astros minimal-mall (`defineConfig({})`): `integrations: [sitecms()],` hamnar på
+  en egen rad med `})` på nästa, i stället för `integrations: [sitecms()],});`.
+- Dokumentation: `getStaticPaths` med `output: "server"` kräver `export const prerender = true`,
+  och felraden i panelen för en statisk sajt utan deploy hook beskrivs som den ser ut.
+- `init`: finns det bara samlingar (inga sidor) i sitecms byggs `sitecms.config` från sitecms
+  i stället för att gissas ur koden.
+- Kräver `sitecms-js` ^0.1.1 (CLI:t): `init` sparar `CMS_API_URL` i `.env.local` när den
+  inte är `https://sitecms.se`, tar med samlingarna när `sitecms.config` byggs från sajtens
+  befintliga struktur, och varningen om låst panel länkar till den konfigurerade panelen.
+
 ## 0.1.0
 
 Första versionen.

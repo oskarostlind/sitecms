@@ -392,16 +392,16 @@ export async function run(t) {
       required.collections[0].fields.find((f) => f.key === "bio").required = true;
       state.syncedRequired = true;
       await sync(required, "bio-required");
-      // Cron-svaret har bara published/skippedLocked/failed (publishDue:s `stopped` exponeras inte där).
       const body = await cron();
       t.equal(body.published, 0, `inget publicerat (${JSON.stringify(body)})`);
       t.equal(body.failed, 0, "inte räknat som fel (permanent stopp)");
+      t.equal(body.stopped, 1, "cron-svaret räknar det stoppade utkastet (additivt fält)");
       const [draft] = await t.sql("select scheduled_at from content_drafts where site_id = $1 and entity_id = $2", [main.id, state.entry.id]);
       t.assert(draft, "utkastet finns kvar");
       t.equal(draft.scheduled_at, null, "schemaläggningen borttagen");
       t.equal((await api(`/collections/medarbetare/${state.entry.slug}`)).data.entry.data.roll, state.entry.roll, "API:t oförändrat");
       const again = await cron();
-      t.equal(again.published + again.failed, 0, "nästa körning gör ingenting");
+      t.equal(again.published + again.failed + again.stopped, 0, "nästa körning gör ingenting");
       const stops = await t.sql("select count(*)::int as n from audit_logs where site_id = $1 and action = 'content.schedule_canceled' and detail like $2", [
         main.id,
         `Schemalagd publicering stoppades: Medarbetare: ${state.entry.namn} — %`,

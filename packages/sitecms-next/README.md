@@ -145,6 +145,41 @@ export default async function Home() {
 
 Även `getPosts()`, `getPost(slug)`, `seo(content, pageSlug)` och `health()`.
 
+### Next.js 16 med `cacheComponents`
+
+`create-next-app` sätter `cacheComponents: true` i `next.config.ts` från Next.js 16.
+Då cachas inga `fetch`-anrop av sig själva, och `next build` stoppar på sidan ovan med
+"Next.js encountered uncached or runtime data during prerendering". Lägg hämtningen i en
+funktion med `"use cache"` och cache-taggen `sitecms`, så tömmer revalidate-routen den
+fortfarande:
+
+```tsx
+import { cacheTag } from "next/cache";
+import { getContent, isPreview, text } from "sitecms-next";
+
+async function hamtaInnehall() {
+  "use cache";
+  cacheTag("sitecms");
+  return getContent();
+}
+
+export default async function Home() {
+  // I förhandsgranskningen hämtas osparade ändringar, utan cache.
+  const content = (await isPreview()) ? await getContent() : await hamtaInnehall();
+  return <h1>{text(content, "home", "hero.title", "Välkommen")}</h1>;
+}
+```
+
+Samma mönster gäller `getPosts()`, `getEntries()` m.fl. En dynamisk route (`[slug]`,
+`[lang]`) behöver dessutom `generateStaticParams()` eller `<Suspense>` runt det som läser
+`params`. `<SitecmsAnalytics />` i layouten kräver 0.7.1 eller senare med
+`cacheComponents` (0.7.0 stoppar bygget av dynamiska routes). Utan `cacheComponents`
+(Next.js 14–15 eller `cacheComponents: false`) behövs inget av detta.
+
+Använder du `next/image` i stället för `<img>`: lägg bildvärden i `images.remotePatterns`
+(bilder som kunden laddar upp ligger på `*.public.blob.vercel-storage.com`), annars svarar
+`/_next/image` 400.
+
 ### Språk och samlingar (0.7)
 
 ```ts

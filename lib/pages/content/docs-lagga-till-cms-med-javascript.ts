@@ -59,6 +59,10 @@ const page: ContentPage = {
         { type: "code", lang: "json", filename: "package.json", code: jsPackageJsonSnippet() },
         {
           type: "p",
+          text: "`npm run build` är till för webbhotellet, där `CMS_API_KEY` finns i miljön. Lokalt kör du `npm run build:lokalt`: `node build.mjs` läser inte `.env.local` och stoppar med `sitecms-js: apiKey saknas (CMS_API_KEY).` (`sync` i `prebuild` läser däremot `.env.local` själv).",
+        },
+        {
+          type: "p",
           text: "`block(...).html` är färdig HTML för richtext och HTML-escapad text för text-block. `text()` ger råvärdet, `image()` ger `{ src, alt }` eller `null` och `seo()` ger sidans SEO-fält.",
         },
       ],

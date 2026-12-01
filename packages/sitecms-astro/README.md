@@ -163,12 +163,16 @@ const posts = (await getPosts()).slice(0, 3);
 [`sitecms-js`](https://www.npmjs.com/package/sitecms-js), med klienten förinställd på
 `CMS_API_KEY`/`CMS_API_URL`.
 
-**Statisk sida med dynamiska adresser** (hämtas vid bygget):
+**Statisk sida med dynamiska adresser** (hämtas vid bygget). Med `output: "server"`
+ignorerar Astro `getStaticPaths` (varning i bygget) om sidan saknar
+`export const prerender = true`:
 
 ```astro
 ---
 // src/pages/blogg/[slug].astro
 import { getPost, getPosts } from "sitecms-astro";
+
+export const prerender = true; // behövs med output: "server"
 
 export async function getStaticPaths() {
   return (await getPosts()).map((p) => ({ params: { slug: p.slug } }));
@@ -265,8 +269,12 @@ verifierar signaturen (`x-sitecms-signature`, HMAC med `CMS_API_KEY`; äldre
 |---|---|
 | Fel signatur, saknad signatur, klockfel | `401 { revalidated: false, error, reason }` |
 | Ingen `CMS_API_KEY` | `500 { revalidated: false, error }` |
-| `output: "static"` och ingen deploy hook | `500` med en förklaring av vad som saknas (så att den syns i panelens felrad, i stället för ett falskt "ok") |
+| `output: "static"` och ingen deploy hook | `500 { revalidated: false, error, deployHook: "not-configured" }` med en förklaring av vad som saknas, i stället för ett falskt "ok" |
 | Deploy hooken svarar fel eller nås inte | `502 { revalidated: false, error, deployHook: "failed" }` (bara värdnamnet nämns, aldrig hela URL:en) |
+
+Vid 500 och 502 visar panelens felrad bara "Svarade HTTP 500. Felet uppstod på kundsajten —
+kolla dess loggar.". Förklaringen står i svaret och, från 0.1.1, i serverloggen
+(`sitecms: revalidate svarade 500: …`).
 | `GET` | `405` med `Allow: POST` |
 
 **Rent statisk sajt (ingen adapter):** det finns ingen server som kan ta emot webhooken.

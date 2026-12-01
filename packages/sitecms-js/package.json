@@ -1,6 +1,6 @@
 {
   "name": "sitecms-js",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Framework-agnostic core for sitecms, a Swedish headless CMS: typed fetch client, webhook verification, live preview (vanilla client script), cookie-free analytics, Web Request/Response handlers and the sitecms CLI. Zero dependencies, Node 18+ and edge runtimes. Ramverksoberoende kärna för sitecms: typad klient, webhook-verifiering, live-förhandsgranskning, cookiefri trafikmätning, route-handlers och CLI. Inga beroenden.",
   "type": "module",
   "main": "./dist/index.js",

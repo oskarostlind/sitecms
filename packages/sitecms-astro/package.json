@@ -1,6 +1,6 @@
 {
   "name": "sitecms-astro",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connect an Astro site to sitecms, a Swedish headless CMS, with one key and one command (npx sitecms-astro init): typed client, integration with revalidate/preview/events endpoints, live preview, quote requests, cookie-free analytics, schema sync CLI. Built on sitecms-js. Koppla en Astro-sajt till sitecms med en nyckel och ett kommando: typad klient, integration med revalidate-, preview- och events-endpoints, live-förhandsgranskning, offertförfrågningar, cookiefri trafikmätning och CLI för schema-sync.",
   "type": "module",
   "main": "./dist/index.js",
@@ -69,7 +69,7 @@
   "sideEffects": false,
   "license": "MIT",
   "dependencies": {
-    "sitecms-js": "^0.1.0"
+    "sitecms-js": "^0.1.1"
   },
   "peerDependencies": {
     "astro": ">=5.0.0"

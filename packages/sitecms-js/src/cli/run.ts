@@ -42,7 +42,10 @@ export const CONFIG_NAMES = [
 ];
 
 export const DOCS_URL = "https://sitecms.se/docs";
-const BILLING_URL = "https://sitecms.se/admin/abonnemang";
+/** Abonnemangssidan i panelen som CMS_API_URL pekar på (default https://sitecms.se). */
+export function billingUrl(apiUrl: string = DEFAULT_API_URL): string {
+  return `${(apiUrl.trim() || DEFAULT_API_URL).replace(/\/+$/, "")}/admin/abonnemang`;
+}
 
 export type CliColors = {
   dim(s: string): string;
@@ -156,8 +159,11 @@ export function wrapText(text: string, width: number): string[] {
   return lines;
 }
 
-/** Texten i varningen när sync svarar `locked: true`. Serverns `message` används om den finns. */
-export function lockedWarningLines(serverMessage?: string): string[] {
+/**
+ * Texten i varningen när sync svarar `locked: true`. Serverns `message` används om den finns.
+ * Länken går till den konfigurerade panelens abonnemangssida (`apiUrl` = CMS_API_URL).
+ */
+export function lockedWarningLines(serverMessage?: string, apiUrl: string = DEFAULT_API_URL): string[] {
   const clean = (serverMessage ?? "")
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
@@ -170,7 +176,7 @@ export function lockedWarningLines(serverMessage?: string): string[] {
     ...wrapText(reason, 70),
     ...wrapText("Sajten fortsätter visa det innehåll som sparades senast, och bygget påverkas inte.", 70),
     "",
-    `Aktivera ett abonnemang: ${BILLING_URL}`,
+    `Aktivera ett abonnemang: ${billingUrl(apiUrl)}`,
   ];
 }
 
@@ -285,6 +291,72 @@ type SchemaPageLike = {
   description?: string | null;
   blocks?: { key: string; type?: string; label?: string | null; help?: string | null; default?: string }[];
 };
+
+/** En samling i svaret från GET …/schema (Fas 2). `hidden` = fält som inte längre deklareras. */
+type SchemaCollectionLike = {
+  key: string;
+  label: string;
+  singular?: string | null;
+  description?: string | null;
+  titleField?: string | null;
+  slug?: boolean;
+  sortable?: boolean;
+  fields?: {
+    key: string;
+    type?: string;
+    label?: string | null;
+    help?: string | null;
+    required?: boolean;
+    options?: { value: string; label?: string | null }[];
+    maxLength?: number | null;
+    multiline?: boolean;
+    min?: number | null;
+    max?: number | null;
+    integer?: boolean;
+    hidden?: boolean;
+  }[];
+};
+
+/**
+ * Samlingarna som rader i sitecms.config (indrag 4), så att en `sync` direkt
+ * efter init inte ändrar något: bara satta värden skrivs (sitecms fyller i
+ * samma standardvärden igen), dolda fält utelämnas (de är redan orphans i
+ * sitecms och förblir det), och ordningen är densamma som i sitecms.
+ */
+export function renderCollections(collections: SchemaCollectionLike[]): string[] {
+  const s = (v: unknown) => JSON.stringify(v);
+  const out: string[] = [];
+  for (const col of collections) {
+    out.push("    {", `      key: ${s(col.key)},`, `      label: ${s(col.label)},`);
+    if (col.singular && col.singular !== col.label) out.push(`      singular: ${s(col.singular)},`);
+    if (col.description) out.push(`      description: ${s(col.description)},`);
+    if (col.titleField) out.push(`      titleField: ${s(col.titleField)},`);
+    if (col.slug) out.push("      slug: true,");
+    if (col.sortable) out.push("      sortable: true,");
+    out.push("      fields: [");
+    for (const f of col.fields ?? []) {
+      if (f.hidden) continue;
+      const parts = [`key: ${s(f.key)}`];
+      if (f.type && f.type !== "text") parts.push(`type: ${s(f.type)}`);
+      if (f.label) parts.push(`label: ${s(f.label)}`);
+      if (f.help) parts.push(`help: ${s(f.help)}`);
+      if (f.required) parts.push("required: true");
+      if (Array.isArray(f.options)) {
+        const plain = f.options.every((o) => !o.label || o.label === o.value);
+        const options = f.options.map((o) => (plain ? s(o.value) : `{ value: ${s(o.value)}, label: ${s(o.label ?? o.value)} }`));
+        parts.push(`options: [${options.join(", ")}]`);
+      }
+      if (typeof f.maxLength === "number") parts.push(`maxLength: ${f.maxLength}`);
+      if (f.multiline) parts.push("multiline: true");
+      if (typeof f.min === "number") parts.push(`min: ${f.min}`);
+      if (typeof f.max === "number") parts.push(`max: ${f.max}`);
+      if (f.integer) parts.push("integer: true");
+      out.push(`        { ${parts.join(", ")} },`);
+    }
+    out.push("      ],", "    },");
+  }
+  return out;
+}
 
 const EXAMPLE_PAGES: SchemaPageLike[] = [
   {
@@ -507,7 +579,7 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     // Låst sajt (kontot saknar abonnemang): servern svarar 200 med locked: true och skriver inget.
     // Varna tydligt men avsluta med exit 0 — kundens bygge får aldrig brytas av en obetald faktura.
     if (json!.locked === true) {
-      warnBox(lockedWarningLines(typeof json!.message === "string" ? json!.message : undefined));
+      warnBox(lockedWarningLines(typeof json!.message === "string" ? json!.message : undefined, env.apiUrl));
       return;
     }
 
@@ -787,7 +859,7 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     return "appended";
   }
 
-  function renderConfig(pages: SchemaPageLike[], fromSchema: boolean): string {
+  function renderConfig(pages: SchemaPageLike[], fromSchema: boolean, collections: SchemaCollectionLike[] = []): string {
     const s = (v: string) => JSON.stringify(v);
     const out = [`import { defineConfig } from "${adapter.packageName}";`, ""];
     out.push(
@@ -813,7 +885,9 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
       }
       out.push("      ],", "    },");
     }
-    out.push("  ],", "});", "");
+    out.push("  ],");
+    if (collections.length) out.push("  collections: [", ...renderCollections(collections), "  ],");
+    out.push("});", "");
     return out.join("\n");
   }
 
@@ -919,6 +993,18 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     else if (envEdit.result === "replaced") done.push(`CMS_API_KEY i ${envFile} (ny nyckel; den gamla raden är utkommenterad)`);
     else skipped.push(`CMS_API_KEY i ${envFile} (fanns redan)`);
 
+    // 6b. En annan server än sitecms.se (egen panel, lokal utveckling): CMS_API_URL
+    //     sparas bredvid nyckeln, annars går nästa kommando och bygget mot sitecms.se.
+    const customApiUrl = keyEnv.apiUrl !== DEFAULT_API_URL;
+    if (customApiUrl) {
+      const current = existsSync(envPath) ? readFileSync(envPath, "utf8") : null;
+      const urlEdit = upsertEnvText(current, "CMS_API_URL", keyEnv.apiUrl, today(), `${bin} init`);
+      if (urlEdit.result !== "unchanged") writeFileSync(envPath, urlEdit.text);
+      if (urlEdit.result === "created" || urlEdit.result === "appended") done.push(`CMS_API_URL=${keyEnv.apiUrl} i ${envFile}`);
+      else if (urlEdit.result === "replaced") done.push(`CMS_API_URL=${keyEnv.apiUrl} i ${envFile} (den gamla raden är utkommenterad)`);
+      else skipped.push(`CMS_API_URL i ${envFile} (fanns redan)`);
+    }
+
     // 7. .gitignore
     const gitResult = ensureGitignore(resolve(cwd, ".gitignore"));
     if (gitResult === "created") done.push(`.gitignore (med ${envFile})`);
@@ -981,11 +1067,19 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
         skipped.push(`${rel(configPath)} (fanns redan)`);
       } else {
         const schema = await api(keyEnv, "GET", "/schema").catch(() => null);
-        const pages = schema?.status === 200 && Array.isArray(schema.json?.pages) ? (schema.json!.pages as SchemaPageLike[]) : [];
-        const fromSchema = pages.length > 0;
+        const ok = schema?.status === 200;
+        const pages = ok && Array.isArray(schema.json?.pages) ? (schema.json!.pages as SchemaPageLike[]) : [];
+        // Fas 2: samlingarna (med fält) följer med, annars skulle configen sakna dem.
+        const collections =
+          ok && Array.isArray(schema.json?.collections) ? (schema.json!.collections as SchemaCollectionLike[]) : [];
+        const fromSchema = pages.length > 0 || collections.length > 0;
         configPath = resolve(cwd, useTs ? "sitecms.config.ts" : "sitecms.config.mjs");
-        writeFileSync(configPath, renderConfig(fromSchema ? pages : EXAMPLE_PAGES, fromSchema));
-        done.push(`${rel(configPath)} (${fromSchema ? `${pages.length} ${pages.length === 1 ? "sida" : "sidor"} från sitecms` : "exempel"})`);
+        writeFileSync(configPath, renderConfig(fromSchema ? pages : EXAMPLE_PAGES, fromSchema, collections));
+        const what = [
+          ...(pages.length ? [`${pages.length} ${pages.length === 1 ? "sida" : "sidor"}`] : []),
+          ...(collections.length ? [`${collections.length} ${collections.length === 1 ? "samling" : "samlingar"}`] : []),
+        ];
+        done.push(`${rel(configPath)} (${fromSchema ? `${what.join(" och ")} från sitecms` : "exempel"})`);
       }
 
       const prebuild = addSyncToPrebuild(readFileSync(pkgPath, "utf8"), bin);
@@ -1045,7 +1139,9 @@ export async function runCli(adapter: CliAdapter, argv: string[] = process.argv.
     log("");
     log(
       c.bold("Nästa steg: ") +
-        "Lägg CMS_API_KEY=… som miljövariabel hos ditt webbhotell (Vercel, Netlify, Cloudflare, egen server …) och deploya.",
+        (customApiUrl
+          ? `Lägg CMS_API_KEY=… och CMS_API_URL=${keyEnv.apiUrl} som miljövariabler hos ditt webbhotell (Vercel, Netlify, Cloudflare, egen server …) och deploya.`
+          : "Lägg CMS_API_KEY=… som miljövariabel hos ditt webbhotell (Vercel, Netlify, Cloudflare, egen server …) och deploya."),
     );
     if (adapter.printNextSteps) adapter.printNextSteps(ctx);
     else if (pkg) printGenericNextSteps(ctx);
@@ -1118,7 +1214,8 @@ ${initHelp.map((l) => `      ${l}`).join("\n")}
 
 Miljövariabler
   CMS_API_KEY            Krävs. Finns under Integration i sitecms-panelen.
-  CMS_API_URL            Valfri, default ${DEFAULT_API_URL}.
+  CMS_API_URL            Valfri, default ${DEFAULT_API_URL}. Är den satt till en annan
+                         adress när init körs sparas den i ${envFile} bredvid nyckeln.
   CMS_SITE               Valfri (äldre slug-routes, som sitecms-next 0.2.x).
   CMS_REVALIDATE_SECRET  Valfri (äldre revalidate-hemlighet).
   SITE_URL               Valfri. Sajtens adress; skickas vid sync så att

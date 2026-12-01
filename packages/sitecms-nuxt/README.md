@@ -152,6 +152,10 @@ const hero = computed(() => (content.value ? image(content.value, "home", "hero.
 </template>
 ```
 
+Sidan ligger i `app/pages/index.vue` och visas bara om `app/app.vue` renderar
+`<NuxtPage />`. Nuxts minimal-mall (`npm create nuxt`) har `<NuxtWelcome />` där: byt
+den mot `<NuxtPage />`, annars ser du fortfarande välkomstsidan.
+
 Composables (auto-importeras, använder `useAsyncData` — innehållet renderas på servern,
 följer med i payloaden och hämtas om av `refreshNuxtData()`):
 
@@ -299,7 +303,7 @@ cache — samma som draft mode i andra ramverk. Token verifieras alltid mot site
 
 ## Trafik
 
-Besökare, sidvisningar, sidor, källor, länder och enheter visas i panelen under **SEK & Trafik** — utan cookies, utan
+Besökare, sidvisningar, sidor, källor, länder och enheter visas i panelen under **SEO & Trafik** — utan cookies, utan
 skript från tredje part och utan cookie-meddelande. På som standard (`analytics: true`); inga nya
 miljövariabler — routen använder samma `CMS_API_KEY`.
 

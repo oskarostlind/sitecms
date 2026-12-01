@@ -205,6 +205,51 @@ export default async function Home() {
 }`;
 }
 
+/**
+ * Förklaringen till npmImagesConfigSnippet (markdown med `kod`), samma text i guiderna under
+ * lib/pages. Panelen och /docs säger samma sak i JSX.
+ */
+export const NPM_IMAGES_NOTE =
+  "`next/image` visar bara bilder från värdar som finns i `images.remotePatterns`. Bilder som kunden laddar upp i panelen ligger på Vercel Blob. Utan raden nedan svarar `/_next/image` med 400 (`\"url\" parameter is not allowed`) och bilden syns inte. Vill du slippa konfigurationen, använd `<img>` i stället.";
+
+/**
+ * next.config för `next/image` i npmUsageSnippet: bilder som kunden laddar upp i panelen ligger
+ * på Vercel Blob. Utan remotePatterns svarar /_next/image 400 ("url" parameter is not allowed).
+ */
+export function npmImagesConfigSnippet(): string {
+  return `// next.config.ts — next/image med bilder från sitecms
+import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  images: {
+    // Bilder som kunden laddar upp i panelen. Lägg till värdar för egna default-bilder.
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
+  },
+};
+
+export default nextConfig;`;
+}
+
+/** Next.js 16 med `cacheComponents: true` (standard i create-next-app): hämtningen i "use cache". */
+export function npmCacheComponentsSnippet(): string {
+  return `// app/page.tsx — Next.js 16 med cacheComponents: true
+import { cacheTag } from "next/cache";
+import { getContent, isPreview, text } from "sitecms-next";
+
+// Cachas tills revalidate-routen tömmer taggen "sitecms".
+async function hamtaInnehall() {
+  "use cache";
+  cacheTag("sitecms");
+  return getContent();
+}
+
+export default async function Home() {
+  // I förhandsgranskningen hämtas osparade ändringar, utan cache.
+  const content = (await isPreview()) ? await getContent() : await hamtaInnehall();
+  return <h1>{text(content, "home", "hero.title", "Välkommen")}</h1>;
+}`;
+}
+
 /** SEO med paketet. */
 export function npmSeoSnippet(): string {
   return `// app/page.tsx
@@ -1264,13 +1309,17 @@ await writeFile(
 );`;
 }
 
-/** package.json för byggskriptet ovan: init lägger till prebuild. */
+/**
+ * package.json för byggskriptet ovan: init lägger till prebuild. `build` är för webbhotellet
+ * (CMS_API_KEY i miljön); lokalt läser `build.mjs` inte .env.local, därför `build:lokalt`.
+ */
 export function jsPackageJsonSnippet(): string {
   return `{
   "type": "module",
   "scripts": {
     "prebuild": "sitecms-js sync",
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "build:lokalt": "sitecms-js sync && node --env-file=.env.local build.mjs"
   }
 }`;
 }

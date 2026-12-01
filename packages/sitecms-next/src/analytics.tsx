@@ -16,6 +16,7 @@
  * I förhandsgranskningen (draft mode) renderar `<SitecmsAnalytics />` null,
  * så panelens klick aldrig räknas som trafik.
  */
+import { Suspense } from "react";
 import { ANALYTICS_ROUTE_PATH, handleEvents } from "sitecms-js/analytics";
 import { isPreview } from "./index.js";
 import { SitecmsAnalyticsClient } from "./analytics-client.js";
@@ -73,8 +74,19 @@ export type SitecmsAnalyticsProps = {
 /**
  * Async serverkomponent. Renderar null i sitecms förhandsgranskning
  * (`isPreview()`), annars klientkomponenten som skickar sidvisningar.
+ *
+ * Klientkomponenten läser `usePathname()` och ligger därför i en egen
+ * `<Suspense>`: med `cacheComponents` (standard i create-next-app från
+ * Next.js 16) stoppar annars hooken förrenderingen av varje dynamisk route
+ * ("usePathname() in a Client Component outside of <Suspense>"), även när
+ * sidan själv har Suspense. Komponenten renderar ingen markup, så
+ * fallbacken är null och ingenting ändras för äldre Next-versioner.
  */
 export async function SitecmsAnalytics(props: SitecmsAnalyticsProps = {}) {
   if (await isPreview()) return null;
-  return <SitecmsAnalyticsClient endpoint={props.endpoint ?? ANALYTICS_ROUTE_PATH} />;
+  return (
+    <Suspense fallback={null}>
+      <SitecmsAnalyticsClient endpoint={props.endpoint ?? ANALYTICS_ROUTE_PATH} />
+    </Suspense>
+  );
 }

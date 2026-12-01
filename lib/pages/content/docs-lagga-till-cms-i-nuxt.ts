@@ -63,6 +63,10 @@ const page: ContentPage = {
       blocks: [
         { type: "code", lang: "vue", filename: "app/pages/index.vue", code: nuxtPageSnippet() },
         {
+          type: "p",
+          text: "En sida i `app/pages/` visas bara om `app/app.vue` renderar `<NuxtPage />`. Nuxts minimal-mall (`npm create nuxt`) har `<NuxtWelcome />` där: byt den mot `<NuxtPage />`, annars ser du fortfarande välkomstsidan.",
+        },
+        {
           type: "table",
           head: ["Composable", "Ger"],
           rows: [

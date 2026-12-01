@@ -5,9 +5,13 @@ export type TableProps = React.ComponentProps<"table"> & {
   wrapperClassName?: string;
 };
 
+/**
+ * Wrappern är `relative`: absolut positionerade barn (t.ex. `sr-only`-text i en knapp)
+ * klipps då av wrapperns scroll i stället för att göra hela sidan bredare på mobil.
+ */
 export function Table({ wrapperClassName, className, ...props }: TableProps) {
   return (
-    <div className={cn("overflow-x-auto rounded-xl border border-neutral-200 bg-white", wrapperClassName)}>
+    <div className={cn("relative overflow-x-auto rounded-xl border border-neutral-200 bg-white", wrapperClassName)}>
       <table className={cn("w-full border-collapse text-sm", className)} {...props} />
     </div>
   );

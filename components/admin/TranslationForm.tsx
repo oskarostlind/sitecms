@@ -74,7 +74,7 @@ export function TranslationForm(props: TranslationFormProps) {
       {baseRevisionId ? <input type="hidden" name="baseRevisionId" value={baseRevisionId} /> : null}
       {children}
 
-      <div className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
+      <div data-savebar="" className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:-mx-8 md:px-8">
         {draftMode || draft ? (
           <DraftBar
             siteId={siteId}

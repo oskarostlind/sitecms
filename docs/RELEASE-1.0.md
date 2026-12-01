@@ -591,7 +591,8 @@ sitecms-js 39, sitecms-next 81. Webbläsare: se integrationsrapporten.
 text (inte ett ev. standardspråksutkast). Samlings-API:t har ingen förhandsgranskning (som
 förut). Översättningsformuläret är ett vanligt server-formulär (ingen live-patch av
 förhandsgranskningen medan man skriver; den laddas om efter Spara). Toasten nere till höger
-täcker sparradens knapp i ~5 s efter en sparning (befintligt beteende, inte ändrat här).
+täckte sparradens knapp i ~5 s efter en sparning — rättat i fin-rest (2026-12-01): toasten läggs ovanför
+en synlig sparrad (`data-savebar`, mäts i `ToastViewport`).
 
 ### Behörighetsmatrisen — punkt A (branch `integ-perm`, 2026-11-30)
 
@@ -822,13 +823,14 @@ testsajterna har språken sv + en. Sidornas vägar provas genom att anropa samma
 | `quotes.ts` | `setQuoteStatus` | skriver | quotes.manage | requirePermission(siteId, "quotes.manage") | medvetet öppet — BILLING.md: förfrågningar ska aldrig tappas; att markera/radera en förfrågan rör inte sajtens innehåll (som före fas 4). |
 | `quotes.ts` | `deleteQuote` | skriver | quotes.manage | requirePermission(siteId, "quotes.manage") | medvetet öppet — Som setQuoteStatus. |
 
-**Sidor, layouter och routes** (40 rader)
+**Sidor, layouter och routes** (41 rader)
 
 | Fil | Export/sida | Läser/skriver | Krävd behörighet + mål | Guard | Billing |
 |---|---|---|---|---|---|
 | `admin/layout.tsx` | `layout` | läser | inloggad (eget konto) | requireUser(); menyn filtreras med getCustomRoleNav (nycklar + samlingsmål) | nej (läser) |
 | `admin/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser(); trafik/SEO-poäng per sajt via sitesWithPermission | nej (läser) |
 | `admin/abonnemang/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser() (eget konto) | nej (läser) |
+| `admin/[...saknas]/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser(); okänd adress → notFound() (panelens 404) | nej (läser) |
 | `admin/konto/page.tsx` | `page` | läser | inloggad (eget konto) | requireUser() (eget konto) | nej (läser) |
 | `admin/aktivitet/page.tsx` | `page` | läser | admin | requireUser() + role === "admin" | nej (läser) |
 | `admin/anvandare/page.tsx` | `page` | läser | admin | requireAdmin() | nej (läser) |
@@ -967,13 +969,15 @@ villkorade satser — inga interaktiva transaktioner.
   `publish_requests.requested_by_email` till "Borttagen användare" (NOT NULL), och
   `entries.created_by/updated_by` och `content_translations.updated_by` (uuid utan FK) till null.
   Resten sköts som förut av FK: utkastens `updated_by/scheduled_by` och `publish_requests.requested_by`
-  (set null), kvoten, förhandsgranskningar och medlemskap (cascade). `audit_logs` behålls som
-  kontoraderingen alltid har gjort — release 1.0 lade inga nya person-fält på aktivitetsraderna.
+  (set null), kvoten, förhandsgranskningar och medlemskap (cascade). `audit_logs` behålls, men
+  (fin-rest, 2026-12-01) i samma transaktion sätts `user_email` på personens egna rader till
+  "Borttagen användare" och adressen i fritexten `detail` på alla rader ersätts (skiftlägesokänsligt);
+  raderingens egen loggrad skrivs utan namn och adress. Namn i fritext rörs inte.
   Test i `test:permissions:db` ("kontoradering anonymiserar …").
 - **E2E:** scenario `20-granskning` provar fynd 1, 3, 6, 7 och 8 (inklusive Begär publicering på
   ett översättningsspråk och kvoten) samt översättning av tjänster och SEO i webbläsaren. Cron-
-  routens svar har fortfarande bara `published`/`skippedLocked`/`failed` — `publishDue`:s `stopped`
-  syns i aktivitetsloggen, inte i cron-svaret.
+  routens svar har sedan fin-rest (2026-12-01) även `stopped` (additivt), och varje körning loggar
+  en sammanfattningsrad (`cron/publish: publicerade …, … stoppade …`).
 
 **Beslutat att inte ändra:** 400 `locale_unknown` för okänt `?locale=` (enligt kontraktet) och
 `collections: []` i GET schema (additivt).

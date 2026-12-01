@@ -336,6 +336,7 @@ export const HANTVERKARE = industry({
   related: [
     { href: "/for/byggforetag", label: "För byggföretag" },
     { href: "/funktioner/schemalagd-publicering", label: "Schemalagd publicering" },
+    { href: "/guider/schemalagga-inlagg-pa-hemsidan", label: "Schemalägga inlägg och kampanjer" },
     { href: "/guider/uppdatera-priser-pa-hemsidan", label: "Uppdatera priser på hemsidan" },
     { href: "/guider/andra-oppettider-pa-hemsidan", label: "Ändra öppettider på hemsidan" },
     ...common,
@@ -474,6 +475,8 @@ export const REDOVISNINGSBYRA = industry({
   related: [
     { href: "/funktioner/egna-innehallstyper", label: "Egna innehållstyper" },
     { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter" },
+    { href: "/guider/lata-flera-redigera-hemsidan", label: "Låta flera anställda redigera hemsidan" },
+    { href: "/guider/egna-innehallstyper-utan-databas", label: "Egna innehållstyper utan egen databas" },
     { href: "/guider/lagga-upp-nyheter-pa-hemsidan", label: "Lägga upp nyheter på hemsidan" },
     ...common,
   ],
@@ -699,6 +702,7 @@ export const RESTAURANG = industry({
   ],
   related: [
     { href: "/funktioner/flera-sprak", label: "Flera språk" },
+    { href: "/guider/flersprakig-hemsida", label: "Flerspråkig hemsida: så gör du" },
     { href: "/funktioner/egna-innehallstyper", label: "Egna innehållstyper" },
     { href: "/for/frisor-och-skonhet", label: "För frisör och skönhet" },
     { href: "/guider/andra-oppettider-pa-hemsidan", label: "Ändra öppettider på hemsidan" },

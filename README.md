@@ -9,11 +9,11 @@ miljövariabel (`CMS_API_KEY`):
 
 | Ramverk | Paket | Krav | Kommando |
 |---|---|---|---|
-| Next.js | `sitecms-next` 0.7.0 | Next.js 14.2+ med App Router, Node 18.17+ | `npx sitecms-next init <api-nyckel>` |
-| Astro | `sitecms-astro` 0.1.0 | Astro 5+, Node 18.17.1+ | `npx sitecms-astro init <api-nyckel>` |
-| Nuxt | `sitecms-nuxt` 0.1.0 | Nuxt 4, Node 20.19+ | `npx sitecms-nuxt init <api-nyckel>` |
-| SvelteKit | `sitecms-sveltekit` 0.1.0 | SvelteKit 2 eller 3 med Svelte 5, Node 18.17+ | `npx sitecms-sveltekit init <api-nyckel>` |
-| Ren JavaScript | `sitecms-js` 0.1.0 | inget ramverk, Node 18.17+ | `npx sitecms-js init <api-nyckel>` |
+| Next.js | `sitecms-next` 0.7.1 | Next.js 14.2+ med App Router, Node 18.17+ | `npx sitecms-next init <api-nyckel>` |
+| Astro | `sitecms-astro` 0.1.1 | Astro 5+, Node 18.17.1+ | `npx sitecms-astro init <api-nyckel>` |
+| Nuxt | `sitecms-nuxt` 0.1.1 | Nuxt 4, Node 20.19+ | `npx sitecms-nuxt init <api-nyckel>` |
+| SvelteKit | `sitecms-sveltekit` 0.1.1 | SvelteKit 2 eller 3 med Svelte 5, Node 18.17+ | `npx sitecms-sveltekit init <api-nyckel>` |
+| Ren JavaScript | `sitecms-js` 0.1.1 | inget ramverk, Node 18.17+ | `npx sitecms-js init <api-nyckel>` |
 
 Skriv aldrig `npx sitecms` utan suffix: npm avvisade namnet `sitecms`, så varje kommando har paketets namn. Versioner och krav
 står i `lib/site-facts.ts` (`FRAMEWORKS`) och är avskrivna från paketens `package.json`; `scripts/check-public.ts`
@@ -98,7 +98,7 @@ npm run e2e -- --attach --only posts # kör scenarier mot en miljö som startats
 npm run e2e -- --skip-build          # återanvänd .next/ från en tidigare build
 ```
 
-Scenarier (en fil per område under `e2e/scenarios/`, delad hjälpmodul i `e2e/lib/test.mjs`): inloggning och tenant-isolering, content-API, redigera block → kundsajten efter revalidate, inlägg, tjänster, SEO, medlemsinbjudan, låst sajt, schema-sync via CLI och live-förhandsgranskning; release 1.0 (11–19): utkast/publicering/konflikt, versionshistorik, schemaläggning (`/api/cron/publish` med slumpad `CRON_SECRET`, lat publicering), samlingar, språk, egna roller, kopplingar mellan dem, låst sajt × nya vyer och mobil (375 px); 20 (`granskning`): granskningens rättningar i webbläsaren (sparning utan publiceringsrätt tar bort schemaläggningen, förhandsgranskning per behörighet, lat publicering i samlings-API:t, stoppad schemaläggning, Begär publicering på engelska + mejlkvot, översatta tjänster och SEO). Gemensamma UI-hjälpare i `e2e/lib/ui.mjs`.
+Scenarier (en fil per område under `e2e/scenarios/`, delad hjälpmodul i `e2e/lib/test.mjs`): inloggning och tenant-isolering, content-API, redigera block → kundsajten efter revalidate, inlägg, tjänster, SEO, medlemsinbjudan, låst sajt, schema-sync via CLI och live-förhandsgranskning; release 1.0 (11–19): utkast/publicering/konflikt, versionshistorik, schemaläggning (`/api/cron/publish` med slumpad `CRON_SECRET`, lat publicering), samlingar, språk, egna roller, kopplingar mellan dem, låst sajt × nya vyer och mobil (375 px); 20 (`granskning`): granskningens rättningar i webbläsaren (sparning utan publiceringsrätt tar bort schemaläggningen, förhandsgranskning per behörighet, lat publicering i samlings-API:t, stoppad schemaläggning, Begär publicering på engelska + mejlkvot, översatta tjänster och SEO); 21 (`sortering`): dra-och-släpp av poster i en sorterbar samling (ny ordning i API:t och efter omladdning, oförändrad ordning sparas inte, inga grepp i sökt lista). Gemensamma UI-hjälpare i `e2e/lib/ui.mjs`.
 
 - **Postgres:** `embedded-postgres` (version pinnad) startar riktig PostgreSQL 18 från npm-binärer i en temp-katalog på en ledig port. Valt framför PGlite eftersom det är samma server som produktion (flera anslutningar och transaktioner fungerar med `pg`/`drizzle-orm/node-postgres`). Paketet är taggat beta av sina utgivare och ligger därför i `e2e/package.json` (eget lås, `e2e/package-lock.json`) — inte i rotens beroenden, så varken `npm ci` i roten eller Vercel drar in de ca 40 MB binärerna. `npm run e2e` kör `npm ci` i `e2e/` första gången (kräver npm-registret en gång). Som root använder det användaren `postgres` (skapas vid behov).
 - **Bas-schema:** produktionsdatabasen byggdes med `drizzle-kit push` och `drizzle-manual/` innehåller bara ändringar ovanpå. Harnessen genererar därför basen med `drizzle-kit export --sql` från `lib/db/schema.ts`, tillämpar den och kör sedan `scripts/migrate.ts` (idempotensen kontrolleras genom att tömma `_migrations` och köra om). Begränsning: schemat är redan komplett när migrationerna körs, så en migration som saknas i `drizzle-manual/` men finns i schemat upptäcks inte här.
@@ -107,3 +107,19 @@ Scenarier (en fil per område under `e2e/scenarios/`, delad hjälpmodul i `e2e/l
 - **Webbläsare:** scenarierna kör riktig headless Chromium via Playwright (`npx playwright install chromium`). Kedjan är medföljande Chromium → `playwright install chromium` → systemets Chrome → tydligt fel. Rena HTTP-steg (API, mejl, DB) körs utan webbläsare.
 - **Live-förhandsgranskning:** cookies gäller per värd och SameSite=Lax följer inte med i en iframe mellan `localhost` och `127.0.0.1`, så scenariot öppnar panelen på `panel.e2e.localhost` och sajten på `site.e2e.localhost` (same-site, olika värdar; Chromium löser `*.localhost` utan DNS).
 - Kör inte `next dev` samtidigt: bygget använder `.next/`.
+
+## Drift
+
+### Röktest i produktion
+
+`scripts/smoke-prod.mjs` provar content-API:t med en riktig API-nyckel, t.ex. efter en release. Det körs manuellt av ägaren (ingen del av CI) och gör bara GET-anrop:
+
+```bash
+SITECMS_API_KEY=… SITECMS_SITE=<sajtens slug> node scripts/smoke-prod.mjs [--base https://sitecms.se] [--locales sv,en]
+```
+
+- Kontroller: `health` (slug-routen och `/api/v1/site/health`, nyckeln ska höra till sajten), `content`, `content?locale=xx` → 400 `locale_unknown`, `content?locale=<varje språk>` (språken läses ur 400-svaret om `--locales` inte anges; `locale`/`locales`/`defaultLocale` ska ligga sist), `posts` + första inlägget, `collections` + första samlingen + dess första post, `content` utan nyckel → 401, och att alla svar har `Cache-Control: private, no-store`.
+- Resultatet skrivs som en tabell med ✔/✘; exit-kod 1 om något är rött, 2 om miljövariabler saknas.
+- Nyckeln läses bara från miljön och skrivs aldrig ut (text från servern rensas från den). Använd en nyckel för en testsajt, t.ex. "E2E Test (kan raderas)".
+- Som alla GET mot content-API:t kan anropen publicera förfallna schemalagda utkast (lat publicering).
+- `--base` pekar mot en annan miljö, t.ex. `http://localhost:3000` eller en miljö som startats med `npm run e2e -- --keep`.

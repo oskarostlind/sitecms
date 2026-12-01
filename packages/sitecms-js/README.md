@@ -79,6 +79,11 @@ const post = await cms.getPost("nyhet-1");  // eller null
 I runtimes utan `process.env` (t.ex. Cloudflare Workers): skicka värdena
 uttryckligen, `createSitecms({ apiKey: env.CMS_API_KEY })`.
 
+`createSitecms()` läser bara `process.env`, inte `.env.local` (det gör bara
+CLI:t). Ett eget skript lokalt: `node --env-file=.env.local build.mjs` (Node 20.6+),
+annars stoppar det med `sitecms-js: apiKey saknas (CMS_API_KEY).` Hos
+webbhotellet finns variabeln i miljön.
+
 **`site` och `CMS_SITE`:** utan `site` går anropen till nyckel-routerna
 `/api/v1/site/…` — nyckeln identifierar sajten, och det är det rekommenderade.
 `site` (eller `CMS_SITE`) väljer de äldre slug-routerna `/api/v1/sites/<slug>/…`

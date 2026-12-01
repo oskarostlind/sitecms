@@ -37,6 +37,16 @@ test("astro.config: tom integrations-lista, utan integrations, inline och flerra
   assert.equal(none.result, "added");
   assert.equal(none.text, `import { defineConfig } from "astro/config";\nimport node from "@astrojs/node";\n${IMPORT}\n\nexport default defineConfig({\n  integrations: [sitecms()],\n  output: "server",\n  adapter: node({ mode: "standalone" }),\n});\n`);
 
+  // Astros minimal-mall (npm create astro -- --template minimal): tomt objekt.
+  const minimal = addIntegrationToAstroConfig("// @ts-check\nimport { defineConfig } from 'astro/config';\n\n// https://astro.build/config\nexport default defineConfig({});\n");
+  assert.equal(minimal.result, "added");
+  assert.equal(
+    minimal.text,
+    "// @ts-check\nimport { defineConfig } from 'astro/config';\nimport sitecms from 'sitecms-astro/integration';\n\n// https://astro.build/config\nexport default defineConfig({\n  integrations: [sitecms()],\n});\n",
+  );
+  const spaced = addIntegrationToAstroConfig('import { defineConfig } from "astro/config";\nexport default defineConfig({ });\n');
+  assert.equal(spaced.text, `import { defineConfig } from "astro/config";\n${IMPORT}\nexport default defineConfig({\n  integrations: [sitecms()],\n});\n`);
+
   const inline = addIntegrationToAstroConfig('import { defineConfig } from "astro/config";\nimport mdx from "@astrojs/mdx";\nexport default defineConfig({ integrations: [mdx()] });\n');
   assert.equal(inline.result, "added");
   assert.match(inline.text, /integrations: \[sitecms\(\), mdx\(\)\]/);
@@ -51,7 +61,7 @@ test("astro.config: enkla citattecken utan semikolon, CRLF och flerradiga import
   const single = addIntegrationToAstroConfig("import { defineConfig } from 'astro/config'\nexport default defineConfig({})\n");
   assert.equal(single.result, "added");
   assert.match(single.text, /^import \{ defineConfig \} from 'astro\/config'\nimport sitecms from 'sitecms-astro\/integration'\n/);
-  assert.match(single.text, /defineConfig\(\{\n {2}integrations: \[sitecms\(\)\],\}\)/);
+  assert.match(single.text, /defineConfig\(\{\n {2}integrations: \[sitecms\(\)\],\n\}\)\n$/);
 
   const crlf = addIntegrationToAstroConfig('import { defineConfig } from "astro/config";\r\n\r\nexport default defineConfig({\r\n  site: "https://kund.se",\r\n});\r\n');
   assert.equal(crlf.result, "added");
@@ -212,7 +222,7 @@ test("doctor-kontroller: integration, adapter, output och deploy hook", () => {
 // CLI mot mock-server
 // ---------------------------------------------------------------------------
 
-const state = { schemaPages: [], revalidateUrl: null, requests: [], webhook: { configured: false, lastStatus: null, lastAt: null, lastError: null } };
+const state = { schemaPages: [], schemaCollections: [], revalidateUrl: null, requests: [], webhook: { configured: false, lastStatus: null, lastAt: null, lastError: null } };
 let server;
 let baseUrl;
 const tempDirs = [];
@@ -234,7 +244,7 @@ before(async () => {
       if (m[1] === "health") {
         return send(200, { ok: true, site: { name: "Testsajt", slug: "testsajt" }, pages: state.schemaPages.length, lastSchemaSyncAt: null, revalidateUrl: state.revalidateUrl, webhook: state.webhook });
       }
-      if (req.method === "GET") return send(200, { version: 1, pages: state.schemaPages, lastSchemaSyncAt: null });
+      if (req.method === "GET") return send(200, { version: 1, pages: state.schemaPages, lastSchemaSyncAt: null, collections: state.schemaCollections });
       return send(200, { ok: true, created: { pages: body.pages.length, blocks: 2 }, updated: { pages: 0, blocks: 0 }, orphans: [], revalidateUrl: null });
     });
   });
@@ -249,6 +259,7 @@ after(() => {
 
 function reset() {
   state.schemaPages = [];
+  state.schemaCollections = [];
   state.revalidateUrl = null;
   state.webhook = { configured: false, lastStatus: null, lastAt: null, lastError: null };
   state.requests = [];
@@ -310,7 +321,7 @@ test("init: integrationen i astro.config, config gissad ur koden, prebuild och s
   const first = await run(dir, ["init", GOOD_KEY, "--no-install"]);
   assert.equal(first.code, 0, first.stderr + first.stdout);
 
-  assert.equal(read(dir, ".env.local"), `CMS_API_KEY=${GOOD_KEY}\n`);
+  assert.equal(read(dir, ".env.local"), `CMS_API_KEY=${GOOD_KEY}\nCMS_API_URL=${baseUrl}\n`);
   assert.equal(read(dir, ".gitignore"), "node_modules\n.env.local\n");
 
   const astroConfig = read(dir, "astro.config.mjs");
@@ -342,7 +353,7 @@ test("init: integrationen i astro.config, config gissad ur koden, prebuild och s
   assert.match(first.stdout, /Hämta innehåll/);
   assert.match(first.stdout, /getContent\(\{ request: Astro \}\)/);
   assert.match(first.stdout, /\/api\/sitecms\/preview, \/events och \/revalidate läggs till av integrationen/);
-  assert.match(first.stdout, /Lägg CMS_API_KEY=… som miljövariabel hos ditt webbhotell/);
+  assert.match(first.stdout, /Lägg CMS_API_KEY=… och CMS_API_URL=http:\/\/127\.0\.0\.1:\d+ som miljövariabler hos ditt webbhotell/);
   assert.doesNotMatch(first.stdout, /output är inte "server"/, "output: server behöver ingen deploy hook");
 
   // Andra körningen: inget ändras.
@@ -369,6 +380,25 @@ test("init: strukturen som redan finns i sitecms vinner över gissningen ur kode
   assert.match(config, /slug: "om-oss"/);
   assert.doesNotMatch(config, /hero\.title/);
   assert.match(config, /från strukturen som redan finns i sitecms/);
+});
+
+test("init: bara samlingar i sitecms räcker — configen byggs från sitecms (med samlingarna), inte ur koden", async () => {
+  reset();
+  state.schemaCollections = [
+    { key: "faq", label: "FAQ", singular: "FAQ", description: null, titleField: "fraga", slug: false, sortable: false, entryCount: 0, fields: [{ key: "fraga", type: "text", label: "Fråga", help: null, required: true }] },
+  ];
+  const dir = project({
+    "package.json": JSON.stringify(PKG_JSON) + "\n",
+    "astro.config.mjs": ASTRO_CONFIG,
+    "src/pages/index.astro": INDEX_ASTRO,
+  });
+  const res = await run(dir, ["init", GOOD_KEY, "--no-install"]);
+  assert.equal(res.code, 0, res.stderr + res.stdout);
+  const config = read(dir, "sitecms.config.mjs");
+  assert.match(config, /från strukturen som redan finns i sitecms/);
+  assert.match(config, /key: "faq"/);
+  assert.match(config, /\{ key: "fraga", label: "Fråga", required: true \}/);
+  assert.doesNotMatch(config, /hero\.title/);
 });
 
 test("init: inget att gissa ur koden → exempelconfig som i den generiska init", async () => {

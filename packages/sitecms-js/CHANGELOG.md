@@ -1,5 +1,22 @@
 # Ändringar i sitecms-js
 
+## 0.1.1
+
+Patch för CLI:t (`sitecms-js/cli`, och därmed `init`/`sync` i alla adaptrar). Inga API-ändringar
+utöver tillägg.
+
+- `init` mot en annan server än `https://sitecms.se` (`CMS_API_URL` satt, t.ex. en lokal
+  panel): `CMS_API_URL` sparas i env-filen bredvid `CMS_API_KEY`, så att nästa kommando och
+  bygget går mot samma server. En annan `CMS_API_URL` i filen kommenteras ut, inget raderas.
+  "Nästa steg" nämner då båda variablerna.
+- `init` när sajten redan har en struktur i sitecms: `sitecms.config` får även samlingarna
+  (`collections` med fält, titelfält, slug och sortering), inte bara sidorna. Bara satta
+  värden skrivs och dolda fält utelämnas, så en `sync` direkt efteråt ändrar inget. En sajt
+  med bara samlingar räknas också som befintlig struktur.
+- Varningen när panelen är låst länkar till abonnemangssidan i panelen som `CMS_API_URL`
+  pekar på, inte alltid till sitecms.se. `lockedWarningLines(message, apiUrl)` tar adressen
+  som andra argument (valfritt, default `https://sitecms.se`).
+
 ## 0.1.0
 
 Första versionen: den ramverksoberoende kärnan i sitecms, utbruten ur

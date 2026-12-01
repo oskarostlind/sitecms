@@ -150,6 +150,7 @@ const page: ContentPage = {
     },
   ],
   related: [
+    { href: "/guider/angra-andring-pa-hemsidan", label: "Läs mer: ångra en ändring på hemsidan", note: "Guide för WordPress, Wix och sitecms." },
     { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering", note: "Granska innan det syns." },
     { href: "/funktioner/schemalagd-publicering", label: "Schemalagd publicering", note: "Publicera vid vald tid." },
     { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter", note: "Vem som får återställa." },

@@ -7,6 +7,7 @@ import {
   computeAttribution,
   encodeAttribution,
 } from "./lib/attribution";
+import { NOT_FOUND_LANG_HEADER, notFoundLangForPath } from "./lib/not-found-lang";
 
 /**
  * Lightweight Auth.js instance for middleware. Built only from the
@@ -71,6 +72,16 @@ export default auth((req) => {
     return Response.redirect(loginUrl);
   }
 
+  // Engelska sidor: 404-sidan (app/global-not-found.tsx) ser inte sökvägen, så
+  // språket skickas med som request-header (lib/not-found-lang.ts).
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.delete(NOT_FOUND_LANG_HEADER);
+  const english = notFoundLangForPath(pathname) === "en";
+  if (english) requestHeaders.set(NOT_FOUND_LANG_HEADER, "en");
+  // En header som klienten själv skickat tas bort (overrideHeaders behövs då även för svenska sidor).
+  const override = english || req.headers.has(NOT_FOUND_LANG_HEADER);
+  const next = () => (override ? NextResponse.next({ request: { headers: requestHeaders } }) : NextResponse.next());
+
   // First-touch: sätt källan en gång, på första publika sidvisningen.
   if (!isOnAdmin && !req.cookies.has(ATTRIBUTION_COOKIE)) {
     const attribution = computeAttribution({
@@ -79,7 +90,7 @@ export default auth((req) => {
       ownHosts: OWN_HOSTS,
     });
     if (attribution) {
-      const res = NextResponse.next();
+      const res = next();
       res.cookies.set(ATTRIBUTION_COOKIE, encodeAttribution(attribution), {
         maxAge: ATTRIBUTION_MAX_AGE,
         httpOnly: true,
@@ -91,7 +102,7 @@ export default auth((req) => {
     }
   }
 
-  return undefined;
+  return override ? next() : undefined;
 });
 
 export const config = {

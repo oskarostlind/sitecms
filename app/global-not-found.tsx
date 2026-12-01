@@ -1,52 +1,48 @@
 import type { Metadata } from "next";
-import { DEFAULT_OG_IMAGE, RootDocument, rootMetadata } from "./_root/document";
+import { headers } from "next/headers";
+import { NOINDEX } from "@/lib/seo";
+import { NOT_FOUND_LANG_HEADER, notFoundLangFromHeader, type NotFoundLang } from "@/lib/not-found-lang";
+import { RootDocument, rootMetadata } from "./_root/document";
+import { NOT_FOUND_TITLE, NotFoundView, isLoggedIn } from "./_root/not-found-view";
 
 /**
  * 404 för URL:er som inte matchar någon route. Med två rotlayouter (route
  * groups app/(sv) och app/(en)) finns ingen gemensam rotlayout, så Next
  * renderar den här sidan med egen html/body (`experimental.globalNotFound`
- * i next.config.ts). Samma innehåll som Nexts standard-404 inuti den svenska
- * rotlayouten, som det såg ut före route groups.
+ * i next.config.ts). `noindex` och status 404; utseendet i
+ * app/_root/not-found-view.tsx. Inloggade får även en länk till panelen.
+ *
+ * Språket följer adressen: under /en sätter middleware.ts headern
+ * NOT_FOUND_LANG_HEADER, och sidan blir engelsk med `<html lang="en">` och
+ * länkar till /en, /en/docs och /en/features. Annars svenska som förut.
+ * (En catch-all under app/(en)/en med notFound() + not-found.tsx ger i Next
+ * 15.5 ett felskal utan sidans innehåll i server-HTML:en, därför den här vägen.)
  */
-export const metadata: Metadata = {
-  ...rootMetadata,
-  openGraph: { ...rootMetadata.openGraph, images: [DEFAULT_OG_IMAGE] },
-  twitter: { card: "summary_large_image", images: [DEFAULT_OG_IMAGE] },
-};
+async function currentLang(): Promise<NotFoundLang> {
+  try {
+    return notFoundLangFromHeader((await headers()).get(NOT_FOUND_LANG_HEADER));
+  } catch {
+    return "sv";
+  }
+}
 
-export default function GlobalNotFound() {
+export async function generateMetadata(): Promise<Metadata> {
+  const lang = await currentLang();
+  return {
+    ...rootMetadata,
+    title: `${NOT_FOUND_TITLE[lang]} | sitecms`,
+    description:
+      lang === "en" ? "The page you were looking for does not exist on sitecms.se." : "Sidan du letade efter finns inte på sitecms.se.",
+    ...(lang === "en" ? { openGraph: { ...rootMetadata.openGraph, locale: "en_US" } } : {}),
+    robots: NOINDEX,
+  };
+}
+
+export default async function GlobalNotFound() {
+  const [lang, loggedIn] = await Promise.all([currentLang(), isLoggedIn()]);
   return (
-    <RootDocument lang="sv">
-      <title>404: This page could not be found.</title>
-      <div
-        style={{
-          fontFamily: 'system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji"',
-          height: "100vh",
-          textAlign: "center",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <div>
-          <style
-            dangerouslySetInnerHTML={{
-              __html:
-                "body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}",
-            }}
-          />
-          <h1
-            className="next-error-h1"
-            style={{ display: "inline-block", margin: "0 20px 0 0", padding: "0 23px 0 0", fontSize: 24, fontWeight: 500, verticalAlign: "top", lineHeight: "49px" }}
-          >
-            404
-          </h1>
-          <div style={{ display: "inline-block" }}>
-            <h2 style={{ fontSize: 14, fontWeight: 400, lineHeight: "49px", margin: 0 }}>This page could not be found.</h2>
-          </div>
-        </div>
-      </div>
+    <RootDocument lang={lang}>
+      <NotFoundView lang={lang} panelLink={loggedIn} />
     </RootDocument>
   );
 }

@@ -53,6 +53,8 @@ import {
   npmConfigSnippet,
   npmExplicitClientSnippet,
   NPM_INSTALL,
+  npmCacheComponentsSnippet,
+  npmImagesConfigSnippet,
   npmPackageJsonSnippet,
   npmPostsSnippet,
   npmQuoteSnippet,
@@ -1306,7 +1308,9 @@ export default function DocsPage() {
               <Prose>
                 <p>
                   Hjälparna importeras från <code>sitecms-nuxt/helpers</code>; huvudingången får inte importeras från
-                  appkod. Mer: <DocLink href="/docs/lagga-till-cms-i-nuxt">lägga till ett CMS i Nuxt</DocLink>.
+                  appkod. Sidan visas bara om <code>app/app.vue</code> renderar <code>&lt;NuxtPage /&gt;</code> (Nuxts
+                  minimal-mall har <code>&lt;NuxtWelcome /&gt;</code> där). Mer:{" "}
+                  <DocLink href="/docs/lagga-till-cms-i-nuxt">lägga till ett CMS i Nuxt</DocLink>.
                 </p>
               </Prose>
             </SubSection>
@@ -1349,7 +1353,9 @@ export default function DocsPage() {
               <CodeBlock code={jsPackageJsonSnippet()} filename="package.json" language="json" maxHeight={null} />
               <Prose>
                 <p>
-                  Mer: <DocLink href="/docs/lagga-till-cms-med-javascript">lägga till ett CMS med ren JavaScript</DocLink>.
+                  <code>build</code> är för webbhotellet. Lokalt läser <code>node build.mjs</code> inte{" "}
+                  <code>.env.local</code>, därför <code>build:lokalt</code> med <code>--env-file</code> (Node 20.6+). Mer:{" "}
+                  <DocLink href="/docs/lagga-till-cms-med-javascript">lägga till ett CMS med ren JavaScript</DocLink>.
                 </p>
               </Prose>
             </SubSection>
@@ -1439,6 +1445,26 @@ export default function DocsPage() {
                 </p>
               </Prose>
               <CodeBlock code={npmUsageSnippet()} filename="app/page.tsx" language="tsx" />
+              <Prose>
+                <p>
+                  <code>next/image</code> visar bara bilder från värdar i <code>images.remotePatterns</code>. Bilder som
+                  kunden laddar upp ligger på Vercel Blob; utan raden nedan svarar <code>/_next/image</code> med 400 och
+                  bilden syns inte. Alternativet är <code>&lt;img&gt;</code>.
+                </p>
+              </Prose>
+              <CodeBlock code={npmImagesConfigSnippet()} filename="next.config.ts" language="ts" maxHeight={null} />
+              <Prose>
+                <p>
+                  <strong>Next.js 16 med <code>cacheComponents: true</code></strong> (standard i{" "}
+                  <code>create-next-app</code>): <code>fetch</code> cachas inte av sig själv och <code>next build</code>{" "}
+                  stoppar på sidan ovan (&quot;uncached or runtime data during prerendering&quot;). Lägg hämtningen i en
+                  funktion med <code>&quot;use cache&quot;</code> och <code>cacheTag(&quot;sitecms&quot;)</code>, så tömmer
+                  revalidate-routen den fortfarande. Dynamiska routes behöver dessutom{" "}
+                  <code>generateStaticParams()</code> eller <code>&lt;Suspense&gt;</code> runt det som läser{" "}
+                  <code>params</code>, och <code>&lt;SitecmsAnalytics /&gt;</code> kräver sitecms-next 0.7.1 eller senare.
+                </p>
+              </Prose>
+              <CodeBlock code={npmCacheComponentsSnippet()} filename="app/page.tsx" language="tsx" maxHeight={null} />
               <Prose>
                 <p>SEO per sida:</p>
               </Prose>

@@ -1,5 +1,14 @@
 import { INIT_CMD, NEXT_MIN_VERSION } from "../../site-facts";
-import { npmConfigSnippet, npmPackageJsonSnippet, npmRevalidateSnippet, npmUsageSnippet, SNIPPET_FILES } from "../../integration-snippets";
+import {
+  NPM_IMAGES_NOTE,
+  npmCacheComponentsSnippet,
+  npmConfigSnippet,
+  npmImagesConfigSnippet,
+  npmPackageJsonSnippet,
+  npmRevalidateSnippet,
+  npmUsageSnippet,
+  SNIPPET_FILES,
+} from "../../integration-snippets";
 import type { ContentPage } from "../types";
 
 const page: ContentPage = {
@@ -75,6 +84,31 @@ const page: ContentPage = {
           type: "warning",
           title: "Bara på servern",
           text: "Hämta innehållet i serverkomponenter. I en klientkomponent eller i webbläsaren skulle API-nyckeln exponeras.",
+        },
+        {
+          type: "p",
+          text: NPM_IMAGES_NOTE,
+        },
+        { type: "code", lang: "ts", filename: "next.config.ts", code: npmImagesConfigSnippet() },
+      ],
+    },
+    {
+      id: "cache-components",
+      heading: "Hur gör jag med cacheComponents i Next.js 16?",
+      blocks: [
+        {
+          type: "p",
+          text: "`create-next-app` sätter `cacheComponents: true` i `next.config.ts` från Next.js 16. Då cachas inga `fetch`-anrop av sig själva, och `next build` stoppar på sidan ovan med `Next.js encountered uncached or runtime data during prerendering`. Lägg hämtningen i en funktion med `\"use cache\"` och cache-taggen `sitecms`, så att revalidate-routen fortfarande tömmer cachen. Grenen med `isPreview()` gör att [live-förhandsgranskningen](/docs/live-forhandsgranskning-nextjs) visar osparade ändringar.",
+        },
+        { type: "code", lang: "tsx", filename: "app/page.tsx", code: npmCacheComponentsSnippet() },
+        {
+          type: "ul",
+          items: [
+            "Samma mönster gäller `getPosts()`, `getPost()`, `getEntries()` och `getEntry()`.",
+            "En dynamisk route (`[slug]`, `[lang]`) behöver dessutom `generateStaticParams()`, eller `<Suspense>` runt det som läser `params`.",
+            "`<SitecmsAnalytics />` i layouten kräver sitecms-next 0.7.1 eller senare. Med 0.7.0 stoppar den bygget av varje dynamisk route (`usePathname()` utanför `<Suspense>`).",
+            "Utan `cacheComponents` (Next.js 14–15, eller `cacheComponents: false`) fungerar sidan ovan som den står.",
+          ],
         },
       ],
     },

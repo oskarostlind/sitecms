@@ -786,6 +786,7 @@ export default function PageBlockEditor({
   const saveBar =
     groups.length === 0 ? null : (
       <div
+        data-savebar=""
         className={cn(
           "sticky bottom-0 z-10 -mx-4 mt-6 -mb-6 border-t border-neutral-200 bg-white/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 md:-mx-8 md:-mb-8 md:px-8",
           // I den delade vyn ligger raden längst ner i fältkolumnens egen scroll.

@@ -1,5 +1,13 @@
 # Ändringar i sitecms-sveltekit
 
+## 0.1.1
+
+Patch. Inga API-ändringar.
+
+- Kräver `sitecms-js` ^0.1.1 (CLI:t): `init` sparar `CMS_API_URL` i `.env.local` när den
+  inte är `https://sitecms.se`, tar med samlingarna när `sitecms.config` byggs från sajtens
+  befintliga struktur, och varningen om låst panel länkar till den konfigurerade panelen.
+
 ## 0.1.0
 
 Första versionen. Byggd ovanpå den ramverksoberoende kärnan `sitecms-js` (^0.1.0).
