@@ -865,6 +865,24 @@ testsajterna har språken sv + en. Sidornas vägar provas genom att anropa samma
 | `api/stats/route.ts` | `GET` | läser | ingen inloggning | Bearer STATS_TOKEN (timingSafeEqual), inga personuppgifter | ingen sajt |
 | `api/upload/route.ts` | `POST` | skriver | media.manage eller pages.edit eller posts.edit eller services.edit eller seo.edit eller collections.edit | requireUser + checkUploadPermission (media.manage eller någon innehållsbehörighet) + billing | ja |
 
+### Migreringar (release-final, kontroll 2026-12-01)
+
+- `drizzle-manual/0001`–`0016`: unika nummer i följd; `origin/main` och `feat/organisk-2` har inga
+  egna migreringar (0001–0012 oförändrade sedan 940ba13). Release 1.0 lägger till 0013–0016, alla
+  additiva (`CREATE … IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `DO $$ … $$` kring constraints).
+- **Idempotens:** grundschemat från 940ba13 (`drizzle-kit export` av dåvarande `lib/db/schema.ts`,
+  dvs. läget i produktion före releasen) i en tom Postgres 16, sedan `scripts/migrate.ts`
+  (`DATABASE_DRIVER=pg`) → 16 av 16 körda; `DELETE FROM "_migrations"` och hela kedjan igen →
+  16 av 16 körda utan fel. (0001 förutsätter bastabellerna — kedjan körs inte mot en helt tom
+  databas, varken i produktion eller i harnessen.)
+- **Stämmer med `lib/db/schema.ts`:** katalogjämförelse (kolumner med typ/null/default,
+  constraints, index) mellan databasen ovan och en databas skapad direkt ur dagens
+  `drizzle-kit export`: alla kolumner och constraints identiska. Skillnaden är bara index som
+  medvetet bara finns i SQL: `content_revisions_parent_idx` (unikt på enhet +
+  `coalesce(parent_revision_id, …)`, konfliktskyddet), `content_revisions (created_at)`, två
+  partiella index på `content_drafts.scheduled_at`, samt `auth_tokens (user_id)` och
+  `users (created_at)` från 0001–0012.
+
 ## Fas 6 — dokumentation och marknadssidor
 
 `/docs`, `llms.txt`, `llms-full.txt`, integrations-snippets, README:er, CHANGELOG, guider och
