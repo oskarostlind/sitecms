@@ -1,4 +1,5 @@
 import { hreflangAlternates } from "@/lib/seo";
+import { DEFAULT_OG_IMAGE } from "../_root/document";
 import type { CSSProperties, ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -22,7 +23,11 @@ export const metadata: Metadata = {
     description:
       "Kunden ändrar texter, bilder, nyheter och priser själv. Utvecklaren kopplar sajten på tio minuter. 30 dagar gratis, inget kort.",
     url: "/",
+    // Startsidan ligger i route group (sv) och ärver inte längre app/opengraph-image
+    // automatiskt — samma bild anges här (övriga sidor ärver den som förut).
+    images: [DEFAULT_OG_IMAGE],
   },
+  twitter: { card: "summary_large_image", images: [DEFAULT_OG_IMAGE] },
 };
 
 /* ---------------------------------------------------------------------------

@@ -811,8 +811,8 @@ test("matris: inga gamla sajt-guards i lib/actions (requireSiteAccess/requireSit
   assert.deepEqual(offenders, []);
 });
 
-test("matris: varje page/layout/route under app/admin och app/api har en rad med guard i filen", () => {
-  const files = [...listFiles("app/admin", /^(page\.tsx|layout\.tsx|route\.ts)$/), ...listFiles("app/api", /^(page\.tsx|layout\.tsx|route\.ts)$/)].filter(
+test("matris: varje page/layout/route under app/(sv)/admin och app/api har en rad med guard i filen", () => {
+  const files = [...listFiles("app/(sv)/admin", /^(page\.tsx|layout\.tsx|route\.ts)$/), ...listFiles("app/api", /^(page\.tsx|layout\.tsx|route\.ts)$/)].filter(
     (file) => !PAGE_MATRIX_EXCLUDED_PREFIXES.some((prefix) => file.startsWith(prefix)),
   );
   const rows = new Map(PAGE_MATRIX.map((row) => [row.file, row]));
@@ -828,7 +828,7 @@ test("matris: varje page/layout/route under app/admin och app/api har en rad med
     else assert.equal(row.requirement.kind, "public", `${file}: bara publika rader får sakna verify`);
   }
   // Inga gamla innehålls-guards på sajtens innehållssidor.
-  for (const file of files.filter((f) => f.startsWith("app/admin/sites/[siteId]/"))) {
+  for (const file of files.filter((f) => f.startsWith("app/(sv)/admin/sites/[siteId]/"))) {
     const src = readFileSync(join(ROOT, file), "utf8");
     const row = rows.get(file)!;
     if (row.requirement.kind === "owner") continue;
@@ -889,16 +889,16 @@ test("matris: integrationens nya vägar har rader (poster, översättningar, Ån
   assert.equal(undo.requirement.kind === "entity" && undo.requirement.action, "undo");
   const pagePaths = (file: string) => (PAGE_MATRIX.find((r) => r.file === file)?.paths ?? []).map((p) => p.key);
   for (const file of [
-    "app/admin/sites/[siteId]/pages/[pageId]/page.tsx",
-    "app/admin/sites/[siteId]/posts/[postId]/page.tsx",
-    "app/admin/sites/[siteId]/services/page.tsx",
-    "app/admin/sites/[siteId]/seo/[seoId]/page.tsx",
-    "app/admin/sites/[siteId]/samlingar/[key]/[entryId]/page.tsx",
-    "app/admin/sites/[siteId]/historik/page.tsx",
+    "app/(sv)/admin/sites/[siteId]/pages/[pageId]/page.tsx",
+    "app/(sv)/admin/sites/[siteId]/posts/[postId]/page.tsx",
+    "app/(sv)/admin/sites/[siteId]/services/page.tsx",
+    "app/(sv)/admin/sites/[siteId]/seo/[seoId]/page.tsx",
+    "app/(sv)/admin/sites/[siteId]/samlingar/[key]/[entryId]/page.tsx",
+    "app/(sv)/admin/sites/[siteId]/historik/page.tsx",
   ]) {
     assert.ok(pagePaths(file).includes("locale"), `${file}: ?locale=`);
   }
-  assert.ok(pagePaths("app/admin/sites/[siteId]/historik/page.tsx").includes("entry"), "historik typ=entry");
+  assert.ok(pagePaths("app/(sv)/admin/sites/[siteId]/historik/page.tsx").includes("entry"), "historik typ=entry");
 });
 
 // ---------------------------------------------------------------------------

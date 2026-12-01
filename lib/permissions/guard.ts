@@ -264,7 +264,7 @@ export async function requireEntityWrite(
  * Sajter där användaren har en egen roll → de behörighetsnycklar rollen ger
  * något alls + rollens samlingsmål (menyraderna per samling filtreras på dem).
  * Sajter som inte finns i svaret visar menyn som idag (ägare/redaktör).
- * Används av app/admin/layout.tsx → AdminShell.
+ * Används av app/(sv)/admin/layout.tsx → AdminShell.
  */
 export async function getCustomRoleNav(user: AuthUser): Promise<Record<string, CustomRoleNavEntry>> {
   if (user.role === "admin") return {};
