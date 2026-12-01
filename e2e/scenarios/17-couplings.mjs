@@ -80,6 +80,10 @@ export async function run(t) {
       await page.getByTestId("schedule-confirm").click();
       await waitToast(page, "Publiceringen är schemalagd");
       t.equal((await api(`/collections/medarbetare/${state.slug}`)).data.entry.data.roll, state.roll, "före tiden: oförändrat");
+      // Panelen publicerar också latent vid varje sidladdning för sajten — lämna panelen (och vänta ut en
+      // ev. router.refresh efter schemaläggningen) så att det är cronen som publicerar.
+      await page.goto("about:blank");
+      await t.sleep(500);
       await t.sql("update content_drafts set scheduled_at = now() - interval '1 minute' where site_id = $1 and entity_id = $2", [main.id, state.id]);
       const res = await fetch(`${t.panelUrl}/api/cron/publish`, { headers: { authorization: `Bearer ${t.ctx.cronSecret}` } });
       t.equal((await res.json()).published, 1, "cronen publicerade posten");

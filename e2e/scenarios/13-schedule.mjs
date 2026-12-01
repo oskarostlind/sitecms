@@ -29,8 +29,14 @@ export async function run(t) {
   const subtitle = async () => (await apiBlock(t, "hero.subtitle", { apiKey: main.apiKey })).value;
   const cron = (auth) =>
     fetch(`${t.panelUrl}/api/cron/publish`, { headers: auth ? { authorization: auth } : {}, signal: AbortSignal.timeout(30000) });
-  const makeDue = (siteId) =>
-    t.sql("update content_drafts set scheduled_at = now() - interval '1 minute' where site_id = $1 and scheduled_at is not null", [siteId]);
+  // Panelen publicerar också latent vid varje sidladdning för sajten. Före "tiden passeras" lämnas panelen
+  // (about:blank, och en ev. router.refresh efter schemaläggningen får landa) så att det är cronen
+  // respektive API-anropet som publicerar — annars kan en sen omladdning hinna före.
+  const makeDue = async (siteId, ...pages) => {
+    for (const p of pages) await p.goto("about:blank");
+    await t.sleep(500);
+    await t.sql("update content_drafts set scheduled_at = now() - interval '1 minute' where site_id = $1 and scheduled_at is not null", [siteId]);
+  };
   const state = {};
 
   async function saveAndSchedule(page, url, fieldId, value) {
@@ -82,7 +88,7 @@ export async function run(t) {
     });
 
     await t.step("tiden passeras (scheduled_at flyttas bakåt i DB) → cronen publicerar → API + kundsajt", async () => {
-      await makeDue(main.id);
+      await makeDue(main.id, state.page);
       const res = await cron(`Bearer ${t.ctx.cronSecret}`);
       const body = await res.json();
       t.equal(body.published, 1, `cron publicerade ett utkast (${JSON.stringify(body)})`);
@@ -100,7 +106,7 @@ export async function run(t) {
     await t.step("lat publicering: förfallet utkast publiceras av själva API-anropet (utan cron)", async () => {
       state.lazy = `Lat ${stamp}`;
       await saveAndSchedule(state.page, editorUrl, subtitleId, state.lazy);
-      await makeDue(main.id);
+      await makeDue(main.id, state.page);
       t.equal(await subtitle(), state.lazy, "första API-anropet efter tiden visar det nya värdet");
       const left = await t.sql("select count(*)::int as n from content_drafts where site_id = $1", [main.id]);
       t.equal(left[0].n, 0, "utkastet är förbrukat");
@@ -121,7 +127,7 @@ export async function run(t) {
       await page.getByTestId("schedule-confirm").click();
       await waitToast(page, "Publiceringen är schemalagd");
       t.equal((await t.api("/posts/utkast", { key: main.apiKey })).status, 404, "före tiden: 404");
-      await makeDue(main.id);
+      await makeDue(main.id, page);
       const res = await t.api("/posts/utkast", { key: main.apiKey });
       t.equal(res.status, 200, "efter tiden: posts-API:t publicerar latent");
       t.assert(res.data.post.publishedAt, "publishedAt satt");
@@ -140,7 +146,7 @@ export async function run(t) {
       state.lastValue = `Väntar på låst ${stamp}`;
       await saveAndSchedule(page, lastUrl, lastHero, state.lastValue);
       await t.sql("update billing_accounts set status = 'canceled' where user_id = $1", [accounts.lastOwner.id]);
-      await makeDue(last.id);
+      await makeDue(last.id, page);
       const res = await cron(`Bearer ${t.ctx.cronSecret}`);
       const body = await res.json();
       t.assert(body.skippedLocked >= 1, `cronen hoppar över den låsta sajten (${JSON.stringify(body)})`);
