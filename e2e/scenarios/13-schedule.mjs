@@ -1,25 +1,7 @@
-import { apiBlock, dismissToasts, setDraftModeViaUi, siteText, waitToast } from "../lib/ui.mjs";
+import { apiBlock, dismissToasts, setDraftModeViaUi, siteText, stockholmInputs, waitToast } from "../lib/ui.mjs";
 
 export const name = "schedule";
 export const description = "Schemaläggning: /api/cron/publish efter tiden, lat publicering vid API-anrop, låst sajt väntar";
-
-/** Datum + tid i svensk tid (det panelens schemaläggning tar emot) för `ms` millisekunder fram. */
-function stockholmInputs(msAhead) {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("sv-SE", {
-      timeZone: "Europe/Stockholm",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(new Date(Date.now() + msAhead))
-      .map((p) => [p.type, p.value]),
-  );
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
-}
 
 export async function run(t) {
   const { accounts, main, last } = t.fixtures;

@@ -157,6 +157,12 @@ export async function run(t) {
       const mail = await t.waitForMail({ to: accounts.owner.email, subject: /vill publicera/i, since });
       t.includes(mail.subject, memberName, "mejlets ämne nämner skribenten");
       t.includes(mail.subject, "E2E Testsajt", "…och sajten");
+      // Granskningen, fynd 8 (migration 0017): utskicket räknas i medlemmens kvot för sajten.
+      const [quota] = await t.sql(
+        "select q.count from publish_request_quota q join users u on u.id = q.user_id where u.email = $1 and q.site_id = $2",
+        [memberEmail, main.id],
+      );
+      t.equal(quota?.count, 1, "mejlkvoten räknade ett utskick");
     });
 
     await t.step("ägaren ser begäran i översikten, granskar och publicerar → API uppdaterat, begäran borta", async () => {

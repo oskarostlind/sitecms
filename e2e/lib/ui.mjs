@@ -33,6 +33,24 @@ export async function setDraftModeViaUi(t, page, siteId, on) {
   return new URL(page.url()).searchParams.get("draftmode");
 }
 
+/** Datum + tid i svensk tid (det panelens schemaläggning tar emot) för `ms` millisekunder fram. */
+export function stockholmInputs(msAhead) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Europe/Stockholm",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(Date.now() + msAhead))
+      .map((p) => [p.type, p.value]),
+  );
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
 /** Värdet för ett block i content-API:t (`/content`, valfri query). */
 export async function apiBlock(t, key, { apiKey, slug = "home", query = "" }) {
   const res = await t.api(`/content${query}`, { key: apiKey });
