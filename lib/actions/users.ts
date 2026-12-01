@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { requireAdmin } from "@/lib/admin-guard";
 import { cancelSubscriptionsForDeletion } from "@/lib/billing/cancel";
+import { deleteUserAccount } from "@/lib/account-deletion";
 import { logActivity } from "@/lib/audit";
 import {
   inviteToSite,
@@ -81,7 +82,9 @@ export async function inviteUserAction(formData: FormData): Promise<void> {
  * Deletes a user. Refuses to delete yourself (you'd lock yourself out of the
  * confirming session) and refuses to delete the last remaining admin (the
  * panel would become unmanageable). Memberships and auth tokens
- * cascade-delete via the FKs in lib/db/schema.ts.
+ * cascade-delete via the FKs in lib/db/schema.ts; release 1.0:s spår
+ * (revisioner, begäranden m.m.) anonymiseras i samma transaktion
+ * (lib/account-deletion.ts).
  */
 export async function deleteUserAction(userId: string): Promise<void> {
   const admin = await requireAdmin();
@@ -108,7 +111,7 @@ export async function deleteUserAction(userId: string): Promise<void> {
     redirect("/admin/anvandare?error=billing-cancel");
   }
 
-  await db.delete(users).where(eq(users.id, userId));
+  await deleteUserAccount(userId);
 
   await logActivity({
     userId: admin.id,

@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { db, memberships, users } from "@/lib/db";
 import { requireUser } from "@/lib/guard";
 import { cancelSubscriptionsForDeletion } from "@/lib/billing/cancel";
+import { deleteUserAccount } from "@/lib/account-deletion";
 import { logActivity } from "@/lib/audit";
 import { signOut } from "@/lib/auth";
 
@@ -81,7 +82,9 @@ export async function changePasswordAction(formData: FormData): Promise<void> {
  * Closes the signed-in user's own account. Refused while the user is the
  * last owner of any site (the site would become unmanageable) and for the
  * last admin. Memberships and e-mail tokens cascade; sites the user created
- * stay with their remaining owners. Ends the session afterwards.
+ * stay with their remaining owners. Release 1.0:s spår (revisioner,
+ * begäranden m.m.) anonymiseras i samma transaktion (lib/account-deletion.ts).
+ * Ends the session afterwards.
  */
 export async function closeAccountAction(formData: FormData): Promise<void> {
   const user = await requireUser();
@@ -128,7 +131,7 @@ export async function closeAccountAction(formData: FormData): Promise<void> {
     detail: `Avslutade sitt konto (${user.email})`,
   });
 
-  await db.delete(users).where(eq(users.id, user.id));
+  await deleteUserAccount(user.id);
 
   await signOut({ redirectTo: "/login?closed=1" });
 }

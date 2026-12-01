@@ -33,6 +33,8 @@ import {
   auditLogs,
   blocks,
   collections,
+  contentRevisions,
+  contentTranslations,
   entries,
   media,
   memberships,
@@ -78,6 +80,8 @@ import * as siteActions from "../lib/actions/sites";
 import * as structureActions from "../lib/actions/structure";
 import * as translationActions from "../lib/actions/translations";
 import * as undoActions from "../lib/actions/undo";
+import * as userActions from "../lib/actions/users";
+import { DELETED_USER_LABEL } from "../lib/account-deletion";
 
 void accountActions;
 
@@ -1107,6 +1111,78 @@ async function main() {
     assert.ok(log?.detail?.endsWith("på Startsida"), `loggraden räknade med en annan sajts sida: ${log?.detail}`);
     const [foreign] = await db.select({ value: blocks.value }).from(blocks).where(eq(blocks.id, other.aboutBlockId));
     assert.equal(foreign.value, "Om", "den andra sajtens block rördes inte");
+  });
+
+  await test("kontoradering anonymiserar release 1.0:s spår (revisioner, begäranden, poster, översättningar) — admin raderar och användaren själv", async () => {
+    const s = await freshSite(true);
+    const [adminRow] = await db
+      .insert(users)
+      .values({ email: `admin-radering${EMAIL_DOMAIN}`, name: "Admin Raderare", role: "admin", emailVerifiedAt: new Date() })
+      .returning();
+    const admin = asUser(adminRow);
+    const home = { siteId: s.id, type: "page" as const, entityId: s.homeId };
+    const owner = people["ägare"];
+    const ownerRevision = await recordRevision(home, "direct", { userId: owner.id, email: owner.email });
+    assert.ok(ownerRevision);
+
+    for (const how of ["admin raderar", "användaren avslutar själv"] as const) {
+      const [row] = await db
+        .insert(users)
+        .values({ email: `radera-${how === "admin raderar" ? "a" : "b"}${EMAIL_DOMAIN}`, name: "Ska Raderas", role: "customer", emailVerifiedAt: new Date() })
+        .returning();
+      const victim = asUser(row);
+      await db.insert(memberships).values({ userId: victim.id, siteId: s.id, role: "editor" });
+      const revisionId = await recordRevision(home, "direct", { userId: victim.id, email: victim.email });
+      assert.ok(revisionId);
+      const entityId = randomUUID();
+      await notifyPublishRequest({ siteId: s.id, entity: { type: "page", pageSlug: "home" }, entityType: "page", entityId, entityLabel: "sidan Startsida", path: `/admin/sites/${s.id}`, requestedBy: victim });
+      await db.update(entries).set({ createdBy: victim.id, updatedBy: victim.id }).where(eq(entries.id, s.draftEntryId));
+      await db
+        .insert(contentTranslations)
+        .values({ siteId: s.id, entityType: "page", entityId: s.homeId, locale: "en", data: {}, updatedBy: victim.id })
+        .onConflictDoUpdate({ target: [contentTranslations.siteId, contentTranslations.entityType, contentTranslations.entityId, contentTranslations.locale], set: { updatedBy: victim.id } });
+
+      let url: string | null = null;
+      if (how === "admin raderar") {
+        setUser(admin);
+        try {
+          await userActions.deleteUserAction(victim.id);
+        } catch (err) {
+          url = redirectUrl(err);
+        }
+        assert.equal(url, "/admin/anvandare?deleted=1");
+      } else {
+        setUser(victim);
+        // signOut i stubben kastar — kontot är då redan raderat.
+        await assert.rejects(() => accountActions.closeAccountAction(fd({ confirmEmail: victim.email })), /signOut anropas inte i testet/);
+      }
+      setUser(null);
+
+      assert.equal((await db.select({ id: users.id }).from(users).where(eq(users.id, victim.id))).length, 0, `${how}: kontot är borta`);
+      const [rev] = await db.select().from(contentRevisions).where(eq(contentRevisions.id, revisionId));
+      assert.equal(rev.createdBy, null, `${how}: revisionens created_by`);
+      assert.equal(rev.createdByEmail, DELETED_USER_LABEL, `${how}: revisionens created_by_email`);
+      const [request] = await db.select().from(publishRequests).where(and(eq(publishRequests.siteId, s.id), eq(publishRequests.entityId, entityId)));
+      assert.ok(request, `${how}: begäran finns kvar`);
+      assert.equal(request.requestedBy, null);
+      assert.equal(request.requestedByEmail, DELETED_USER_LABEL, `${how}: begärans requested_by_email`);
+      const [entry] = await db.select({ createdBy: entries.createdBy, updatedBy: entries.updatedBy }).from(entries).where(eq(entries.id, s.draftEntryId));
+      assert.deepEqual(entry, { createdBy: null, updatedBy: null }, `${how}: postens created_by/updated_by`);
+      const [translation] = await db
+        .select({ updatedBy: contentTranslations.updatedBy })
+        .from(contentTranslations)
+        .where(and(eq(contentTranslations.siteId, s.id), eq(contentTranslations.entityId, s.homeId), eq(contentTranslations.locale, "en")));
+      assert.equal(translation.updatedBy, null, `${how}: översättningens updated_by`);
+      const leaks = await db
+        .select({ id: contentRevisions.id })
+        .from(contentRevisions)
+        .where(eq(contentRevisions.createdByEmail, victim.email));
+      assert.deepEqual(leaks, [], `${how}: ingen revision bär adressen`);
+    }
+    // Andras revisioner rörs inte.
+    const [kept] = await db.select().from(contentRevisions).where(eq(contentRevisions.id, ownerRevision));
+    assert.equal(kept.createdBy, owner.id);
+    assert.equal(kept.createdByEmail, owner.email);
   });
 
   console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);
