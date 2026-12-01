@@ -1,4 +1,5 @@
 import type { CompareEntry } from "../types";
+import { LIMITS } from "../../site-facts";
 import { US } from "../us";
 
 const entry: CompareEntry = {
@@ -9,15 +10,15 @@ const entry: CompareEntry = {
   description:
     "Contentful eller sitecms? Prismodell med användning och tillägg mot fast pris per sajt, flera språk, förhandsvisning och när Contentful passar bättre.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   reviewed: "2026-11-30",
   answer:
-    "Välj Contentful om du bygger för en större organisation med flera språk, många redaktörer och krav på arbetsflöden och support. Välj sitecms om du har en liten Next.js-sajt och vill ha en enkel panel till ett fast pris per sajt. Contentful är en företagsplattform, sitecms är ett verktyg för småföretagssajter.",
+    "Välj Contentful om du bygger för en större organisation med många redaktörer, innehåll i flera kanaler och krav på arbetsflöden och support. Välj sitecms om du har en liten sajt och vill ha en enkel panel med utkast, versionshistorik, flera språk och egna roller till ett fast pris per sajt. Contentful är en företagsplattform, sitecms är ett verktyg för småföretagssajter.",
   summary:
     "Headless CMS som tjänst, med en gratisplan, en betald mellanplan och Enterprise, och med användningsbaserade gränser på anrop och bandbredd.",
   pricingModel:
     "Plattformsplaner med tak på användare, språk och användning, där betalplanerna tillåter överskridande mot avgift. Tillägg som extra utrymmen och AI-funktioner prissätts separat.",
-  bestFor: "Större organisationer med flera språk, flera team och krav på arbetsflöden och support.",
+  bestFor: "Större organisationer med flera team, innehåll i många kanaler och krav på arbetsflöden och support.",
   officialUrl: "https://www.contentful.com/",
   pricingUrl: "https://www.contentful.com/pricing/",
   rows: [
@@ -58,13 +59,15 @@ const entry: CompareEntry = {
     },
   ],
   chooseThem: [
-    "Sajten eller innehållet ska finnas på flera språk.",
+    "Innehållet ska modelleras med relationer mellan innehållstyper.",
     "Många redaktörer och flera team ska samarbeta, med arbetsflöden och roller.",
     "Innehållet ska användas på flera ställen, inte bara på en sajt.",
     "Organisationen kräver support och tjänstenivåavtal.",
+    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska.",
   ],
   chooseUs: [
-    "Det är en liten företagssajt i Next.js.",
+    "Det är en liten företagssajt byggd i Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.",
+    "Du vill ha flera språk utan att antalet språk styrs av planen.",
     "Du vill ha en färdig panel i stället för att modellera innehåll från noll.",
     "Du vill ha ett fast, lågt pris per sajt och obegränsat antal redaktörer.",
   ],
@@ -80,7 +83,7 @@ const entry: CompareEntry = {
     },
     {
       q: "Har sitecms stöd för flera språk som Contentful?",
-      a: "Nej. Behöver sajten flera språk bör du välja ett system med inbyggd lokalisering, som Contentful.",
+      a: `Ja, [upp till ${LIMITS.locales} språk per sajt](/funktioner/flera-sprak) i alla planer, med översättning fält för fält och standardspråket som reserv. Contentful har också lokalisering på fältnivå, där antalet språk begränsas av planen. Behöver du fler än ${LIMITS.locales} språk passar sitecms inte.`,
     },
     {
       q: "Vad kostar sitecms jämfört med Contentful?",

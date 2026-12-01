@@ -30,6 +30,7 @@ const STATIC_PATHS = [
   "/basta-cms-for-smaforetag",
   "/for-byraer",
   "/byta",
+  "/funktioner",
 ];
 const COMPARE_SLUGS = readdirSync(join(process.cwd(), "lib/compare/content"))
   .filter((f) => f.endsWith(".ts"))
@@ -74,12 +75,12 @@ for (const file of files) {
     const path = m[1];
     const ok =
       STATIC_PATHS.includes(path) ||
-      /^\/(byta|docs|for)\/[a-z0-9-]+$/.test(path) ||
+      /^\/(byta|docs|for|funktioner)\/[a-z0-9-]+$/.test(path) ||
       (path.startsWith("/guider/") && WAVE_SLUGS.includes(path.slice(8))) ||
       (path.startsWith("/jamfor/") && COMPARE_SLUGS.some((c) => path === `/jamfor/${c === "bygga-eget" ? "bygga-eget-cms" : c}`));
     if (!ok) problems.push(`länk till okänd sida ${path}`);
   }
-  for (const l of g.seeAlso ?? []) if (!STATIC_PATHS.includes(l.href) && !/^\/(byta|docs|for)\/[a-z0-9-]+$/.test(l.href) && !l.href.startsWith("/jamfor/") && !l.href.startsWith("/guider/")) problems.push(`seeAlso till okänd sida ${l.href}`);
+  for (const l of g.seeAlso ?? []) if (!STATIC_PATHS.includes(l.href) && !/^\/(byta|docs|for|funktioner)\/[a-z0-9-]+$/.test(l.href) && !l.href.startsWith("/jamfor/") && !l.href.startsWith("/guider/")) problems.push(`seeAlso till okänd sida ${l.href}`);
   if (internal < 3) problems.push(`bara ${internal} interna länkar i texten (minst 3)`);
   const tables = g.sections.flatMap((s) => s.blocks).filter((b) => b.type === "table").length;
   if (tables < 1) problems.push("minst en tabell");

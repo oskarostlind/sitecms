@@ -1,4 +1,5 @@
 import type { CompareEntry } from "../types";
+import { LIMITS } from "../../site-facts";
 import { US } from "../us";
 
 const entry: CompareEntry = {
@@ -7,12 +8,12 @@ const entry: CompareEntry = {
   title: "sitecms eller Prismic",
   h1: "sitecms eller Prismic: slices eller fasta fält för en Next.js-sajt?",
   description:
-    "Prismic eller sitecms för en Next.js-sajt? Slices och Page Builder mot fasta fält: prismodell per repository, flera språk, förhandsvisning och när Prismic passar bättre.",
+    "Prismic eller sitecms? Slices och Page Builder mot fasta fält: prismodell per repository, flera språk, förhandsvisning och när Prismic passar bättre.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   reviewed: "2026-11-30",
   answer:
-    "Välj Prismic om redaktörerna ska bygga sidor av återanvändbara sektioner (slices) och sajten ska ha flera språk. Välj sitecms om kunden bara ska fylla i fasta fält för texter, bilder, nyheter och priser på en liten Next.js-sajt, till ett fast pris per sajt. Prismic ger redaktören mer frihet, sitecms ger färre saker att sätta upp.",
+    "Välj Prismic om redaktörerna ska bygga sidor av återanvändbara sektioner (slices). Välj sitecms om kunden bara ska fylla i fasta fält för texter, bilder, nyheter och priser på en liten sajt byggd i kod, till ett fast pris per sajt. Prismic ger redaktören mer frihet, sitecms ger färre saker att sätta upp.",
   summary:
     "Headless CMS som tjänst där sidor byggs av slices, återanvändbara sektioner som utvecklaren definierar och redaktören sätter ihop.",
   pricingModel:
@@ -59,7 +60,6 @@ const entry: CompareEntry = {
   ],
   chooseThem: [
     "Redaktörerna ska kunna bygga och ändra sidors uppbyggnad själva, med sektioner som hero, text och uppmaningar.",
-    "Sajten ska finnas på flera språk.",
     "Du vill ha förhandsvisning av enskilda sektioner medan innehållet skrivs.",
     "Ni är ett marknadsteam med flera användare och vill betala per arbetsyta.",
   ],
@@ -92,11 +92,11 @@ const entry: CompareEntry = {
     },
     {
       q: "Stöder Prismic flera språk?",
-      a: "Ja, på alla planer, men antalet språk begränsas av nivån. sitecms har inte stöd för flera språkversioner.",
+      a: `Ja, på alla planer, men antalet språk begränsas av nivån. sitecms har [upp till ${LIMITS.locales} språk per sajt](/funktioner/flera-sprak) i alla planer.`,
     },
     {
       q: "Kan jag byta från Prismic till sitecms?",
-      a: "Det går om innehållet passar fasta fält, inlägg och tjänster. Sidor byggda av slices och flerspråkigt innehåll passar inte, och då bör du stanna. Det finns ingen automatisk import.",
+      a: "Det går om innehållet passar fasta fält, inlägg, tjänster och egna innehållstyper. Sidor byggda av slices passar inte, eftersom redaktören i sitecms inte kan ändra sidornas uppbyggnad, och då bör du stanna. Det finns ingen automatisk import.",
     },
   ],
   sources: [

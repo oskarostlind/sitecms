@@ -9,7 +9,7 @@ const entry: CompareEntry = {
   description:
     "TinaCMS eller sitecms? Innehåll som filer i ditt Git-repo mot ett hanterat CMS med API: prismodell, visuell redigering, drift och när TinaCMS passar bättre.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   reviewed: "2026-11-30",
   answer:
     "Välj TinaCMS om du vill att innehållet ska ligga som filer i ditt Git-repo och redigeras visuellt, med full kontroll över data. Välj sitecms om du vill ha en färdig panel där innehållet ligger hos en tjänst och sajten uppdateras utan ny deploy. TinaCMS gör innehållet till en del av koden, sitecms håller det utanför.",
@@ -44,7 +44,7 @@ const entry: CompareEntry = {
     {
       aspect: "Uppdatering efter ändring",
       them: "Ändringen blir en commit. Hur snabbt sajten visar den beror på hur den byggs och deployas.",
-      us: "Ändringen syns inom sekunder. Panelen anropar sajtens revalidate-route, utan ny deploy.",
+      us: US.update,
     },
     {
       aspect: "Förhandsvisning",
@@ -64,9 +64,10 @@ const entry: CompareEntry = {
     "Du är bekväm med att en ändring blir en commit och en ny build.",
   ],
   chooseUs: [
-    "Du vill att kundens ändringar syns på sajten inom sekunder utan ny build.",
+    "Du vill att kundens ändringar syns på sajten inom sekunder när de sparas eller publiceras, utan ny build.",
     "Kunden är inte tekniskt kunnig och ska slippa Git-begrepp, och du vill hålla innehåll utanför kundens repo.",
-    "Du vill ha en färdig panel med fasta fält, inlägg, tjänster och offertförfrågningar.",
+    "Du vill ha en färdig panel med fält, inlägg, tjänster, egna innehållstyper och offertförfrågningar.",
+    "Du vill ha utkast och versionshistorik i panelen, utan att kunden behöver förstå Git.",
     "Du vill ha ett fast pris per sajt utan avgift per användare.",
   ],
   sections: [],
@@ -81,11 +82,11 @@ const entry: CompareEntry = {
     },
     {
       q: "Syns ändringarna direkt på sajten?",
-      a: "Varje ändring blir en commit i repot, så det beror på hur sajten bygger och deployar. Med sitecms uppdateras sajten inom sekunder via revalidering, utan ny build.",
+      a: "Varje ändring blir en commit i repot, så det beror på hur sajten bygger och deployar. Med sitecms uppdateras sajten inom sekunder när kunden sparar, eller publicerar om sajten har utkastläge, via revalidering och utan ny build.",
     },
     {
       q: "Kan jag flytta från TinaCMS till sitecms?",
-      a: "Det går om innehållet passar sidor med fält, inlägg och tjänster, men det finns ingen automatisk import. Du deklarerar fälten i sitecms.config.ts och lägger in innehållet i panelen.",
+      a: "Det går om innehållet passar sidor med fält, inlägg, tjänster och egna innehållstyper, men det finns ingen automatisk import. Du deklarerar fälten i sitecms-konfigurationen och lägger in innehållet i panelen.",
     },
   ],
   sources: [

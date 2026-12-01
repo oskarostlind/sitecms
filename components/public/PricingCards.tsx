@@ -80,7 +80,7 @@ export function PricingCards({ compact = false, lang = "sv" }: { compact?: boole
               </li>
               <li className="flex gap-2">
                 <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-400" />
-                <span>{en ? "Every feature" : "Alla funktioner"}</span>
+                <span>{en ? "Every feature, including drafts, languages and roles" : "Alla funktioner, även utkast, språk och roller"}</span>
               </li>
               <li className="flex gap-2">
                 <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-400" />

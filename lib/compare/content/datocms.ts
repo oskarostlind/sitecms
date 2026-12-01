@@ -1,4 +1,5 @@
 import type { CompareEntry } from "../types";
+import { LIMITS } from "../../site-facts";
 import { US } from "../us";
 
 const entry: CompareEntry = {
@@ -7,12 +8,12 @@ const entry: CompareEntry = {
   title: "sitecms eller DatoCMS",
   h1: "sitecms eller DatoCMS: GraphQL-CMS eller färdig panel för Next.js?",
   description:
-    "DatoCMS eller sitecms för en Next.js-sajt? Prismodell med tillägg och användning, GraphQL, språk och förhandsvisning mot fast pris per sajt. Och när DatoCMS passar bättre.",
+    "DatoCMS eller sitecms för en Next.js-sajt? Prismodell med tillägg och användning, GraphQL, språk och förhandsvisning, och när DatoCMS passar bättre.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   reviewed: "2026-11-30",
   answer:
-    "Välj DatoCMS om du vill ha ett flexibelt headless CMS med GraphQL, egna modeller och flera språk, och är beredd att bygga hämtning och förhandsvisning själv. Välj sitecms om du vill ha en färdig panel för texter, bilder, nyheter och priser på en liten Next.js-sajt, med fast pris per sajt. DatoCMS är byggsten, sitecms är färdig lösning.",
+    "Välj DatoCMS om du vill ha ett flexibelt headless CMS med GraphQL och egna modeller, och är beredd att bygga hämtning och förhandsvisning själv. Välj sitecms om du vill ha en färdig panel för texter, bilder, nyheter, priser och enklare egna innehållstyper på en liten sajt, med fast pris per sajt. DatoCMS är byggsten, sitecms är färdig lösning.",
   summary:
     "Headless CMS som tjänst med ett GraphQL-API för innehåll, egna modeller och flera språk, prissatt med en bas och tillägg efter användning.",
   pricingModel:
@@ -59,7 +60,6 @@ const entry: CompareEntry = {
   ],
   chooseThem: [
     "Du vill hämta innehåll med GraphQL och modellera egna innehållstyper.",
-    "Sajten ska finnas på flera språk.",
     "Du vill bygga visuell redigering och draft mode och har tid för det.",
     "Du är beredd att räkna på användning (poster, bandbredd, API-anrop) för kostnaden.",
   ],
@@ -68,6 +68,7 @@ const entry: CompareEntry = {
     "Du vill ha en färdig panel utan att bygga modeller och hämtning.",
     "Du vill ha ett fast pris per sajt i stället för bas plus tillägg och användning.",
     "Du vill ha obegränsat antal redaktörer utan avgift per redaktör.",
+    "Du vill ha flera språk och egna innehållstyper utan tillägg per språk och modell.",
   ],
   sections: [],
   faq: [
@@ -81,7 +82,7 @@ const entry: CompareEntry = {
     },
     {
       q: "Har DatoCMS stöd för flera språk?",
-      a: "Ja, språk finns som en kvot i planerna med fler som tillägg. sitecms har inte stöd för flera språkversioner av innehåll.",
+      a: `Ja, språk finns som en kvot i planerna med fler som tillägg. sitecms har [upp till ${LIMITS.locales} språk per sajt](/funktioner/flera-sprak) utan extra kostnad.`,
     },
     {
       q: "Vad kostar DatoCMS jämfört med sitecms?",

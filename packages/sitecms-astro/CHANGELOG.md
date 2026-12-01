@@ -22,3 +22,4 @@ Första versionen.
 - `<SitecmsAnalytics />` som alternativ till automatisk injicering.
 - CLI `sitecms-astro`: `init` (inkl. `astro.config`), `sync`, `check`, `pull`, `doctor`.
 - Testat mot Astro 7.4.13 (fullt) samt 5.18.2 och 6.4.8 (bygge och rökprov, delvis).
+- Dokumentation: README:n beskriver att sajten uppdateras när innehåll sparas eller publiceras (sajter med utkastläge skickar signalen vid publicering, inte vid sparat utkast).

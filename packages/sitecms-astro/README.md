@@ -5,12 +5,14 @@ sitecms is a Swedish headless CMS for small businesses: the business owner edits
 texts, images, news, services and prices on their own website, and the developer
 connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
 `sitecms-astro` (Astro 5 or later), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit`
-(SvelteKit 2 and 3) or the framework-agnostic core `sitecms-js`, each a typed client
-plus a one-command setup with live preview. The admin panel and support are in
+(SvelteKit 2 or 3 with Svelte 5) or the framework-agnostic core `sitecms-js`, each a typed
+client plus a one-command setup with live preview. Drafts, scheduled publishing,
+version history, multiple languages, custom content types and custom roles are
+included in every plan. The admin panel and support are in
 Swedish, and prices are in SEK. There are 30 days free without a card. More at
 [sitecms.se](https://sitecms.se).
 
-sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar sajten med ett npm-paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.
 <!-- /sitecms:intro -->
 
 **This package:** Astro 5 or later: a typed client and an Astro integration that adds the webhook, preview and analytics routes. Set up with `npx sitecms-astro init`.
@@ -114,7 +116,7 @@ Netlify, Cloudflare …). Integrationen känner av det: utan adapter läggs inga
 | | Rent statisk sajt (ingen adapter) | `output: "static"` + adapter | `output: "server"` + adapter |
 |---|---|---|---|
 | Hämta innehåll (`getContent` m.fl.) | vid bygget | vid bygget (förrenderade sidor) eller vid anropet (sidor med `prerender = false`) | vid varje anrop |
-| Kunden sparar → sajten uppdateras | **deploy hook**: bygget körs om. Klistra in hookens URL som revalidate-URL i sitecms | `/api/sitecms/revalidate` anropar deploy hooken (`SITECMS_DEPLOY_HOOK_URL`); utan hook svarar den med en förklaring | direkt (ingen cache), eller när `/api/sitecms/revalidate` tömt minnescachen |
+| Kunden sparar eller publicerar → sajten uppdateras | **deploy hook**: bygget körs om. Klistra in hookens URL som revalidate-URL i sitecms | `/api/sitecms/revalidate` anropar deploy hooken (`SITECMS_DEPLOY_HOOK_URL`); utan hook svarar den med en förklaring | direkt (ingen cache), eller när `/api/sitecms/revalidate` tömt minnescachen |
 | Live-förhandsgranskning i panelen | **nej** | bara sidor med `prerender = false` | ja |
 | Besöksstatistik (`/api/sitecms/events`) | **nej** (inget ställe att skicka till) | ja (rutten renderas vid anropet; skriptet fungerar på alla sidor) | ja |
 | `editable()` | ja (attributet är ofarligt) | ja | ja |
@@ -245,7 +247,7 @@ Sida och fält får bara innehålla a–z, 0–9, punkt, bindestreck och underst
 
 ## Revalidate och deploy hook
 
-sitecms POST:ar till sajtens **revalidate-URL** varje gång kunden sparar. `sitecms-astro sync`
+sitecms POST:ar till sajtens **revalidate-URL** varje gång kunden sparar eller publicerar. `sitecms-astro sync`
 skickar sajtens adress vid produktionsbyggen (`SITE_URL`, `VERCEL_PROJECT_PRODUCTION_URL`,
 `URL` på Netlify …) så att sitecms sätter `<adress>/api/sitecms/revalidate` om URL:en är tom.
 

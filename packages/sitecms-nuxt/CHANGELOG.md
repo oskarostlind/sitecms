@@ -14,3 +14,4 @@ Första versionen.
 - Hjälpare från `sitecms-nuxt/helpers`: `text`, `image`, `block`, `seo`, `editable`, `hashIp`, `SitecmsError`, `defineConfig`.
 - CLI `sitecms-nuxt` (`init`, `sync`, `pull`, `check`, `doctor`) ovanpå `sitecms-js`: nyckeln sparas i `.env` (Nuxt läser inte `.env.local`) och `init` lägger `sitecms-nuxt sync` i både `prebuild` och `pregenerate`.
 - `nuxt generate` stöds: serverfunktioner stängs av automatiskt, uppdatering sker via deploy hook.
+- Dokumentation: README:n beskriver att sajten uppdateras när innehåll sparas eller publiceras (sajter med utkastläge skickar signalen vid publicering, inte vid sparat utkast).

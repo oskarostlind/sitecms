@@ -17,7 +17,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Skapa preview-routen (\`init\` gör det), lägg \`<SitecmsPreview />\` sist i \`<body>\`, märk redigerbara element med \`editable(sida, nyckel)\` och tillåt att panelen bäddar in sajten med \`previewFrameHeaders()\`. Då visas den riktiga sajten i en iframe bredvid fälten och uppdateras medan kunden skriver, innan något sparas. Kräver sitecms-next 0.4 eller senare.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "vad-ar-det",
@@ -25,7 +25,11 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "När kunden redigerar en sida i panelen visas den riktiga sajten i en iframe bredvid fälten och uppdateras medan hen skriver. Ett klick på ett markerat element hoppar till rätt fält. Osparade ändringar ligger bara i en kortlivad session (två timmar, som förlängs medan kunden skriver) och syns bara i förhandsgranskningen. Det finns inga utkast: Spara går live direkt som vanligt.",
+          text: "När kunden redigerar en sida i panelen visas den riktiga sajten i en iframe bredvid fälten och uppdateras medan hen skriver. Ett klick på ett markerat element hoppar till rätt fält. Osparade ändringar ligger bara i en kortlivad session (två timmar, som förlängs medan kunden skriver) och syns bara i förhandsgranskningen.",
+        },
+        {
+          type: "p",
+          text: "Har sajten [utkastläge](/docs/utkast-och-forhandsgranskning) visar förhandsgranskningen sparade utkast för sidor, tjänster och SEO ovanpå det publicerade, med de osparade ändringarna överst. Utan utkastläge går Spara live direkt. Inlägg och poster i samlingar kan inte förhandsgranskas på kundsajten. Väljer kunden ett annat språk i panelen visar sitecms-next 0.7 det språket.",
         },
         {
           type: "p",
@@ -105,7 +109,7 @@ const page: ContentPage = {
     },
     {
       q: "Skapas det utkast när kunden skriver?",
-      a: "Nej. Osparade ändringar ligger bara i en kortlivad session och syns bara i förhandsgranskningen. Spara publicerar direkt.",
+      a: "Nej. Osparade ändringar ligger bara i en kortlivad session och syns bara i förhandsgranskningen. När kunden sparar blir det ett utkast om sajten har utkastläge, annars går det live direkt.",
     },
     {
       q: "Påverkar det vanliga besökare?",
@@ -113,7 +117,7 @@ const page: ContentPage = {
     },
     {
       q: "Vilken version krävs?",
-      a: "sitecms-next 0.4 eller senare, och Next.js 14.2 eller senare med App Router.",
+      a: "sitecms-next 0.4 eller senare, och Next.js 14.2 eller senare med App Router. Utkast och valt språk i förhandsgranskningen kräver 0.7. Astro, Nuxt och SvelteKit har förhandsgranskning i sina egna paket.",
     },
   ],
   related: [

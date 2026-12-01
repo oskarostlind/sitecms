@@ -1,5 +1,6 @@
 import { PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "../billing/plans";
 import type { GuideFaq } from "../guides/types";
+import { LIMITS } from "../site-facts";
 import { EN_AFTER_TRIAL, EN_LANGUAGE_NOTE, sek } from "./facts";
 
 const [solo, studio, byra] = PLANS;
@@ -12,6 +13,10 @@ export const EN_PRICING_FAQ: GuideFaq[] = [
   {
     q: "What does sitecms cost?",
     a: `${enPricingAnswer().split(". ").slice(0, 1).join("")}. That is the price per account, not per editor: the number of editors is unlimited.`,
+  },
+  {
+    q: "Are drafts, scheduling, languages and custom roles included in every plan?",
+    a: `Yes. Drafts and publishing, scheduled publishing, version history, up to ${LIMITS.locales} languages per site, custom content types, custom roles and the packages for Next.js, Astro, Nuxt, SvelteKit and plain JavaScript are in every plan, and the limits are the same in every plan. The plans differ only in the number of sites.`,
   },
   {
     q: "Is VAT added to the prices?",
@@ -47,6 +52,6 @@ export const EN_PRICING_FAQ: GuideFaq[] = [
   },
   {
     q: "Is the panel available in English?",
-    a: EN_LANGUAGE_NOTE,
+    a: `No. ${EN_LANGUAGE_NOTE} The multiple-language feature is about the content of the customer's website, which can be translated into up to ${LIMITS.locales} languages. It does not change the language of the panel.`,
   },
 ];

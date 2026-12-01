@@ -9,7 +9,7 @@ const guide: Guide = {
     "Checklista för att ändra öppettider på hemsidan, Google, Facebook och kartor, hur du skriver avvikande tider och alla röda dagar och aftnar 2026–2027.",
   primaryQuery: "ändra öppettider på hemsidan",
   published: "2026-10-18",
-  modified: "2026-10-18",
+  modified: "2026-12-01",
   intro: [
     "Ändra öppettiderna på hemsidan först, eftersom den är din egen källa, och uppdatera sedan Google Företagsprofil, Facebook, Instagram, kartappar och kataloger samma dag. Avvikande tider för helger läggs in som särskilda öppettider på Google, inte genom att ändra de ordinarie tiderna.",
     "Nedan finns en checklista över alla ställen där tiderna brukar finnas, steg för Google, formatexempel och en tabell över röda dagar och aftnar 2026–2027.",
@@ -85,7 +85,7 @@ const guide: Guide = {
         },
         {
           type: "p",
-          text: "Är sajten byggd i Next.js kan utvecklaren lägga öppettiderna i ett eget fält i ett CMS som sitecms, så att du ändrar dem själv och ser ändringen på sajten inom sekunder. Mer om det i [hemsida byggd i Next.js](/guider/andra-hemsida-byggd-i-nextjs).",
+          text: "Är sajten byggd i Next.js kan utvecklaren lägga öppettiderna i ett eget fält i ett CMS som sitecms, så att du ändrar dem själv och ser ändringen på sajten inom sekunder när du sparar eller publicerar. Där kan du också skriva julöppettiderna i förväg och [schemalägga](/funktioner/schemalagd-publicering) dem till rätt dag. Mer om det i [hemsida byggd i Next.js](/guider/andra-hemsida-byggd-i-nextjs).",
         },
       ],
     },

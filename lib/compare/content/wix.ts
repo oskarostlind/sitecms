@@ -1,4 +1,5 @@
 import type { CompareEntry } from "../types";
+import { frameworkList } from "../../site-facts";
 import { US } from "../us";
 
 const entry: CompareEntry = {
@@ -7,12 +8,12 @@ const entry: CompareEntry = {
   title: "sitecms eller Wix",
   h1: "sitecms eller Wix: hemsidebyggare eller CMS för en Next.js-sajt?",
   description:
-    "Wix eller sitecms? Skillnaden mellan en hemsidebyggare där allt ligger i Wix och ett CMS för en sajt byggd i Next.js: prismodell, redigering och när Wix passar bättre.",
+    "Wix eller sitecms? Skillnaden mellan en hemsidebyggare där allt ligger i Wix och ett CMS för en sajt byggd i kod: prismodell, redigering och när Wix passar.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   reviewed: "2026-11-30",
   answer:
-    "Välj Wix om du vill bygga, hosta och redigera hela sajten själv i en visuell editor, utan utvecklare. Välj sitecms om sajten är byggd i Next.js av en utvecklare och kunden bara ska ändra texter, bilder, nyheter och priser. De löser olika problem: Wix är en hemsidebyggare, sitecms är ett CMS för en sajt som redan finns i kod.",
+    "Välj Wix om du vill bygga, hosta och redigera hela sajten själv i en visuell editor, utan utvecklare. Välj sitecms om sajten är byggd i kod av en utvecklare, till exempel i Next.js eller Astro, och kunden bara ska ändra texter, bilder, nyheter och priser. De löser olika problem: Wix är en hemsidebyggare, sitecms är ett CMS för en sajt som redan finns i kod.",
   summary:
     "Hemsidebyggare där sajten byggs, hostas och redigeras i Wix. Det finns också Wix Headless, där en egen frontend använder Wix API:er.",
   pricingModel:
@@ -24,7 +25,7 @@ const entry: CompareEntry = {
     {
       aspect: "Vad det är",
       them: "Hemsidebyggare. Du skapar sajten i Wix med AI eller dra-och-släpp, och den hostas av Wix. Wix Headless är en separat väg där du bygger en egen frontend mot Wix API:er.",
-      us: "CMS för sajter som är byggda i kod med Next.js. sitecms är ingen hemsidebyggare och fungerar inte för Wix-sajter.",
+      us: `${US.codeSite} sitecms är ingen hemsidebyggare och fungerar inte för Wix-sajter.`,
     },
     {
       aspect: "Prismodell",
@@ -42,9 +43,9 @@ const entry: CompareEntry = {
       us: US.edit,
     },
     {
-      aspect: "Egen kod och Next.js",
+      aspect: "Egen kod och ramverk",
       them: "Wix Headless låter en egen frontend använda Wix affärsfunktioner som e-handel, bokningar, evenemang, medlemskap, CMS och blogg via API. I det Wix-hostade spåret är Astro rekommenderat, och i det egenhostade kan du ta valfritt ramverk.",
-      us: US.nextjs,
+      us: US.frameworks,
     },
     {
       aspect: "E-handel och bokningar",
@@ -59,7 +60,7 @@ const entry: CompareEntry = {
     "Du vill börja gratis och betala först när du kopplar en egen domän.",
   ],
   chooseUs: [
-    "Sajten är byggd i Next.js av en utvecklare och ska inte flyttas till en byggare.",
+    "Sajten är byggd i kod av en utvecklare och ska inte flyttas till en byggare.",
     "Kunden ska ändra texter, bilder, nyheter och priser, men inte layouten.",
     "Du vill ha full kontroll över koden och en förutsägbar kostnad per sajt, med obegränsat antal redaktörer.",
   ],
@@ -70,7 +71,7 @@ const entry: CompareEntry = {
       blocks: [
         {
           type: "p",
-          text: "Det finns ingen automatisk import. Att byta betyder att sajten byggs om i Next.js: en utvecklare bygger sidorna, deklarerar vilka fält kunden ska kunna ändra och skriver in innehållet. Hur det går till steg för steg beskrivs i [Från hårdkodad Next.js-sajt till redigerbar](/byta/hardkodad-nextjs-till-redigerbar). Läs också [CMS eller hemsidebyggare](/guider/cms-eller-hemsidebyggare) för att avgöra vilken väg som passar.",
+          text: "Det finns ingen automatisk import. Att byta betyder att sajten byggs om i kod, till exempel i Next.js eller Astro: en utvecklare bygger sidorna, deklarerar vilka fält kunden ska kunna ändra och skriver in innehållet. Hur det går till steg för steg beskrivs i [Från hårdkodad Next.js-sajt till redigerbar](/byta/hardkodad-nextjs-till-redigerbar). Läs också [CMS eller hemsidebyggare](/guider/cms-eller-hemsidebyggare) för att avgöra vilken väg som passar.",
         },
       ],
     },
@@ -86,7 +87,7 @@ const entry: CompareEntry = {
     },
     {
       q: "Kan jag använda sitecms på min Wix-sajt?",
-      a: "Nej. sitecms fungerar bara för sajter byggda i kod, i första hand Next.js med App Router.",
+      a: `Nej. sitecms fungerar bara för sajter byggda i kod, med ${frameworkList()}.`,
     },
     {
       q: "Vad är skillnaden mellan en hemsidebyggare och ett CMS?",

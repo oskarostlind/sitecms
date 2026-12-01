@@ -5,7 +5,7 @@ import { GuideShell, SpaceBreadcrumbs, SpaceHero } from "@/components/guides/Gui
 import { PricingCards } from "@/components/public/PricingCards";
 import { ByLine, FaqList, RelatedList, TrialCta, UI } from "@/components/public/PublicBits";
 import { TRIAL_DAYS, TRIAL_MAX_SITES } from "@/lib/billing/plans";
-import { EN_AFTER_TRIAL, EN_ENTITY_DESCRIPTION, EN_INCLUDED, EN_LANGUAGE_NOTE } from "@/lib/en/facts";
+import { EN_AFTER_TRIAL, EN_ENTITY_DESCRIPTION, EN_INCLUDED, EN_LANGUAGE_NOTE, enFeatureList } from "@/lib/en/facts";
 import { EN_PRICING_FAQ, enPricingAnswer } from "@/lib/en/pricing";
 import { plainText } from "@/lib/guides/text";
 import {
@@ -19,7 +19,7 @@ import {
   SITE_NAME,
   SITE_URL,
 } from "@/lib/seo";
-import { LAUNCH_DATE } from "@/lib/site-facts";
+import { LAUNCH_DATE, RELEASE_DATE } from "@/lib/site-facts";
 
 export const dynamic = "force-static";
 
@@ -47,6 +47,7 @@ export default function PricingPage() {
               operatingSystem: "Web",
               inLanguage: "en",
               description: EN_ENTITY_DESCRIPTION,
+              featureList: enFeatureList(),
               offers: aggregateOfferJsonLd(),
               publisher: { "@id": `${SITE_URL}/#organization` },
             },
@@ -55,7 +56,7 @@ export default function PricingPage() {
               headline: "sitecms pricing",
               description: enPricingAnswer(),
               published: LAUNCH_DATE,
-              modified: LAUNCH_DATE,
+              modified: RELEASE_DATE,
               type: "WebPage",
               lang: "en",
             }),
@@ -75,7 +76,7 @@ export default function PricingPage() {
           </h1>
           <p className="mt-5 max-w-3xl text-lg leading-relaxed text-ink-muted">{enPricingAnswer()}</p>
           <div className="mt-6">
-            <ByLine published={LAUNCH_DATE} modified={LAUNCH_DATE} lang="en" />
+            <ByLine published={LAUNCH_DATE} modified={RELEASE_DATE} lang="en" />
           </div>
           <div className="mt-10">
             <PricingCards lang="en" />
@@ -101,7 +102,9 @@ export default function PricingPage() {
             <h2 id="included-h" className="text-2xl font-semibold tracking-tight text-neutral-900">
               What is included in every plan?
             </h2>
-            <p className="mt-2 text-neutral-600">The plans differ only in the number of sites. Everything else is the same.</p>
+            <p className="mt-2 text-neutral-600">
+              The plans differ only in the number of sites. Everything else, including every limit, is the same. See the <a className="font-medium text-brand-700 underline underline-offset-2" href="/en/features">feature list</a> for the details.
+            </p>
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
               {EN_INCLUDED.map((f) => (
                 <li key={f} className="flex gap-2.5 rounded-xl border border-neutral-200 bg-white p-3.5 text-[15px] text-neutral-700">
@@ -136,6 +139,8 @@ export default function PricingPage() {
           <RelatedList
             title={t.related}
             links={[
+              { href: "/en/features", label: "Every feature", note: "Drafts, scheduling, history, languages, content types and roles." },
+              { href: "/en/frameworks", label: "Frameworks", note: "Next.js, Astro, Nuxt, SvelteKit and plain JavaScript." },
               { href: "/en/compare", label: "Compare with other CMSs", note: "Honest comparisons, including when others fit better." },
               { href: "/en/what-is-sitecms", label: "What is sitecms?", note: "The key facts in one table." },
               { href: "/en", label: "sitecms in English" },

@@ -1,4 +1,5 @@
 import type { CompareEntry } from "../types";
+import { LIMITS } from "../../site-facts";
 import { US } from "../us";
 
 const entry: CompareEntry = {
@@ -9,10 +10,10 @@ const entry: CompareEntry = {
   description:
     "Payload eller sitecms för en Next.js-sajt? Egen databas och drift mot färdig tjänst, plus live preview, flera språk och när Payload är bättre.",
   published: "2026-11-30",
-  modified: "2026-11-30",
-  reviewed: "2026-11-30",
+  modified: "2026-12-01",
+  reviewed: "2026-12-01",
   answer:
-    "Välj Payload om du vill ha ett fullständigt, öppet CMS som körs inuti din egen Next.js-app med egen databas, flera språk och egna innehållstyper. Välj sitecms om du vill slippa databas, drift och uppdateringar och bara behöver en färdig panel för texter, bilder, nyheter och priser. Payload ger mer kontroll, sitecms ger mindre att underhålla.",
+    "Välj Payload om du vill ha ett fullständigt, öppet CMS som körs inuti din egen Next.js-app med egen databas, relationer och åtkomstregler i kod. Välj sitecms om du vill slippa databas, drift och uppdateringar och vill ha en färdig panel med utkast, versionshistorik, flera språk och roller, även för Astro, Nuxt eller SvelteKit. Payload ger mer kontroll, sitecms ger mindre att underhålla.",
   summary:
     "Öppet CMS under MIT-licens som installeras direkt i Next.js-appens /app-mapp och körs med din egen databas.",
   pricingModel:
@@ -42,6 +43,11 @@ const entry: CompareEntry = {
       us: US.edit,
     },
     {
+      aspect: "Utkast och versionshistorik",
+      them: "Versions sparar en historik med fullständiga kopior av dokumentet som går att jämföra och återställa i adminpanelen. Med drafts påslaget styr du vilka dokument som är publicerade och vilka som är utkast.",
+      us: `${US.drafts} ${US.history}`,
+    },
+    {
       aspect: "Förhandsvisning",
       them: "Live Preview visar sajten i en iframe i adminpanelen och uppdateras medan man skriver.",
       us: US.preview,
@@ -59,14 +65,16 @@ const entry: CompareEntry = {
   ],
   chooseThem: [
     "Du vill att CMS och sajt är en och samma Next.js-app med en deploy.",
-    "Du behöver egna innehållstyper, relationer och åtkomstregler.",
-    "Sajten ska finnas på flera språk.",
+    "Du behöver relationer mellan innehållstyper, åtkomstregler i kod eller fler innehållstyper och fält än sitecms gränser.",
+    `Sajten ska finnas på fler än ${LIMITS.locales} språk.`,
     "Du vill äga data och kod fullt ut och har någon som sköter driften.",
+    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska.",
   ],
   chooseUs: [
     "Du vill slippa databas, backup och versionssamordning mellan CMS och Next.js.",
     "Kundens sajt är liten och behovet är texter, bilder, nyheter och priser.",
     "Du vill hålla CMS:et utanför kundens kodbas så att det inte påverkar Next.js-uppgraderingar.",
+    "Sajten är byggd i Astro, Nuxt eller SvelteKit och inte i Next.js.",
     "Du vill ha ett fast pris per sajt.",
   ],
   sections: [
@@ -96,13 +104,14 @@ const entry: CompareEntry = {
     },
     {
       q: "Vad händer om jag vill ha flera språk senare?",
-      a: "Då passar Payload bättre. sitecms har inte stöd för flera språkversioner av innehåll.",
+      a: `sitecms har [upp till ${LIMITS.locales} språk per sajt](/funktioner/flera-sprak), med översättning fält för fält och standardspråket som reserv där en översättning saknas. Behöver du fler språk än så, eller vill du styra lokaliseringen helt i kod, passar Payload bättre: där är lokaliseringen inbyggd på fältnivå utan gräns för antalet språk.`,
     },
   ],
   sources: [
     { title: "Payload – GitHub", url: "https://github.com/payloadcms/payload" },
     { title: "Payload – Installation", url: "https://payloadcms.com/docs/getting-started/installation" },
     { title: "Payload – Live Preview", url: "https://payloadcms.com/docs/live-preview/overview" },
+    { title: "Payload – Versions", url: "https://payloadcms.com/docs/versions/overview" },
     { title: "Payload – Localization", url: "https://payloadcms.com/docs/configuration/localization" },
   ],
 };

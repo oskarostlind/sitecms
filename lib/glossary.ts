@@ -3,6 +3,8 @@
  * egna ben. Används av /ordlista och /vad-ar-ett-cms. `core` = visas även på
  * hörnstenssidan.
  */
+import { FRAMEWORKS, LIMITS } from "./site-facts";
+
 export type GlossaryTerm = {
   id: string;
   term: string;
@@ -48,7 +50,8 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: "Redaktör",
     core: true,
     definition:
-      "En redaktör är en person som får ändra innehållet i ett CMS, men inte sajtens uppbyggnad. Det är oftast företagaren eller någon på företaget.",
+      "En redaktör är en person som får ändra innehållet i ett CMS, men inte sajtens uppbyggnad. Det är oftast företagaren eller någon på företaget. I sitecms får en redaktör redigera och publicera allt innehåll; vill du begränsa vad någon får göra skapar ägaren i stället en egen roll.",
+    more: { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter i sitecms" },
   },
   {
     id: "block",
@@ -62,7 +65,8 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: "Publicera",
     core: true,
     definition:
-      "Att publicera är att göra innehåll synligt för besökarna. Att avpublicera är att ta bort det från sajten utan att radera det.",
+      "Att publicera är att göra innehåll synligt för besökarna. Att avpublicera är att ta bort det från sajten utan att radera det. I sitecms väljs per sajt om ändringar sparas som utkast och publiceras i ett separat steg, eller om de publiceras direkt när någon sparar.",
+    more: { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering i sitecms" },
   },
   {
     id: "seo",
@@ -93,7 +97,7 @@ export const GLOSSARY: GlossaryTerm[] = [
     id: "webhook",
     term: "Webhook",
     definition:
-      "En webhook är ett automatiskt meddelande ett system skickar till ett annat när något händer. När du sparar i sitecms skickas en webhook till sajten så att den uppdateras.",
+      "En webhook är ett automatiskt meddelande ett system skickar till ett annat när något händer. När ändringar sparas eller publiceras i sitecms skickas en webhook till sajten så att den uppdateras.",
   },
   {
     id: "nextjs",
@@ -106,6 +110,50 @@ export const GLOSSARY: GlossaryTerm[] = [
     term: "sitecms-next",
     definition:
       "sitecms-next är npm-paketet som kopplar en Next.js-sajt till sitecms. Det installeras med ett kommando och en miljövariabel.",
+  },
+  {
+    id: "utkast",
+    term: "Utkast",
+    definition:
+      "Ett utkast är en ändring som är sparad men ännu inte synlig för besökarna. I sitecms väljer ägaren per sajt om utkastläge ska vara på: nya sajter har det på, befintliga av. Ett utkast syns på sajten först när någon publicerar det.",
+    more: { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering" },
+  },
+  {
+    id: "schemalagd-publicering",
+    term: "Schemalagd publicering",
+    definition:
+      "Schemalagd publicering betyder att ett utkast publiceras av sig självt vid en vald tid. I sitecms sker det med några minuters fördröjning, och tiden kan sättas upp till ett år fram.",
+    more: { href: "/funktioner/schemalagd-publicering", label: "Schemalagd publicering" },
+  },
+  {
+    id: "versionshistorik",
+    term: "Versionshistorik",
+    definition: `Versionshistorik är en lista över tidigare versioner av ett innehåll som går att jämföra och återställa. I sitecms sparas de ${LIMITS.revisionCount} senaste versionerna och alla från de senaste ${LIMITS.revisionDays} dagarna per innehåll.`,
+    more: { href: "/funktioner/versionshistorik", label: "Versionshistorik" },
+  },
+  {
+    id: "sprakversion",
+    term: "Språkversion (lokalisering)",
+    definition: `En språkversion är en översättning av en sajts innehåll, och att göra sajten flerspråkig kallas lokalisering. I sitecms översätts texterna fält för fält, upp till ${LIMITS.locales} språk per sajt, och ett saknat fält faller tillbaka på standardspråket. Hur sajten väljer språk i adressen avgör utvecklaren.`,
+    more: { href: "/funktioner/flera-sprak", label: "Flera språk" },
+  },
+  {
+    id: "samling",
+    term: "Samling (innehållstyp)",
+    definition: `En samling, eller innehållstyp, är en egen sorts innehåll med egna fält, till exempel medarbetare eller referenser. Utvecklaren deklarerar samlingen i koden; i sitecms får en sajt högst ${LIMITS.collections} samlingar med upp till ${LIMITS.fields} fält var och ${LIMITS.entries} poster per samling.`,
+    more: { href: "/funktioner/egna-innehallstyper", label: "Egna innehållstyper" },
+  },
+  {
+    id: "roll-behorighet",
+    term: "Roll och behörighet",
+    definition: `En roll är en uppsättning behörigheter som bestämmer vad en person får göra i panelen. I sitecms finns ägare och redaktör, och ägaren kan skapa upp till ${LIMITS.roles} egna roller per sajt av ${LIMITS.permissions} behörigheter, till exempel en roll som bara får skriva inlägg och spara utkast.`,
+    more: { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter" },
+  },
+  {
+    id: "sitecms-js",
+    term: "sitecms-js",
+    definition: `sitecms-js är kärnpaketet som de andra sitecms-paketen bygger på. Det fungerar utan ramverk, med Node ${FRAMEWORKS.find((f) => f.key === "js")?.node} eller senare, och kopplas med \`npx sitecms-js init\`. Det finns också egna paket för ${FRAMEWORKS.filter((f) => f.key !== "js").map((f) => f.name).join(", ").replace(/, ([^,]*)$/, " och $1")}.`,
+    more: { href: "/funktioner/ramverk", label: "Ramverk och paket" },
   },
 ];
 

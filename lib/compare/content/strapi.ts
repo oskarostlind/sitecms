@@ -9,15 +9,15 @@ const entry: CompareEntry = {
   description:
     "Strapi eller sitecms? Skillnaden mellan ett CMS du driftar själv och en hanterad tjänst: pris, drift, flera språk och förhandsvisning.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   reviewed: "2026-11-30",
   answer:
-    "Välj Strapi om du vill äga och driftsätta ditt CMS själv, modellera egna innehållstyper och ha flera språk. Välj sitecms om du hellre slipper drifta något och bara vill ha en färdig panel till en Next.js-sajt. Strapis kostnad är drift och din tid, sitecms kostnad är en månadsavgift per sajt.",
+    "Välj Strapi om du vill äga och driftsätta ditt CMS själv, modellera innehållstyper med relationer eller använda GraphQL. Välj sitecms om du hellre slipper drifta något och vill ha en färdig panel med utkast, versionshistorik, flera språk och egna roller till en sajt byggd i Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript. Strapis kostnad är drift och din tid, sitecms kostnad är en månadsavgift per sajt.",
   summary:
     "CMS som du installerar och driftar själv. Community-utgåvan är gratis under MIT-licens, och betalda utgåvor lägger till bland annat live-förhandsgranskning och innehållshistorik.",
   pricingModel:
     "Gratis Community-utgåva som du driftar själv. De betalda utgåvorna har en fast månadsavgift plus avgift per användare, och Enterprise offereras. Strapi Cloud är en separat hostingtjänst.",
-  bestFor: "Utvecklare som vill driftsätta och äga sitt CMS, med egna innehållstyper och flera språk.",
+  bestFor: "Utvecklare som vill driftsätta och äga sitt CMS, med egna innehållstyper, relationer och GraphQL.",
   officialUrl: "https://strapi.io/",
   pricingUrl: "https://strapi.io/pricing-cms",
   rows: [
@@ -42,6 +42,16 @@ const entry: CompareEntry = {
       us: US.edit,
     },
     {
+      aspect: "Roller",
+      them: "Rollbaserad åtkomst ingår i Community.",
+      us: US.roles,
+    },
+    {
+      aspect: "Versionshistorik",
+      them: "Innehållshistorik ingår inte i Community utan i de betalda utgåvorna, enligt deras prissida.",
+      us: US.history,
+    },
+    {
       aspect: "Förhandsvisning",
       them: "Live Preview ingår inte i Community, utan i de betalda utgåvorna enligt deras prissida.",
       us: US.preview,
@@ -49,7 +59,7 @@ const entry: CompareEntry = {
     {
       aspect: "API",
       them: "REST och GraphQL.",
-      us: "REST-API. Ingen GraphQL.",
+      us: US.api,
     },
     {
       aspect: "Flera språk",
@@ -60,14 +70,14 @@ const entry: CompareEntry = {
   chooseThem: [
     "Du vill drifta och äga CMS:et själv, till exempel av dataskäl eller för att slippa en månadsavgift.",
     "Du behöver egna innehållstyper och relationer mellan dem.",
-    "Sajten ska finnas på flera språk.",
     "Du vill använda GraphQL.",
     "Projektet är större än en liten företagssajt och teamet kan sköta driften.",
+    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska.",
   ],
   chooseUs: [
     "Du vill inte drifta, uppdatera och säkerhetskopiera ett CMS åt varje kund.",
-    "Sajten är en liten Next.js-sajt där kunden ändrar texter, bilder, nyheter och priser.",
-    "Du vill ha live-förhandsgranskning utan att uppgradera till en betald utgåva.",
+    "Sajten är en liten sajt där kunden ändrar texter, bilder, nyheter och priser.",
+    "Du vill ha live-förhandsgranskning och versionshistorik utan att uppgradera till en betald utgåva.",
     "Du vill ha ett enkelt, fast pris per sajt.",
   ],
   sections: [],
@@ -86,7 +96,7 @@ const entry: CompareEntry = {
     },
     {
       q: "Kan jag köra sitecms själv på egen server?",
-      a: "Nej. sitecms erbjuds som tjänst. Paketet sitecms-next är MIT-licensierat, men panelen och API:t körs av oss.",
+      a: "Nej. sitecms erbjuds som tjänst och går inte att köra på egen server. npm-paketen är MIT-licensierade, men panelen och API:t körs av oss. Är egen drift ett krav passar Strapi bättre.",
     },
   ],
   sources: [

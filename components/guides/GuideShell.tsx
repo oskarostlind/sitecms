@@ -110,20 +110,25 @@ export function SpaceBreadcrumbs({ items, label = "Brödsmulor" }: { items: { la
   );
 }
 
+/** `short`: kortare etikett på smala skärmar, så att menyn ryms på en rad (375 px). */
+type NavItem = { key: string; href: string; label: string; short?: string };
+
 const NAV = [
+  { key: "funktioner", href: "/funktioner", label: "Funktioner" },
   { key: "priser", href: "/priser", label: "Priser" },
   { key: "jamfor", href: "/jamfor", label: "Jämför" },
   { key: "guider", href: "/guider", label: "Guider" },
-  { key: "docs", href: "/docs", label: "Dokumentation" },
-] as const;
+  { key: "docs", href: "/docs", label: "Dokumentation", short: "Docs" },
+] as const satisfies readonly NavItem[];
 
 /** Engelska sidor (/en/…): egen meny och sidfot. Panelen och supporten är på svenska. */
 const NAV_EN = [
+  { key: "funktioner", href: "/en/features", label: "Features" },
   { key: "priser", href: "/en/pricing", label: "Pricing" },
   { key: "jamfor", href: "/en/compare", label: "Compare" },
   { key: "docs", href: "/en/docs", label: "Docs" },
-  { key: "fakta", href: "/en/what-is-sitecms", label: "What is sitecms?" },
-] as const;
+  { key: "fakta", href: "/en/what-is-sitecms", label: "What is sitecms?", short: "Facts" },
+] as const satisfies readonly NavItem[];
 
 /**
  * Header + footer för guiderna, dokumentationen och integritetssidan.
@@ -137,7 +142,7 @@ export function GuideShell({
 }: {
   children: React.ReactNode;
   /** Markera aktuell sektion i huvudmenyn. */
-  active?: "priser" | "jamfor" | "guider" | "docs" | "fakta";
+  active?: "funktioner" | "priser" | "jamfor" | "guider" | "docs" | "fakta";
   locale?: "sv" | "en";
 }) {
   const year = new Date().getFullYear();
@@ -156,9 +161,9 @@ export function GuideShell({
           </Link>
           <nav
             aria-label={en ? "Main menu" : "Huvudmeny"}
-            className="order-last -mx-4 flex w-[calc(100%+2rem)] items-center gap-6 border-t border-white/10 px-4 py-2.5 text-sm font-medium sm:order-none sm:mx-0 sm:w-auto sm:border-t-0 sm:px-0 sm:py-0"
+            className="order-last -mx-4 flex w-[calc(100%+2rem)] items-center gap-4 whitespace-nowrap border-t border-white/10 px-4 py-2.5 text-sm font-medium sm:order-none sm:mx-0 sm:w-auto sm:gap-6 sm:border-t-0 sm:px-0 sm:py-0"
           >
-            {nav.map((item) => {
+            {(nav as readonly NavItem[]).map((item) => {
               const current = active === item.key;
               return (
                 <Link
@@ -170,7 +175,14 @@ export function GuideShell({
                     current ? "text-ink" : "text-ink-muted",
                   )}
                 >
-                  {item.label}
+                  {item.short ? (
+                    <>
+                      <span className="sm:hidden">{item.short}</span>
+                      <span className="hidden sm:inline">{item.label}</span>
+                    </>
+                  ) : (
+                    item.label
+                  )}
                 </Link>
               );
             })}
@@ -198,7 +210,7 @@ export function GuideShell({
             <Logo tone="dark" size={26} />
             <p className="max-w-xs leading-relaxed text-ink-muted">
               {en
-                ? "A Swedish headless CMS for small business websites built in Next.js. The panel and support are in Swedish."
+                ? "A Swedish headless CMS for small business websites built in Next.js, Astro, Nuxt, SvelteKit or plain JavaScript. The panel and support are in Swedish."
                 : "Innehållshantering för småföretag och deras utvecklare."}
             </p>
           </div>
@@ -208,6 +220,8 @@ export function GuideShell({
                 title="Product"
                 links={[
                   { href: "/en", label: "Home" },
+                  { href: "/en/features", label: "Features" },
+                  { href: "/en/frameworks", label: "Frameworks" },
                   { href: "/en/pricing", label: "Pricing" },
                   { href: "/en/compare", label: "Compare CMS" },
                   { href: "/en/docs", label: "Docs" },
@@ -246,6 +260,8 @@ export function GuideShell({
                 title="Produkt"
                 links={[
                   { href: "/", label: "Startsida" },
+                  { href: "/funktioner", label: "Funktioner" },
+                  { href: "/funktioner/ramverk", label: "Ramverk" },
                   { href: "/priser", label: "Priser" },
                   { href: "/jamfor", label: "Jämför CMS" },
                   { href: "/docs", label: "Dokumentation" },

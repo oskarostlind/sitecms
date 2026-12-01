@@ -4,6 +4,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { GuideShell, SpaceBreadcrumbs, SpaceHero } from "@/components/guides/GuideShell";
 import { ByLine, DirectAnswer, RelatedList } from "@/components/public/PublicBits";
 import { COMPARISONS, latestComparisonDate } from "@/lib/compare";
+import { LIMITS } from "@/lib/site-facts";
 import { absoluteUrl, breadcrumbJsonLd, hreflangAlternates, personJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-static";
@@ -52,7 +53,7 @@ export default function JamforIndex() {
             sitecms jämfört med andra CMS
           </h1>
           <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-muted">
-            {COMPARISONS.length} ärliga jämförelser. Vi säger rakt ut när ett annat alternativ är bättre, till exempel för flera språk, stora redaktioner eller visuell sidbyggnad.
+            {COMPARISONS.length} ärliga jämförelser. Vi säger rakt ut när ett annat alternativ är bättre, till exempel för relationer mellan innehållstyper, GraphQL, egen drift, stora redaktioner eller visuell sidbyggnad.
           </p>
           <div className="mt-6">
             <ByLine published="2026-11-30" modified={modified} reviewedLabel="Senast granskad" />
@@ -61,7 +62,8 @@ export default function JamforIndex() {
         <div className="mx-auto max-w-4xl space-y-10 px-4 pb-16 pt-10 sm:px-6 sm:pt-12">
           <DirectAnswer label="Kort svar">
             <p>
-              sitecms passar små Next.js-sajter där kunden bara ändrar texter, bilder, nyheter och priser. För flera språk, egna innehållstyper eller visuell sidbyggnad passar andra system bättre. Hemsidebyggare som Wix, Squarespace, Webflow och Framer är en annan sorts verktyg, och jämförelserna förklarar skillnaden. Välj nedan för en jämförelse punkt för punkt, eller läs{" "}
+              sitecms passar små sajter byggda i Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript, där kunden ändrar texter, bilder, nyheter och priser. Utkast, versionshistorik, upp till {LIMITS.locales} språk, enklare egna innehållstyper och egna roller ingår i alla planer (se{" "}
+              <Link href="/funktioner">alla funktioner</Link>). För relationer mellan innehållstyper, GraphQL, egen drift, visuell sidbyggnad eller en panel på engelska passar andra system bättre. Hemsidebyggare som Wix, Squarespace, Webflow och Framer är en annan sorts verktyg, och jämförelserna förklarar skillnaden. Välj nedan för en jämförelse punkt för punkt, eller läs{" "}
               <Link href="/basta-cms-for-nextjs">översikten av CMS för Next.js</Link>.
             </p>
           </DirectAnswer>
@@ -81,6 +83,7 @@ export default function JamforIndex() {
           </ul>
           <RelatedList
             links={[
+              { href: "/funktioner", label: "Funktioner i sitecms" },
               { href: "/basta-cms-for-nextjs", label: "Bästa CMS för Next.js" },
               { href: "/basta-cms-for-smaforetag", label: "Bästa CMS för småföretag" },
               { href: "/priser", label: "Priser" },

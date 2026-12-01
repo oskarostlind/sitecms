@@ -425,12 +425,21 @@ export default async function IntegrationPage({
                 Inte Next.js?
               </h3>
               <p className="mt-1.5">
-                Hämta innehållet från REST-API:t med <code className="font-mono">x-api-key</code> (se{" "}
+                Det finns ett paket per ramverk, med ett eget kommando:{" "}
+                <code className="font-mono">npx sitecms-astro init</code> för Astro,{" "}
+                <code className="font-mono">npx sitecms-nuxt init</code> för Nuxt,{" "}
+                <code className="font-mono">npx sitecms-sveltekit init</code> för SvelteKit och{" "}
+                <code className="font-mono">npx sitecms-js init</code> för ren JavaScript eller andra ramverk (se{" "}
+                <Link href="/docs#ramverk" className={linkClassName}>
+                  ramverk i dokumentationen
+                </Link>
+                ). Utan paket hämtar du innehållet från REST-API:t med{" "}
+                <code className="font-mono">x-api-key</code> (se{" "}
                 <Link href="/docs#api" className={linkClassName}>
                   API-referensen
                 </Link>
-                ) och klistra in webbhotellets deploy hook som revalidate-URL i steg 2. Då byggs sajten om automatiskt
-                varje gång kunden sparar — {DEPLOY_HOOK_HOSTS.map((h) => h.name).join(", ").replace(/, ([^,]*)$/, " och $1")}{" "}
+                ). Bygger webbhotellet sajten statiskt, klistra in webbhotellets deploy hook som revalidate-URL i steg
+                2. Då byggs sajten om automatiskt varje gång kunden sparar eller publicerar — {DEPLOY_HOOK_HOSTS.map((h) => h.name).join(", ").replace(/, ([^,]*)$/, " och $1")}{" "}
                 har det, liksom de flesta andra.{" "}
                 <Link href="/docs#deploy-hooks" className={linkClassName}>
                   Så gör du
@@ -446,9 +455,9 @@ export default async function IntegrationPage({
           <CardHeader>
             <IconTitle icon={<Bot />}>Prompt till din AI-assistent</IconTitle>
             <CardDescription>
-              Bygger du sajten med ChatGPT, Cursor eller Claude? Klistra in det här först, så använder assistenten
-              sitecms-next i stället för att skriva egen kod som kräver en ny deploy för varje ändring. Prompten
-              innehåller ingen nyckel.
+              Bygger du sajten med ChatGPT, Cursor eller Claude? Klistra in det här först, så väljer assistenten rätt
+              paket för sajtens ramverk (sitecms-next, sitecms-astro, sitecms-nuxt, sitecms-sveltekit eller sitecms-js) i
+              stället för att skriva egen kod som kräver en ny deploy för varje ändring. Prompten innehåller ingen nyckel.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -564,7 +573,7 @@ export default async function IntegrationPage({
               <Field
                 htmlFor="revalidateUrl"
                 label="Revalidate-URL"
-                hint={`Med sitecms-next blir den ${suggestedUrl}. Inte Next.js? Klistra in webbhotellets deploy hook.`}
+                hint={`Med sitecms-next, sitecms-astro, sitecms-nuxt och sitecms-sveltekit blir den ${suggestedUrl}. Statiskt byggd sajt? Klistra in webbhotellets deploy hook.`}
                 className="min-w-[260px] flex-1"
               >
                 <Input

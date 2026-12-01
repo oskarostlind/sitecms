@@ -1,6 +1,6 @@
 # Organisk synlighet: SEO och GEO för sitecms.se
 
-Senast uppdaterad 2026-11-30. Det här dokumentet beskriver vad som är byggt, vad som bara Oskar kan göra och hur vi mäter om det fungerar.
+Senast uppdaterad 2026-12-01 (release 1.0). Det här dokumentet beskriver vad som är byggt, vad som bara Oskar kan göra och hur vi mäter om det fungerar.
 
 ## Hur GEO fungerar (och vad vi inte kan lova)
 
@@ -14,21 +14,24 @@ Vi lovar alltså inte att sitecms nämns först. Vi gör det lätt att citera r�
 
 ## Vad som är byggt
 
+Release 1.0 (utkast, schemalagd publicering, versionshistorik, flera språk, egna innehållstyper, egna roller och paket för Next.js, Astro, Nuxt, SvelteKit och ren JavaScript) är beskriven på alla sidor nedan. De gamla påståendena om att sitecms bara skulle passa Next.js och sakna språk, utkast och egna innehållstyper är borttagna, och `npm run test:public` (`scripts/check-public.ts`) faller om de kommer tillbaka.
+
 Allt innehåll är serverrenderat (verifierat med curl utan JavaScript). Priser kommer från `lib/billing/plans.ts`. Entitetsbeskrivningen och nyckelfakta ligger i `lib/site-facts.ts` och används ordagrant i metadata, JSON-LD, llms.txt, /om och /fakta.
 
 **Sidor**
 
 | URL | Innehåll |
 |---|---|
-| `/priser` | Plankort med månad/år-växel (ren CSS), allt-ingår, provperiod, 11 frågor. JSON-LD: SoftwareApplication med AggregateOffer och en Offer per plan, FAQPage, BreadcrumbList |
+| `/priser` | Plankort med månad/år-växel (ren CSS), allt-ingår (inklusive utkast, språk, roller och alla ramverkspaket), provperiod, 12 frågor. JSON-LD: SoftwareApplication med `featureList` (`SOFTWARE_FEATURE_LIST` i `lib/seo.ts`), AggregateOffer och en Offer per plan, FAQPage, BreadcrumbList |
 | `/jamfor`, `/jamfor/[slug]` | 16 jämförelser (WordPress, Sanity, Strapi, Payload, Contentful, Storyblok, Prismic, DatoCMS, Directus, TinaCMS, Decap CMS, Wix, Squarespace, Webflow, Framer, bygga eget). Direkt svar, tabell, "välj X om / välj sitecms om", FAQ, källor, synligt "Senast granskad". Data i `lib/compare/` |
 | `/basta-cms-for-nextjs`, `/basta-cms-for-smaforetag` | Ärliga översikter där sitecms är ett av flera alternativ |
 | `/vad-ar-ett-cms` | Hörnstensida för nybörjare: definition, liknelse, illustration, jämförelse av vägar, beslutsstöd, prismodeller, ordlista. JSON-LD: Article, FAQPage, DefinedTermSet, BreadcrumbList |
-| `/ordlista` | 14 termer med DefinedTerm |
+| `/ordlista` | 21 termer med DefinedTerm, bland annat utkast, schemalagd publicering, versionshistorik, språkversion, samling, roll och sitecms-js |
+| `/funktioner`, `/funktioner/[slug]` | Funktionerna i release 1.0, en sida per funktion: utkast och publicering, schemalagd publicering, versionshistorik, flera språk, egna innehållstyper, roller och behörigheter, ramverk. Gränserna kommer ur koden (`LIMITS` i `lib/site-facts.ts`) |
 | `/for-foretag`, `/for-utvecklare` | Ingångar med eget språk och egna frågor |
-| `/en`, `/en/pricing`, `/en/what-is-sitecms`, `/en/docs`, `/en/compare`, `/en/compare/[slug]` | Engelska sidor (Sanity, Payload, Strapi, Contentful) med hreflang sv/en/x-default åt båda håll. Säger rakt ut att panel och support är på svenska och att priserna är i SEK. Data i `lib/en/` och `lib/compare/en.ts`. `/en/llms.txt` finns, och `/llms.txt` har ett engelskt avsnitt |
+| `/en`, `/en/pricing`, `/en/features`, `/en/frameworks`, `/en/what-is-sitecms`, `/en/docs`, `/en/compare`, `/en/compare/[slug]` | Engelska sidor (Sanity, Payload, Strapi, Contentful) med hreflang sv/en/x-default åt båda håll. Säger rakt ut att panel och support är på svenska och att priserna är i SEK. Data i `lib/en/` och `lib/compare/en.ts`. `/en/llms.txt` finns, och `/llms.txt` har ett engelskt avsnitt |
 | `/byta`, `/byta/[slug]` | Tre byta-guider: WordPress till Next.js, Sanity till sitecms, hårdkodad Next.js till redigerbar. Utan löfte om automatisk import |
-| `/docs/[slug]` | Sex tekniska steg-för-steg, en fråga per sida: lägg till CMS i befintlig sajt, revalidera utan deploy, live-förhandsgranskning, offertförfrågningar, cookiefri statistik, SEO-fält i `generateMetadata`. Koden kommer från `lib/integration-snippets.ts` |
+| `/docs/[slug]` | Tekniska steg-för-steg, en fråga per sida: lägg till CMS i befintlig sajt (Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript), revalidera utan deploy, live-förhandsgranskning, offertförfrågningar, cookiefri statistik, SEO-fält i `generateMetadata`, hämta egna innehållstyper, flera språk med `?locale=`, utkast och förhandsgranskning, roller och behörigheter. Koden kommer från `lib/integration-snippets.ts` |
 | `/for/[slug]` | Branschsidor: byggföretag, hantverkare, redovisningsbyrå, frisör och skönhet, restaurang. Typiska ändringar, exempel på fält, FAQ. Enda kundcaset som nämns är JJ Bygg & Entreprenad, med samma formulering som startsidan |
 | `/for-byraer` | En plan för flera kundsajter, kunden som redaktör, vidarefakturering, vad som händer om kontot slutar betala (panelen låses, sajterna lever). Följer `docs/BILLING.md`. Priser kommer från `PLANS` |
 | `/om`, `/fakta` | Entitetssignal: vem som står bakom, nyckelfakta i tabell. Person-JSON-LD för Oskar Östlind |
@@ -58,7 +61,9 @@ Allt innehåll är serverrenderat (verifierat med curl utan JavaScript). Priser 
 - Fler kundcase på branschsidorna när det finns riktiga att visa. Fyra av sidorna (alla utom byggföretag) säger i dag att något kundcase saknas.
 - Markdown-varianter (`.md`) finns bara för guider och jämförelser, inte för de nya sidtyperna.
 - Lägg gärna till en språkväxlare i sidhuvudet. Footern länkar till `/en`.
-- Granska de nio nya jämförelserna om tre månader (`reviewed` är 2026-11-30).
+- Granska de nio nya jämförelserna om tre månader (`reviewed` är 2026-11-30). Sidorna om sitecms i jämförelserna är uppdaterade för release 1.0; uppgifter om konkurrenterna är orörda.
+- Paketen `sitecms-astro`, `sitecms-nuxt`, `sitecms-sveltekit` och `sitecms-js` samt `sitecms-next` 0.7.0 måste publiceras på npm **innan** sajten deployas, annars pekar texterna på kommandon som ger 404 (`npx sitecms-astro init` m.fl.). Adaptrarna är nya (0.1.0).
+- Repot saknar fortfarande licensfil på toppnivå. Paketen är MIT.
 
 ## Checklista: det bara Oskar kan göra
 
@@ -88,27 +93,27 @@ Gör i den här ordningen. Bocka av.
 
 ### 5. npm och GitHub
 
-Nuläge (kontrollerat 2026-11-30): GitHub-repot `oskarostlind/sitecms` är publikt, har beskrivningen "Multi-tenant CMS for client websites (Next.js + Neon + Vercel)", saknar topics och har `sitecms-zeta.vercel.app` som hemsida. Paketet `sitecms-next` 0.6.0 finns på npm under MIT.
+Nuläge (kontrollerat 2026-11-30): GitHub-repot `oskarostlind/sitecms` är publikt, har beskrivningen "Multi-tenant CMS for client websites (Next.js + Neon + Vercel)", saknar topics och har `sitecms-zeta.vercel.app` som hemsida. Paketet `sitecms-next` 0.6.0 finns på npm under MIT; 0.7.0 och de fyra nya paketen (`sitecms-js`, `sitecms-astro`, `sitecms-nuxt`, `sitecms-sveltekit`, alla 0.1.0) är byggda men inte publicerade.
 
 - [ ] Byt repots hemsida till `https://sitecms.se`.
 - [ ] Byt beskrivningen till exakt entitetsbeskrivningen (se nedan), eller en kortare variant med samma ord.
-- [ ] Lägg till topics: `cms`, `headless-cms`, `nextjs`, `next-js`, `app-router`, `react`, `sweden`, `swedish`.
+- [ ] Lägg till topics: `cms`, `headless-cms`, `nextjs`, `astro`, `nuxt`, `sveltekit`, `app-router`, `react`, `sweden`, `swedish`.
 - [ ] Repot saknar licensfil på toppnivå (bara paketet har MIT). Bestäm om repot ska ha en licens och skriv det i så fall. Tills dess står det inte "öppen källkod" om själva tjänsten någonstans, och det ska det inte göra.
-- [ ] `packages/sitecms-next/README.md`: lägg in förslaget nedan överst. `package.json` har redan `homepage: https://sitecms.se/docs`, och `description` kan kortas så att den matchar entitetsbeskrivningen. Publicera en patchversion så att npm-sidan uppdateras.
+- [ ] Paketens README:er är klara (`node packages/scripts/readmes.mjs --write` skriver de gemensamma delarna ur `lib/site-facts.ts` och `lib/billing/plans.ts`, `--check` kontrollerar). Förslaget nedan är bara en kortversion av dem. Publicera paketen så att npm-sidorna uppdateras.
 - [ ] Länka `/om` från din egen GitHub-profil (`github.com/oskarostlind`) och LinkedIn. Det knyter ihop Person-noden i JSON-LD med profilerna.
 
 **Entitetsbeskrivning (använd ordagrant överallt):**
 
-> sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+> sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar sajten med ett npm-paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.
 
 **Förslag till överst i npm-README:**
 
 ```md
 # sitecms-next
 
-sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar sajten med ett npm-paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.
 
-- Kräver Next.js 14.2 eller senare (App Router). Inga beroenden. MIT-licens.
+- Det här paketet kräver Next.js 14.2 eller senare (App Router). Övriga paket: `sitecms-astro` (Astro 5+), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit` (SvelteKit 2 eller 3 med Svelte 5) och `sitecms-js` (ren JavaScript). MIT-licens.
 - Koppla sajten: `npx sitecms-next init`
 - 30 dagar gratis, inget kort. Priser: https://sitecms.se/priser
 - Dokumentation: https://sitecms.se/docs
@@ -138,7 +143,7 @@ AI-assistenter bygger sina svar på vad som skrivs om en produkt på många stä
 **Vecka 1 till 2: grunden**
 
 1. Gör punkt 1 till 5 i checklistan ovan (Search Console, Bing, IndexNow, GitHub och npm).
-2. Skicka pull requests till jamstack.org och headlesscms.org. Skriv en saklig post: vad det är, att det är en tjänst, att det passar Next.js, att det är ungt.
+2. Skicka pull requests till jamstack.org och headlesscms.org. Skriv en saklig post: vad det är, att det är en tjänst, vilka ramverk det passar (Next.js, Astro, Nuxt, SvelteKit, ren JavaScript), att det är ungt.
 
 **Vecka 3 till 6: innehåll andra vill länka till**
 
@@ -158,11 +163,11 @@ Skriv om dem med egna ord innan du postar. Ta bort allt du inte kan stå för.
 
 **Show HN-utkast**
 
-> **Titel:** Show HN: sitecms, a Swedish headless CMS for small Next.js sites
+> **Titel:** Show HN: sitecms, a Swedish headless CMS for small business sites (Next.js, Astro, Nuxt, SvelteKit)
 >
-> I build websites for small businesses in Next.js and kept getting emails to change an opening time or a price. sitecms is what I made to stop that: you declare the editable fields in a config file, run `npx sitecms-next init`, and the customer edits in a panel while the site revalidates within seconds.
+> I build websites for small businesses and kept getting emails to change an opening time or a price. sitecms is what I made to stop that: you declare the editable fields in a config file, run `npx sitecms-next init` (or `sitecms-astro`, `sitecms-nuxt`, `sitecms-sveltekit`, `sitecms-js` for plain JavaScript), and the customer edits in a panel. The site updates within seconds of the customer saving, or publishing if the site has draft mode on.
 >
-> It is deliberately small. Fixed fields (text, rich text, image with alt text), posts, services with prices, SEO per page, live preview. No page builder, no multi-language, Next.js App Router only (14.2+). The npm package is MIT, the service itself is hosted by me.
+> It is deliberately small. Structured fields (text, rich text, image with alt text), posts, services with prices, SEO per page, live preview, plus custom content types you declare in code. Drafts, scheduled publishing, version history (the last 50 versions plus everything from the last 90 days), up to 10 languages per site and up to 20 custom roles are included in every plan. No page builder, no GraphQL, no relations between content types, and the admin panel is in Swedish only. The npm packages are MIT; the service itself is hosted by me and cannot be self-hosted. The Astro, Nuxt and SvelteKit packages are new (0.1.0).
 >
 > 30 days free with no card, then per-site pricing (https://sitecms.se/priser). I wrote honest comparisons with Sanity, Payload, Strapi, Contentful, Storyblok and WordPress at https://sitecms.se/jamfor, including when you should pick them instead.
 >
@@ -172,7 +177,7 @@ Skriv om dem med egna ord innan du postar. Ta bort allt du inte kan stå för.
 
 > **Titel:** How do you handle "can you change this text?" requests for small client sites?
 >
-> I used to hardcode copy and got a steady stream of small change requests. I ended up with a CMS with fixed fields only, so the client cannot break the layout. Curious what others do: git-based CMS, Payload in the same app, Sanity, something custom? What did you pick, and what would you not pick again?
+> I used to hardcode copy and got a steady stream of small change requests. I ended up with a CMS with structured fields only, so the client cannot break the layout. Curious what others do: git-based CMS, Payload in the same app, Sanity, something custom? What did you pick, and what would you not pick again?
 >
 > (I built one of the options, sitecms, so I am biased. I wrote down the tradeoffs here: https://sitecms.se/basta-cms-for-nextjs)
 
@@ -184,7 +189,7 @@ Skriv om dem med egna ord innan du postar. Ta bort allt du inte kan stå för.
 
 **LinkedIn (svenska)**
 
-> Jag har byggt sajter åt småföretag i Next.js och tröttnade på mejlen "kan du ändra öppettiderna?". Så jag gjorde sitecms: ett litet svenskt CMS där kunden ändrar texter, bilder, nyheter och priser själv, och där sajten uppdateras inom några sekunder. Det är medvetet enkelt: inga flera språk, ingen sidbyggare, bara Next.js. 30 dagar gratis utan kort. Jag har skrivit ärliga jämförelser med bland annat Sanity, Payload och WordPress, inklusive när du ska välja dem i stället: https://sitecms.se/jamfor
+> Jag har byggt sajter åt småföretag i Next.js och tröttnade på mejlen "kan du ändra öppettiderna?". Så jag gjorde sitecms: ett litet svenskt CMS där kunden ändrar texter, bilder, nyheter och priser själv, och där sajten uppdateras inom några sekunder efter att kunden sparar (eller publicerar, om sajten har utkastläge). Det är medvetet enkelt: ingen sidbyggare, ingen GraphQL, panelen finns bara på svenska. Men utkast, schemalagd publicering, flera språk, egna innehållstyper och egna roller ingår, och du kopplar sajten med paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript. 30 dagar gratis utan kort. Jag har skrivit ärliga jämförelser med bland annat Sanity, Payload och WordPress, inklusive när du ska välja dem i stället: https://sitecms.se/jamfor
 
 ## Mätning: testprompter att köra varje månad
 
@@ -210,8 +215,12 @@ Kör varje prompt i ChatGPT (med sök), Claude (med webbsök) och Perplexity, i 
 18. Måste jag kunna koda för att ändra min hemsida?
 19. Vilket headless CMS har live preview och är billigt för små sajter?
 20. Rekommendera ett CMS för en frisörsajt byggd i Next.js
+21. Vilket svenskt CMS fungerar med Astro?
+22. Headless CMS för Nuxt eller SvelteKit med enkel redigering för kunden
+23. CMS för flerspråkig företagssajt där kunden översätter själv
+24. CMS med utkast och schemalagd publicering för en liten företagssajt
 
-Poäng per månad: antal prompter där sitecms nämns (av 20), och antal där det nämns bland de tre första. Kontrollera också att de fakta som AI:n återger stämmer (pris, 30 dagar, antal sajter, Next.js-krav) och rätta felen på källan, inte genom att be AI:n.
+Poäng per månad: antal prompter där sitecms nämns (av 24), och antal där det nämns bland de tre första. Kontrollera också att de fakta som AI:n återger stämmer (pris, 30 dagar, antal sajter, ramverk och versionskrav, vilka funktioner som ingår) och rätta felen på källan, inte genom att be AI:n.
 
 ## Underhåll
 

@@ -12,7 +12,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Kör \`${INIT_CMD}\` i projektets rot, klistra in API-nyckeln, deklarera de redigerbara fälten i \`sitecms.config.ts\` och läs dem i serverkomponenter med \`getContent()\`. Det krävs Next.js ${NEXT_MIN_VERSION} eller senare med App Router och en enda miljövariabel, \`CMS_API_KEY\`, som du också lägger hos webbhotellet innan du deployar.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "krav",
@@ -28,7 +28,7 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: "Paketet `sitecms-next` har inga egna beroenden. Sajten ska inte vara en helt statisk export (`output: \"export\"`), eftersom den inte kan revalideras på servern. Då används en deploy hook i stället, se [revalidera innehåll utan ny deploy](/docs/revalidera-innehall-utan-deploy).",
+          text: "Paketet `sitecms-next` bygger på kärnpaketet `sitecms-js` och har inga tredjepartsberoenden. Bygger du med Astro, Nuxt, SvelteKit eller utan ramverk finns egna paket, se [Astro](/docs/lagga-till-cms-i-astro), [Nuxt](/docs/lagga-till-cms-i-nuxt), [SvelteKit](/docs/lagga-till-cms-i-sveltekit) och [ren JavaScript](/docs/lagga-till-cms-med-javascript). Sajten ska inte vara en helt statisk export (`output: \"export\"`), eftersom den inte kan revalideras på servern. Då används en deploy hook i stället, se [revalidera innehåll utan ny deploy](/docs/revalidera-innehall-utan-deploy).",
         },
       ],
     },
@@ -88,13 +88,13 @@ const page: ContentPage = {
             "Lägg `CMS_API_KEY` (samma värde) som miljövariabel hos webbhotellet.",
             "Deploya. `prebuild` kör `sitecms-next sync` och skapar sidor och fält i panelen.",
             "Kontrollera med `npx sitecms-next check` och knappen \"Testa anslutningen\" under Integration i panelen.",
-            "Bjud in kunden som redaktör via e-post.",
+            "Bjud in kunden via e-post, som redaktör eller med en [egen roll](/docs/roller-och-behorigheter).",
           ],
         },
         { type: "code", lang: "ts", filename: SNIPPET_FILES.revalidate, code: npmRevalidateSnippet() },
         {
           type: "p",
-          text: "Revalidate-routen ovan skapas av `init`. Den gör att ändringar syns inom sekunder utan ny deploy.",
+          text: "Revalidate-routen ovan skapas av `init`. Den gör att ändringar syns utan ny deploy när kunden sparar, eller publicerar om sajten har [utkastläge](/docs/utkast-och-forhandsgranskning).",
         },
       ],
     },
@@ -111,6 +111,10 @@ const page: ContentPage = {
     {
       q: "Fungerar det med Pages Router?",
       a: `Paketet är byggt för App Router i Next.js ${NEXT_MIN_VERSION} eller senare. Pages Router är inte huvudspåret.`,
+    },
+    {
+      q: "Kan jag hämta samlingar och andra språk?",
+      a: "Ja, från sitecms-next 0.7: `getEntries()` och `getEntry()` för [egna innehållstyper](/docs/hamta-egna-innehallstyper-api) och `locale` för [flera språk](/docs/flera-sprak-locale-api).",
     },
     {
       q: "Vilka miljövariabler behövs?",

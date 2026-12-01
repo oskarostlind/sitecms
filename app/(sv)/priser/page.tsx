@@ -18,8 +18,9 @@ import {
   personJsonLd,
   SITE_NAME,
   SITE_URL,
+  SOFTWARE_FEATURE_LIST,
 } from "@/lib/seo";
-import { AFTER_TRIAL, ENTITY_DESCRIPTION, LAUNCH_DATE } from "@/lib/site-facts";
+import { AFTER_TRIAL, ENTITY_DESCRIPTION, LAUNCH_DATE, RELEASE_DATE } from "@/lib/site-facts";
 
 export const dynamic = "force-static";
 
@@ -46,6 +47,7 @@ export default function PriserPage() {
               operatingSystem: "Webb",
               inLanguage: "sv-SE",
               description: ENTITY_DESCRIPTION,
+              featureList: [...SOFTWARE_FEATURE_LIST],
               offers: aggregateOfferJsonLd(),
               publisher: { "@id": `${SITE_URL}/#organization` },
             },
@@ -54,7 +56,7 @@ export default function PriserPage() {
               headline: "Priser för sitecms",
               description: pricingAnswer(),
               published: LAUNCH_DATE,
-              modified: LAUNCH_DATE,
+              modified: RELEASE_DATE,
               type: "WebPage",
             }),
             personJsonLd,
@@ -73,7 +75,7 @@ export default function PriserPage() {
           </h1>
           <p className="mt-5 max-w-3xl text-lg leading-relaxed text-ink-muted">{pricingAnswer()}</p>
           <div className="mt-6">
-            <ByLine published={LAUNCH_DATE} modified={LAUNCH_DATE} />
+            <ByLine published={LAUNCH_DATE} modified={RELEASE_DATE} />
           </div>
           <div className="mt-10">
             <PricingCards />
@@ -88,7 +90,13 @@ export default function PriserPage() {
             <h2 id="allt-ingar-h" className="text-2xl font-semibold tracking-tight text-neutral-900">
               Vad ingår i alla planer?
             </h2>
-            <p className="mt-2 text-neutral-600">Planerna skiljer sig bara i antal sajter. Allt annat är lika.</p>
+            <p className="mt-2 text-neutral-600">
+              Planerna skiljer sig bara i antal sajter. Allt annat är lika, och gränserna per sajt (språk, innehållstyper, roller) är desamma i alla planer.{" "}
+              <Link className="font-medium text-brand-700 underline underline-offset-2" href="/funktioner">
+                Se alla funktioner
+              </Link>
+              .
+            </p>
             <ul className="mt-4 grid gap-2 sm:grid-cols-2">
               {INCLUDED_FEATURES.map((f) => (
                 <li key={f} className="flex gap-2.5 rounded-xl border border-neutral-200 bg-white p-3.5 text-[15px] text-neutral-700">
@@ -124,6 +132,7 @@ export default function PriserPage() {
           <RelatedList
             links={[
               { href: "/guider/vad-kostar-ett-cms-for-en-foretagssajt", label: "Vad kostar ett CMS för en företagssajt?", note: "Prismodellerna förklarade." },
+              { href: "/funktioner", label: "Funktioner", note: "Utkast, språk, egna innehållstyper, roller och ramverk." },
               { href: "/jamfor", label: "Jämför med andra CMS", note: "Ärliga jämförelser, med när andra passar bättre." },
               { href: "/for-foretag", label: "För företag" },
               { href: "/for-utvecklare", label: "För utvecklare och byråer" },

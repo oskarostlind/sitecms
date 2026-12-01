@@ -5,12 +5,14 @@ sitecms is a Swedish headless CMS for small businesses: the business owner edits
 texts, images, news, services and prices on their own website, and the developer
 connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
 `sitecms-astro` (Astro 5 or later), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit`
-(SvelteKit 2 and 3) or the framework-agnostic core `sitecms-js`, each a typed client
-plus a one-command setup with live preview. The admin panel and support are in
+(SvelteKit 2 or 3 with Svelte 5) or the framework-agnostic core `sitecms-js`, each a typed
+client plus a one-command setup with live preview. Drafts, scheduled publishing,
+version history, multiple languages, custom content types and custom roles are
+included in every plan. The admin panel and support are in
 Swedish, and prices are in SEK. There are 30 days free without a card. More at
 [sitecms.se](https://sitecms.se).
 
-sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar sajten med ett npm-paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.
 <!-- /sitecms:intro -->
 
 **This package:** SvelteKit 2 and 3 with Svelte 5: client, `handle` hook, endpoints and components. Set up with `npx sitecms-sveltekit init`.
@@ -221,7 +223,7 @@ export { preview as GET } from "sitecms-sveltekit/server";
 
 | Endpoint | Gör |
 |---|---|
-| `revalidate` (`POST`) | Tar emot webhooken när kunden sparar. Verifierar signaturen (`x-sitecms-signature`, med `CMS_API_KEY`): 401 vid fel, 500 utan nyckel, annars `{ revalidated: true }`. Därefter ISR-bypass (om konfigurerad), deploy hook (om `SITECMS_DEPLOY_HOOK_URL`) och din `onRevalidate`. Ett fel i något av dem ger 500, så att sitecms visar det. |
+| `revalidate` (`POST`) | Tar emot webhooken när kunden sparar eller publicerar. Verifierar signaturen (`x-sitecms-signature`, med `CMS_API_KEY`): 401 vid fel, 500 utan nyckel, annars `{ revalidated: true }`. Därefter ISR-bypass (om konfigurerad), deploy hook (om `SITECMS_DEPLOY_HOOK_URL`) och din `onRevalidate`. Ett fel i något av dem ger 500, så att sitecms visar det. |
 | `events` (`POST`) | Trafikpixeln. Lägger till IP (`event.getClientAddress()`), user agent och land och skickar vidare med `x-api-key`. Svarar alltid 204. |
 | `preview` (`GET`) | Panelen öppnar den i en iframe: verifierar token, sätter cookies och svarar 307. `?disable=1` avslutar. |
 

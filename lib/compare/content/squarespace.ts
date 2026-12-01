@@ -1,4 +1,5 @@
 import type { CompareEntry } from "../types";
+import { frameworkList } from "../../site-facts";
 import { US } from "../us";
 
 const entry: CompareEntry = {
@@ -7,12 +8,12 @@ const entry: CompareEntry = {
   title: "sitecms eller Squarespace",
   h1: "sitecms eller Squarespace: byggare eller CMS för en Next.js-sajt?",
   description:
-    "Squarespace eller sitecms? Skillnaden mellan en hemsidebyggare med hosting och ett CMS för en sajt byggd i Next.js: prismodell, redigering och när Squarespace passar bättre.",
+    "Squarespace eller sitecms? En hemsidebyggare med hosting mot ett CMS för en sajt byggd i kod: prismodell, redigering och när Squarespace passar bättre.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   reviewed: "2026-11-30",
   answer:
-    "Välj Squarespace om du vill bygga och publicera hela sajten själv med färdiga mallar och en dra-och-släpp-editor, utan utvecklare. Välj sitecms om sajten är byggd i Next.js och kunden bara ska ändra texter, bilder, nyheter och priser. Squarespace är en hemsidebyggare med hosting, sitecms är ett CMS för en sajt som redan finns i kod.",
+    "Välj Squarespace om du vill bygga och publicera hela sajten själv med färdiga mallar och en dra-och-släpp-editor, utan utvecklare. Välj sitecms om sajten är byggd i kod, till exempel i Next.js eller Astro, och kunden bara ska ändra texter, bilder, nyheter och priser. Squarespace är en hemsidebyggare med hosting, sitecms är ett CMS för en sajt som redan finns i kod.",
   summary: "Hemsidebyggare där mallar, editor och hosting ingår i abonnemanget, med en plan per sajt.",
   pricingModel:
     "Ett abonnemang per sajt i fyra nivåer (Basic, Core, Plus, Advanced), där de högre ger mer handels- och marknadsföringsfunktioner. Varje sajt börjar med 14 dagars gratis provperiod, och betalar du årsvis ingår en egen domän första året.",
@@ -23,7 +24,7 @@ const entry: CompareEntry = {
     {
       aspect: "Vad det är",
       them: "Hemsidebyggare. Alla planer innehåller säker hosting, SSL, designmallar och en dra-och-släpp-editor.",
-      us: "CMS för sajter som är byggda i kod med Next.js. sitecms är ingen hemsidebyggare och fungerar inte för Squarespace-sajter.",
+      us: `${US.codeSite} sitecms är ingen hemsidebyggare och fungerar inte för Squarespace-sajter.`,
     },
     {
       aspect: "Prismodell",
@@ -46,9 +47,9 @@ const entry: CompareEntry = {
       us: "Ingår inte. sitecms är inget e-handelssystem.",
     },
     {
-      aspect: "Egen kod och Next.js",
+      aspect: "Egen kod och ramverk",
       them: "Sajten byggs och publiceras i Squarespace.",
-      us: US.nextjs,
+      us: US.frameworks,
     },
   ],
   chooseThem: [
@@ -58,7 +59,7 @@ const entry: CompareEntry = {
     "Utseendet är viktigare än att koden är din egen.",
   ],
   chooseUs: [
-    "Sajten är byggd i Next.js av en utvecklare och ska inte flyttas till en byggare.",
+    "Sajten är byggd i kod av en utvecklare och ska inte flyttas till en byggare.",
     "Kunden ska ändra texter, bilder, nyheter och priser, men inte layouten.",
     "Du vill ha egen hosting och kodkontroll, och ett pris per sajt som inte ändras med antalet redaktörer.",
   ],
@@ -69,7 +70,7 @@ const entry: CompareEntry = {
       blocks: [
         {
           type: "p",
-          text: "Inte automatiskt. Det finns ingen import från Squarespace till sitecms. En utvecklare bygger sajten i Next.js, deklarerar fälten och lägger in innehållet. Stegen finns i [Från hårdkodad Next.js-sajt till redigerbar](/byta/hardkodad-nextjs-till-redigerbar), och [CMS eller hemsidebyggare](/guider/cms-eller-hemsidebyggare) hjälper dig avgöra om bytet är värt det.",
+          text: "Inte automatiskt. Det finns ingen import från Squarespace till sitecms. En utvecklare bygger sajten i kod, till exempel i Next.js eller Astro, deklarerar fälten och lägger in innehållet. Stegen finns i [Från hårdkodad Next.js-sajt till redigerbar](/byta/hardkodad-nextjs-till-redigerbar), och [CMS eller hemsidebyggare](/guider/cms-eller-hemsidebyggare) hjälper dig avgöra om bytet är värt det.",
         },
       ],
     },
@@ -85,11 +86,11 @@ const entry: CompareEntry = {
     },
     {
       q: "Kan jag använda sitecms på en Squarespace-sajt?",
-      a: "Nej. sitecms fungerar bara för sajter byggda i kod, i första hand Next.js med App Router.",
+      a: `Nej. sitecms fungerar bara för sajter byggda i kod, med ${frameworkList()}.`,
     },
     {
       q: "Är Squarespace bättre än sitecms?",
-      a: "De passar olika behov. Utan utvecklare och med behov av mallar, hosting och butik är Squarespace ofta rätt. Med en befintlig Next.js-sajt är sitecms ett CMS för den, medan Squarespace skulle kräva att du bygger om sajten.",
+      a: "De passar olika behov. Utan utvecklare och med behov av mallar, hosting och butik är Squarespace ofta rätt. Med en befintlig sajt byggd i kod är sitecms ett CMS för den, medan Squarespace skulle kräva att du bygger om sajten.",
     },
   ],
   sources: [{ title: "Squarespace – Pricing", url: "https://www.squarespace.com/pricing" }],

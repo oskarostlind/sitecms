@@ -9,7 +9,7 @@ const guide: Guide = {
     "Vad ska ett litet företag skriva nyheter om, och hur ofta? Ämnesidéer per bransch, en färdig inläggsmall och steg för WordPress, Wix och andra system.",
   primaryQuery: "lägga upp nyheter på hemsidan",
   published: "2026-10-18",
-  modified: "2026-10-18",
+  modified: "2026-12-01",
   intro: [
     "Du lägger upp en nyhet på hemsidan genom att skapa ett nytt inlägg i sajtens redigeringsverktyg, skriva en tydlig rubrik och ett par stycken som svarar på vad som är nytt, lägga till en bild med alt-text och publicera. Det svåra är sällan tekniken utan att veta vad man ska skriva om och hur ofta.",
     "Kort sagt: skriv när du har något som dina kunder faktiskt har nytta av att veta, och se till att det som ligger ute stämmer. Det finns ingen magisk frekvens.",
@@ -148,7 +148,7 @@ const guide: Guide = {
         { type: "h3", text: "Byråbyggd eller egenutvecklad sajt" },
         {
           type: "p",
-          text: "Är sajten kodad från grunden, till exempel i Next.js eller React, beror allt på om utvecklaren har kopplat ett CMS. Finns det ett, loggar du in där och skapar inlägget. Finns det inget måste du skicka texten till utvecklaren varje gång. Läs mer i [ändra en hemsida byggd i Next.js](/guider/andra-hemsida-byggd-i-nextjs). Ett alternativ för just Next.js-sajter är att utvecklaren kopplar på ett CMS som sitecms, där du själv kan publicera och avpublicera nyheter.",
+          text: "Är sajten kodad från grunden, till exempel i Next.js eller React, beror allt på om utvecklaren har kopplat ett CMS. Finns det ett, loggar du in där och skapar inlägget. Finns det inget måste du skicka texten till utvecklaren varje gång. Läs mer i [ändra en hemsida byggd i Next.js](/guider/andra-hemsida-byggd-i-nextjs). Ett alternativ för sajter byggda i Next.js, Astro, Nuxt eller SvelteKit är att utvecklaren kopplar på ett CMS som sitecms, där du själv kan publicera, avpublicera och [schemalägga](/funktioner/schemalagd-publicering) nyheter.",
         },
       ],
     },

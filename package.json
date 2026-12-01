@@ -30,6 +30,7 @@
     "test:i18n-api": "tsx scripts/i18n-api-test.ts",
     "test:permissions": "tsx scripts/permissions-test.ts",
     "test:permissions:db": "tsx scripts/permissions-db-test.ts",
+    "test:public": "tsx scripts/check-public.ts",
     "stripe:setup": "tsx scripts/stripe-setup.ts",
     "e2e": "node e2e/run.mjs"
   },

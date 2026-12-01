@@ -11,8 +11,26 @@ import {
 } from "@/components/guides/GuideShell";
 import { JsonLd } from "@/components/JsonLd";
 import { absoluteUrl, breadcrumbJsonLd, SITE_URL } from "@/lib/seo";
+import { DOCS_MODIFIED, FRAMEWORKS, frameworkList, LIMITS } from "@/lib/site-facts";
+import { COLLECTION_LIMITS } from "@/lib/collections/types";
+import { SCHEMA_LIMITS } from "@/lib/schema-validate";
+import { OWNER_CAPABILITY_LABELS, PERMISSION_INFO, PERMISSION_KEYS } from "@/lib/permissions";
 import {
   aiPromptSnippet,
+  astroConfigSnippet,
+  astroPageSnippet,
+  collectionsConfigSnippet,
+  entriesUsageSnippet,
+  jsBuildSnippet,
+  jsPackageJsonSnippet,
+  localeUsageSnippet,
+  NODE_ENGINES,
+  nuxtConfigSnippet,
+  nuxtPageSnippet,
+  svelteKitEndpointsSnippet,
+  svelteKitHooksSnippet,
+  svelteKitLoadSnippet,
+  svelteKitPageSnippet,
   ANALYTICS_FILES,
   ANALYTICS_INSTALL,
   ANALYTICS_ROUTE_PATH,
@@ -76,7 +94,7 @@ const ctx = { apiUrl: CMS_URL, site: PLACEHOLDER_SITE, domain: null };
 const BASE = `${CMS_URL}${SITE_API_PATH}`;
 const LEGACY_BASE = `${CMS_URL}${LEGACY_SITE_API_PATH}/{slug}`;
 
-/** Exakt format från docs/SELF-SERVICE.md, avsnitt B. */
+/** Version 1: bara sidor och fält (docs/SELF-SERVICE.md, avsnitt B). Fungerar oförändrat. */
 const SCHEMA_EXAMPLE = `{
   "version": 1,
   "pages": [
@@ -85,91 +103,416 @@ const SCHEMA_EXAMPLE = `{
       "title": "Startsida",
       "description": "Det besökaren ser först.",
       "blocks": [
-        { "key": "hero.title", "type": "text", "label": "Rubrik", "help": "Max 60 tecken", "default": "Välkommen" },
-        { "key": "hero.image", "type": "image", "label": "Hero-bild", "default": "https://…/hero.jpg", "defaultAlt": "Byggarbetare" },
-        { "key": "intro.body", "type": "richtext", "label": "Ingress" }
+        {"key": "hero.title", "type": "text", "label": "Rubrik", "help": "Max 60 tecken", "default": "Välkommen"},
+        {"key": "hero.image", "type": "image", "label": "Hero-bild", "default": "https://…/hero.jpg", "defaultAlt": "Byggarbetare"},
+        {"key": "intro.body", "type": "richtext", "label": "Ingress"}
       ]
     }
   ],
   "prune": false
 }`;
 
+/** Version 2: samma som version 1 plus collections (docs/RELEASE-1.0.md, Fas 2). Validerat av lib/collections/validate.ts. */
+const SCHEMA_V2_EXAMPLE = `{
+  "version": 2,
+  "pages": [{"slug": "om-oss", "title": "Om oss", "blocks": [{"key": "intro.title", "label": "Rubrik"}]}],
+  "prune": false,
+  "collections": [
+    {
+      "key": "medarbetare",
+      "label": "Medarbetare",
+      "singular": "Medarbetare",
+      "description": "Visas på /om-oss",
+      "titleField": "namn",
+      "slug": true,
+      "sortable": true,
+      "fields": [
+        {"key": "namn", "type": "text", "label": "Namn", "required": true, "maxLength": 80},
+        {"key": "bio", "type": "richtext", "label": "Om mig"},
+        {"key": "bild", "type": "image", "label": "Porträtt"},
+        {"key": "timpris", "type": "number", "min": 0, "max": 5000, "integer": true},
+        {"key": "aktiv", "type": "boolean"},
+        {"key": "anstalld", "type": "date"},
+        {"key": "avdelning", "type": "select", "options": ["Bygg", {"value": "el", "label": "El"}]},
+        {"key": "hemsida", "type": "url"}
+      ]
+    }
+  ]
+}`;
+
+/** Fälten i den ordning lib/schema-sync.ts (applySchema) och app/api/v1/_lib/schema.ts bygger svaret. `collections` bara när deklarationen hade collections. */
 const SCHEMA_POST_RESPONSE = `{
   "ok": true,
-  "created": { "pages": 1, "blocks": 3 },
-  "updated": { "pages": 0, "blocks": 0 },
-  "orphans": [{ "pageSlug": "home", "key": "gammal.rubrik" }],
-  "pruned": { "pages": 0, "blocks": 0 },
+  "created": {"pages": 0, "blocks": 1},
+  "updated": {"pages": 1, "blocks": 0},
+  "orphans": [{"pageSlug": "om-oss", "key": "gammal.rubrik"}],
+  "orphanPages": [],
+  "pruned": {"pages": 0, "blocks": 0},
+  "syncedAt": "2026-12-01T09:14:03.000Z",
+  "collections": {"created": 1, "updated": 0, "pruned": {"collections": 0, "fields": 0}, "orphans": [], "orphanCollections": []},
   "revalidateUrl": "https://jjbygg.se/api/sitecms/revalidate"
 }`;
 
+/** readCurrentSchema i lib/schema-sync.ts: version är fortfarande 1 i GET-svaret; collections med fälten som de lagras (även dolda) och entryCount. */
 const SCHEMA_GET_RESPONSE = `{
   "version": 1,
   "pages": [
     {
-      "slug": "home",
-      "title": "Startsida",
-      "description": "Det besökaren ser först.",
-      "blocks": [
-        { "key": "hero.title", "type": "text", "label": "Rubrik", "help": "Max 60 tecken", "hasValue": true },
-        { "key": "hero.image", "type": "image", "label": "Hero-bild", "hasValue": true },
-        { "key": "intro.body", "type": "richtext", "label": "Ingress", "hasValue": false }
-      ]
+      "slug": "om-oss",
+      "title": "Om oss",
+      "description": null,
+      "blocks": [{"key": "intro.title", "type": "text", "label": "Rubrik", "help": null, "hasValue": true}]
+    }
+  ],
+  "lastSchemaSyncAt": "2026-12-01T09:14:03.000Z",
+  "collections": [
+    {
+      "key": "medarbetare",
+      "label": "Medarbetare",
+      "singular": "Medarbetare",
+      "description": "Visas på /om-oss",
+      "titleField": "namn",
+      "slug": true,
+      "sortable": true,
+      "fields": [{"key": "namn", "help": null, "type": "text", "label": "Namn", "required": true, "maxLength": 80, "multiline": false}],
+      "entryCount": 3
     }
   ]
 }`;
 
+/** Felmeddelandena ordagrant från lib/schema-validate.ts och lib/collections/validate.ts. */
 const SCHEMA_400_RESPONSE = `{
-  "error": "Ogiltigt schema.",
+  "error": "Schemat är ogiltigt.",
   "issues": [
-    "pages[0].blocks[1].type: måste vara text, richtext eller image",
-    "pages[0].blocks[2].key: \\"Hero Title\\" matchar inte ^[a-z0-9][a-z0-9._-]*$"
+    "pages[0].blocks[1].type: \\"video\\" stöds inte – använd text, richtext, image.",
+    "collections[0].key: \\"Medarbetare\\" är ogiltig – använd små bokstäver a–z, siffror, bindestreck eller understreck (t.ex. \\"medarbetare\\").",
+    "collections[0].fields[6].options: ett val-fält behöver en lista med minst ett alternativ."
   ]
 }`;
 
+/** scripts/fixtures/i18n-api-golden.json (site/content). */
 const CONTENT_RESPONSE = `{
-  "site": { "name": "JJ Bygg", "domain": "jjbygg.se" },
+  "site": {"name": "I18n API-fixture", "domain": "i18n.example.se"},
   "pages": [
     {
       "slug": "home",
       "title": "Startsida",
       "description": "Det besökaren ser först.",
       "blocks": [
-        { "key": "hero.title", "type": "text", "label": "Rubrik", "value": "Välkommen", "alt": null, "html": null },
-        { "key": "hero.image", "type": "image", "label": "Hero-bild", "value": "https://…/hero.jpg", "alt": "Byggarbetare", "html": null },
-        { "key": "intro.body", "type": "richtext", "label": "Ingress", "value": "Vi bygger **tryggt**.", "alt": null, "html": "<p>Vi bygger <strong>tryggt</strong>.</p>" }
+        {"key": "hero.title", "type": "text", "value": "Välkommen", "alt": null, "html": null, "label": "Rubrik", "help": null},
+        {
+          "key": "hero.body",
+          "type": "richtext",
+          "value": "Vi bygger **hus**.",
+          "alt": null,
+          "html": "<p>Vi bygger <strong>hus</strong>.</p>",
+          "label": null,
+          "help": null
+        },
+        {
+          "key": "hero.image",
+          "type": "image",
+          "value": "https://bilder.example.se/hus.jpg",
+          "alt": "Ett rött hus",
+          "html": null,
+          "label": null,
+          "help": null
+        },
+        {"key": "hero.cta", "type": "text", "value": "Kontakta oss", "alt": null, "html": null, "label": null, "help": null}
       ]
+    },
+    {
+      "slug": "om-oss",
+      "title": "Om oss",
+      "description": null,
+      "blocks": [{"key": "about.title", "type": "text", "value": "Om företaget", "alt": null, "html": null, "label": null, "help": "Kort"}]
     }
   ],
-  "services": [{ "title": "Takbyte", "description": "Komplett takbyte.", "price": "Från 1 200 kr/m²" }],
-  "seo": [{ "pageSlug": "home", "title": "JJ Bygg — bygg i Mellerud", "description": "…", "ogImage": null }]
+  "services": [{"title": "Takbyte", "description": "Vi byter tak.", "price": "Från 50 000 kr"}, {"title": "Fönster", "description": null, "price": null}],
+  "seo": [{"pageSlug": "home", "title": "Byggfirman", "description": "Vi bygger hus i Luleå.", "ogImage": "https://bilder.example.se/og.jpg"}]
 }`;
 
+/** scripts/fixtures/i18n-api-golden.json (site/posts). */
 const POSTS_RESPONSE = `{
   "posts": [
     {
-      "slug": "nytt-tak-pa-skolan",
-      "title": "Nytt tak på skolan",
-      "excerpt": "I veckan blev vi klara med…",
-      "coverImage": "https://…/tak.jpg",
-      "coverImageAlt": "Nylagt plåttak",
-      "publishedAt": "2026-10-12T08:30:00.000Z"
+      "slug": "nytt-tak",
+      "title": "Nytt tak på Hertsön",
+      "excerpt": "Ett snabbt jobb.",
+      "coverImage": "https://bilder.example.se/tak.jpg",
+      "coverImageAlt": "Taket",
+      "publishedAt": "2026-11-01T10:00:00.000Z"
     }
   ]
 }`;
 
+/** scripts/fixtures/i18n-api-golden.json (site/posts/nytt-tak). */
 const POST_RESPONSE = `{
   "post": {
-    "slug": "nytt-tak-pa-skolan",
-    "title": "Nytt tak på skolan",
-    "excerpt": "I veckan blev vi klara med…",
-    "body": "## Bakgrund\\nSkolan behövde…",
-    "bodyHtml": "<h2>Bakgrund</h2><p>Skolan behövde…</p>",
-    "coverImage": "https://…/tak.jpg",
-    "coverImageAlt": "Nylagt plåttak",
-    "publishedAt": "2026-10-12T08:30:00.000Z"
+    "slug": "nytt-tak",
+    "title": "Nytt tak på Hertsön",
+    "excerpt": "Ett snabbt jobb.",
+    "body": "## Rubrik\\n\\nText med *kursiv*.",
+    "bodyHtml": "<h2>Rubrik</h2><p>Text med <em>kursiv</em>.</p>",
+    "coverImage": "https://bilder.example.se/tak.jpg",
+    "coverImageAlt": "Taket",
+    "publishedAt": "2026-11-01T10:00:00.000Z"
   }
 }`;
+
+/** Samma fixtur med ?locale=en och översättningarna i scripts/i18n-api-test.ts (värdena kontrolleras där). */
+const CONTENT_EN_RESPONSE = `{
+  "site": {"name": "I18n API-fixture", "domain": "i18n.example.se"},
+  "pages": [
+    {
+      "slug": "home",
+      "title": "Startsida",
+      "description": "Det besökaren ser först.",
+      "blocks": [
+        {"key": "hero.title", "type": "text", "value": "Welcome", "alt": null, "html": null, "label": "Rubrik", "help": null, "fallback": false},
+        {
+          "key": "hero.body",
+          "type": "richtext",
+          "value": "We build **houses**.",
+          "alt": null,
+          "html": "<p>We build <strong>houses</strong>.</p>",
+          "label": null,
+          "help": null,
+          "fallback": false
+        },
+        {
+          "key": "hero.image",
+          "type": "image",
+          "value": "https://bilder.example.se/hus.jpg",
+          "alt": "A red house",
+          "html": null,
+          "label": null,
+          "help": null,
+          "fallback": false
+        },
+        {"key": "hero.cta", "type": "text", "value": "Kontakta oss", "alt": null, "html": null, "label": null, "help": null, "fallback": true}
+      ]
+    },
+    {
+      "slug": "om-oss",
+      "title": "Om oss",
+      "description": null,
+      "blocks": [{"key": "about.title", "type": "text", "value": "Om företaget", "alt": null, "html": null, "label": null, "help": "Kort", "fallback": true}]
+    }
+  ],
+  "services": [
+    {"title": "Roof replacement", "description": "Vi byter tak.", "price": "From SEK 50,000", "fallback": true, "fallbackFields": ["description"]},
+    {"title": "Fönster", "description": null, "price": null, "fallback": true, "fallbackFields": ["title"]}
+  ],
+  "seo": [
+    {
+      "pageSlug": "home",
+      "title": "The builders",
+      "description": "Vi bygger hus i Luleå.",
+      "ogImage": "https://bilder.example.se/og.jpg",
+      "fallback": true,
+      "fallbackFields": ["description"]
+    }
+  ],
+  "locale": "en",
+  "locales": ["sv", "en"],
+  "defaultLocale": "sv"
+}`;
+
+/** scripts/fixtures/i18n-collections-golden.json (site/collections). */
+const COLLECTIONS_RESPONSE = `{
+  "collections": [
+    {
+      "key": "team",
+      "label": "Team",
+      "singular": "Medarbetare",
+      "description": null,
+      "titleField": "namn",
+      "slug": true,
+      "sortable": true,
+      "fields": [
+        {"key": "namn", "type": "text", "label": "Namn", "help": null, "required": true},
+        {"key": "bio", "type": "richtext", "label": "Om mig", "help": null, "required": false},
+        {
+          "key": "roll",
+          "type": "select",
+          "label": "Roll",
+          "help": null,
+          "required": false,
+          "options": [{"label": "Snickare", "value": "snickare"}, {"label": "Elektriker", "value": "el"}]
+        },
+        {"key": "bild", "type": "image", "label": "Porträtt", "help": null, "required": false},
+        {"key": "timpris", "type": "number", "label": "Timpris", "help": null, "required": false},
+        {"key": "aktiv", "type": "boolean", "label": "Aktiv", "help": null, "required": false}
+      ],
+      "entryCount": 2
+    }
+  ]
+}`;
+
+/** scripts/fixtures/i18n-collections-golden.json (site/collections/team). */
+const ENTRIES_RESPONSE = `{
+  "collection": {
+    "key": "team",
+    "label": "Team",
+    "singular": "Medarbetare",
+    "description": null,
+    "titleField": "namn",
+    "slug": true,
+    "sortable": true,
+    "fields": [
+      {"key": "namn", "type": "text", "label": "Namn", "help": null, "required": true},
+      {"key": "bio", "type": "richtext", "label": "Om mig", "help": null, "required": false},
+      {
+        "key": "roll",
+        "type": "select",
+        "label": "Roll",
+        "help": null,
+        "required": false,
+        "options": [{"label": "Snickare", "value": "snickare"}, {"label": "Elektriker", "value": "el"}]
+      },
+      {"key": "bild", "type": "image", "label": "Porträtt", "help": null, "required": false},
+      {"key": "timpris", "type": "number", "label": "Timpris", "help": null, "required": false},
+      {"key": "aktiv", "type": "boolean", "label": "Aktiv", "help": null, "required": false}
+    ]
+  },
+  "entries": [
+    {
+      "id": "6f3c1a52-1111-4c8e-9a00-000000000001",
+      "slug": "anna",
+      "title": "Anna",
+      "sortOrder": 0,
+      "publishedAt": "2026-11-02T08:00:00.000Z",
+      "updatedAt": "2026-11-02T08:00:00.000Z",
+      "data": {
+        "namn": "Anna",
+        "bio": {"value": "Bygger **tak**.", "html": "<p>Bygger <strong>tak</strong>.</p>"},
+        "roll": "snickare",
+        "bild": {"value": "https://bilder.example.se/anna.jpg", "alt": "Anna på taket"},
+        "timpris": 650,
+        "aktiv": true
+      }
+    },
+    {
+      "id": "6f3c1a52-1111-4c8e-9a00-000000000002",
+      "slug": "bo",
+      "title": "Bo",
+      "sortOrder": 1,
+      "publishedAt": "2026-11-02T08:00:00.000Z",
+      "updatedAt": "2026-11-02T08:00:00.000Z",
+      "data": {"namn": "Bo", "bio": null, "roll": "el", "bild": null, "timpris": null, "aktiv": false}
+    }
+  ],
+  "total": 2,
+  "limit": 100,
+  "offset": 0
+}`;
+
+/** scripts/fixtures/i18n-collections-golden.json (site/collections/team/anna). */
+const ENTRY_RESPONSE = `{
+  "collection": {
+    "key": "team",
+    "label": "Team",
+    "singular": "Medarbetare",
+    "description": null,
+    "titleField": "namn",
+    "slug": true,
+    "sortable": true,
+    "fields": [
+      {"key": "namn", "type": "text", "label": "Namn", "help": null, "required": true},
+      {"key": "bio", "type": "richtext", "label": "Om mig", "help": null, "required": false},
+      {
+        "key": "roll",
+        "type": "select",
+        "label": "Roll",
+        "help": null,
+        "required": false,
+        "options": [{"label": "Snickare", "value": "snickare"}, {"label": "Elektriker", "value": "el"}]
+      },
+      {"key": "bild", "type": "image", "label": "Porträtt", "help": null, "required": false},
+      {"key": "timpris", "type": "number", "label": "Timpris", "help": null, "required": false},
+      {"key": "aktiv", "type": "boolean", "label": "Aktiv", "help": null, "required": false}
+    ]
+  },
+  "entry": {
+    "id": "6f3c1a52-1111-4c8e-9a00-000000000001",
+    "slug": "anna",
+    "title": "Anna",
+    "sortOrder": 0,
+    "publishedAt": "2026-11-02T08:00:00.000Z",
+    "updatedAt": "2026-11-02T08:00:00.000Z",
+    "data": {
+      "namn": "Anna",
+      "bio": {"value": "Bygger **tak**.", "html": "<p>Bygger <strong>tak</strong>.</p>"},
+      "roll": "snickare",
+      "bild": {"value": "https://bilder.example.se/anna.jpg", "alt": "Anna på taket"},
+      "timpris": 650,
+      "aktiv": true
+    }
+  }
+}`;
+
+/** site/collections/team/anna?locale=en med översättningen i scripts/i18n-api-test.ts. */
+const ENTRY_EN_RESPONSE = `{
+  "collection": {
+    "key": "team",
+    "label": "Team",
+    "singular": "Medarbetare",
+    "description": null,
+    "titleField": "namn",
+    "slug": true,
+    "sortable": true,
+    "fields": [
+      {"key": "namn", "type": "text", "label": "Namn", "help": null, "required": true},
+      {"key": "bio", "type": "richtext", "label": "Om mig", "help": null, "required": false},
+      {
+        "key": "roll",
+        "type": "select",
+        "label": "Roll",
+        "help": null,
+        "required": false,
+        "options": [{"label": "Snickare", "value": "snickare"}, {"label": "Elektriker", "value": "el"}]
+      },
+      {"key": "bild", "type": "image", "label": "Porträtt", "help": null, "required": false},
+      {"key": "timpris", "type": "number", "label": "Timpris", "help": null, "required": false},
+      {"key": "aktiv", "type": "boolean", "label": "Aktiv", "help": null, "required": false}
+    ]
+  },
+  "entry": {
+    "id": "6f3c1a52-1111-4c8e-9a00-000000000001",
+    "slug": "anna",
+    "title": "Anna (EN)",
+    "sortOrder": 0,
+    "publishedAt": "2026-11-02T08:00:00.000Z",
+    "updatedAt": "2026-11-02T08:00:00.000Z",
+    "data": {
+      "namn": "Anna (EN)",
+      "bio": {"value": "Builds **roofs**.", "html": "<p>Builds <strong>roofs</strong>.</p>"},
+      "roll": "snickare",
+      "bild": {"value": "https://bilder.example.se/anna.jpg", "alt": "Anna på taket"},
+      "timpris": 650,
+      "aktiv": true
+    },
+    "fallback": false,
+    "fallbackFields": []
+  },
+  "locale": "en",
+  "locales": ["sv", "en"],
+  "defaultLocale": "sv"
+}`;
+
+
+/** app/api/v1/_lib/locale.ts + lib/i18n/locales.ts (resolveRequestedLocale), för en sajt med sv och en. */
+const LOCALE_400_RESPONSE = `{ "error": "Språket \\"de\\" finns inte på sajten. Sajtens språk: sv, en.", "code": "locale_unknown" }`;
+
+/** scripts/fixtures/i18n-collections-golden.json (site/collections/saknas). */
+const COLLECTION_404_RESPONSE = `{ "error": "Samlingen \\"saknas\\" hittades inte." }`;
+
+/** app/api/v1/_lib/collections.ts. */
+const ENTRY_404_RESPONSE = `{ "error": "Posten hittades inte." }`;
+
+/** app/api/v1/_lib/collections.ts (limit 0, negativt eller inte ett heltal). */
+const LIMIT_400_RESPONSE = `{ "error": "limit måste vara ett heltal mellan 1 och ${COLLECTION_LIMITS.apiLimit}." }`;
 
 const HEALTH_RESPONSE = `{
   "ok": true,
@@ -294,8 +637,8 @@ const valid =
       return given.length === 32 && timingSafeEqual(given, Buffer.from(expected, "hex"));
     });`;
 
-/** Exempel för ett annat ramverk: hämta vid build. */
-const BUILD_FETCH_EXAMPLE = `// Körs vid build (t.ex. i Astro, SvelteKit, Eleventy eller ett Node-skript)
+/** Hämta vid build utan paket, direkt mot REST-API:t (t.ex. Eleventy, Hugo via skript, eget Node-skript). */
+const BUILD_FETCH_EXAMPLE = `// Körs vid build. Med ett ramverk eller sitecms-js behövs inte det här.
 const res = await fetch("${CMS_URL}${SITE_API_PATH}/content", {
   headers: { "x-api-key": process.env.CMS_API_KEY },
 });
@@ -307,12 +650,32 @@ const hero = content.pages
   ?.blocks.find((b) => b.key === "hero.title");
 console.log(hero?.value);`;
 
+/** Guiden per ramverk under /docs. */
+const FRAMEWORK_GUIDES: Record<(typeof FRAMEWORKS)[number]["key"], string> = {
+  nextjs: "/docs/lagga-till-cms-i-nextjs",
+  astro: "/docs/lagga-till-cms-i-astro",
+  nuxt: "/docs/lagga-till-cms-i-nuxt",
+  sveltekit: "/docs/lagga-till-cms-i-sveltekit",
+  js: "/docs/lagga-till-cms-med-javascript",
+};
+
 const TOC: { id: string; label: string; children?: { id: string; label: string }[] }[] = [
-  { id: "kom-igang", label: "Kom igång på en minut" },
+  { id: "kom-igang", label: "Kom igång" },
   { id: "hur-det-fungerar", label: "Hur det hänger ihop" },
   {
+    id: "ramverk",
+    label: "Ramverk och paket",
+    children: [
+      { id: "ramverk-init", label: "Vad init gör per paket" },
+      { id: "ramverk-astro", label: "Astro" },
+      { id: "ramverk-nuxt", label: "Nuxt" },
+      { id: "ramverk-sveltekit", label: "SvelteKit" },
+      { id: "ramverk-js", label: "Ren JavaScript" },
+    ],
+  },
+  {
     id: "npm",
-    label: "Koppla sajten med sitecms-next",
+    label: "Next.js: sitecms-next",
     children: [
       { id: "npm-init", label: "1. init" },
       { id: "npm-webbhotell", label: "2. Variabeln hos webbhotellet" },
@@ -322,6 +685,10 @@ const TOC: { id: string; label: string; children?: { id: string; label: string }
       { id: "npm-manuellt", label: "Utan init" },
     ],
   },
+  { id: "utkast", label: "Utkast och schemaläggning" },
+  { id: "flera-sprak", label: "Flera språk" },
+  { id: "samlingar", label: "Egna innehållstyper" },
+  { id: "roller", label: "Roller och behörigheter" },
   {
     id: "forhandsgranskning",
     label: "Live-förhandsgranskning",
@@ -342,9 +709,17 @@ const TOC: { id: string; label: string; children?: { id: string; label: string }
   },
   { id: "seo-poang", label: "SEO-poäng" },
   { id: "ai", label: "Med en AI-assistent" },
-  { id: "deploy-hooks", label: "Andra ramverk: deploy hooks" },
-  { id: "cli", label: "CLI: sitecms-next" },
-  { id: "schema", label: "Schema-format" },
+  { id: "deploy-hooks", label: "Statiska sajter: deploy hooks" },
+  { id: "cli", label: "CLI" },
+  {
+    id: "schema",
+    label: "Schema-format",
+    children: [
+      { id: "schema-sidor", label: "Sidor och fält" },
+      { id: "schema-samlingar", label: "Samlingar (version 2)" },
+      { id: "schema-regler", label: "Regler vid synk" },
+    ],
+  },
   {
     id: "api",
     label: "API-referens",
@@ -353,6 +728,10 @@ const TOC: { id: string; label: string; children?: { id: string; label: string }
       { id: "api-content", label: "GET content" },
       { id: "api-posts", label: "GET posts" },
       { id: "api-post", label: "GET posts/[slug]" },
+      { id: "api-collections", label: "GET collections" },
+      { id: "api-collection", label: "GET collections/[key]" },
+      { id: "api-entry", label: "GET collections/[key]/[slugOrId]" },
+      { id: "api-locale", label: "?locale=" },
       { id: "api-schema-get", label: "GET schema" },
       { id: "api-schema-post", label: "POST schema" },
       { id: "api-health", label: "GET health" },
@@ -375,7 +754,7 @@ const TOC: { id: string; label: string; children?: { id: string; label: string }
       { id: "kod-sync", label: SNIPPET_FILES.sync },
     ],
   },
-  { id: "uppgradera", label: "Uppgradera från 0.2" },
+  { id: "uppgradera", label: "Uppgradera" },
 ];
 
 const QUICKSTART = [
@@ -385,18 +764,18 @@ const QUICKSTART = [
     body: (
       <>
         Registrera dig på <DocLink href="/signup">/signup</DocLink>, välj <strong>Ny sajt</strong> och ange namn och
-        domän. API-nyckeln visas direkt, tillsammans med kommandot i nästa steg — färdigt att kopiera.
+        domän. API-nyckeln visas direkt. Nya sajter har utkastläge påslaget.
       </>
     ),
   },
   {
     icon: Terminal,
-    title: "Kör init",
+    title: "Kör init för ditt ramverk",
     body: (
       <>
-        <code>{INIT_COMMAND} &lt;nyckel&gt;</code> i kundsajtens rotkatalog. Installerar paketet, sparar nyckeln i{" "}
-        <code>.env.local</code>, skapar routerna (revalidate, förhandsgranskning, trafik) och{" "}
-        <code>{SNIPPET_FILES.config}</code> och synkar fälten.
+        <code>npx &lt;paket&gt; init &lt;nyckel&gt;</code> i projektets rotkatalog, till exempel{" "}
+        <code>{INIT_COMMAND}</code> eller <code>npx sitecms-astro init</code>. Kommandot sparar nyckeln, lägger in det
+        ramverket behöver (routes, Astro-integrationen eller Nuxt-modulen) och synkar fälten.
       </>
     ),
   },
@@ -405,8 +784,8 @@ const QUICKSTART = [
     title: "En variabel hos webbhotellet",
     body: (
       <>
-        Lägg <code>CMS_API_KEY</code> i miljövariablerna hos Vercel, Netlify, Cloudflare, Render eller din egen
-        server. Det är den enda variabeln.
+        Lägg <code>CMS_API_KEY</code> i miljövariablerna hos webbhotellet eller på din egen server. Det är den enda
+        variabel som krävs.
       </>
     ),
   },
@@ -416,7 +795,7 @@ const QUICKSTART = [
     body: (
       <>
         Beskriv vad kunden får ändra i <code>{SNIPPET_FILES.config}</code> och läs det med <code>getContent()</code>{" "}
-        i serverkomponenter. Vid build synkas fälten och revalidate-URL:en fylls i automatiskt.
+        på servern. Vid build synkas fälten och revalidate-URL:en fylls i automatiskt.
       </>
     ),
   },
@@ -426,7 +805,8 @@ const QUICKSTART = [
     body: (
       <>
         Tryck på <strong>Testa anslutningen</strong> under Integration i panelen, eller kör{" "}
-        <code>{NPM_CHECK}</code>. Panelen visar status för varje webhook-anrop.
+        <code>npx &lt;paket&gt; check</code> (<code>doctor</code> går igenom allt). Panelen visar status för varje
+        webhook-anrop.
       </>
     ),
   },
@@ -435,8 +815,8 @@ const QUICKSTART = [
     title: "Bjud in kunden",
     body: (
       <>
-        Under <strong>Medlemmar</strong> bjuder du in kunden som redaktör. Kunden väljer lösenord via mejlet och kan
-        börja redigera — ändringar syns på sajten inom några sekunder, utan ny deploy.
+        Under <strong>Medlemmar</strong> bjuder du in kunden som redaktör eller med en egen roll. Ändringar syns på
+        sajten utan ny deploy när kunden sparar, eller publicerar om sajten har utkastläge.
       </>
     ),
   },
@@ -609,8 +989,6 @@ function Toc() {
   );
 }
 
-const DOCS_MODIFIED = "2026-10-23";
-
 export default function DocsPage() {
   return (
     <main>
@@ -618,14 +996,13 @@ export default function DocsPage() {
         nodes={[
           {
             "@type": "TechArticle",
-            headline: "Koppla en Next.js-sajt till sitecms",
-            description:
-              "Koppla sajten med ett kommando (npx sitecms-next init) och en miljövariabel (CMS_API_KEY). Typad klient, schema-sync, signerad webhook och API-referens.",
+            headline: "Koppla en sajt till sitecms: dokumentation",
+            description: `Koppla en sajt byggd med ${frameworkList()} till sitecms med ett kommando och en miljövariabel (CMS_API_KEY). Klient, schema-sync, samlingar, flera språk, utkast, signerad webhook och API-referens.`,
             inLanguage: "sv-SE",
             dateModified: DOCS_MODIFIED,
             url: absoluteUrl("/docs"),
             proficiencyLevel: "Beginner",
-            dependencies: "Next.js 14.2+ (App Router), sitecms-next",
+            dependencies: FRAMEWORKS.map((f) => `${f.pkg} ${f.version} (${f.requires})`).join(", "),
             publisher: { "@id": `${SITE_URL}/#organization` },
             mainEntityOfPage: absoluteUrl("/docs"),
           },
@@ -643,11 +1020,11 @@ export default function DocsPage() {
             För utvecklare
           </span>
           <h1 className="mt-5 text-balance text-4xl font-extrabold tracking-[-0.02em] text-ink sm:text-5xl sm:leading-[1.05]">
-            Koppla en Next.js-sajt till sitecms
+            Koppla en sajt till sitecms
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-base leading-relaxed text-ink-muted sm:text-lg">
-            Ett kommando och en miljövariabel. Deklarera vilka fält sajten har, hämta innehållet med en typad klient och
-            låt kunden redigera själv — ändringar syns direkt, utan ny deploy.
+            Ett npm-paket för {frameworkList()}, ett kommando och en miljövariabel. Deklarera vilka fält sajten har,
+            hämta innehållet med en typad klient och låt kunden redigera själv, utan ny deploy.
           </p>
           <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <a href="#kom-igang" className={pillClassName({ size: "lg", className: "w-full sm:w-auto" })}>
@@ -680,8 +1057,8 @@ export default function DocsPage() {
           <Section
             id="kom-igang"
             eyebrow="Snabbstart"
-            title="Kom igång på en minut"
-            intro="Från noll till en kundsajt som hämtar innehåll från sitecms och uppdateras när kunden sparar."
+            title="Kom igång"
+            intro="Från noll till en kundsajt som hämtar innehåll från sitecms och uppdateras när kunden sparar, eller publicerar om sajten har utkastläge."
           >
             <ol className="grid gap-4 sm:grid-cols-2">
               {QUICKSTART.map((step, index) => (
@@ -704,27 +1081,57 @@ export default function DocsPage() {
             </ol>
 
             <Prose>
-              <p>Kommandot (nyckeln finns under Integration i panelen):</p>
+              <p>
+                Välj paket efter ramverk. Alla kopplas med ett kommando i projektets rot (nyckeln finns under Integration
+                i panelen) och bygger på samma kärna, <code>sitecms-js</code>.
+              </p>
+            </Prose>
+            <DocTable
+              head={["Ramverk", "Paket", "Kräver", "Kommando", "Steg för steg"]}
+              rows={FRAMEWORKS.map((f) => [
+                f.name,
+                <code key="p">{f.pkg}</code>,
+                f.requires,
+                <code key="i">{f.init}</code>,
+                <DocLink key="g" href={FRAMEWORK_GUIDES[f.key]}>
+                  Guide
+                </DocLink>,
+              ])}
+            />
+            <Prose>
+              <p>Med Next.js ser det ut så här (nyckeln kan också klistras in när kommandot frågar):</p>
             </Prose>
             <CodeBlock code={initCommand("<api-nyckel>")} language="bash" maxHeight={null} />
             <Prose>
-              <p>Och den enda miljövariabeln — i <code>.env.local</code> (det gör init) och hos webbhotellet:</p>
+              <p>
+                Och den enda miljövariabeln, i <code>.env.local</code> (det gör init; i Nuxt <code>.env</code>) och hos
+                webbhotellet:
+              </p>
             </Prose>
             <CodeBlock code={envSnippet()} filename={SNIPPET_FILES.env} language="env" maxHeight={null} />
             <Prose>
               <p>
                 Bygger du med ChatGPT, Cursor eller Claude? Ge assistenten <DocLink href="#ai">prompten nedan</DocLink>{" "}
-                eller länka till <DocLink href="/llms.txt">/llms.txt</DocLink>. Inte Next.js? Se{" "}
+                eller länka till <DocLink href="/llms.txt">/llms.txt</DocLink>. Är sajten helt statisk, utan server? Se{" "}
                 <DocLink href="#deploy-hooks">deploy hooks</DocLink>.
               </p>
               <p>
                 Steg för steg per fråga:{" "}
-                <DocLink href="/docs/lagga-till-cms-i-nextjs">lägg till ett CMS i en befintlig sajt</DocLink>,{" "}
+                <DocLink href="/docs/lagga-till-cms-i-nextjs">Next.js</DocLink>,{" "}
+                <DocLink href="/docs/lagga-till-cms-i-astro">Astro</DocLink>,{" "}
+                <DocLink href="/docs/lagga-till-cms-i-nuxt">Nuxt</DocLink>,{" "}
+                <DocLink href="/docs/lagga-till-cms-i-sveltekit">SvelteKit</DocLink>,{" "}
+                <DocLink href="/docs/lagga-till-cms-med-javascript">ren JavaScript</DocLink>,{" "}
+                <DocLink href="/docs/hamta-egna-innehallstyper-api">egna innehållstyper</DocLink>,{" "}
+                <DocLink href="/docs/flera-sprak-locale-api">flera språk</DocLink>,{" "}
+                <DocLink href="/docs/utkast-och-forhandsgranskning">utkast och förhandsgranskning</DocLink>,{" "}
+                <DocLink href="/docs/roller-och-behorigheter">roller</DocLink>,{" "}
                 <DocLink href="/docs/revalidera-innehall-utan-deploy">uppdatera utan deploy</DocLink>,{" "}
                 <DocLink href="/docs/live-forhandsgranskning-nextjs">live-förhandsgranskning</DocLink>,{" "}
                 <DocLink href="/docs/offertforfragningar-kontaktformular-nextjs">offertförfrågningar</DocLink>,{" "}
                 <DocLink href="/docs/cookiefri-besoksstatistik-nextjs">cookiefri besöksstatistik</DocLink> och{" "}
-                <DocLink href="/docs/seo-falt-fran-cms-generatemetadata">SEO-fält i generateMetadata</DocLink>.
+                <DocLink href="/docs/seo-falt-fran-cms-generatemetadata">SEO-fält i generateMetadata</DocLink>. Vad
+                funktionerna gör för kunden står under <DocLink href="/funktioner">funktioner</DocLink>.
               </p>
             </Prose>
           </Section>
@@ -738,37 +1145,226 @@ export default function DocsPage() {
                   Ingen slug eller adress behöver konfigureras — standardadressen är <code>{DEFAULT_CMS_URL}</code>.
                 </li>
                 <li>
-                  <strong>Kundsajten äger strukturen.</strong> <code>{SNIPPET_FILES.config}</code> beskriver vilka sidor
-                  och fält som finns. <code>sitecms-next sync</code> skickar den till sitecms före varje build, och
-                  panelen visar fälten med dina etiketter och hjälptexter.
+                  <strong>Kundsajten äger strukturen.</strong> <code>{SNIPPET_FILES.config}</code> beskriver vilka sidor,
+                  fält och <DocLink href="#samlingar">samlingar</DocLink> som finns. <code>&lt;paket&gt; sync</code>{" "}
+                  (till exempel <code>sitecms-next sync</code>) skickar den till sitecms före varje build, och panelen
+                  visar fälten med dina etiketter och hjälptexter.
                 </li>
                 <li>
                   <strong>Kunden äger innehållet.</strong> En synk skriver aldrig över det kunden har skrivit. Nya fält
                   får sitt <code>default</code>-värde; tomma fält fylls med <code>default</code>.
                 </li>
                 <li>
-                  <strong>Sajten hämtar med cache.</strong> Klienten hämtar med <code>{`next: { tags: ["sitecms"] }`}</code>,
-                  så sidorna kan vara statiska.
+                  <strong>API:t lämnar bara ut publicerat innehåll.</strong> Utkast syns bara i panelens
+                  förhandsgranskning av sidor. Med <code>?locale=</code> får du ett annat språk, med fallback till
+                  standardspråket.
                 </li>
                 <li>
-                  <strong>sitecms säger till när något ändrats.</strong> Vid varje sparning skickar sitecms en signerad{" "}
-                  <code>POST</code> till sajtens revalidate-URL, som verifierar signaturen med <code>CMS_API_KEY</code>{" "}
-                  och kör <code>revalidateTag(&quot;sitecms&quot;)</code>. Ändringen syns inom några sekunder, och
-                  panelen visar om anropet gick fram.
+                  <strong>sitecms säger till när något ändrats.</strong> När kunden sparar, eller publicerar om sajten har
+                  utkastläge, skickar sitecms en signerad <code>POST</code> till sajtens revalidate-URL. Routen
+                  verifierar signaturen med <code>CMS_API_KEY</code> och tömmer ramverkets cache: i Next.js{" "}
+                  <code>revalidateTag(&quot;sitecms&quot;)</code>, i Nuxt Nitro-cachen, i Astro paketets minnescache. En
+                  helt statisk sajt byggs om via en <DocLink href="#deploy-hooks">deploy hook</DocLink>. Panelen visar om
+                  anropet gick fram.
                 </li>
               </ol>
             </Prose>
           </Section>
 
+          {/* Ramverk */}
+          <Section
+            id="ramverk"
+            eyebrow="Ramverk"
+            title="Ramverk och paket"
+            intro={
+              <>
+                Fem npm-paket med samma klient och samma CLI-kommandon. Ramverkspaketen bygger på kärnpaketet{" "}
+                <code className="font-mono text-sm">sitecms-js</code>, som installeras automatiskt. Alla har licensen MIT.
+              </>
+            }
+          >
+            <DocTable
+              head={["Ramverk", "Paket", "Version", "Kräver", "Node", "Kommando"]}
+              rows={FRAMEWORKS.map((f) => [
+                f.name,
+                <code key="p">{f.pkg}</code>,
+                f.version,
+                f.requires,
+                <code key="n">{NODE_ENGINES[f.pkg] ?? `>=${f.node}`}</code>,
+                <code key="i">{f.init}</code>,
+              ])}
+            />
+            <Prose>
+              <p>
+                Alla paket har samma läsfunktioner: <code>getContent()</code>, <code>getPosts()</code>,{" "}
+                <code>getPost(slug)</code>, <code>getCollections()</code>, <code>getEntries(nyckel)</code>,{" "}
+                <code>getEntry(nyckel, slugEllerId)</code> och <code>health()</code>, samt hjälparna <code>text()</code>,{" "}
+                <code>image()</code>, <code>block()</code>, <code>seo()</code>, <code>editable()</code> och{" "}
+                <code>defineConfig()</code>. Läsfunktionerna för innehåll, inlägg och samlingar tar <code>locale</code>. I Nuxt heter de{" "}
+                <code>useSitecmsContent()</code>, <code>useSitecmsPosts()</code>, <code>useSitecmsPost()</code>,{" "}
+                <code>useSitecmsEntries()</code> och <code>useSitecmsEntry()</code>; i SvelteKit anropas de på{" "}
+                <code>sitecms(event)</code>.
+              </p>
+            </Prose>
+
+            <SubSection id="ramverk-init" title="Vad init gör per paket">
+              <Prose>
+                <p>
+                  Alla init-kommandon kontrollerar nyckeln mot sitecms innan något skrivs, installerar paketet om det
+                  saknas, skapar <code>{SNIPPET_FILES.config}</code> (från strukturen som redan finns i sitecms, annars ett
+                  exempel), lägger till ett <code>prebuild</code>-skript som kör <code>sync</code> och synkar direkt.
+                  Befintliga filer skrivs aldrig över, så kommandot går att köra igen.
+                </p>
+              </Prose>
+              <DocTable
+                head={["Paket", "Nyckeln sparas i", "Lägger till", "Synkar före"]}
+                rows={[
+                  [
+                    <code key="p">sitecms-next</code>,
+                    <code key="e">.env.local</code>,
+                    <>
+                      <code>app/api/sitecms/revalidate</code>, <code>/preview</code> och <code>/events</code> (route.ts).
+                      Layouten och <code>next.config</code> rörs inte.
+                    </>,
+                    <code key="s">prebuild</code>,
+                  ],
+                  [
+                    <code key="p">sitecms-astro</code>,
+                    <code key="e">.env.local</code>,
+                    <>
+                      <code>sitecms()</code> i <code>astro.config</code>. Integrationen lägger till routerna när det finns
+                      en adapter.
+                    </>,
+                    <code key="s">prebuild</code>,
+                  ],
+                  [
+                    <code key="p">sitecms-nuxt</code>,
+                    <code key="e">.env</code>,
+                    <>
+                      <code>&quot;sitecms-nuxt&quot;</code> i <code>modules</code>. Modulen lägger till routerna,
+                      pluginen och headern.
+                    </>,
+                    <>
+                      <code>prebuild</code> och <code>pregenerate</code>
+                    </>,
+                  ],
+                  [
+                    <code key="p">sitecms-sveltekit</code>,
+                    <code key="e">.env.local</code>,
+                    <>
+                      Tre endpoints under <code>src/routes/api/sitecms/</code>, <code>src/hooks.server.ts</code> och i
+                      SvelteKit 3 <code>src/env.ts</code>. Layouten rörs inte.
+                    </>,
+                    <code key="s">prebuild</code>,
+                  ],
+                  [
+                    <code key="p">sitecms-js</code>,
+                    <code key="e">.env.local</code>,
+                    <>
+                      Bara <code>sitecms.config.mjs</code> (<code>.ts</code> när projektet har <code>tsconfig.json</code>).
+                      Routes skriver du själv med <code>sitecms-js/server</code>.
+                    </>,
+                    <code key="s">prebuild</code>,
+                  ],
+                ]}
+              />
+            </SubSection>
+
+            <SubSection id="ramverk-astro" title="Astro: sitecms-astro">
+              <CodeBlock code="npx sitecms-astro init" language="bash" maxHeight={null} />
+              <Prose>
+                <p>
+                  Hämta innehållet i frontmatter, aldrig i ett <code>&lt;script&gt;</code>.{" "}
+                  <code>{`getContent({ request: Astro })`}</code> gör att sidan visar osparade ändringar i
+                  förhandsgranskningen. Utan adapter (helt statisk sajt) läggs inga routes till: använd en{" "}
+                  <DocLink href="#deploy-hooks">deploy hook</DocLink>. Live-förhandsgranskning och trafik kräver sidor
+                  som renderas vid anropet.
+                </p>
+              </Prose>
+              <CodeBlock code={astroConfigSnippet()} filename="astro.config.mjs" language="js" maxHeight={null} />
+              <CodeBlock code={astroPageSnippet()} filename="src/pages/index.astro" language="astro" />
+              <Prose>
+                <p>
+                  Mer: <DocLink href="/docs/lagga-till-cms-i-astro">lägga till ett CMS i Astro</DocLink> och paketets
+                  README på npm.
+                </p>
+              </Prose>
+            </SubSection>
+
+            <SubSection id="ramverk-nuxt" title="Nuxt: sitecms-nuxt">
+              <CodeBlock code="npx sitecms-nuxt init" language="bash" maxHeight={null} />
+              <Prose>
+                <p>
+                  Modulen lägger en privat <code>runtimeConfig.sitecms</code> och läser nyckeln vid körning, så den når
+                  aldrig klientbunten. Composables hämtar via modulens egna serverroutes och cachar i Nitro i{" "}
+                  <code>cacheSeconds</code> (standard 60, alltid 0 i <code>nuxt dev</code>). Revalidate-routen tömmer
+                  cachen. En helt statisk sajt (<code>nuxt generate</code>) byggs om via en deploy hook.
+                </p>
+              </Prose>
+              <CodeBlock code={nuxtConfigSnippet()} filename="nuxt.config.ts" language="ts" maxHeight={null} />
+              <CodeBlock code={nuxtPageSnippet()} filename="app/pages/index.vue" language="vue" />
+              <Prose>
+                <p>
+                  Hjälparna importeras från <code>sitecms-nuxt/helpers</code>; huvudingången får inte importeras från
+                  appkod. Mer: <DocLink href="/docs/lagga-till-cms-i-nuxt">lägga till ett CMS i Nuxt</DocLink>.
+                </p>
+              </Prose>
+            </SubSection>
+
+            <SubSection id="ramverk-sveltekit" title="SvelteKit: sitecms-sveltekit">
+              <CodeBlock code="npx sitecms-sveltekit init" language="bash" maxHeight={null} />
+              <Prose>
+                <p>
+                  Init skapar endpoints och hooken nedan. Allt som använder <code>sitecms(event)</code> ska ligga i
+                  serverkod (<code>+page.server.ts</code>, <code>+layout.server.ts</code>, <code>+server.ts</code>).
+                  Prerenderade sidor ändras först vid nästa bygge: sätt <code>SITECMS_DEPLOY_HOOK_URL</code>, eller
+                  använd en deploy hook som revalidate-URL med <code>adapter-static</code>.
+                </p>
+              </Prose>
+              <CodeBlock code={svelteKitHooksSnippet()} filename="src/hooks.server.ts" language="ts" maxHeight={null} />
+              <CodeBlock code={svelteKitEndpointsSnippet()} filename="src/routes/api/sitecms/" language="ts" maxHeight={null} />
+              <CodeBlock code={svelteKitLoadSnippet()} filename="src/routes/+page.server.ts" language="ts" maxHeight={null} />
+              <CodeBlock code={svelteKitPageSnippet()} filename="src/routes/+page.svelte" language="svelte" maxHeight={null} />
+              <Prose>
+                <p>
+                  Förhandsgranskning och trafik kräver två rader i layouten (<code>sitecmsLayoutData</code>,{" "}
+                  <code>&lt;SitecmsPreview /&gt;</code>, <code>&lt;SitecmsAnalytics /&gt;</code>). Mer:{" "}
+                  <DocLink href="/docs/lagga-till-cms-i-sveltekit">lägga till ett CMS i SvelteKit</DocLink>.
+                </p>
+              </Prose>
+            </SubSection>
+
+            <SubSection id="ramverk-js" title="Ren JavaScript: sitecms-js">
+              <CodeBlock code="npx sitecms-js init" language="bash" maxHeight={null} />
+              <Prose>
+                <p>
+                  Kärnpaketet har inga beroenden och fungerar i Node 18.17+, Deno, Bun, Cloudflare Workers och
+                  Edge-runtimes. <code>createSitecms()</code> läser <code>CMS_API_KEY</code> från{" "}
+                  <code>process.env</code>; i runtimes utan den skickar du nyckeln uttryckligen. Route-handlers för
+                  webhooken, förhandsgranskningen och trafiken finns i <code>sitecms-js/server</code> (Web{" "}
+                  <code>Request</code> in, <code>Response</code> ut).
+                </p>
+              </Prose>
+              <CodeBlock code={jsBuildSnippet()} filename="build.mjs" language="js" />
+              <CodeBlock code={jsPackageJsonSnippet()} filename="package.json" language="json" maxHeight={null} />
+              <Prose>
+                <p>
+                  Mer: <DocLink href="/docs/lagga-till-cms-med-javascript">lägga till ett CMS med ren JavaScript</DocLink>.
+                </p>
+              </Prose>
+            </SubSection>
+          </Section>
+
           {/* npm */}
           <Section
             id="npm"
-            eyebrow="Rekommenderat"
-            title="Koppla sajten med sitecms-next"
+            eyebrow="Next.js"
+            title="Next.js: sitecms-next"
             intro={
               <>
-                Next.js 14.2+ med App Router. Paketet <code className="font-mono text-sm">sitecms-next</code> har inga
-                beroenden och innehåller klienten, revalidate-routen och CLI:t för init och schema-sync.
+                Next.js 14.2+ med App Router. Paketet <code className="font-mono text-sm">sitecms-next</code> bygger på{" "}
+                <code className="font-mono text-sm">sitecms-js</code>, har inga tredjepartsberoenden och innehåller
+                klienten, revalidate-, preview- och events-routerna och CLI:t för init och schema-sync.
               </>
             }
           >
@@ -785,8 +1381,9 @@ export default function DocsPage() {
                   ))}
                 </ul>
                 <p>
-                  I ett projekt utan Next.js App Router hoppar init över routerna — använd då en{" "}
-                  <DocLink href="#deploy-hooks">deploy hook</DocLink>.
+                  I ett projekt utan Next.js App Router hoppar init över routerna. Använd då paketet för ditt ramverk (se{" "}
+                  <DocLink href="#ramverk">Ramverk och paket</DocLink>), eller en{" "}
+                  <DocLink href="#deploy-hooks">deploy hook</DocLink> för en helt statisk sajt.
                 </p>
               </Prose>
             </SubSection>
@@ -833,10 +1430,12 @@ export default function DocsPage() {
             <SubSection id="npm-anvand" title="4. Använd innehållet">
               <Prose>
                 <p>
-                  <code>getContent()</code>, <code>getPosts()</code> och <code>getPost(slug)</code> läser{" "}
+                  <code>getContent()</code>, <code>getPosts()</code>, <code>getPost(slug)</code> och (0.7){" "}
+                  <code>getEntries()</code>, <code>getEntry()</code> och <code>getCollections()</code> läser{" "}
                   <code>CMS_API_KEY</code> från miljön och cachar med taggen <code>sitecms</code>, så sidorna kan vara
                   statiska. Använd dem bara i serverkomponenter. <code>block()</code> returnerar alltid strängar och är
-                  säker att rendera även om fältet saknas.
+                  säker att rendera även om fältet saknas. Språk och samlingar beskrivs under{" "}
+                  <DocLink href="#flera-sprak">Flera språk</DocLink> och <DocLink href="#samlingar">Egna innehållstyper</DocLink>.
                 </p>
               </Prose>
               <CodeBlock code={npmUsageSnippet()} filename="app/page.tsx" language="tsx" />
@@ -865,7 +1464,7 @@ export default function DocsPage() {
               <Prose>
                 <p>
                   Har sajten ett offertformulär? Skicka det till sitecms med <code>submitQuoteRequest()</code> (sitecms-next
-                  0.5+), så hamnar förfrågningarna under <strong>Förfrågningar</strong> i panelen och företaget får mejl
+                  0.5+; samma funktion finns i klienten i de andra paketen), så hamnar förfrågningarna under <strong>Förfrågningar</strong> i panelen och företaget får mejl
                   med kvitto till kunden. Bilder och pdf:er laddas upp först med <code>uploadQuoteAttachment()</code> och
                   skickas med som <code>attachments</code>. Anropen bär API-nyckeln och görs i en server action eller route
                   handler — aldrig i webbläsaren (funktionerna kastar ett tydligt fel där). Sajten gör spamkontrollerna som
@@ -899,6 +1498,223 @@ export default function DocsPage() {
           </Section>
 
 
+          {/* Utkast */}
+          <Section
+            id="utkast"
+            eyebrow="Utkast"
+            title="Utkast, schemaläggning och historik"
+            intro={
+              <>
+                Med utkastläge sparas kundens ändringar som utkast och går ut på sajten först när någon publicerar.
+                Ägaren väljer läget per sajt under Inställningar: nya sajter har det på, befintliga av. Inget behöver
+                ändras i sajtens kod.
+              </>
+            }
+          >
+            <DocTable
+              head={["", "Utan utkastläge", "Med utkastläge"]}
+              rows={[
+                ["Spara", "Skriver live direkt och sparar en version", "Sparar ett utkast; API:t lämnar fortfarande ut det publicerade"],
+                ["Webhooken till sajten", "Vid varje sparning", "När någon publicerar, eller när ett schemalagt utkast publiceras"],
+                ["Publicera / Schemalägg", "–", "Publicera nu, eller vid vald tid (minst två minuter och högst ett år fram)"],
+                ["Återställ en version", "Publiceras direkt", "Blir ett utkast"],
+              ]}
+            />
+            <Prose>
+              <ul>
+                <li>
+                  Utkast finns för sidor, inlägg, tjänster, SEO-rader och poster i{" "}
+                  <DocLink href="#samlingar">samlingar</DocLink>, och för varje språk separat. Ett nytt inlägg i
+                  utkastläge skapas opublicerat.
+                </li>
+                <li>
+                  <strong>Schemalagt</strong> publiceras vid vald tid, med några minuters fördröjning: ett jobb körs var
+                  femte minut, och varje anrop till content-, posts- och collections-API:t publicerar förfallna utkast
+                  först. Kan ett utkast inte publiceras (till exempel ett tomt obligatoriskt fält) tas schemaläggningen
+                  bort och utkastet ligger kvar. En låst sajt (inget abonnemang) publicerar inte schemalagda utkast; de
+                  ligger kvar och publiceras när sajten låses upp. Sparar någon utan publiceringsrätt i ett schemalagt
+                  utkast tas schemaläggningen bort.
+                </li>
+                <li>
+                  <strong>API:t lämnar bara ut publicerat innehåll</strong> — utan förhandsgransknings-token syns aldrig
+                  ett utkast i <code>content</code>, <code>posts</code> eller <code>collections</code>.
+                </li>
+                <li>
+                  <strong>Förhandsgranskning:</strong> när kunden förhandsgranskar en sida visar{" "}
+                  <code>getContent()</code> utkasten för sidor, tjänster och SEO ovanpå det publicerade, plus osparade
+                  ändringar, även på det språk som är valt i panelen. Utkast visas bara för de sidor som den inloggades
+                  roll får redigera. Inlägg och poster kan inte förhandsgranskas på kundsajten.
+                </li>
+                <li>
+                  <strong>Versionshistorik:</strong> varje publicering sparas som en version. De {LIMITS.revisionCount}{" "}
+                  senaste och alla från de senaste {LIMITS.revisionDays} dagarna sparas per sida, inlägg, tjänstelista,
+                  SEO-rad och post.
+                </li>
+              </ul>
+              <p>
+                Mer: <DocLink href="/docs/utkast-och-forhandsgranskning">utkast och förhandsgranskning för utvecklare</DocLink>{" "}
+                och <DocLink href="/funktioner/utkast-och-publicering">utkast och publicering</DocLink>.
+              </p>
+            </Prose>
+          </Section>
+
+          {/* Flera språk */}
+          <Section
+            id="flera-sprak"
+            eyebrow="Språk"
+            title="Flera språk"
+            intro={
+              <>
+                Upp till {LIMITS.locales} språk per sajt. Ägaren lägger till dem under Inställningar → Språk, och kunden
+                översätter fält för fält. API:t lämnar ut ett språk med{" "}
+                <code className="font-mono text-sm">?locale=</code> och lånar standardspråkets värde där en översättning
+                saknas.
+              </>
+            }
+          >
+            <CodeBlock code={localeUsageSnippet()} filename="app/[lang]/page.tsx" language="tsx" />
+            <Prose>
+              <ul>
+                <li>
+                  <code>locale</code> skickas bara när det är satt. Utan det är svaren exakt som innan sajten fick fler
+                  språk. Med ett språk får svaret <code>locale</code>, <code>locales</code> och{" "}
+                  <code>defaultLocale</code> sist.
+                </li>
+                <li>
+                  <strong>Översätts:</strong> blockens text och alt-text, inläggens titel, ingress, brödtext och
+                  omslagsbildens alt-text, tjänsternas titel, beskrivning och pris, SEO-titel och beskrivning, och text-
+                  och richtext-fält i poster.
+                </li>
+                <li>
+                  <strong>Delas mellan språk:</strong> bild-URL:er, nummer, datum, ja/nej, val (select), länkar, slugs,
+                  ordning och synlighet. Sidtitlar, samlingarnas namn, fältetiketter och select-alternativens etiketter
+                  översätts inte.
+                </li>
+                <li>
+                  <strong>Fallback:</strong> ett block får <code>fallback: true</code> när värdet är lånat från
+                  standardspråket; tjänster, SEO-rader, inlägg och poster får <code>fallback</code> och{" "}
+                  <code>fallbackFields</code>.
+                </li>
+                <li>
+                  Ett språk som sajten inte har ger <code>400</code> med <code>code: &quot;locale_unknown&quot;</code>{" "}
+                  (i paketen ett <code>SitecmsError</code> med status 400).
+                </li>
+                <li>
+                  <strong>Routing och hreflang på kundsajten är ditt ansvar</strong>, till exempel med{" "}
+                  <code>/[lang]/…</code> och listan <code>locales</code> från svaret.
+                </li>
+              </ul>
+              <p>
+                Svarsformen står under <DocLink href="#api-locale">?locale= i API-referensen</DocLink>. Mer:{" "}
+                <DocLink href="/docs/flera-sprak-locale-api">flera språk med ?locale=</DocLink>.
+              </p>
+            </Prose>
+          </Section>
+
+          {/* Samlingar */}
+          <Section
+            id="samlingar"
+            eyebrow="Innehållstyper"
+            title="Egna innehållstyper (samlingar)"
+            intro={
+              <>
+                Upprepat innehåll som medarbetare, referenser eller projekt deklarerar du som samlingar i{" "}
+                <code className="font-mono text-sm">{SNIPPET_FILES.config}</code>. Kunden får en menyrad per samling och
+                skapar, sorterar och publicerar poster.
+              </>
+            }
+          >
+            <CodeBlock code={collectionsConfigSnippet()} filename={SNIPPET_FILES.config} language="ts" />
+            <CodeBlock code={entriesUsageSnippet()} filename="app/om-oss/page.tsx" language="tsx" />
+            <Prose>
+              <ul>
+                <li>
+                  Högst {LIMITS.collections} samlingar per sajt, {LIMITS.fields} fält per samling och{" "}
+                  {LIMITS.entries.toLocaleString("sv-SE")} poster per samling.
+                </li>
+                <li>
+                  Fälttyper: <code>text</code>, <code>richtext</code>, <code>image</code>, <code>number</code>,{" "}
+                  <code>boolean</code>, <code>date</code>, <code>select</code> och <code>url</code>. Regler per typ står
+                  under <DocLink href="#schema-samlingar">Schema-format</DocLink>.
+                </li>
+                <li>
+                  <code>getEntries(nyckel, {"{ limit, offset, locale }"})</code> ger publicerade poster (limit 1–
+                  {COLLECTION_LIMITS.apiLimit}, standard {COLLECTION_LIMITS.apiDefaultLimit}). Ordning: manuell när{" "}
+                  <code>sortable</code> är satt, annars senast publicerad först. <code>getEntry(nyckel, slugEllerId)</code>{" "}
+                  ger en post eller <code>null</code>. <code>createSitecms().getEntriesPage()</code> ger hela svaret med{" "}
+                  <code>total</code> för sidindelning.
+                </li>
+                <li>
+                  En post är <code>{"{ id, slug, title, sortOrder, publishedAt, updatedAt, data }"}</code>. Varje synligt
+                  fält finns i <code>data</code> (null när det är tomt): richtext som <code>{"{ value, html }"}</code>,
+                  bild som <code>{"{ value, alt }"}</code>, nummer som tal, ja/nej som true/false och övriga som sträng.
+                </li>
+                <li>
+                  Ett fält du tar bort ur configen döljs, men datat ligger kvar tills du kör <code>sync --prune</code>.
+                  Saknas <code>collections</code> helt i configen rörs befintliga samlingar inte, inte ens med{" "}
+                  <code>--prune</code>.
+                </li>
+                <li>Det finns inga relationer mellan innehållstyper, och poster kan inte förhandsgranskas på kundsajten.</li>
+              </ul>
+              <p>
+                Mer: <DocLink href="/docs/hamta-egna-innehallstyper-api">hämta egna innehållstyper via API:t</DocLink> och{" "}
+                <DocLink href="/funktioner/egna-innehallstyper">egna innehållstyper</DocLink>.
+              </p>
+            </Prose>
+          </Section>
+
+          {/* Roller */}
+          <Section
+            id="roller"
+            eyebrow="Panelen"
+            title="Roller och behörigheter"
+            intro={
+              <>
+                Varje sajt har ägare och redaktörer. Ägaren kan dessutom skapa upp till {LIMITS.roles} egna roller av{" "}
+                {LIMITS.permissions} behörigheter och välja roll när en medlem bjuds in. En redaktör har alla{" "}
+                {LIMITS.permissions}.
+              </>
+            }
+          >
+            <DocTable
+              head={["Behörighet", "I panelen", "Ger rätt att"]}
+              rows={PERMISSION_KEYS.map((key) => [
+                <code key="k">{key}</code>,
+                PERMISSION_INFO[key].label,
+                PERMISSION_INFO[key].description,
+              ])}
+            />
+            <Prose>
+              <ul>
+                <li>
+                  <code>pages.edit</code> och <code>collections.edit</code> kan gälla alla eller bara valda sidor
+                  respektive samlingar. Valet sparas med sidans slug och samlingens nyckel, så byter du dem i configen
+                  behöver ägaren välja på nytt i rollen.
+                </li>
+                <li>
+                  Utan <code>content.publish</code> kan rollen bara spara utkast och begära publicering, vilket kräver
+                  utkastläge. De som får publicera ser begäran i översikten och får mejl: högst ett per innehåll och timme,
+                  och högst 10 per användare och timme.
+                </li>
+                <li>
+                  Det här är alltid ägarens och går inte att ge en egen roll:{" "}
+                  {`${Object.values(OWNER_CAPABILITY_LABELS)
+                    .map((label) => label.charAt(0).toLowerCase() + label.slice(1))
+                    .join(", ")}.`}
+                </li>
+                <li>
+                  Roller gäller bara panelen. API-nyckeln påverkas inte: den läser allt publicerat innehåll och kan
+                  synka strukturen, så den hör hemma på servern.
+                </li>
+              </ul>
+              <p>
+                Mer: <DocLink href="/docs/roller-och-behorigheter">roller och behörigheter för utvecklare</DocLink> och{" "}
+                <DocLink href="/funktioner/roller-och-behorigheter">roller och behörigheter</DocLink>.
+              </p>
+            </Prose>
+          </Section>
+
+
           {/* Live-förhandsgranskning */}
           <Section
             id="forhandsgranskning"
@@ -907,8 +1723,9 @@ export default function DocsPage() {
             intro={
               <>
                 Kunden ser sin riktiga sajt bredvid fälten när hen redigerar en sida, och den uppdateras medan hen skriver
-                — innan något sparas. Klick på en rubrik eller bild i sajten öppnar rätt fält. <strong>Spara</strong>{" "}
-                fungerar som vanligt och går ut på sajten direkt.
+                — innan något sparas. Klick på en rubrik eller bild i sajten öppnar rätt fält. Stegen nedan gäller
+                Next.js; i Astro, Nuxt och SvelteKit sätter paketet upp det mesta, se{" "}
+                <DocLink href="#ramverk">Ramverk och paket</DocLink>.
               </>
             }
           >
@@ -926,7 +1743,15 @@ export default function DocsPage() {
                   Textfält och bilder byts direkt i sidan. Formaterad text och allt annat visas när sidan renderats om,
                   cirka en halv sekund efter att kunden slutat skriva.
                 </li>
-                <li>Inga utkast: en sida är antingen sparad (live) eller osparad i panelen.</li>
+                <li>
+                  Har sajten utkastläge visar förhandsgranskningen sparade utkast för sidor, tjänster och SEO ovanpå det
+                  publicerade, med osparade ändringar överst. Annars visas det publicerade plus osparade ändringar.
+                  Inlägg och poster i samlingar kan inte förhandsgranskas på kundsajten.
+                </li>
+                <li>
+                  Väljer kunden ett annat språk i panelen hämtar <code>getContent()</code> det språket i
+                  förhandsgranskningen (sitecms-next 0.7). Äldre paket visar standardspråket.
+                </li>
               </ul>
             </Prose>
             <CodeBlock code={PREVIEW_FLOW} filename="Flödet" language="text" maxHeight={null} />
@@ -1029,7 +1854,7 @@ export default function DocsPage() {
                     "Sajten har varken adress för förhandsgranskning, domän eller revalidate-URL. Fyll i adressen under Inställningar.",
                   ],
                   [
-                    "Ändringar syns först efter Spara",
+                    "Ändringar syns först efter att de sparats",
                     <>
                       Sidan hämtar inte innehållet med <code>getContent()</code> från sitecms-next 0.4 (t.ex. en egen
                       klient), så den vet inte om förhandsgranskningen. Textbyten fungerar ändå på element med{" "}
@@ -1059,6 +1884,8 @@ export default function DocsPage() {
                 Besökare och sidvisningar visas i panelen under <strong>SEO &amp; Trafik</strong> och på översikten —
                 utan cookies, utan skript från tredje part och utan cookie-meddelande. Sajten skickar varje sidvisning
                 till sin egen route, som skickar vidare till sitecms med API-nyckeln. Nyckeln når aldrig webbläsaren.
+                Stegen nedan gäller Next.js; Astro-integrationen och Nuxt-modulen lägger till route och skript själva,
+                och i SvelteKit lägger du <code className="font-mono text-sm">&lt;SitecmsAnalytics /&gt;</code> i layouten.
               </>
             }
           >
@@ -1245,16 +2072,18 @@ export default function DocsPage() {
             title="Med en AI-assistent"
             intro={
               <>
-                ChatGPT, Cursor och Claude känner inte alltid till sitecms-next och skriver då gärna en egen klient — som
-                ofta gör att sajten måste deployas om för varje ändring. Ge assistenten den här prompten först.
+                ChatGPT, Cursor och Claude känner inte alltid till sitecms-paketen och skriver då gärna en egen klient —
+                som ofta gör att sajten måste deployas om för varje ändring. Ge assistenten den här prompten först. Den
+                låter assistenten välja paket efter ramverk.
               </>
             }
           >
             <CodeBlock code={aiPromptSnippet()} filename="Prompt" language="text" />
             <Prose>
               <p>
-                Prompten innehåller ingen nyckel. Hela integrationen — init, klienten, config-formatet, REST-API:t,
-                webhooken och vanliga misstag — finns i maskinläsbar form på{" "}
+                Prompten innehåller ingen nyckel. Hela integrationen — paketen per ramverk, init, klienten,
+                config-formatet, samlingar, språk, REST-API:t, webhooken och vanliga misstag — finns i maskinläsbar form
+                på{" "}
                 <DocLink href="/llms.txt">{`${DEFAULT_CMS_URL}/llms.txt`}</DocLink>. Samma prompt finns under
                 Integration i panelen.
               </p>
@@ -1264,9 +2093,9 @@ export default function DocsPage() {
           {/* Deploy hooks */}
           <Section
             id="deploy-hooks"
-            eyebrow="Alla ramverk"
-            title="Andra ramverk: deploy hooks"
-            intro="Använder sajten inte Next.js, eller är den helt statisk? Låt webbhotellet bygga om sajten varje gång kunden sparar."
+            eyebrow="Statiska sajter"
+            title="Statiska sajter: deploy hooks"
+            intro="Är sajten helt statisk, utan server som kan ta emot webhooken? Låt webbhotellet bygga om sajten varje gång kunden sparar, eller publicerar om sajten har utkastläge."
           >
             <Prose>
               <ol>
@@ -1280,70 +2109,87 @@ export default function DocsPage() {
                   <strong>Testa anslutningen</strong> — ett bygge ska starta.
                 </li>
                 <li>
-                  Hämta innehållet från <DocLink href="#api">REST-API:t</DocLink> vid build, med <code>CMS_API_KEY</code>{" "}
-                  som miljövariabel hos webbhotellet.
+                  Hämta innehållet vid build med paketet för ditt ramverk, med <code>sitecms-js</code> eller direkt från{" "}
+                  <DocLink href="#api">REST-API:t</DocLink>, med <code>CMS_API_KEY</code> som miljövariabel hos
+                  webbhotellet.
                 </li>
               </ol>
               <p>
                 sitecms skickar samma anrop som till en revalidate-route; hooken bryr sig inte om bodyn eller
-                signaturen. Ändringen syns när bygget är klart, oftast inom någon minut. Fälten kan synkas med{" "}
-                <code>{NPM_SYNC}</code> i vilket Node-projekt som helst, eller med <code>POST …/schema</code>.
+                signaturen. Ändringen syns när bygget är klart, oftast inom någon minut. Fälten synkas med{" "}
+                <code>&lt;paket&gt; sync</code> i <code>prebuild</code>, eller med <code>POST …/schema</code>. Har sajten en
+                server men förrenderade sidor kan Astro-, Nuxt- och SvelteKit-paketens revalidate-route anropa hooken åt
+                dig: sätt <code>SITECMS_DEPLOY_HOOK_URL</code>.
               </p>
             </Prose>
             <DocTable
               head={["Webbhotell", "Heter"]}
               rows={DEPLOY_HOOK_HOSTS.map((h) => [h.name, h.term])}
             />
-            <CodeBlock code={BUILD_FETCH_EXAMPLE} filename="Exempel" language="js" />
+            <CodeBlock code={BUILD_FETCH_EXAMPLE} filename="Exempel utan paket" language="js" />
           </Section>
 
           {/* CLI */}
           <Section
             id="cli"
             eyebrow="Verktyg"
-            title="CLI: sitecms-next"
-            intro="Följer med paketet. Läser CMS_API_KEY (och valfria CMS_API_URL och SITE_URL) från miljön eller .env.local / .env."
+            title="CLI"
+            intro="Varje paket har ett eget kommando med samma underkommandon. Kommandot heter alltid som paketet; det finns inget npm-paket som heter bara sitecms. Variablerna läses från miljön eller från .env.local / .env."
           >
-            <div className="overflow-x-auto rounded-xl border border-neutral-200 bg-white">
-              <table className="w-full min-w-[520px] text-left text-sm">
-                <thead className="bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
-                  <tr>
-                    <th className="px-4 py-2.5 font-medium">Kommando</th>
-                    <th className="px-4 py-2.5 font-medium">Gör</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100 text-neutral-700 [&_code]:font-mono [&_code]:text-[12.5px] [&_code]:text-neutral-900">
-                  <tr>
-                    <td className="px-4 py-2.5 align-top whitespace-nowrap"><code>sitecms-next init [nyckel]</code></td>
-                    <td className="px-4 py-2.5">Kopplar projektet: verifierar nyckeln, sparar den i <code>.env.local</code>, installerar paketet, skapar revalidate-routen och <code>sitecms.config.ts</code>, lägger till prebuild och synkar. <code>--no-install</code> hoppar över installationen.</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 align-top whitespace-nowrap"><code>sitecms-next sync</code></td>
-                    <td className="px-4 py-2.5">Skickar <code>sitecms.config.ts</code> (eller .mjs/.js/.json) till sitecms och skriver ut vad som skapades. Exit 1 vid fel.</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 align-top whitespace-nowrap"><code>--prune</code></td>
-                    <td className="px-4 py-2.5">Tar också bort fält och sidor som inte längre finns i configen (inklusive innehållet).</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 align-top whitespace-nowrap"><code>--strict</code></td>
-                    <td className="px-4 py-2.5">Låter bygget faila om <code>CMS_API_KEY</code> saknas (annars hoppas synken över med en varning).</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 align-top whitespace-nowrap"><code>--config &lt;fil&gt;</code></td>
-                    <td className="px-4 py-2.5">Använd en annan config-fil.</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 align-top whitespace-nowrap"><code>sitecms-next check</code></td>
-                    <td className="px-4 py-2.5">Verifierar nyckeln och visar sajtens namn, senaste sync och webhook-status.</td>
-                  </tr>
-                  <tr>
-                    <td className="px-4 py-2.5 align-top whitespace-nowrap"><code>sitecms-next pull</code></td>
-                    <td className="px-4 py-2.5">Skriver ut strukturen som finns i sitecms som JSON.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <DocTable
+              head={["Kommando", "Gör"]}
+              rows={[
+                [
+                  <code key="i">&lt;paket&gt; init [nyckel] [--force] [--no-install]</code>,
+                  <>
+                    Kopplar projektet (se <DocLink href="#ramverk-init">vad init gör per paket</DocLink>). Utan nyckel
+                    läses <code>CMS_API_KEY</code>, annars frågar kommandot. <code>--no-install</code> hoppar över
+                    installationen. <code>--force</code> ersätter en annan nyckel i env-filen (den gamla raden
+                    kommenteras ut) eller sparar bara nyckeln när <code>package.json</code> saknas.
+                  </>,
+                ],
+                [
+                  <code key="s">&lt;paket&gt; sync</code>,
+                  <>
+                    Skickar <code>sitecms.config.ts</code> (eller <code>.mts</code>, <code>.mjs</code>, <code>.js</code>,{" "}
+                    <code>.json</code>) till sitecms och skriver ut vad som skapades. Skickar schemaversion 2 när configen
+                    har <code>collections</code>. Exit 1 vid fel i configen. Saknas nyckeln hoppas synken över (exit 0,
+                    varning i CI), och på en låst sajt fortsätter bygget med en varning.
+                  </>,
+                ],
+                [
+                  <code key="p">--prune</code>,
+                  "Tar också bort fält, sidor och samlingar som inte längre finns i configen (inklusive innehållet).",
+                ],
+                [
+                  <code key="st">--strict</code>,
+                  <>
+                    Låter bygget faila om <code>CMS_API_KEY</code> saknas.
+                  </>,
+                ],
+                [<code key="c">--config &lt;fil&gt;</code>, "Använd en annan config-fil."],
+                [<code key="ch">&lt;paket&gt; check</code>, "Verifierar nyckeln och visar sajtens namn, senaste sync och webhook-status."],
+                [<code key="pu">&lt;paket&gt; pull</code>, "Skriver ut strukturen som finns i sitecms som JSON."],
+                [
+                  <code key="d">&lt;paket&gt; doctor</code>,
+                  <>
+                    Går igenom Node, paketet, nyckeln, configen, anslutningen och webhooken.{" "}
+                    <code>sitecms-astro doctor</code> kontrollerar först integrationen, adaptern, <code>output</code> och
+                    deploy hooken.
+                  </>,
+                ],
+              ]}
+            />
+            <Prose>
+              <p>
+                <code>&lt;paket&gt;</code> är <code>sitecms-next</code>, <code>sitecms-astro</code>,{" "}
+                <code>sitecms-nuxt</code>, <code>sitecms-sveltekit</code> eller <code>sitecms-js</code>. Första gången
+                körs det med <code>npx</code>, till exempel <code>npx sitecms-js init</code>; i <code>prebuild</code>{" "}
+                räcker <code>sitecms-next sync</code>. Valfria variabler: <code>CMS_API_URL</code> (standard{" "}
+                <code>{DEFAULT_CMS_URL}</code>) och <code>SITE_URL</code>, som sync skickar så att sitecms kan fylla i
+                revalidate-URL:en om den saknas.
+              </p>
+            </Prose>
           </Section>
 
           {/* Schema */}
@@ -1351,54 +2197,119 @@ export default function DocsPage() {
             id="schema"
             eyebrow="Struktur"
             title="Schema-format"
-            intro="Kundsajten deklarerar sina sidor och fält, och sitecms skapar strukturen. Samma JSON skickas som body till POST …/schema."
+            intro={
+              <>
+                Kundsajten deklarerar sina sidor, fält och samlingar, och sitecms skapar strukturen. Samma JSON skickas som
+                body till <code className="font-mono text-sm">POST …/schema</code>; <code className="font-mono text-sm">sync</code>{" "}
+                bygger den från <code className="font-mono text-sm">{SNIPPET_FILES.config}</code>. Version 1 har sidor och
+                fält; version 2 lägger till <code className="font-mono text-sm">collections</code>. Version 1 fungerar
+                precis som förut.
+              </>
+            }
           >
-            <CodeBlock code={SCHEMA_EXAMPLE} filename="schema.json" language="json" maxHeight={null} />
+            <SubSection id="schema-sidor" title="Sidor och fält">
+              <CodeBlock code={SCHEMA_EXAMPLE} filename="schema.json (version 1)" language="json" maxHeight={null} />
+              <DocTable
+                head={["Fält", "Typ", "Beskrivning"]}
+                rows={[
+                  [<code key="v">version</code>, "1 | 2", <>Formatversion. Utelämnad = 1. <code>sync</code> skickar 2 när configen har <code>collections</code>.</>],
+                  [<code key="p">pages[]</code>, "array", `1–${SCHEMA_LIMITS.pages} sidor. Ordningen blir sidornas ordning i panelen.`],
+                  [<code key="ps">pages[].slug</code>, "string", <>Unik per sajt, högst {SCHEMA_LIMITS.slugLength} tecken. Matchar <code>^[a-z0-9][a-z0-9._-]*$</code>.</>],
+                  [<code key="pt">pages[].title</code>, "string", `Sidans namn i panelen. Krävs, högst ${SCHEMA_LIMITS.titleLength} tecken.`],
+                  [<code key="pd">pages[].description</code>, "string?", "En rad under sidans namn i editorn."],
+                  [<code key="pb">pages[].blocks[]</code>, "array", `Högst ${SCHEMA_LIMITS.blocksPerPage} block per sida. Ordningen blir fältens ordning.`],
+                  [<code key="bk">blocks[].key</code>, "string", <>Unik per sida, t.ex. <code>hero.title</code>, högst {SCHEMA_LIMITS.keyLength} tecken. Matchar <code>^[a-zA-Z0-9][a-zA-Z0-9._-]*$</code> (versaler tillåts).</>],
+                  [<code key="bt">blocks[].type</code>, "text | richtext | image", <>Enrads/flerradstext, formaterad text (markdown → html) eller bild (URL + alt). Utelämnad = <code>text</code>.</>],
+                  [<code key="bl">blocks[].label</code>, "string?", "Etiketten kunden ser."],
+                  [<code key="bh">blocks[].help</code>, "string?", "Hjälptext under fältet."],
+                  [<code key="bd">blocks[].default</code>, "string?", "Startvärde när blocket skapas eller är tomt. Sparas exakt som det skickas."],
+                  [<code key="ba">blocks[].defaultAlt</code>, "string?", "Startvärde för alt-texten (image)."],
+                  [<code key="pr">prune</code>, "boolean", <>Default <code>false</code>. <code>true</code> tar bort block, sidor och (med <code>collections</code>) samlingar och fält som inte finns i deklarationen.</>],
+                  [<code key="su">siteUrl</code>, "string?", <>Sajtens publika https-adress. Fyller i revalidate-URL:en om den saknas (skriver aldrig över). Skickas automatiskt av <code>sync</code>.</>],
+                  [<code key="co">collections[]</code>, "array?", <>Version 2: egna innehållstyper, se nedan. Saknas fältet rörs befintliga samlingar inte.</>],
+                ]}
+              />
+            </SubSection>
 
-            <DocTable
-              head={["Fält", "Typ", "Beskrivning"]}
-              rows={[
-                [<code key="v">version</code>, "1", "Formatversion. Alltid 1."],
-                [<code key="p">pages[]</code>, "array", "Max 100 sidor. Ordningen blir sidornas ordning i panelen."],
-                [<code key="ps">pages[].slug</code>, "string", <>Unik per sajt. Matchar <code>^[a-z0-9][a-z0-9._-]*$</code>.</>],
-                [<code key="pt">pages[].title</code>, "string", "Sidans namn i panelen."],
-                [<code key="pd">pages[].description</code>, "string?", "En rad under sidans namn i editorn."],
-                [<code key="pb">pages[].blocks[]</code>, "array", "Max 200 block per sida. Ordningen blir fältens ordning."],
-                [<code key="bk">blocks[].key</code>, "string", <>Unik per sida, t.ex. <code>hero.title</code>. Samma mönster som slug.</>],
-                [<code key="bt">blocks[].type</code>, "text | richtext | image", "Enrads/flerradstext, formaterad text (markdown → html) eller bild (URL + alt)."],
-                [<code key="bl">blocks[].label</code>, "string?", "Etiketten kunden ser."],
-                [<code key="bh">blocks[].help</code>, "string?", "Hjälptext under fältet."],
-                [<code key="bd">blocks[].default</code>, "string?", "Startvärde när blocket skapas eller är tomt."],
-                [<code key="ba">blocks[].defaultAlt</code>, "string?", "Startvärde för alt-texten (image)."],
-                [<code key="pr">prune</code>, "boolean", <>Default <code>false</code>. <code>true</code> tar bort block och tomma sidor som inte finns i deklarationen.</>],
-                [<code key="su">siteUrl</code>, "string?", <>Sajtens publika https-adress. Fyller i revalidate-URL:en om den saknas (skriver aldrig över). Skickas automatiskt av <code>sitecms-next sync</code>.</>],
-              ]}
-            />
+            <SubSection id="schema-samlingar" title="Samlingar (version 2)">
+              <CodeBlock code={SCHEMA_V2_EXAMPLE} filename="schema.json (version 2)" language="json" />
+              <DocTable
+                head={["Fält", "Typ", "Beskrivning"]}
+                rows={[
+                  [<code key="k">collections[].key</code>, "string", <>Unik per sajt, högst {COLLECTION_LIMITS.keyLength} tecken. Matchar <code>^[a-z0-9][a-z0-9_-]*$</code>. Används i URL:en <code>…/collections/&lt;key&gt;</code>.</>],
+                  [<code key="l">collections[].label</code>, "string", `Namnet i panelens meny. Krävs, högst ${COLLECTION_LIMITS.labelLength} tecken.`],
+                  [<code key="si">collections[].singular</code>, "string?", <>Namnet på en post. Utelämnat = <code>label</code>.</>],
+                  [<code key="d">collections[].description</code>, "string?", "Visas i panelen."],
+                  [<code key="t">collections[].titleField</code>, "string?", <>Fältet (typ <code>text</code>) som är postens titel. Utelämnat = första textfältet; samlingen måste ha minst ett.</>],
+                  [<code key="sl">collections[].slug</code>, "boolean?", "Posterna får en slug (egen adress). Slås det på i efterhand får befintliga poster en slug från titeln."],
+                  [<code key="so">collections[].sortable</code>, "boolean?", "Kunden sorterar posterna manuellt; API:t följer den ordningen."],
+                  [<code key="f">collections[].fields[]</code>, "array", `1–${COLLECTION_LIMITS.fields} fält. Ordningen blir fältens ordning.`],
+                  [<code key="fk">fields[].key</code>, "string", <>Unik i samlingen, högst {COLLECTION_LIMITS.keyLength} tecken. Matchar <code>^[a-zA-Z][a-zA-Z0-9_-]*$</code>.</>],
+                  [<code key="ft">fields[].type</code>, "se nedan", <>Utelämnad = <code>text</code>.</>],
+                  [<code key="fl">fields[].label</code>, "string?", "Etiketten kunden ser."],
+                  [<code key="fh">fields[].help</code>, "string?", "Hjälptext under fältet."],
+                  [<code key="fr">fields[].required</code>, "boolean?", "Kunden måste fylla i fältet."],
+                  [<code key="fo">fields[].options</code>, "array", <>Bara <code>select</code>: 1–{COLLECTION_LIMITS.selectOptions} alternativ, strängar eller <code>{"{ value, label }"}</code>, unika värden.</>],
+                  [<code key="fn">fields[].min / max / integer</code>, "number? / boolean?", <>Bara <code>number</code>.</>],
+                  [<code key="fm">fields[].maxLength / multiline</code>, "number? / boolean?", <>Bara <code>text</code>: <code>maxLength</code> 1–{COLLECTION_LIMITS.textLength.toLocaleString("sv-SE")}; <code>multiline</code> tillåter radbrytningar.</>],
+                ]}
+              />
+              <DocTable
+                head={["Fälttyp", "Värde i API:t", "Regel när kunden sparar"]}
+                rows={[
+                  [<code key="t">text</code>, "sträng", `Högst ${COLLECTION_LIMITS.textLength.toLocaleString("sv-SE")} tecken (eller maxLength). Utan multiline blir radbrytningar mellanslag.`],
+                  [<code key="r">richtext</code>, <code key="rv">{"{ value, html }"}</code>, `Markdown, högst ${COLLECTION_LIMITS.richtextLength.toLocaleString("sv-SE")} tecken.`],
+                  [<code key="i">image</code>, <code key="iv">{"{ value, alt }"}</code>, <>URL med http(s) eller en sökväg som <code>/bild.jpg</code>; alt-text högst {COLLECTION_LIMITS.altLength} tecken.</>],
+                  [<code key="n">number</code>, "tal", "min, max och integer gäller. Decimalkomma godtas i panelen."],
+                  [<code key="b">boolean</code>, "true / false", <>Tomt = <code>false</code>; <code>required</code> betyder inget.</>],
+                  [<code key="d">date</code>, "sträng", "ÅÅÅÅ-MM-DD och ett datum som finns."],
+                  [<code key="s">select</code>, "sträng (värdet)", "Ett av alternativens värden. Etiketten översätts inte."],
+                  [<code key="u">url</code>, "sträng", <>http(s), en sökväg som <code>/kontakt</code>, <code>mailto:</code> eller <code>tel:</code>; högst {COLLECTION_LIMITS.urlLength.toLocaleString("sv-SE")} tecken.</>],
+                ]}
+              />
+              <Prose>
+                <p>
+                  Tomma fält är <code>null</code> i API:t (ja/nej-fält <code>false</code>). Ett värde som inte längre
+                  passar fälttypen eller alternativen, till exempel efter att du bytt typ i configen, blir{" "}
+                  <code>null</code>.
+                </p>
+              </Prose>
+            </SubSection>
 
-            <Prose>
-              <p>
-                <strong>Regler vid synk</strong>
-              </p>
-              <ul>
-                <li>
-                  Sidor och block som saknas skapas. Nya block får <code>value = default</code> och{" "}
-                  <code>alt = defaultAlt</code>.
-                </li>
-                <li>
-                  Befintliga block får ny <code>type</code>, <code>label</code>, <code>help</code> och ordning —{" "}
-                  <strong>men <code>value</code>/<code>alt</code> skrivs aldrig över</strong>. Kundens innehåll vinner.
-                  Ett tomt <code>value</code> fylls dock med <code>default</code>.
-                </li>
-                <li>Sidors <code>title</code>, <code>description</code> och ordning uppdateras från deklarationen.</li>
-                <li>
-                  Med <code>{`"prune": false`}</code> (default) tas inget bort; block som bara finns i CMS:et rapporteras
-                  som <code>orphans</code>.
-                </li>
-                <li>
-                  Fel i deklarationen ger <code>400</code> med en lista över problemen — inget sparas.
-                </li>
-              </ul>
-            </Prose>
+            <SubSection id="schema-regler" title="Regler vid synk">
+              <Prose>
+                <ul>
+                  <li>
+                    Sidor och block som saknas skapas. Nya block får <code>value = default</code> och{" "}
+                    <code>alt = defaultAlt</code>.
+                  </li>
+                  <li>
+                    Befintliga block får ny <code>type</code>, <code>label</code>, <code>help</code> och ordning —{" "}
+                    <strong>men <code>value</code>/<code>alt</code> skrivs aldrig över</strong>. Kundens innehåll vinner.
+                    Ett tomt <code>value</code> fylls dock med <code>default</code>.
+                  </li>
+                  <li>Sidors <code>title</code>, <code>description</code> och ordning uppdateras från deklarationen.</li>
+                  <li>
+                    Med <code>{`"prune": false`}</code> (default) tas inget bort; block och sidor som bara finns i CMS:et
+                    rapporteras som <code>orphans</code> och <code>orphanPages</code>.
+                  </li>
+                  <li>
+                    Samlingar som saknas skapas och befintliga uppdateras. Kundens poster skrivs aldrig över. Ett fält som
+                    försvunnit ur deklarationen döljs (datat ligger kvar) och rapporteras i <code>collections.orphans</code>;
+                    en samling som saknas rapporteras i <code>collections.orphanCollections</code>. Med{" "}
+                    <code>prune</code> tas de bort, med sina data.
+                  </li>
+                  <li>
+                    Gränsen på {COLLECTION_LIMITS.collections} samlingar räknar även samlingar som bara finns kvar i
+                    CMS:et. Skulle den passeras svarar sitecms <code>400</code>.
+                  </li>
+                  <li>
+                    Allt körs i en transaktion. Fel i deklarationen ger <code>400</code> med en lista över problemen
+                    (högst {SCHEMA_LIMITS.issues}) — inget sparas. En body över 2 MB ger <code>413</code>.
+                  </li>
+                </ul>
+              </Prose>
+            </SubSection>
           </Section>
 
           {/* API */}
@@ -1412,7 +2323,10 @@ export default function DocsPage() {
                 svar är JSON (utom <code className="font-mono text-sm">events</code>, som svarar 204 utan body) och
                 cachas inte av sitecms (
                 <code className="break-words font-mono text-sm">Cache-Control: private, no-store</code>) — cacha på din
-                sida med <code className="font-mono text-sm">next.tags</code>.
+                sida (sitecms-next gör det med cache-taggen <code className="font-mono text-sm">sitecms</code>). Bara
+                publicerat innehåll lämnas ut. <code className="font-mono text-sm">content</code>,{" "}
+                <code className="font-mono text-sm">posts</code> och <code className="font-mono text-sm">collections</code>{" "}
+                tar <DocLink href="#api-locale">?locale=</DocLink>.
               </>
             }
           >
@@ -1444,14 +2358,15 @@ export default function DocsPage() {
                 <>
                 <p>
                   Sajtens namn, alla sidor med block i ordning, synliga tjänster och SEO per sida. För richtext-block
-                  finns färdig <code>html</code>; för bilder <code>alt</code>. <code>label</code> och{" "}
-                  <code>description</code> kommer från schemat.
+                  finns färdig <code>html</code>; för bilder <code>alt</code>. <code>label</code>, <code>help</code> och{" "}
+                  <code>description</code> kommer från schemat. Exemplet är testfixturen i{" "}
+                  <code>scripts/fixtures/i18n-api-golden.json</code>.
                 </p>
                 <p>
                   Med headern <code>x-sitecms-preview: &lt;token&gt;</code> (bara i{" "}
-                  <DocLink href="#forhandsgranskning">förhandsgranskningen</DocLink>) innehåller svaret panelens osparade
-                  värden — <code>value</code>, <code>alt</code> och omräknad <code>html</code> — och{" "}
-                  <code>{`"preview": true`}</code>. Ogiltig eller utgången token ger <code>401</code> med{" "}
+                  <DocLink href="#forhandsgranskning">förhandsgranskningen</DocLink>) innehåller svaret sparade utkast för
+                  sidor, tjänster och SEO och panelens osparade värden — <code>value</code>, <code>alt</code> och omräknad{" "}
+                  <code>html</code> — och <code>{`"preview": true`}</code>. Ogiltig eller utgången token ger <code>401</code> med{" "}
                   <code>{`"code": "preview_invalid"`}</code>. Utan headern är svaret oförändrat.
                 </p>
                 </>
@@ -1486,6 +2401,104 @@ export default function DocsPage() {
             </Endpoint>
 
             <Endpoint
+              id="api-collections"
+              method="GET"
+              path={`${BASE}/collections`}
+              title="Lista samlingar"
+              description={
+                <p>
+                  Sajtens <DocLink href="#samlingar">samlingar</DocLink> med synliga fält och <code>entryCount</code> =
+                  antal publicerade poster. Dolda fält (borttagna ur configen) skickas inte. Select-fält har{" "}
+                  <code>options</code>. Exemplen i det här avsnittet är testfixturen i{" "}
+                  <code>scripts/fixtures/i18n-collections-golden.json</code>.
+                </p>
+              }
+            >
+              <CodeBlock code={COLLECTIONS_RESPONSE} filename="200 OK" language="json" />
+            </Endpoint>
+
+            <Endpoint
+              id="api-collection"
+              method="GET"
+              path={`${BASE}/collections/{key}?limit=${COLLECTION_LIMITS.apiDefaultLimit}&offset=0`}
+              title="Lista poster i en samling"
+              description={
+                <>
+                  <p>
+                    Publicerade poster, manuellt sorterade när samlingen är <code>sortable</code>, annars senast
+                    publicerad först. <code>limit</code> är 1–{COLLECTION_LIMITS.apiLimit} (standard{" "}
+                    {COLLECTION_LIMITS.apiDefaultLimit}; över {COLLECTION_LIMITS.apiLimit} sänks till{" "}
+                    {COLLECTION_LIMITS.apiLimit}), <code>offset</code> 0 eller större. <code>total</code> är antalet
+                    publicerade poster.
+                  </p>
+                  <p>
+                    En post är <code>{"{ id, slug, title, sortOrder, publishedAt, updatedAt, data }"}</code>.{" "}
+                    <code>title</code> är värdet i titelfältet och <code>slug</code> är <code>null</code> när samlingen
+                    saknar slug. Varje synligt fält finns i <code>data</code>; tomma fält är <code>null</code> (ja/nej{" "}
+                    <code>false</code>).
+                  </p>
+                </>
+              }
+            >
+              <CodeBlock code={ENTRIES_RESPONSE} filename="200 OK" language="json" />
+              <CodeBlock code={COLLECTION_404_RESPONSE} filename="404 Not Found (okänd samling)" language="json" maxHeight={null} />
+              <CodeBlock code={LIMIT_400_RESPONSE} filename="400 Bad Request (ogiltigt limit)" language="json" maxHeight={null} />
+            </Endpoint>
+
+            <Endpoint
+              id="api-entry"
+              method="GET"
+              path={`${BASE}/collections/{key}/{slugOrId}`}
+              title="Hämta en post"
+              description={
+                <p>
+                  En publicerad post via slug eller id, med samlingens beskrivning: <code>{"{ collection, entry }"}</code>.
+                  Okänd samling, okänd post och opublicerad post ger <code>404</code>.
+                </p>
+              }
+            >
+              <CodeBlock code={ENTRY_RESPONSE} filename={`GET ${SITE_API_PATH}/collections/team/anna → 200 OK`} language="json" />
+              <CodeBlock code={ENTRY_404_RESPONSE} filename="404 Not Found (okänd eller opublicerad post)" language="json" maxHeight={null} />
+            </Endpoint>
+
+            <SubSection id="api-locale" title="Språk: ?locale=">
+              <Prose>
+                <p>
+                  <code>?locale=en</code> fungerar på <code>content</code>, <code>posts</code>,{" "}
+                  <code>posts/{"{postSlug}"}</code> och alla tre <code>collections</code>-anropen. Koden tolkas utan hänsyn
+                  till versaler (<code>EN</code> blir <code>en</code>) och <code>_</code> godtas som <code>-</code>.
+                </p>
+                <ul>
+                  <li>
+                    <strong>Utan parameter, eller tom:</strong> svaret är byte för byte detsamma som innan sajten fick fler
+                    språk (kontrolleras mot golden-filerna i <code>npm run test:i18n-api</code>).
+                  </li>
+                  <li>
+                    <strong>Standardspråket:</strong> samma svar plus <code>locale</code>, <code>locales</code> och{" "}
+                    <code>defaultLocale</code> sist.
+                  </li>
+                  <li>
+                    <strong>Ett annat språk:</strong> översatta fält med fallback per fält. Block får{" "}
+                    <code>fallback</code>; tjänster, SEO-rader, inlägg och poster får <code>fallback</code> och{" "}
+                    <code>fallbackFields</code> (bara fält där standardspråket har ett värde räknas).{" "}
+                    <code>html</code> och <code>bodyHtml</code> räknas om, och postens <code>title</code> följer
+                    titelfältet.
+                  </li>
+                  <li>
+                    <strong>Ett språk sajten inte har:</strong> <code>400</code> med <code>code: &quot;locale_unknown&quot;</code>.
+                  </li>
+                </ul>
+                <p>
+                  Exemplet nedan är samma fixtur som <DocLink href="#api-content">GET content</DocLink> med{" "}
+                  <code>?locale=en</code> och översättningarna i <code>scripts/i18n-api-test.ts</code>.
+                </p>
+              </Prose>
+              <CodeBlock code={CONTENT_EN_RESPONSE} filename={`GET ${SITE_API_PATH}/content?locale=en → 200 OK`} language="json" />
+              <CodeBlock code={ENTRY_EN_RESPONSE} filename={`GET ${SITE_API_PATH}/collections/team/anna?locale=en → 200 OK`} language="json" />
+              <CodeBlock code={LOCALE_400_RESPONSE} filename={`GET ${SITE_API_PATH}/content?locale=de → 400 Bad Request`} language="json" maxHeight={null} />
+            </SubSection>
+
+            <Endpoint
               id="api-schema-get"
               method="GET"
               path={`${BASE}/schema`}
@@ -1493,7 +2506,10 @@ export default function DocsPage() {
               description={
                 <p>
                   Strukturen i CMS:et i samma format som du skickar, men utan <code>default</code> och med{" "}
-                  <code>hasValue</code> per block — så att du kan diffa mot <code>{SNIPPET_FILES.config}</code>.
+                  <code>hasValue</code> per block — så att du kan diffa mot <code>{SNIPPET_FILES.config}</code>.{" "}
+                  <code>version</code> är 1 i svaret av bakåtkompatibilitet. <code>collections</code> (tom lista om sajten
+                  inte har några) visar fälten som de lagras, även dolda fält med <code>hidden: true</code>, och{" "}
+                  <code>entryCount</code> räknar alla poster, även opublicerade.
                 </p>
               }
             >
@@ -1509,8 +2525,10 @@ export default function DocsPage() {
                 <p>
                   Body: ett schema enligt <DocLink href="#schema">Schema-format</DocLink> med{" "}
                   <code>Content-Type: application/json</code>, och valfritt <code>siteUrl</code>. Svaret berättar vad som
-                  skapades, uppdaterades och (med <code>prune</code>) togs bort, samt sajtens <code>revalidateUrl</code>.
-                  Uppdaterar &quot;Senaste schema-sync&quot; i panelen.
+                  skapades, uppdaterades och (med <code>prune</code>) togs bort, samt sajtens <code>revalidateUrl</code>{" "}
+                  (maskerad som i health). <code>collections</code> finns bara när deklarationen hade samlingar. På en
+                  låst sajt (inget abonnemang) är svaret ändå 200 med <code>{`"locked": true`}</code> och nollor, så att
+                  bygget inte stoppas. Uppdaterar &quot;Senaste schema-sync&quot; i panelen.
                 </p>
               }
             >
@@ -1710,7 +2728,8 @@ export default function DocsPage() {
                 </div>
                 <Prose>
                   <p>
-                    Varje gång innehåll sparas i panelen skickar sitecms en <code>POST</code> till sajtens
+                    Varje gång innehåll ändras på sajten — när kunden sparar, eller publicerar om sajten har utkastläge,
+                    och när ett schemalagt utkast publiceras — skickar sitecms en <code>POST</code> till sajtens
                     revalidate-URL (timeout 5 s, inga omförsök). <strong>Testa anslutningen</strong> skickar exakt samma
                     anrop (timeout 8 s). Resultatet — ok eller misslyckat, tid och felorsak — visas under Integration och
                     i <DocLink href="#api-health">health</DocLink>.
@@ -1789,16 +2808,18 @@ export default function DocsPage() {
               <Prose>
                 <p>
                   Fel returneras som <code>{`{ "error": "…" }`}</code> med en svensk beskrivning (schema-fel har även{" "}
-                  <code>issues</code>).
+                  <code>issues</code>, okänt språk och ogiltig förhandsgranskning har även <code>code</code>).
                 </p>
               </Prose>
               <DocTable
                 head={["Status", "Betyder", "Vanlig orsak"]}
                 rows={[
-                  [<code key="400">400</code>, "Ogiltig förfrågan", <>Schemat följer inte formatet (fel slug/key, okänd typ, fler än 100 sidor eller 200 block per sida), eller body är inte giltig JSON. Se <code>issues</code>. För offertförfrågningar: fältfel i <code>fields</code> (fältnamn → svenskt meddelande), eller en bilaga med fel filtyp. För events: <code>events</code> saknas, är tom eller har fler än 20 objekt, eller ett event saknar <code>p</code>.</>],
+                  [<code key="400">400</code>, "Ogiltig förfrågan", <>Schemat följer inte formatet (fel slug/key, okänd typ, fler än {SCHEMA_LIMITS.pages} sidor eller {SCHEMA_LIMITS.blocksPerPage} block per sida, fel i <code>collections</code>, eller fler än {COLLECTION_LIMITS.collections} samlingar), eller body är inte giltig JSON. Se <code>issues</code>. För samlingar: <code>limit</code> eller <code>offset</code> är inte ett giltigt heltal. För offertförfrågningar: fältfel i <code>fields</code> (fältnamn → svenskt meddelande), eller en bilaga med fel filtyp. För events: <code>events</code> saknas, är tom eller har fler än 20 objekt, eller ett event saknar <code>p</code>.</>],
+                  [<code key="400l">400</code>, <><code>locale_unknown</code></>, <><code>?locale=</code> är ingen giltig språkkod eller ett språk som sajten inte har. Meddelandet räknar upp sajtens språk.</>],
                   [<code key="401">401</code>, "Nyckel saknas eller är fel", <>Headern <code>x-api-key</code> saknas eller nyckeln är borttagen (med slug-adresserna även: nyckeln hör till en annan sajt).</>],
                   [<code key="401p">401</code>, <><code>preview_invalid</code></>, <>Token i <code>x-sitecms-preview</code> är fel, har gått ut eller hör till en annan sajt. Kundsajten ska då visa vanligt innehåll.</>],
-                  [<code key="404">404</code>, "Hittades inte", "Inlägget finns inte eller är inte publicerat (med slug-adresserna även: okänd sajt-slug)."],
+                  [<code key="404">404</code>, "Hittades inte", "Inlägget, samlingen eller posten finns inte, eller inlägget/posten är inte publicerad (med slug-adresserna även: okänd sajt-slug)."],
+                  [<code key="409">409</code>, "Krock", "En annan schema-sync för sajten pågick samtidigt. Försök igen."],
                   [<code key="413">413</code>, "För stort", "Request-bodyn är för stor för att tas emot. Kontrollera att schemat inte innehåller stora default-värden (t.ex. base64-bilder i stället för URL:er). För bilagor: filen är större än 10 MB. För events: bodyn är över 4 kB."],
                   [<code key="429">429</code>, "För många anrop", <>Rate limit för offertförfrågningar (5/h per <code>ipHash</code>), bilagor (30/h per <code>ipHash</code>) eller events (600/min per sajt). Meddelandet i <code>error</code> är på svenska och kan visas för kunden.</>],
                 ]}
@@ -1814,12 +2835,22 @@ export default function DocsPage() {
             title="Utan npm (copy-paste)"
             intro={
               <>
-                Samma funktionalitet som <code className="font-mono text-sm">sitecms-next</code>, som filer i ditt eget
-                repo. Kräver bara <code className="font-mono text-sm">CMS_API_KEY</code> och inga beroenden utöver{" "}
-                <code className="font-mono text-sm">tsx</code> för synkskriptet.
+                Grunderna i <code className="font-mono text-sm">sitecms-next</code> för Next.js App Router, som filer i
+                ditt eget repo. Kräver bara <code className="font-mono text-sm">CMS_API_KEY</code> och inga beroenden
+                utöver <code className="font-mono text-sm">tsx</code> för synkskriptet.
               </>
             }
           >
+            <Prose>
+              <p>
+                <strong>Begränsningar jämfört med paketen:</strong> klienten hämtar bara <code>content</code> och{" "}
+                <code>posts</code> på standardspråket (ingen <code>locale</code> och inga samlingar), och det finns ingen
+                live-förhandsgranskning, ingen trafikmätning och inga offertfunktioner. Configtypen täcker sidor och fält
+                (version 1); samlingar lägger du till själv enligt <DocLink href="#schema-samlingar">schema-formatet</DocLink>.
+                Bygger du inte med Next.js, använd <DocLink href="#ramverk">paketet för ditt ramverk</DocLink> eller{" "}
+                <code>sitecms-js</code> i stället.
+              </p>
+            </Prose>
             <SubSection id="kod-klient" title={<code className="break-all font-mono">{SNIPPET_FILES.client}</code>}>
               <Prose>
                 <p>
@@ -1881,15 +2912,27 @@ export default function DocsPage() {
           <Section
             id="uppgradera"
             eyebrow="Befintliga sajter"
-            title="Uppgradera från 0.2"
+            title="Uppgradera"
             intro={
               <>
-                Sajter som kopplades med sitecms-next 0.2 eller den tidigare copy-paste-koden fortsätter fungera utan
-                ändringar: slug-adresserna finns kvar och webhooken skickar fortfarande <code>secret</code> i bodyn. Med
-                0.3 räcker en variabel.
+                Befintliga sajter märker ingenting av release 1.0: svaren utan nya parametrar är oförändrade, och äldre
+                versioner av sitecms-next fungerar mot servern.
               </>
             }
           >
+            <Prose>
+              <p>
+                <strong>Till sitecms-next 0.7:</strong> <code>npm install sitecms-next@^0.7.0</code>. Inget behöver
+                ändras. 0.7 bygger på <code>sitecms-js</code> med samma publika API och lägger till <code>locale</code>,{" "}
+                <code>getEntries()</code>, <code>getEntry()</code>, <code>getCollections()</code>,{" "}
+                <code>collections</code> i configen och <code>sitecms-next doctor</code>.
+              </p>
+              <p>
+                <strong>Från 0.2:</strong> sajter som kopplades med sitecms-next 0.2 eller den tidigare copy-paste-koden
+                fortsätter fungera utan ändringar: slug-adresserna finns kvar och webhooken skickar fortfarande{" "}
+                <code>secret</code> i bodyn. Med 0.3 räcker en variabel.
+              </p>
+            </Prose>
             <DocTable
               head={["Variabel", "0.2", "0.3"]}
               rows={[

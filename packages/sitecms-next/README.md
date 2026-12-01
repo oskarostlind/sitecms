@@ -5,12 +5,14 @@ sitecms is a Swedish headless CMS for small businesses: the business owner edits
 texts, images, news, services and prices on their own website, and the developer
 connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
 `sitecms-astro` (Astro 5 or later), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit`
-(SvelteKit 2 and 3) or the framework-agnostic core `sitecms-js`, each a typed client
-plus a one-command setup with live preview. The admin panel and support are in
+(SvelteKit 2 or 3 with Svelte 5) or the framework-agnostic core `sitecms-js`, each a typed
+client plus a one-command setup with live preview. Drafts, scheduled publishing,
+version history, multiple languages, custom content types and custom roles are
+included in every plan. The admin panel and support are in
 Swedish, and prices are in SEK. There are 30 days free without a card. More at
 [sitecms.se](https://sitecms.se).
 
-sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar sajten med ett npm-paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.
 <!-- /sitecms:intro -->
 
 **This package:** Next.js (App Router, 14.2 or later). Set up with `npx sitecms-next init`.
@@ -180,7 +182,7 @@ från miljön. `createSitecms()` utan argument (och `getContent()` m.fl.) använ
 `CMS_SITE` precis som 0.2.x, och `createSitecms({ apiUrl, site, apiKey })`
 fungerar som förut.
 
-Alla anrop taggas med cache-taggen `sitecms`. När kunden sparar anropar sitecms
+Alla anrop taggas med cache-taggen `sitecms`. När kunden sparar, eller publicerar om sajten har utkastläge, anropar sitecms
 revalidate-routen, taggen töms och sajten visar det nya innehållet direkt — utan
 ny deploy.
 
@@ -558,7 +560,7 @@ Allt init gör använder nyckel-routerna, så en ny nyckel för en annan sajt
 krockar inte med en gammal `CMS_SITE` — men sajten själv använder slug-routerna
 så länge `CMS_SITE` finns kvar. Init tar inte bort variabeln åt dig.
 
-## Inte Next.js? Använd en deploy hook
+## Inte Next.js? Använd ramverkets paket eller en deploy hook
 
 Astro, Nuxt eller SvelteKit: använd ramverkets paket —
 [`sitecms-astro`](https://www.npmjs.com/package/sitecms-astro) (`npx sitecms-astro init`),
@@ -569,13 +571,13 @@ Annat ramverk: använd [`sitecms-js`](https://www.npmjs.com/package/sitecms-js) 
 Web `Request`/`Response` och klientskript för förhandsgranskning och trafik.
 Klienten här (`createSitecms`, `getContent` …) fungerar också i alla
 JavaScript-miljöer med `fetch`, och `sitecms-next sync` i alla Node-projekt. För att sajten ska uppdateras
-när kunden sparar i ett statiskt bygge (Astro, Eleventy, Nuxt, Vite …):
+när kunden sparar eller publicerar i ett statiskt bygge (Astro, Eleventy, Nuxt, Vite …):
 
 1. Skapa en deploy hook (build hook) hos webbhotellet — Netlify, Vercel,
    Cloudflare Pages och Render har alla en.
 2. Klistra in hook-URL:en som **revalidate-URL** under Integration i sitecms-panelen.
 
-sitecms POST:ar till URL:en när innehåll sparas och sajten byggs om.
+sitecms POST:ar till URL:en när innehåll sparas eller publiceras och sajten byggs om.
 `npx sitecms-next init` känner av projekt utan Next.js App Router och skapar då
 ingen route.
 

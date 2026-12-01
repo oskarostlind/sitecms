@@ -4,26 +4,60 @@ Se PROJECT.md for the project contract.
 
 ## Koppla en kundsajt
 
-En ny kundsajt (Next.js 14.2+ med App Router) kopplas med ett kommando och en miljövariabel:
+Release 1.0 har ett npm-paket per ramverk, och kärnan `sitecms-js` för ren JavaScript. Alla kopplas med ett kommando och en
+miljövariabel (`CMS_API_KEY`):
 
-```bash
-npx sitecms-next init <api-nyckel>
-```
+| Ramverk | Paket | Krav | Kommando |
+|---|---|---|---|
+| Next.js | `sitecms-next` 0.7.0 | Next.js 14.2+ med App Router, Node 18.17+ | `npx sitecms-next init <api-nyckel>` |
+| Astro | `sitecms-astro` 0.1.0 | Astro 5+, Node 18.17.1+ | `npx sitecms-astro init <api-nyckel>` |
+| Nuxt | `sitecms-nuxt` 0.1.0 | Nuxt 4, Node 20.19+ | `npx sitecms-nuxt init <api-nyckel>` |
+| SvelteKit | `sitecms-sveltekit` 0.1.0 | SvelteKit 2 eller 3 med Svelte 5, Node 18.17+ | `npx sitecms-sveltekit init <api-nyckel>` |
+| Ren JavaScript | `sitecms-js` 0.1.0 | inget ramverk, Node 18.17+ | `npx sitecms-js init <api-nyckel>` |
 
-`init` verifierar nyckeln, sparar `CMS_API_KEY` i `.env.local`, installerar `sitecms-next`, skapar
+Skriv aldrig `npx sitecms` utan suffix: npm avvisade namnet `sitecms`, så varje kommando har paketets namn. Versioner och krav
+står i `lib/site-facts.ts` (`FRAMEWORKS`) och är avskrivna från paketens `package.json`; `scripts/check-public.ts`
+kontrollerar att de stämmer. Alla paket har licensen MIT.
+
+För Next.js verifierar `init` nyckeln, sparar `CMS_API_KEY` i `.env.local`, installerar `sitecms-next`, skapar
 `app/api/sitecms/revalidate/route.ts` och `sitecms.config.ts`, lägger till `"prebuild": "sitecms-next sync"` och
-synkar fälten. Sedan läggs `CMS_API_KEY` hos webbhotellet (Vercel, Netlify, Cloudflare, Render, egen server) — det
-är den enda variabeln. `CMS_API_URL` är valfri (default `https://sitecms.se`).
+synkar fälten. De andra paketens `init` gör motsvarande för sitt ramverk (se respektive README under `packages/`). Sedan läggs
+`CMS_API_KEY` hos webbhotellet — det är den enda variabeln. `CMS_API_URL` är valfri (default `https://sitecms.se`).
 
-- Nyckelbaserade API-routes: `/api/v1/site/{content,posts,posts/<slug>,schema,health,quote-requests}` med `x-api-key`.
+- Nyckelbaserade API-routes: `/api/v1/site/{content,posts,posts/<slug>,collections,collections/<key>,collections/<key>/<slug>,schema,health,quote-requests,events}`
+  med `x-api-key`. `?locale=xx` på content, posts och collections lämnar ut ett språk (okänt språk: 400 `locale_unknown`).
+  Utan parametern är svaren desamma som före 1.0.
 - Webhooken till sajtens revalidate-URL är signerad (`x-sitecms-signature: v1=…`, HMAC-SHA256 med `sha256hex(apiKey)`
-  över `${timestamp}.${rawBody}`). Panelen visar status för senaste anropet.
-- Sajter som inte är Next.js: klistra in webbhotellets deploy hook som revalidate-URL.
+  över `${timestamp}.${rawBody}`). Den skickas när innehåll sparas, eller publiceras om sajten har utkastläge; ett sparat
+  utkast skickar ingen webhook. Panelen visar status för senaste anropet.
+- Statiska byggen (Astro i statiskt läge, Nuxt `generate`): klistra in webbhotellets deploy hook som revalidate-URL.
+- Kundsajtens routing och hreflang vid flera språk är utvecklarens ansvar; sitecms levererar innehållet per språk.
 - För AI-assistenter: `/llms.txt`, och en färdig prompt under Integration i panelen.
 - Äldre integrationer (sitecms-next 0.2 / copy-paste med `CMS_API_URL`, `CMS_SITE`, `CMS_API_KEY`,
   `CMS_REVALIDATE_SECRET` och slug-routes `/api/v1/sites/<slug>/…`) fortsätter fungera oförändrade.
 
-Utvecklardokumentation: `/docs` (källa `app/docs/page.tsx`, snuttar i `lib/integration-snippets.ts`).
+Utvecklardokumentation: `/docs` (källa `app/(sv)/docs/page.tsx`, snuttar i `lib/integration-snippets.ts`) och funktionssidorna under
+`/funktioner`. Kontrakt och status för release 1.0: `docs/RELEASE-1.0.md`.
+
+## Release 1.0
+
+Alla funktioner ingår i alla planer; planerna skiljer sig bara i antal sajter. Gränserna kommer ur koden och står i `LIMITS`
+i `lib/site-facts.ts`.
+
+- **Utkast och publicering:** valbart per sajt (`sites.draft_mode`), nya sajter på, befintliga av. Med utkastläge på sparas
+  ändringar som utkast och syns först vid Publicera. Utan utkastläge går Spara live direkt som före 1.0.
+- **Schemalagd publicering:** ett utkast publiceras vid vald tid (minst 2 minuter fram, högst ett år), med några minuters
+  fördröjning (`/api/cron/publish` var 5:e minut plus lat publicering).
+- **Versionshistorik:** varje publicering är en version som går att jämföra och återställa; de 50 senaste och allt yngre än 90 dagar
+  per innehåll sparas (dagliga cronen rensar).
+- **Flera språk:** upp till 10 per sajt, översättning fält för fält med fallback till standardspråket. Panelen är bara på svenska.
+- **Egna innehållstyper (samlingar):** deklareras i `sitecms.config`, högst 20 samlingar, 30 fält och 2 000 poster per samling,
+  fälttyperna text, richtext, image, number, boolean, date, select och url. Inga relationer mellan innehållstyper, och
+  select-alternativens etiketter översätts inte.
+- **Roller och behörigheter:** ägare, redaktör (alla 11 behörigheter) och upp till 20 egna roller per sajt. Roller utan
+  publiceringsrätt kan spara utkast och använda "Begär publicering", som mejlar dem som får publicera.
+- **Ramverk:** de fem paketen ovan.
+- **Inte med:** körning på egen server (sitecms erbjuds som tjänst), GraphQL, plugins och förhandsgranskning av inlägg på kundsajten.
 
 ## Betalning
 

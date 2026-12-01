@@ -32,6 +32,7 @@ routerna och samma CLI-utskrifter. Allt nytt är additivt.
   anslutningen och webhooken i ett svep.
 - Kräver en sitecms-server med stöd för språk/samlingar för att de nya anropen
   ska ge svar; befintliga anrop påverkas inte.
+- Dokumentation: README:n beskriver att sajten uppdateras när innehåll sparas eller publiceras (sajter med utkastläge skickar signalen vid publicering, inte vid sparat utkast).
 
 ## 0.6.1
 

@@ -7,12 +7,12 @@ const entry: CompareEntry = {
   title: "sitecms eller Decap CMS",
   h1: "sitecms eller Decap CMS: Git-baserat och gratis eller hanterad panel?",
   description:
-    "Decap CMS eller sitecms? Ett gratis Git-baserat CMS med MIT-licens mot en hanterad tjänst för Next.js: inloggning, drift, språk och när Decap passar bättre.",
+    "Decap CMS eller sitecms? Ett gratis Git-baserat CMS med MIT-licens mot en hanterad tjänst: inloggning, drift, språk och när Decap passar bättre.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   reviewed: "2026-11-30",
   answer:
-    "Välj Decap CMS om du vill ha ett gratis, öppet CMS där innehållet ligger i ditt Git-repo och du kan sätta upp autentiseringen själv. Välj sitecms om du vill ha en färdig panel utan Git-konto för kunden, med uppdatering inom sekunder och offertförfrågningar. Decap kostar inget i licens men lägger arbetet på dig, sitecms kostar en månadsavgift och tar bort arbetet.",
+    "Välj Decap CMS om du vill ha ett gratis, öppet CMS där innehållet ligger i ditt Git-repo och du kan sätta upp autentiseringen själv. Välj sitecms om du vill ha en färdig panel utan Git-konto för kunden, där ändringar syns inom sekunder när de sparas eller publiceras, och med offertförfrågningar. Decap kostar inget i licens men lägger arbetet på dig, sitecms kostar en månadsavgift och tar bort arbetet.",
   summary:
     "Öppet, Git-baserat CMS under MIT-licens. Det är en React-app som läggs till på sajten och sparar innehåll via GitHub, GitLab eller Bitbucket.",
   pricingModel:
@@ -44,7 +44,7 @@ const entry: CompareEntry = {
     {
       aspect: "Uppdatering efter ändring",
       them: "Ändringen blir en commit i repot. Sajten visar den när den har byggts och deployats.",
-      us: "Ändringen syns inom sekunder via revalidering, utan ny deploy.",
+      us: US.update,
     },
     {
       aspect: "Next.js",
@@ -61,12 +61,11 @@ const entry: CompareEntry = {
     "Du vill ha ett gratis CMS under en vanlig öppen licens och inget abonnemang.",
     "Innehållet ska ligga som filer i repot och versionshanteras med koden.",
     "Redaktörerna är bekväma med eller har redan Git-konton.",
-    "Sajten behöver språkversioner.",
     "Du har tid att sätta upp autentisering och bygget.",
   ],
   chooseUs: [
     "Kunden ska logga in med e-post och slippa Git-konton.",
-    "Du vill att ändringar syns inom sekunder utan ny build.",
+    "Du vill att ändringar syns inom sekunder när de sparas eller publiceras, utan ny build.",
     "Du vill ha offertförfrågningar, besöksstatistik och live-förhandsgranskning färdigt.",
     "Du vill att någon annan driftar panelen, och är beredd att betala en månadsavgift per sajt.",
   ],

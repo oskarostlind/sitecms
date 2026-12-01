@@ -5,12 +5,14 @@ sitecms is a Swedish headless CMS for small businesses: the business owner edits
 texts, images, news, services and prices on their own website, and the developer
 connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
 `sitecms-astro` (Astro 5 or later), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit`
-(SvelteKit 2 and 3) or the framework-agnostic core `sitecms-js`, each a typed client
-plus a one-command setup with live preview. The admin panel and support are in
+(SvelteKit 2 or 3 with Svelte 5) or the framework-agnostic core `sitecms-js`, each a typed
+client plus a one-command setup with live preview. Drafts, scheduled publishing,
+version history, multiple languages, custom content types and custom roles are
+included in every plan. The admin panel and support are in
 Swedish, and prices are in SEK. There are 30 days free without a card. More at
 [sitecms.se](https://sitecms.se).
 
-sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar en Next.js-sajt med npm-paketet sitecms-next.
+sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar sajten med ett npm-paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.
 <!-- /sitecms:intro -->
 
 **This package:** a Nuxt 4 module with composables, server utils and routes. Set up with `npx sitecms-nuxt init`.
@@ -197,7 +199,7 @@ export default defineEventHandler(async (event) => {
   Anropen cachas inte (det gör composables och route rules); `preview: false` ignorerar preview-cookien.
 - `purgeSitecmsCache(prefixes?)` — tömmer Nitro-cacharna, samma som revalidate-webhooken.
 
-## Revalidate: så uppdateras sajten när kunden sparar
+## Revalidate: så uppdateras sajten när kunden sparar eller publicerar
 
 sitecms anropar `POST /api/sitecms/revalidate` (signerat med `CMS_API_KEY`; äldre sajter med
 `CMS_REVALIDATE_SECRET` fungerar också). Ett verifierat anrop **tömmer Nitro-cachen**:
@@ -239,12 +241,12 @@ Sidor som förrenderas (`prerender: true`) och helt statiska sajter (`nuxt gener
   Svarar hooken fel svarar routen `500`, så att det syns i panelens felrad.
 - **Helt statisk** (`nuxt generate`): det finns ingen server att anropa. Skapa en deploy hook (Netlify, Vercel,
   Cloudflare Pages och Render har alla en) och klistra in **dess URL som revalidate-URL** under Integration i
-  panelen — sitecms POST:ar dit när kunden sparar och sajten byggs om.
+  panelen — sitecms POST:ar dit när kunden sparar eller publicerar och sajten byggs om.
 
 | | SSR / hybrid (`nuxt build`) | Helt statisk (`nuxt generate`) |
 |---|---|---|
 | Composables | Renderas på servern, cachas `cacheSeconds` | Förrenderas vid bygget, följer med i payloaden |
-| Uppdatering när kunden sparar | `/api/sitecms/revalidate` tömmer cachen (+ ev. deploy hook) | Deploy hook som revalidate-URL → nytt bygge |
+| Uppdatering när kunden sparar eller publicerar | `/api/sitecms/revalidate` tömmer cachen (+ ev. deploy hook) | Deploy hook som revalidate-URL → nytt bygge |
 | Live-förhandsgranskning | Ja | Nej (av automatiskt, med en rad i bygglogen) |
 | Trafikmätning | Ja | Nej (av automatiskt) |
 | `sitecms.config` + `sync` | Ja (`prebuild`) | Ja (`pregenerate`, se ovan) |

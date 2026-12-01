@@ -29,3 +29,4 @@ Första versionen. Byggd ovanpå den ramverksoberoende kärnan `sitecms-js` (^0.
   `init` skapar de tre endpoints, `hooks.server`, `src/env` (SvelteKit 3), `sitecms.config` och
   `prebuild`, och skriver aldrig över befintliga filer.
 - Testat med SvelteKit 3.4 och 2.70.
+- Dokumentation: README:n beskriver att sajten uppdateras när innehåll sparas eller publiceras (sajter med utkastläge skickar signalen vid publicering, inte vid sparat utkast).

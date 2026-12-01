@@ -9,7 +9,7 @@ const guide: Guide = {
     "Så lägger du till en ny tjänst på hemsidan: egen sida eller lista, en färdig mall för tjänstesidan, exempel på SEO-titlar och en checklista efter publicering.",
   primaryQuery: "lägga till ny tjänst på hemsidan",
   published: "2026-10-18",
-  modified: "2026-10-18",
+  modified: "2026-12-01",
   intro: [
     "För att lägga till en ny tjänst på hemsidan skapar du en egen sida för tjänsten, fyller den enligt en fast mall och länkar till den från menyn, startsidan och prislistan. Ge sidan en egen SEO-titel och meta-beskrivning så att den kan hittas i Google.",
     "Guiden fungerar oavsett om sajten är byggd i WordPress, Wix, Squarespace eller av en byrå. Du får en mall, exempel per bransch och en checklista.",
@@ -91,7 +91,7 @@ const guide: Guide = {
         },
         {
           type: "p",
-          text: "Är sajten byggd av en byrå eller utvecklare utan redigeringsverktyg måste du oftast be dem lägga upp sidan. Är den byggd i Next.js kan utvecklaren ge dig ett CMS där tjänster finns som färdiga fält, till exempel [sitecms](/docs). Läs mer i [ändra en hemsida byggd i Next.js](/guider/andra-hemsida-byggd-i-nextjs).",
+          text: "Är sajten byggd av en byrå eller utvecklare utan redigeringsverktyg måste du oftast be dem lägga upp sidan. Är den byggd i Next.js eller ett liknande ramverk kan utvecklaren ge dig ett CMS där tjänster finns som färdiga fält, till exempel [sitecms](/for-foretag). Läs mer i [ändra en hemsida byggd i Next.js](/guider/andra-hemsida-byggd-i-nextjs).",
         },
       ],
     },
