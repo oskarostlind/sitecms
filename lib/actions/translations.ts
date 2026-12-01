@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireTranslationSave } from "@/lib/permissions/content-guard";
+import { hasPublishRight } from "@/lib/permissions/guard";
 import { isViewEntityType } from "@/lib/i18n/entities";
 import { saveTranslation } from "@/lib/i18n/save";
 
@@ -25,7 +26,8 @@ export async function saveTranslationAction(
   formData: FormData,
 ): Promise<void> {
   // Fas 4: samma behörighet som enheten som översätts (sidans slug, inlägg, tjänster, SEO, postens samling) + billing.
-  const { user } = await requireTranslationSave(siteId, entityType, entityId);
+  const access = await requireTranslationSave(siteId, entityType, entityId);
+  const { user } = access;
   const base = `/admin/sites/${siteId}/oversattningar`;
   const returnTo = safeReturnTo(siteId, formData.get("returnTo"));
   if (!isViewEntityType(entityType)) redirect(`${base}?error=not-found`);
@@ -37,6 +39,7 @@ export async function saveTranslationAction(
     entityId,
     locale,
     user,
+    canPublish: hasPublishRight(access),
     baseRevisionId: typeof baseRevisionId === "string" && baseRevisionId ? baseRevisionId : null,
     read: (name) => {
       const value = formData.get(name);

@@ -728,7 +728,13 @@ async function writeLive<T extends EntityType>(
 export type SaveResult =
   /** previousRevisionId = läget före sparningen (för Ångra via revisioner). */
   | { ok: true; mode: "direct"; revisionId: string; previousRevisionId: string | null }
-  | { ok: true; mode: "draft"; draft: { updatedAt: Date; scheduledAt: Date | null } | null }
+  | {
+      ok: true;
+      mode: "draft";
+      draft: { updatedAt: Date; scheduledAt: Date | null } | null;
+      /** Additivt: en schemaläggning togs bort eftersom den som sparade saknar publiceringsrätt. */
+      scheduleCleared?: boolean;
+    }
   | StoreError;
 
 /**
@@ -737,22 +743,31 @@ export type SaveResult =
  * går live (+ revision `direct`) eller bara till utkastet. `baseRevisionId`
  * = revisionen som redigeraren laddades mot; den blir utkastets bas när ett
  * nytt utkast skapas.
+ *
+ * `canPublish` = den som sparar har publiceringsrätt (lib/permissions/guard.ts
+ * `hasPublishRight`). Utan den nollas en schemaläggning i SAMMA sats som
+ * utkastet skrivs — annars skulle cron/lat publicering senare publicera text
+ * som ingen med publiceringsrätt granskat. Den som har publiceringsrätt
+ * behåller schemaläggningen.
  */
 export async function saveEntity<T extends EntityType>(
   ref: EntityRef<T>,
   next: EntityDataMap[T],
-  options: { draftMode: boolean; actor: Actor; baseRevisionId?: string | null; live?: LiveEntity<T> | null },
+  options: { draftMode: boolean; actor: Actor; canPublish: boolean; baseRevisionId?: string | null; live?: LiveEntity<T> | null },
 ): Promise<SaveResult> {
   const live = options.live ?? (await loadLive(ref));
   if (!live) return { ok: false, code: "not-found", error: "Innehållet finns inte längre. Ladda om sidan." };
   const draft = await getDraft(ref);
+  // Utan publiceringsrätt överlever ingen schemaläggning sparningen.
+  const clearSchedule = !options.canPublish;
+  const wasScheduled = Boolean(draft?.scheduledAt);
 
   const plan = planSave({
     type: ref.type,
     draftMode: options.draftMode,
     live: live.data,
     next,
-    draftScheduled: Boolean(draft?.scheduledAt),
+    draftScheduled: wasScheduled && !clearSchedule,
     locale: localeOf(ref),
   });
 
@@ -766,8 +781,9 @@ export async function saveEntity<T extends EntityType>(
   if (plan.action === "remove-draft") {
     if (draft) {
       await db.delete(contentDrafts).where(and(eq(contentDrafts.id, draft.id), eq(contentDrafts.siteId, ref.siteId)));
+      if (wasScheduled) await logScheduleCleared(ref, live.title, options.actor);
     }
-    return { ok: true, mode: "draft", draft: null };
+    return { ok: true, mode: "draft", draft: null, ...(wasScheduled ? { scheduleCleared: true } : {}) };
   }
 
   const now = new Date();
@@ -799,9 +815,14 @@ export async function saveEntity<T extends EntityType>(
         updatedBy: options.actor?.userId ?? null,
         updatedAt: now,
         ...(logDue ? { loggedAt: now } : {}),
+        // Samma sats som texten skrivs: ingen schemalagd publicering av ogranskad text.
+        ...(clearSchedule ? { scheduledAt: null, scheduledBy: null } : {}),
       },
     })
     .returning({ updatedAt: contentDrafts.updatedAt, scheduledAt: contentDrafts.scheduledAt });
+
+  const scheduleCleared = clearSchedule && wasScheduled;
+  if (scheduleCleared) await logScheduleCleared(ref, live.title, options.actor);
 
   if (logDue && options.actor) {
     await logActivity({
@@ -813,7 +834,27 @@ export async function saveEntity<T extends EntityType>(
     });
   }
 
-  return { ok: true, mode: "draft", draft: row ?? { updatedAt: now, scheduledAt: null } };
+  return {
+    ok: true,
+    mode: "draft",
+    draft: row ?? { updatedAt: now, scheduledAt: null },
+    ...(scheduleCleared ? { scheduleCleared: true } : {}),
+  };
+}
+
+/**
+ * Aktivitetsrad när en sparning utan publiceringsrätt tog bort en
+ * schemaläggning. Bygger på utkastet som lästes före sparningen (själva
+ * nollningen sker atomiskt i spar-satsen; loggraden är information).
+ */
+async function logScheduleCleared(ref: EntityRef, title: string, actor: Actor): Promise<void> {
+  await logActivity({
+    userId: actor?.userId ?? SYSTEM_USER_ID,
+    userEmail: actor?.email ?? SYSTEM_EMAIL,
+    siteId: ref.siteId,
+    action: "content.schedule_canceled",
+    detail: `Schemaläggningen togs bort: ${title} ändrades av någon utan publiceringsrätt och behöver publiceras på nytt`,
+  });
 }
 
 /**

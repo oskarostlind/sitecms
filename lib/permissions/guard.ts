@@ -111,6 +111,17 @@ function forbidden(siteId: string): never {
   redirect(`/admin/sites/${siteId}?error=${FORBIDDEN_PERMISSION_ERROR}`);
 }
 
+/**
+ * Har rollen publiceringsrätt (`content.publish`)? Gäller hela sajten (inte
+ * per mål) — redigeringsrätten på enheten kontrolleras separat av guarden.
+ * Skickas till lib/content/store.ts `saveEntity` som `canPublish`: en
+ * sparning utan publiceringsrätt tar bort en schemaläggning och skrivs
+ * aldrig live (granskningen av release 1.0, fynd 1 och 13b).
+ */
+export function hasPublishRight(details: Pick<SiteAccessDetails, "isOwner" | "permissions"> | null): boolean {
+  return details ? can({ isOwner: details.isOwner, permissions: details.permissions }, "content.publish") : false;
+}
+
 /** `can` på en hämtad åtkomst. */
 export function hasPermission(details: SiteAccessDetails | null, capability: Capability, target?: string): boolean {
   return details ? can(asAccess(details), capability, target) : false;

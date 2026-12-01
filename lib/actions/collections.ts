@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { checkEntryAction, checkEntrySave, requireEntryDelete } from "@/lib/permissions/content-guard";
+import { hasPublishRight } from "@/lib/permissions/guard";
 import type { EntityAction } from "@/lib/permissions/rules";
 import { getCollectionByKey } from "@/lib/collections/queries";
 import {
@@ -86,6 +87,7 @@ export async function saveEntryAction(
       values: payload?.values && typeof payload.values === "object" ? payload.values : {},
       baseRevisionId: typeof payload?.baseRevisionId === "string" ? payload.baseRevisionId : null,
       actor,
+      canPublish: hasPublishRight(check.access),
     });
     if (!result.ok) return result;
     refresh(siteId);

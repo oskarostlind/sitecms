@@ -363,6 +363,7 @@ const FIXTURES: Record<string, Variant[]> = {
       prepare: async (s) => {
         // Ett sparat utkast på den publicerade posten (i utkastläge = publishDraft).
         await saveEntity({ siteId: s.id, type: "entry", entityId: s.publishedEntryId }, { slug: "anna", data: { namn: "Anna (utkast)" } } as never, {
+          canPublish: true,
           draftMode: true,
           actor: { userId: people["ägare"].id, email: people["ägare"].email },
         });
@@ -901,6 +902,68 @@ async function main() {
       }
     }
     assert.deepEqual(wrong, [], wrong.join("\n"));
+  });
+
+  // -------------------------------------------------------------------------
+  // Granskningen av release 1.0 (docs/RELEASE-1.0.md "Granskning och rättningar")
+  // -------------------------------------------------------------------------
+
+  await test("granskning 1: Skribent sparar i ett schemalagt utkast → schemaläggningen tas bort, ogranskad text publiceras aldrig", async () => {
+    const s = await freshSite(true);
+    const far = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+    const targets = [
+      { label: "sida", t: { siteId: s.id, type: "page" as const, entityId: s.homeId } },
+      { label: "inlägg", t: { siteId: s.id, type: "post" as const, entityId: s.publishedPostId } },
+      { label: "post", t: { siteId: s.id, type: "entry" as const, entityId: s.publishedEntryId } },
+      { label: "översättning", t: { siteId: s.id, type: "page" as const, entityId: s.homeId, locale: "en" } },
+    ];
+    // Ägaren sparar utkast och schemalägger.
+    setUser(people["ägare"]);
+    await pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "Ägarens text" }]);
+    await run("savePost", () => postActions.savePost(fd({ siteId: s.id, postId: s.publishedPostId, title: "Ägarens titel" })));
+    await collectionActions.saveEntryAction(s.id, "medarbetare", s.publishedEntryId, { values: { namn: "Anna (ägaren)" } });
+    await run("saveTranslationAction", () => translationActions.saveTranslationAction(s.id, "en", "page", s.homeId, fd({ "block:hero.title": "Owner" })));
+    for (const { label, t } of targets) {
+      const r = await contentActions.scheduleContent(t, tomorrow, "08:00");
+      assert.equal(r.ok, true, `schemalägg ${label}: ${JSON.stringify(r)}`);
+    }
+    // Skribenten (utan publiceringsrätt) sparar i samma utkast.
+    setUser(people.Skribent);
+    const page = await pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "Skribentens text" }]);
+    assert.equal(page.ok && page.mode, "draft");
+    assert.equal(page.ok && page.draft?.scheduledAt, null, "sparsvaret visar att schemaläggningen är borta");
+    await run("savePost", () => postActions.savePost(fd({ siteId: s.id, postId: s.publishedPostId, title: "Skribentens titel" })));
+    const entry = await collectionActions.saveEntryAction(s.id, "medarbetare", s.publishedEntryId, { values: { namn: "Anna (skribenten)" } });
+    assert.equal(entry.ok, true, JSON.stringify(entry));
+    await run("saveTranslationAction", () => translationActions.saveTranslationAction(s.id, "en", "page", s.homeId, fd({ "block:hero.title": "Writer" })));
+    setUser(null);
+    for (const { label, t } of targets) {
+      const draft = await getDraft(t);
+      assert.ok(draft, `utkastet finns kvar (${label})`);
+      assert.equal(draft.scheduledAt, null, `schemaläggningen nollad (${label})`);
+      assert.equal(draft.scheduledBy, null, `scheduled_by nollad (${label})`);
+    }
+    const logs = await db
+      .select({ detail: auditLogs.detail })
+      .from(auditLogs)
+      .where(and(eq(auditLogs.siteId, s.id), eq(auditLogs.action, "content.schedule_canceled")));
+    assert.equal(logs.length, 4, "en aktivitetsrad per borttagen schemaläggning");
+    // Cron/lat publicering långt senare: inget av det ogranskade går live.
+    const { publishDue } = await import("../lib/content/store");
+    const due = await publishDue({ siteId: s.id, now: far });
+    assert.equal(due.published, 0);
+    const [block] = await db.select({ value: blocks.value }).from(blocks).where(eq(blocks.id, s.homeBlockId));
+    assert.equal(block.value, "Hej");
+    const [post] = await db.select({ title: posts.title }).from(posts).where(eq(posts.id, s.publishedPostId));
+    assert.equal(post.title, "Publicerat");
+
+    // Den som HAR publiceringsrätt behåller sin schemaläggning när hen sparar.
+    setUser(people["redaktör"]);
+    assert.equal((await contentActions.scheduleContent(targets[0].t, tomorrow, "08:00")).ok, true);
+    const again = await pageActions.updateBlocks(s.id, [{ blockId: s.homeBlockId, value: "Redaktörens text" }]);
+    setUser(null);
+    assert.ok(again.ok && again.draft?.scheduledAt, "redaktörens sparning behåller schemaläggningen");
+    assert.ok((await getDraft(targets[0].t))?.scheduledAt);
   });
 
   console.log(`\npermissions-db: ${passed} tester gröna (${total} anrop mot actions, ${errorsAfterGuard} fel efter guarden)`);

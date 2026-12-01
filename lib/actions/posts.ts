@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db, posts } from "@/lib/db";
 import { requireEntityAction, requirePostDelete } from "@/lib/permissions/content-guard";
+import { hasPublishRight } from "@/lib/permissions/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { slugify } from "@/components/content/slugify";
 import { logActivity } from "@/lib/audit";
@@ -71,8 +72,10 @@ async function uniqueSlug(siteId: string, base: string, excludeId?: string): Pro
 export async function savePost(formData: FormData): Promise<void> {
   const siteId = readString(formData, "siteId");
   const postId = readString(formData, "postId");
-  const { user } = await requireEntityAction(siteId, { type: "post" }, "save");
+  const access = await requireEntityAction(siteId, { type: "post" }, "save");
+  const { user } = access;
   const actor = { userId: user.id, email: user.email };
+  const canPublish = hasPublishRight(access);
   const draftMode = await getDraftMode(siteId);
 
   const title = readString(formData, "title") || "Namnlöst inlägg";
@@ -108,7 +111,7 @@ export async function savePost(formData: FormData): Promise<void> {
 
     if (draftMode) {
       const next = postDraftFromForm(live.data, { title, slug, excerpt, body, coverImage, coverImageAlt });
-      const result = await saveEntity(ref, next, { draftMode: true, actor, baseRevisionId, live });
+      const result = await saveEntity(ref, next, { draftMode: true, actor, canPublish, baseRevisionId, live });
       revalidatePath(`/admin/sites/${siteId}`, "layout");
       redirect(`/admin/sites/${siteId}/posts/${postId}?${result.ok ? "draftsaved=1" : "error=save"}`);
     }
@@ -129,7 +132,7 @@ export async function savePost(formData: FormData): Promise<void> {
             ? new Date(existing.publishedAt).toISOString()
             : null,
     };
-    const result = await saveEntity(ref, next, { draftMode: false, actor, live });
+    const result = await saveEntity(ref, next, { draftMode: false, actor, canPublish, live });
     if (!result.ok) {
       throw new Error(result.error);
     }
@@ -197,7 +200,8 @@ export async function savePost(formData: FormData): Promise<void> {
  * Ett eventuellt utkast ligger kvar.
  */
 export async function unpublishPost(siteId: string, postId: string): Promise<void> {
-  const { user } = await requireEntityAction(siteId, { type: "post" }, "publish");
+  const access = await requireEntityAction(siteId, { type: "post" }, "publish");
+  const { user } = access;
   const [existing] = await db
     .select()
     .from(posts)
@@ -210,7 +214,7 @@ export async function unpublishPost(siteId: string, postId: string): Promise<voi
     const result = await saveEntity(
       { siteId, type: "post", entityId: postId },
       { ...live.data, published: false },
-      { draftMode: false, actor: { userId: user.id, email: user.email }, live },
+      { draftMode: false, actor: { userId: user.id, email: user.email }, canPublish: hasPublishRight(access), live },
     );
     if (!result.ok) throw new Error(result.error);
     await logActivity({

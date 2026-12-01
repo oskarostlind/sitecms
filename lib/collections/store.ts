@@ -123,6 +123,8 @@ export type SaveEntryInput = {
   /** Fältvärden (formulärets EditorValues eller motsvarande). */
   values: Record<string, unknown>;
   actor: StoreActor;
+  /** Har användaren publiceringsrätt (lib/permissions/guard.ts hasPublishRight)? Utan den nollas en schemaläggning. */
+  canPublish: boolean;
 };
 
 export type SaveEntryResult =
@@ -208,7 +210,13 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
   if (!live) return { ok: false, error: NOT_FOUND };
   let result: Awaited<ReturnType<typeof saveEntity<"entry">>>;
   try {
-    result = await saveEntity(ref!, document, { draftMode, actor: contentActor, baseRevisionId: input.baseRevisionId ?? null, live });
+    result = await saveEntity(ref!, document, {
+      draftMode,
+      actor: contentActor,
+      canPublish: input.canPublish,
+      baseRevisionId: input.baseRevisionId ?? null,
+      live,
+    });
   } catch (err) {
     if (isUniqueViolation(err)) {
       return { ok: false, error: "Webbadressen används redan av en annan post. Välj en annan och spara igen.", fieldErrors: { slug: "Används redan." } };

@@ -5,6 +5,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { blocks, pages } from "@/lib/db/schema";
 import { checkBlocksAction } from "@/lib/permissions/content-guard";
+import { hasPublishRight } from "@/lib/permissions/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import type { BlockSnapshot } from "@/lib/undo-data";
@@ -95,7 +96,13 @@ export async function updateBlocks(
       if (!live) continue;
       const draft = draftMode ? await getDraft(ref) : null;
       const next = applyPagePatch(draft?.data ?? live.data, patch);
-      const result = await saveEntity(ref, next, { draftMode, actor, baseRevisionId: options.baseRevisionId ?? null, live });
+      const result = await saveEntity(ref, next, {
+        draftMode,
+        actor,
+        canPublish: hasPublishRight(check.access),
+        baseRevisionId: options.baseRevisionId ?? null,
+        live,
+      });
       if (!result.ok) return { ok: false, error: result.error };
       if (result.mode === "draft") {
         draftState = result.draft

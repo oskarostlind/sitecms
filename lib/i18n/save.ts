@@ -37,6 +37,8 @@ export type SaveTranslationInput<T extends ViewEntityType = ViewEntityType> = {
   /** Läser ett formulärvärde per fältnamn (TranslatableField.name). */
   read: (name: string) => string | null;
   user: { id: string; email: string };
+  /** Har användaren publiceringsrätt (lib/permissions/guard.ts hasPublishRight)? Utan den nollas en schemaläggning. */
+  canPublish: boolean;
   /** Revisionen redigeraren laddades mot (utkastets bas, konfliktkontroll vid publicering). */
   baseRevisionId?: string | null;
 };
@@ -79,7 +81,7 @@ export async function saveTranslation(input: SaveTranslationInput): Promise<Save
   const actor = { userId: input.user.id, email: input.user.email };
   let result: Awaited<ReturnType<typeof saveEntity>>;
   try {
-    result = await saveEntity(ref, data as never, { draftMode, actor, baseRevisionId: input.baseRevisionId ?? null });
+    result = await saveEntity(ref, data as never, { draftMode, actor, canPublish: input.canPublish, baseRevisionId: input.baseRevisionId ?? null });
   } catch (err) {
     if (err instanceof TranslationDataError) return { ok: false, error: "invalid" };
     throw err;

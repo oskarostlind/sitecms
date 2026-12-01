@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db, seoMeta } from "@/lib/db";
 import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { requireEntityAction } from "@/lib/permissions/content-guard";
+import { hasPublishRight } from "@/lib/permissions/guard";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getTodaySeoScoreRow, runSeoScore } from "@/lib/seo-score";
@@ -70,7 +71,8 @@ export async function updateSeoMeta(
   seoId: string,
   formData: FormData,
 ): Promise<void> {
-  const { user } = await requireEntityAction(siteId, { type: "seo" }, "save");
+  const access = await requireEntityAction(siteId, { type: "seo" }, "save");
+  const { user } = access;
 
   const title = readString(formData, "title") || null;
   const description = readString(formData, "description") || null;
@@ -91,7 +93,7 @@ export async function updateSeoMeta(
   const result = await saveEntity(
     { siteId, type: "seo", entityId: existing.pageSlug },
     { title, description, ogImage },
-    { draftMode, actor: { userId: user.id, email: user.email }, baseRevisionId },
+    { draftMode, actor: { userId: user.id, email: user.email }, canPublish: hasPublishRight(access), baseRevisionId },
   );
   if (!result.ok) {
     throw new Error(result.error);

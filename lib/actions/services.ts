@@ -8,7 +8,7 @@ import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getDraft, getDraftMode, loadLive, saveEntity, type LiveEntity } from "@/lib/content/store";
 import { servicesEntityId, type ServiceItem, type ServicesData } from "@/lib/content/model";
-import type { AuthUser } from "@/lib/guard";
+import { hasPublishRight, type SiteAccessDetails } from "@/lib/permissions/guard";
 
 /**
  * Tjänster & priser. Hela listan är en enhet (docs/RELEASE-1.0.md fas 1):
@@ -37,14 +37,15 @@ async function currentList(siteId: string): Promise<{ draftMode: boolean; live: 
 
 async function saveList(
   siteId: string,
-  user: AuthUser,
+  access: SiteAccessDetails,
   current: { draftMode: boolean; live: LiveEntity<"services"> },
   items: ServiceItem[],
 ): Promise<void> {
   const next: ServicesData = { items };
   const result = await saveEntity(servicesRef(siteId), next, {
     draftMode: current.draftMode,
-    actor: { userId: user.id, email: user.email },
+    actor: { userId: access.user.id, email: access.user.email },
+    canPublish: hasPublishRight(access),
     live: current.live,
   });
   if (!result.ok) throw new Error(result.error);
@@ -54,10 +55,11 @@ async function saveList(
 
 /** Adds a new blank service at the end of the list, ready for inline editing. */
 export async function createService(siteId: string): Promise<void> {
-  const { user } = await requireEntityAction(siteId, { type: "services" }, "save");
+  const access = await requireEntityAction(siteId, { type: "services" }, "save");
+  const { user } = access;
   const current = await currentList(siteId);
 
-  await saveList(siteId, user, current, [
+  await saveList(siteId, access, current, [
     ...current.items,
     { id: randomUUID(), title: "Ny tjänst", description: "", price: "", visible: true },
   ]);
@@ -80,7 +82,8 @@ export async function updateService(
   serviceId: string,
   formData: FormData,
 ): Promise<void> {
-  const { user } = await requireEntityAction(siteId, { type: "services" }, "save");
+  const access = await requireEntityAction(siteId, { type: "services" }, "save");
+  const { user } = access;
 
   const title = readString(formData, "title") || "Namnlös tjänst";
   const description = readString(formData, "description") || null;
@@ -91,7 +94,7 @@ export async function updateService(
   if (current.items.some((item) => item.id === serviceId)) {
     await saveList(
       siteId,
-      user,
+      access,
       current,
       current.items.map((item) => (item.id === serviceId ? { ...item, title, description, price, visible } : item)),
     );
@@ -109,14 +112,15 @@ export async function updateService(
 }
 
 export async function deleteService(siteId: string, serviceId: string): Promise<void> {
-  const { user } = await requireEntityAction(siteId, { type: "services" }, "save");
+  const access = await requireEntityAction(siteId, { type: "services" }, "save");
+  const { user } = access;
   const current = await currentList(siteId);
   const existing = current.items.find((item) => item.id === serviceId);
 
   if (existing) {
     await saveList(
       siteId,
-      user,
+      access,
       current,
       current.items.filter((item) => item.id !== serviceId),
     );
@@ -139,7 +143,8 @@ export async function moveService(
   serviceId: string,
   direction: "up" | "down",
 ): Promise<void> {
-  const { user } = await requireEntityAction(siteId, { type: "services" }, "save");
+  const access = await requireEntityAction(siteId, { type: "services" }, "save");
+  const { user } = access;
   const current = await currentList(siteId);
 
   const index = current.items.findIndex((item) => item.id === serviceId);
@@ -148,7 +153,7 @@ export async function moveService(
   if (index !== -1 && swapIndex >= 0 && swapIndex < current.items.length) {
     const items = [...current.items];
     [items[index], items[swapIndex]] = [items[swapIndex], items[index]];
-    await saveList(siteId, user, current, items);
+    await saveList(siteId, access, current, items);
   }
 
   redirect(`/admin/sites/${siteId}/services`);
