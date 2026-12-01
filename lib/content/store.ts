@@ -15,7 +15,7 @@
  * unique violation och hela batchen rullas tillbaka.
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, isNotNull, lte, ne, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, lte, ne, notInArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { isUniqueViolation, runAtomic, type AtomicQ } from "@/lib/db/atomic";
 import {
@@ -114,6 +114,12 @@ export type DraftRow<T extends EntityType = EntityType> = {
   scheduledAt: Date | null;
   scheduledBy: string | null;
   loggedAt: Date | null;
+  /**
+   * Versionsmarkör: `updated_at` exakt (epoch med mikrosekunder, som text).
+   * Publiceringen tar bara utkastet om markören är oförändrad (claimDraft),
+   * så en sparning som sker under publiceringen aldrig försvinner tyst.
+   */
+  version: string;
 };
 
 export type RevisionRow<T extends EntityType = EntityType> = {
@@ -284,7 +290,13 @@ export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise
 // Utkast och revisioner — läsning
 // ---------------------------------------------------------------------------
 
-function toDraftRow<T extends EntityType>(row: typeof contentDrafts.$inferSelect): DraftRow<T> {
+/** Ny versionsmarkör för ett utkast som skrivs (databasens klocka, mikrosekunder). */
+const draftTimestamp = () => sql`clock_timestamp()` as unknown as Date;
+
+/** `updated_at` som exakt text (timestamptz har mikrosekunder; en JS Date bara millisekunder). */
+const draftVersionSql = sql<string>`extract(epoch from ${contentDrafts.updatedAt})::text`;
+
+function toDraftRow<T extends EntityType>(row: typeof contentDrafts.$inferSelect & { version: string }): DraftRow<T> {
   return {
     id: row.id,
     siteId: row.siteId,
@@ -298,11 +310,16 @@ function toDraftRow<T extends EntityType>(row: typeof contentDrafts.$inferSelect
     scheduledAt: row.scheduledAt,
     scheduledBy: row.scheduledBy,
     loggedAt: row.loggedAt,
+    version: String(row.version),
   };
 }
 
 export async function getDraft<T extends EntityType>(ref: EntityRef<T>): Promise<DraftRow<T> | null> {
-  const [row] = await db.select().from(contentDrafts).where(entityWhere(contentDrafts, ref)).limit(1);
+  const [row] = await db
+    .select({ ...getTableColumns(contentDrafts), version: draftVersionSql })
+    .from(contentDrafts)
+    .where(entityWhere(contentDrafts, ref))
+    .limit(1);
   return row ? toDraftRow<T>(row) : null;
 }
 
@@ -645,16 +662,25 @@ async function withFreeSlug<T extends EntityType>(ref: EntityRef<T>, live: LiveE
   return next;
 }
 
+/** Utkastet som en publicering tar: id + versionsmarkören som lästes (+ förfallotid för schemalagd). */
+type DraftClaim = { draftId: string; version: string; dueAt?: Date };
+
 /**
  * Första satsen i en publicering: tar bort utkastraden och kastar (22012,
- * division med noll) om den redan är borta, så att resten av transaktionen
- * rullas tillbaka. Fungerar likadant i neon-http-batchen och i pg-transaktionen
- * (runAtomic): radlåset från DELETE gör att en samtidig publicering väntar och
- * sedan ser att raden är borta (READ COMMITTED läser om raden efter låset).
+ * division med noll) om den redan är borta ELLER har ändrats sedan den lästes
+ * (versionsmarkören `updated_at`), så att resten av transaktionen rullas
+ * tillbaka. En schemalagd publicering kräver dessutom att utkastet fortfarande
+ * är schemalagt och förfallet. Fungerar likadant i neon-http-batchen och i
+ * pg-transaktionen (runAtomic): radlåset från DELETE gör att en samtidig
+ * publicering eller sparning hinner klart först, och READ COMMITTED läser om
+ * raden efter låset och prövar villkoren mot den nya versionen.
  */
-function claimDraft(q: Q, ref: EntityRef, draftId: string): BatchItem<"pg"> {
+function claimDraft(q: Q, ref: EntityRef, claim: DraftClaim): BatchItem<"pg"> {
+  const due = claim.dueAt
+    ? sql` and ${contentDrafts.scheduledAt} is not null and ${contentDrafts.scheduledAt} <= ${claim.dueAt.toISOString()}::timestamptz`
+    : sql``;
   return q.execute(
-    sql`with claimed as (delete from ${contentDrafts} where ${contentDrafts.id} = ${draftId} and ${contentDrafts.siteId} = ${ref.siteId} returning 1) select 1 / (select count(*)::int from claimed) as claimed`,
+    sql`with claimed as (delete from ${contentDrafts} where ${contentDrafts.id} = ${claim.draftId} and ${contentDrafts.siteId} = ${ref.siteId} and extract(epoch from ${contentDrafts.updatedAt}) = ${claim.version}::numeric${due} returning 1) select 1 / (select count(*)::int from claimed) as claimed`,
   ) as unknown as BatchItem<"pg">;
 }
 
@@ -680,13 +706,14 @@ async function writeLive<T extends EntityType>(
     next: EntityDataMap[T];
     kind: RevisionKind;
     actor: Actor;
-    deleteDraftId?: string;
+    /** Publicering av ett utkast: raden tas (villkorat på versionen) först i transaktionen. */
+    claim?: DraftClaim;
     retry: boolean;
     /** Poster: sätt published/published_at i samma transaktion. */
     publish?: boolean;
   },
 ): Promise<
-  { ok: true; revisionId: string; previousRevisionId: string | null } | { ok: false; conflict: true } | { ok: false; alreadyPublished: true }
+  { ok: true; revisionId: string; previousRevisionId: string | null } | { ok: false; conflict: true } | { ok: false; claimLost: true }
 > {
   let live = input.live;
   for (let attempt = 0; attempt < (input.retry ? 2 : 1); attempt += 1) {
@@ -699,7 +726,7 @@ async function writeLive<T extends EntityType>(
         // på radlåset och får sedan 0 rader → division med noll → rollback, så
         // samma utkast kan aldrig publiceras två gånger — inte heller när den
         // andra läste senaste revisionen efter att den första skrivit.
-        ...(input.deleteDraftId ? [claimDraft(q, ref, input.deleteDraftId)] : []),
+        ...(input.claim ? [claimDraft(q, ref, input.claim)] : []),
         ...applyQueries(q, ref, live.data, input.next, {
           publish: input.publish,
           actorId: input.actor?.userId ?? null,
@@ -707,11 +734,12 @@ async function writeLive<T extends EntityType>(
         }),
         revisionInsert(q, ref, { id: revisionId, data: input.next, kind: input.kind, parent, actor: input.actor }),
         // "Begär publicering" (fas 4) är besvarad när utkastet publiceras.
-        ...(input.deleteDraftId ? [publishRequestDelete(q, ref)] : []),
+        ...(input.claim ? [publishRequestDelete(q, ref)] : []),
       ]);
       return { ok: true, revisionId, previousRevisionId: parent };
     } catch (err) {
-      if (input.deleteDraftId && isDivisionByZero(err)) return { ok: false, alreadyPublished: true };
+      // Utkastet är borta (publicerat av någon annan) eller ändrat sedan det lästes.
+      if (input.claim && isDivisionByZero(err)) return { ok: false, claimLost: true };
       if (!isUniqueViolation(err)) throw err;
       const fresh = await loadLive(ref);
       if (!fresh) return { ok: false, conflict: true };
@@ -805,7 +833,8 @@ export async function saveEntity<T extends EntityType>(
       data: plan.data,
       baseRevisionId: base,
       updatedBy: options.actor?.userId ?? null,
-      updatedAt: now,
+      // clock_timestamp(): mikrosekunder — versionsmarkören som publiceringen villkoras på.
+      updatedAt: draftTimestamp(),
       loggedAt: logDue ? now : null,
     })
     .onConflictDoUpdate({
@@ -813,7 +842,7 @@ export async function saveEntity<T extends EntityType>(
       set: {
         data: plan.data,
         updatedBy: options.actor?.userId ?? null,
-        updatedAt: now,
+        updatedAt: draftTimestamp(),
         ...(logDue ? { loggedAt: now } : {}),
         // Samma sats som texten skrivs: ingen schemalagd publicering av ogranskad text.
         ...(clearSchedule ? { scheduledAt: null, scheduledBy: null } : {}),
@@ -913,14 +942,53 @@ function mergeForPublish<T extends EntityType>(
  * utkastet, i EN transaktion. Kontrollerar base_revision_id mot senaste
  * revisionen (konflikt om någon annan publicerat emellan) om inte `force`.
  * Ett opublicerat inlägg utan utkast kan också publiceras (publiceras som det är).
+ *
+ * Ändras utkastet medan publiceringen pågår (någon sparar) tas det inte —
+ * claimDraft villkoras på versionen som lästes. Då läses utkastet om och
+ * publiceringen görs en gång till mot den nya versionen när `retryOnChange`
+ * är satt (schemalagd publicering, "Publicera alla"); annars blir det en
+ * konflikt. Ingen sparning försvinner tyst och en äldre version går aldrig
+ * live över en nyare.
  */
 export async function publishDraft<T extends EntityType>(
   ref: EntityRef<T>,
-  options: { actor: Actor; force?: boolean; kind?: "publish" | "scheduled"; skipRevalidate?: boolean; now?: Date },
+  options: {
+    actor: Actor;
+    force?: boolean;
+    kind?: "publish" | "scheduled";
+    skipRevalidate?: boolean;
+    now?: Date;
+    /** Försök en gång till om utkastet ändrades under publiceringen. Standard: på för `kind: "scheduled"`. */
+    retryOnChange?: boolean;
+  },
 ): Promise<PublishResult> {
+  const kind = options.kind ?? "publish";
+  const retryOnChange = options.retryOnChange ?? kind === "scheduled";
+  const first = await publishDraftOnce(ref, options);
+  if (first !== "changed") return first;
+  if (retryOnChange) {
+    const second = await publishDraftOnce(ref, options);
+    if (second !== "changed") return second;
+  }
+  return {
+    ok: false,
+    code: "conflict",
+    error: "Utkastet ändrades medan det publicerades. Ladda om sidan och försök igen.",
+  };
+}
+
+async function publishDraftOnce<T extends EntityType>(
+  ref: EntityRef<T>,
+  options: { actor: Actor; force?: boolean; kind?: "publish" | "scheduled"; skipRevalidate?: boolean; now?: Date },
+): Promise<PublishResult | "changed"> {
   const now = options.now ?? new Date();
   const live = await loadLive(ref);
   const draft = await getDraft(ref);
+  const kind = options.kind ?? "publish";
+  if (kind === "scheduled" && (!draft?.scheduledAt || draft.scheduledAt.getTime() > now.getTime())) {
+    // Schemaläggningen togs bort (t.ex. av en sparning utan publiceringsrätt) eller flyttades.
+    return { ok: false, code: "no-draft", error: "Utkastet är inte schemalagt längre." };
+  }
   if (!live) {
     // Enheten har tagits bort — ett kvarlämnat utkast kan aldrig publiceras.
     if (draft) await db.delete(contentDrafts).where(and(eq(contentDrafts.id, draft.id), eq(contentDrafts.siteId, ref.siteId)));
@@ -965,19 +1033,21 @@ export async function publishDraft<T extends EntityType>(
     }
   }
 
-  const kind = options.kind ?? "publish";
   const result = await writeLive(ref, {
     live,
     next,
     kind,
     actor: options.actor,
-    deleteDraftId: draft?.id,
+    claim: draft ? { draftId: draft.id, version: draft.version, ...(kind === "scheduled" ? { dueAt: now } : {}) } : undefined,
     retry: false,
     publish: ref.type === "entry" && !isTranslationRef(ref),
   });
-  if (!result.ok && "alreadyPublished" in result) {
-    // En samtidig publicering (cron + lat, två flikar) hann före med samma utkast.
-    return { ok: false, code: "no-draft", error: "Utkastet har redan publicerats." };
+  if (!result.ok && "claimLost" in result) {
+    // Antingen hann en samtidig publicering (cron + lat, två flikar) före med samma
+    // utkast, eller så sparade någon i utkastet medan vi publicerade.
+    const current = await getDraft(ref);
+    if (!current || current.id !== draft?.id) return { ok: false, code: "no-draft", error: "Utkastet har redan publicerats." };
+    return "changed";
   }
   if (!result.ok) {
     return {
@@ -1260,7 +1330,7 @@ export async function restoreRevision(
       })
       .onConflictDoUpdate({
         target: [contentDrafts.siteId, contentDrafts.entityType, contentDrafts.entityId, contentDrafts.locale],
-        set: { data: next, baseRevisionId: latest, updatedBy: options.actor?.userId ?? null, updatedAt: new Date(), scheduledAt: null, scheduledBy: null },
+        set: { data: next, baseRevisionId: latest, updatedBy: options.actor?.userId ?? null, updatedAt: draftTimestamp(), scheduledAt: null, scheduledBy: null },
       });
   } else {
     const result = await writeLive(ref, { live, next, kind: "restore", actor: options.actor, retry: true });
@@ -1412,7 +1482,7 @@ export async function resolveAllDrafts(
       done += 1;
       continue;
     }
-    const result = await publishDraft(ref, { actor, force: true, skipRevalidate: true });
+    const result = await publishDraft(ref, { actor, force: true, skipRevalidate: true, retryOnChange: true });
     if (result.ok) done += 1;
     else if (result.code === "not-found") done += 1;
     else failed += 1;

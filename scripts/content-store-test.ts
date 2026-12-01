@@ -18,6 +18,7 @@ config({ path: ".env.local" });
 
 import assert from "node:assert/strict";
 import { and, eq, inArray } from "drizzle-orm";
+import { Client as PgClient } from "pg";
 import { db } from "../lib/db";
 import {
   apiKeys,
@@ -213,6 +214,57 @@ async function main() {
       assert.equal(await getDraft(pageRef), null, `runda ${round}: utkastet är borta`);
       assert.equal(await blockValue("hero.title"), `Runda ${round}`);
     }
+  });
+  await test("granskning 2: en sparning medan publiceringen pågår försvinner inte, och den gamla versionen går inte live", async () => {
+    // En annan anslutning sparar i utkastet och håller radlåset tills publiceringen
+    // har hunnit läsa den gamla versionen och står och väntar på låset i claimDraft.
+    let liveNow = (await loadLive(pageRef))!.data as PageData;
+    const draftPayload = (value: string) => JSON.stringify(applyPagePatch(liveNow, [{ key: "hero.title", value }]));
+    async function saveDuringPublish(publish: () => Promise<Awaited<ReturnType<typeof publishDraft>>>, newer: string) {
+      const other = new PgClient({ connectionString: process.env.DATABASE_URL });
+      await other.connect();
+      try {
+        await other.query("begin");
+        await other.query("update content_drafts set data = $1::jsonb, updated_at = clock_timestamp() where site_id = $2 and entity_type = 'page' and entity_id = $3 and locale = ''", [
+          draftPayload(newer),
+          siteA.id,
+          pageA.id,
+        ]);
+        const pending = publish();
+        // Vänta tills publiceringen blockeras av radlåset (den har då läst den gamla versionen).
+        for (let i = 0; i < 200; i += 1) {
+          const { rows } = await other.query("select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'");
+          if (rows[0].n > 0) break;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        await other.query("commit");
+        return await pending;
+      } finally {
+        await other.end();
+      }
+    }
+
+    // Manuell publicering → konflikt, den nyare sparningen ligger kvar som utkast, live orört.
+    liveNow = (await loadLive(pageRef))!.data as PageData;
+    const before = await blockValue("hero.title");
+    await saveEntity(pageRef, applyPagePatch(liveNow, [{ key: "hero.title", value: "Gammal version" }]), { canPublish: true, draftMode: true, actor });
+    const manual = await saveDuringPublish(() => publishDraft(pageRef, { actor, force: true, skipRevalidate: true }), "Nyare version");
+    assert.ok(!manual.ok && manual.code === "conflict", JSON.stringify(manual));
+    assert.equal(await blockValue("hero.title"), before, "den gamla versionen gick inte live");
+    const kept = await getDraft(pageRef);
+    assert.equal((kept?.data as PageData | null)?.blocks["hero.title"].value, "Nyare version", "sparningen finns kvar");
+
+    // Schemalagd publicering → läser om och publicerar den nyare versionen.
+    await scheduleDraft(pageRef, new Date(Date.now() + 5 * 60 * 1000), { actor });
+    await saveEntity(pageRef, applyPagePatch(liveNow, [{ key: "hero.title", value: "Gammal schemalagd" }]), { canPublish: true, draftMode: true, actor });
+    const later = new Date(Date.now() + 10 * 60 * 1000);
+    const scheduled = await saveDuringPublish(
+      () => publishDraft(pageRef, { actor, force: true, kind: "scheduled", skipRevalidate: true, now: later }),
+      "Nyare schemalagd",
+    );
+    assert.ok(scheduled.ok, JSON.stringify(scheduled));
+    assert.equal(await blockValue("hero.title"), "Nyare schemalagd");
+    assert.equal(await getDraft(pageRef), null);
   });
 
   console.log("schemaläggning");
