@@ -44,7 +44,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Vid vald tid, med några minuters fördröjning. Tiden måste ligga minst två minuter och högst ett år fram. Ett jobb publicerar förfallna utkast var femte minut, och varje anrop till content-, posts- och collections-API:t publicerar sajtens förfallna utkast först. När något publicerats skickas webhooken som vanligt. Kan ett utkast inte publiceras, till exempel för att ett obligatoriskt fält i en post är tomt, tas schemaläggningen bort och utkastet ligger kvar.",
+          text: "Vid vald tid, inom någon minut. Tiden måste ligga minst två minuter och högst ett år fram. Ett jobb startas vid den schemalagda tiden och publicerar förfallna utkast, och varje anrop till content-, posts- och collections-API:t publicerar sajtens förfallna utkast först. När något publicerats skickas webhooken som vanligt. Kan ett utkast inte publiceras, till exempel för att ett obligatoriskt fält i en post är tomt, tas schemaläggningen bort och utkastet ligger kvar.",
         },
         {
           type: "warning",
@@ -116,7 +116,7 @@ const page: ContentPage = {
     },
     {
       q: "Hur exakt publiceras ett schemalagt utkast?",
-      a: "Vid vald tid, med några minuters fördröjning. Ett jobb körs var femte minut, och anrop till content-, posts- och collections-API:t publicerar förfallna utkast först.",
+      a: "Vid vald tid, inom någon minut. Ett jobb startas vid den schemalagda tiden, och anrop till content-, posts- och collections-API:t publicerar förfallna utkast först.",
     },
     {
       q: "Kan inlägg förhandsgranskas på kundsajten?",

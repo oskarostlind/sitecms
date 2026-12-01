@@ -273,7 +273,7 @@ const FEATURES: FeatureCard[] = [
     icon: Icons.draft,
     title: "Utkast & schemalagd publicering",
     description:
-      "Med utkastläge sparas ändringar som utkast och syns först när någon publicerar dem. Ett utkast kan också publiceras vid vald tid, med några minuters fördröjning.",
+      "Med utkastläge sparas ändringar som utkast och syns först när någon publicerar dem. Ett utkast kan också publiceras vid vald tid.",
     links: [
       { href: "/funktioner/utkast-och-publicering", label: "Utkast och publicering" },
       { href: "/funktioner/schemalagd-publicering", label: "Schemalagd publicering" },
@@ -383,7 +383,7 @@ const LANDING_FAQ = [
   },
   {
     q: "Kan kunden spara utkast och schemalägga publicering?",
-    a: "Ja. Med utkastläge sparas ändringar som utkast och syns på sajten först när någon publicerar dem. Utkastläget väljs per sajt: nya sajter har det på, befintliga av. Ett utkast kan schemaläggas till en vald tid, upp till ett år fram, och publiceras då med några minuters fördröjning. Tidigare versioner går att jämföra och återställa.",
+    a: "Ja. Med utkastläge sparas ändringar som utkast och syns på sajten först när någon publicerar dem. Utkastläget väljs per sajt: nya sajter har det på, befintliga av. Ett utkast kan schemaläggas till en vald tid, upp till ett år fram, och publiceras då vid den tiden. Tidigare versioner går att jämföra och återställa.",
   },
   {
     q: "Stöder sitecms flera språk?",

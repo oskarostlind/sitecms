@@ -140,7 +140,7 @@ export const EN_HOME: ContentPage = {
           type: "ul",
           items: [
             "**Drafts and publishing:** with draft mode, changes are saved as drafts and go live when someone publishes. Draft mode is chosen per site.",
-            "**Scheduled publishing:** publish a draft at a chosen time, with a few minutes' delay.",
+            "**Scheduled publishing:** publish a draft at a chosen time.",
             `**Version history:** the ${LIMITS.revisionCount} latest versions of every item, and everything from the last ${LIMITS.revisionDays} days, can be compared and restored.`,
             `**Multiple languages:** up to ${LIMITS.locales} languages per site, translated field by field and fetched with \`?locale=\`.`,
             `**Custom content types:** up to ${LIMITS.collections} collections per site, ${LIMITS.fields} fields each and ${entries} entries per collection.`,
@@ -731,7 +731,7 @@ const cms = createSitecms({ locale: "en" }); // or for every call`,
           items: [
             "Live preview in the panel shows saved drafts and unsaved changes, for pages. It uses a short-lived preview token that the package handles for you.",
             "Posts and collection entries cannot be previewed on the customer's own site, because their endpoints take no preview token. Drafts of them are visible in the panel only.",
-            "Scheduled drafts are published at the chosen time, with a few minutes' delay. A site whose subscription has lapsed does not publish them until it is unlocked.",
+            "Scheduled drafts are published at the chosen time, within a minute or so. A site whose subscription has lapsed does not publish them until it is unlocked.",
             `Version history keeps the ${LIMITS.revisionCount} latest versions of each item and everything from the last ${LIMITS.revisionDays} days.`,
           ],
         },
@@ -830,7 +830,7 @@ export const EN_FEATURES: ContentPage = {
           head: ["Feature", "In short", "Limit"],
           rows: [
             ["Drafts and publishing", "Changes are saved as drafts and go live when someone publishes. Chosen per site.", "New sites have it on, existing sites off"],
-            ["Scheduled publishing", "A draft goes live at a chosen time, with a few minutes' delay.", "2 minutes to 1 year ahead"],
+            ["Scheduled publishing", "A draft goes live at a chosen time, within a minute or so.", "2 minutes to 1 year ahead"],
             ["Version history", "Every publication is a version that can be compared and restored.", `${LIMITS.revisionCount} latest versions and everything from the last ${LIMITS.revisionDays} days, per item`],
             ["Multiple languages", "Content is translated field by field and fetched with `?locale=`.", `${LIMITS.locales} languages per site`],
             ["Custom content types", "The developer declares collections such as team members or case studies.", `${LIMITS.collections} collections, ${LIMITS.fields} fields each, ${entries} entries per collection`],
@@ -881,12 +881,12 @@ export const EN_FEATURES: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Instead of publishing now, the editor picks a date and time (Swedish time in the panel) and the draft goes live then, with a few minutes' delay. The time must be at least 2 minutes ahead and at most one year ahead. A scheduled draft can be cancelled until it has been published.",
+          text: "Instead of publishing now, the editor picks a date and time (Swedish time in the panel) and the draft goes live then, within a minute or so. The time must be at least 2 minutes ahead and at most one year ahead. A scheduled draft can be cancelled until it has been published.",
         },
         {
           type: "ul",
           items: [
-            "A scheduled job checks every few minutes and publishes everything that is due. Any request to the content, posts or collections API and any panel load for the site also publishes due drafts first, so a due draft does not wait for the next job.",
+            "A job is started at the scheduled time and publishes everything that is due. Any request to the content, posts or collections API and any panel load for the site also publishes due drafts first, so a due draft goes out even if the job is delayed.",
             "If a draft cannot be published when its time comes, for example because a required field in an entry is empty, the schedule is removed and the draft stays unpublished.",
             "If someone without the permission to publish saves a scheduled draft, the schedule is removed. Someone who may publish can keep editing it and the time stays.",
             "It works on drafts and on unpublished posts and entries. Scheduling needs the permission to publish.",
@@ -1034,7 +1034,7 @@ export const EN_FEATURES: ContentPage = {
     },
     {
       q: "Can I schedule a post to go live later?",
-      a: "Yes. Pick a time between 2 minutes and one year ahead. The post is published at that time, with a few minutes' delay.",
+      a: "Yes. Pick a time between 2 minutes and one year ahead. The post is published at that time, within a minute or so.",
     },
     {
       q: "How long is the version history kept?",

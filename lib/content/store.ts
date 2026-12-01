@@ -45,6 +45,7 @@ import { getTranslation } from "@/lib/i18n/store";
 import { logActivity } from "@/lib/audit";
 import { isSiteLocked } from "@/lib/billing/guard";
 import { triggerSiteRevalidation, triggerSiteRevalidationInBackground } from "@/lib/revalidate";
+import { ceilToMinute, schedulePublishWake } from "@/lib/qstash";
 import {
   DEFAULT_LOCALE_KEY,
   servicesEntityId,
@@ -1176,6 +1177,12 @@ export async function scheduleDraft(
     .set({ scheduledAt: at, scheduledBy: options.actor?.userId ?? null })
     .where(and(eq(contentDrafts.id, draft.id), eq(contentDrafts.siteId, ref.siteId)));
 
+  // Beställ en väckning av /api/cron/publish vid `at` (QStash). Den enda platsen där
+  // scheduled_at sätts till ett datum — alla enhetstyper och språk går hit. Väntas in så
+  // att anropet inte klipps när funktionen avslutas; kastar aldrig ("failed" loggas), och
+  // utan QStash-nycklar eller längre fram än 7 dagar tar lat publicering + dagliga cronen över.
+  await schedulePublishWake(at, { now });
+
   if (options.actor) {
     await logActivity({
       userId: options.actor.userId,
@@ -1216,6 +1223,26 @@ export async function hasDueDrafts(siteId: string, now: Date = new Date()): Prom
     .where(and(eq(contentDrafts.siteId, siteId), isNotNull(contentDrafts.scheduledAt), lte(contentDrafts.scheduledAt, now)))
     .limit(1);
   return rows.length > 0;
+}
+
+/**
+ * Distinkta publiceringstider (avrundade uppåt till hel minut) för schemalagda utkast
+ * inom `withinMs` efter `now`, på alla sajter. Dagliga cronen beställer en QStash-väckning
+ * per tid: det täcker utkast schemalagda längre fram än QStash-gränsen (7 dagar) och läker
+ * tappade leveranser. Låsta sajter tas med; publishDue hoppar över dem vid leveransen.
+ */
+export async function scheduledWakeTimes(options: { now?: Date; withinMs: number }): Promise<Date[]> {
+  const now = options.now ?? new Date();
+  const until = new Date(now.getTime() + options.withinMs);
+  const rows = await db
+    .selectDistinct({ at: contentDrafts.scheduledAt })
+    .from(contentDrafts)
+    .where(and(isNotNull(contentDrafts.scheduledAt), gt(contentDrafts.scheduledAt, now), lte(contentDrafts.scheduledAt, until)));
+  const minutes = new Set<number>();
+  for (const { at } of rows) if (at) minutes.add(ceilToMinute(at).getTime());
+  return Array.from(minutes)
+    .sort((a, b) => a - b)
+    .map((ms) => new Date(ms));
 }
 
 export type PublishDueSummary = {

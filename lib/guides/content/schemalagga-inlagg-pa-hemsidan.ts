@@ -117,7 +117,7 @@ const guide: Guide = {
       blocks: [
         {
           type: "p",
-          text: "I sitecms kräver schemaläggning att sajten har utkastläge, vilket nya sajter har från början. Du sparar ändringen, klickar på Schemalägg och väljer tid. Publiceringen sker med några minuters fördröjning efter vald tid, även om ingen är inloggad. Den som får publicera kan fortsätta ändra i utkastet utan att tiden ändras, och det som går ut är utkastet som det ser ut när tiden inträffar.",
+          text: "I sitecms kräver schemaläggning att sajten har utkastläge, vilket nya sajter har från början. Du sparar ändringen, klickar på Schemalägg och väljer tid. Publiceringen sker vid vald tid, inom någon minut, även om ingen är inloggad. Den som får publicera kan fortsätta ändra i utkastet utan att tiden ändras, och det som går ut är utkastet som det ser ut när tiden inträffar.",
         },
         {
           type: "p",
@@ -142,7 +142,7 @@ const guide: Guide = {
     },
     {
       q: "Varför kom mitt inlägg ut några minuter för sent?",
-      a: "Schemalagd publicering sker inte alltid på sekunden. I sitecms sker den med några minuters fördröjning, och en statiskt byggd sajt behöver dessutom byggas om. Schemalägg några minuter tidigare när tiden är viktig.",
+      a: "Schemalagd publicering sker inte alltid på sekunden. I sitecms sker den inom någon minut efter vald tid, och en statiskt byggd sajt behöver dessutom byggas om. Schemalägg några minuter tidigare när tiden är viktig.",
     },
     {
       q: "Kan en kampanj försvinna av sig själv?",

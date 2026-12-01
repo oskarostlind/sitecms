@@ -217,7 +217,7 @@ async function main() {
   const siteUrl = `http://${SITE_HOST}:${sitePort}`;
   const base = cleanEnv();
   // Cron-routerna (/api/cron/*) kräver CRON_SECRET; slumpas per körning så att schemaläggnings-
-  // scenariot kan anropa /api/cron/publish som Vercel Cron gör.
+  // scenariot kan anropa GET /api/cron/publish manuellt (i drift väcker QStash routen via POST).
   const cronSecret = randomSecret(24);
 
   // 1. Postgres -------------------------------------------------------------
