@@ -10,6 +10,8 @@
  * next-typer — gör om det om du ändrar något.
  */
 
+import { FRAMEWORKS } from "./site-facts";
+
 export type SnippetContext = {
   /** Bas-URL till sitecms, utan avslutande snedstreck. */
   apiUrl: string;
@@ -272,26 +274,18 @@ export async function POST(request: Request) {
 
 /**
  * Paketet och kommandot per ramverk, i den ordning de visas i prompten och
- * i INTEGRATION_DOCS. Kraven är avskrivna från packages/<paket>/package.json
- * (peerDependencies) — samma som FRAMEWORKS i lib/site-facts.ts, men här
- * utan import så att filen förblir fri från beroenden (panelen importerar den).
+ * i INTEGRATION_DOCS. Härlett ur FRAMEWORKS i lib/site-facts.ts (som
+ * scripts/check-public.ts jämför med packages/<paket>/package.json).
  */
-export const FRAMEWORK_PACKAGES: readonly { framework: string; pkg: string; init: string; requires: string }[] = [
-  { framework: "Next.js", pkg: "sitecms-next", init: "npx sitecms-next init", requires: "Next.js 14.2 eller senare med App Router" },
-  { framework: "Astro", pkg: "sitecms-astro", init: "npx sitecms-astro init", requires: "Astro 5 eller senare" },
-  { framework: "Nuxt", pkg: "sitecms-nuxt", init: "npx sitecms-nuxt init", requires: "Nuxt 4" },
-  { framework: "SvelteKit", pkg: "sitecms-sveltekit", init: "npx sitecms-sveltekit init", requires: "SvelteKit 2 med Svelte 5" },
-  { framework: "Annat eller inget ramverk", pkg: "sitecms-js", init: "npx sitecms-js init", requires: "Node 18.17 eller senare" },
-];
+export const FRAMEWORK_PACKAGES: readonly { framework: string; pkg: string; init: string; requires: string }[] = FRAMEWORKS.map((f) => ({
+  framework: f.key === "js" ? "Annat eller inget ramverk" : f.name,
+  pkg: f.pkg,
+  init: f.init,
+  requires: f.key === "js" ? `Node ${f.node} eller senare` : f.requires,
+}));
 
-/** Node-kravet ordagrant ur `engines` i packages/<paket>/package.json (Astro och Nuxt har intervall). */
-export const NODE_ENGINES: Readonly<Record<string, string>> = {
-  "sitecms-next": ">=18.17",
-  "sitecms-astro": "^18.17.1 || ^20.3.0 || >=22.0.0",
-  "sitecms-nuxt": "^20.19.0 || >=22.12.0",
-  "sitecms-sveltekit": ">=18.17",
-  "sitecms-js": ">=18.17",
-};
+/** Node-kravet ordagrant ur `engines` i packages/<paket>/package.json (via FRAMEWORKS). */
+export const NODE_ENGINES: Readonly<Record<string, string>> = Object.fromEntries(FRAMEWORKS.map((f) => [f.pkg, f.engines]));
 
 /** Kopierbar instruktion. Innehåller aldrig någon nyckel. Fungerar för alla ramverk. */
 export function aiPromptSnippet(): string {

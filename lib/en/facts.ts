@@ -23,7 +23,7 @@ export const EN_FRAMEWORK_REQUIRES: Record<(typeof FRAMEWORKS)[number]["key"], s
   nextjs: "Next.js 14.2 or later with the App Router",
   astro: "Astro 5 or later",
   nuxt: "Nuxt 4",
-  sveltekit: "SvelteKit 2 with Svelte 5",
+  sveltekit: "SvelteKit 2 or 3 with Svelte 5",
   js: "No framework needed",
 };
 
@@ -87,16 +87,19 @@ export const EN_INCLUDED: readonly string[] = [
   "npm packages for Next.js, Astro, Nuxt, SvelteKit and plain JavaScript, and an open API",
 ];
 
-/** What sitecms does not do, as one list for the English pages (mirror of the Swedish limits). */
+/**
+ * What sitecms does not do: the one English list, mirroring US_LIMITS in
+ * lib/compare/us.ts item by item. Used on the English pages, the English
+ * comparisons (as US_LIMITS_EN) and /en/llms.txt.
+ */
 export const EN_LIMITS: readonly string[] = [
-  "It is not a website builder and has no drag-and-drop page builder. The editor fills in fields, and the developer owns the layout.",
-  "It is not an e-commerce system.",
-  `The panel is in Swedish only. "Multiple languages" means translated content (up to ${LIMITS.locales} languages per site), not an English interface. Routing, language switcher and hreflang tags on the customer's site are the developer's job.`,
-  "No GraphQL API and no relations between custom content types. Option labels in select fields are not translated.",
-  "Posts cannot be previewed on the customer's own site. The panel's live preview covers pages.",
-  "It does not work for WordPress, Wix or Squarespace sites.",
-  "It is offered as a hosted service and cannot be run on your own server.",
-  "A young product with one developer behind it. There are no large customer cases or certifications to lean on, and support is in Swedish.",
+  "Offered only as a service and cannot be run on your own server. The npm packages are MIT-licensed, the panel and the API are not.",
+  "Not a website builder and no drag-and-drop page builder: the editor fills in fields and the developer owns the layout. Not an e-commerce system, and it does not work for WordPress, Wix or Squarespace sites.",
+  `No relations between content types and no GraphQL API. Custom content types have fixed limits: ${LIMITS.collections} collections, ${LIMITS.fields} fields and ${LIMITS.entries.toLocaleString("en-GB")} entries per collection.`,
+  `The panel and support are in Swedish only. Multiple languages (up to ${LIMITS.locales}) apply to the content, routing and hreflang on the site are built by the developer, and select option labels are not translated.`,
+  "Only pages can be previewed on the customer's site, not posts or entries in custom content types. Scheduled publishing happens with a delay of a few minutes.",
+  "No multi-step approval workflow. A role without the right to publish can save drafts and request publishing, and that is all.",
+  `A young product with one developer behind it, without large customer cases or certifications to lean on. The ${FRAMEWORKS.filter((f) => f.key !== "nextjs" && f.key !== "js").map((f) => f.name).join(", ").replace(/, ([^,]+)$/, " and $1")} packages are new (version ${FRAMEWORKS.find((f) => f.key === "astro")?.version ?? "0.1.0"}).`,
 ];
 /** The honest part, stated up front on every English page that needs it. */
 export const EN_LANGUAGE_NOTE =

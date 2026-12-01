@@ -53,7 +53,7 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: "Du kan fortsätta ändra i ett schemalagt utkast och spara. Det som publiceras är utkastet som det ser ut när tiden inträffar. Återställer du en äldre version från [historiken](/funktioner/versionshistorik) ersätter den utkastet och schemaläggningen tas bort.",
+          text: "Den som får publicera kan fortsätta ändra i ett schemalagt utkast och spara utan att tiden ändras. Det som publiceras är utkastet som det ser ut när tiden inträffar. Sparar någon utan publiceringsrätt i utkastet tas schemaläggningen bort, och någon som får publicera behöver schemalägga eller publicera igen. Återställer du en äldre version från [historiken](/funktioner/versionshistorik) ersätter den utkastet och schemaläggningen tas bort.",
         },
       ],
     },
@@ -63,7 +63,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Vid vald tid, med några minuters fördröjning. En schemalagd körning på servern publicerar utkast vars tid har passerat. Dessutom publiceras förfallna utkast när panelen öppnas för sajten och när sajten hämtar innehåll eller inlägg från API:t, så en publicering blir inte liggande om den schemalagda körningen dröjer.",
+          text: "Vid vald tid, med några minuters fördröjning. En schemalagd körning på servern publicerar utkast vars tid har passerat. Dessutom publiceras förfallna utkast när panelen öppnas för sajten och när sajten hämtar innehåll, inlägg eller poster från API:t, så en publicering blir inte liggande om den schemalagda körningen dröjer.",
         },
         {
           type: "p",
@@ -93,7 +93,11 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: "En schemaläggning publiceras även om personen som gjorde den har loggat ut eller tagits bort från sajten. Undantaget är en låst sajt: har provperioden gått ut utan betalning ligger utkastet kvar med märket \"väntar – sajten är låst\" och publiceras inte förrän sajten låses upp.",
+          text: "En schemaläggning publiceras även om personen som gjorde den har loggat ut eller tagits bort från sajten. Undantaget är en låst sajt: har provperioden gått ut utan betalning ligger utkastet kvar med märket \"väntar – sajten är låst\" och publiceras när sajten låses upp.",
+        },
+        {
+          type: "p",
+          text: "Kan utkastet inte publiceras när tiden har kommit, till exempel för att ett obligatoriskt fält i en post är tomt, tas schemaläggningen bort och utkastet ligger kvar opublicerat. Rätta utkastet och schemalägg eller publicera igen.",
         },
       ],
     },

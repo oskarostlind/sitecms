@@ -12,7 +12,7 @@ Release 1.0 innehåller, och allt ingår i alla planer:
 - **Flera språk:** upp till 10 per sajt, översättning fält för fält, `?locale=` i API:t med fallback till standardspråket. Panelen är bara på svenska.
 - **Egna innehållstyper (samlingar):** högst 20 samlingar, 30 fält och 2 000 poster per samling. Inga relationer mellan innehållstyper.
 - **Roller:** ägare, redaktör och upp till 20 egna roller per sajt av 11 behörigheter, med "Begär publicering" för roller som inte får publicera.
-- **Ramverk:** `sitecms-next` 0.7.0 (Next.js 14.2+), `sitecms-astro` 0.1.0 (Astro 5+), `sitecms-nuxt` 0.1.0 (Nuxt 4), `sitecms-sveltekit` 0.1.0 (SvelteKit 2 med Svelte 5) och `sitecms-js` 0.1.0 (ren JavaScript). Kommandona är `npx sitecms-<paket> init`, aldrig `npx sitecms`.
+- **Ramverk:** `sitecms-next` 0.7.0 (Next.js 14.2+), `sitecms-astro` 0.1.0 (Astro 5+), `sitecms-nuxt` 0.1.0 (Nuxt 4), `sitecms-sveltekit` 0.1.0 (SvelteKit 2 eller 3 med Svelte 5) och `sitecms-js` 0.1.0 (ren JavaScript). Kommandona är `npx sitecms-<paket> init`, aldrig `npx sitecms`.
 - **Utanför 1.0:** körning på egen server (sitecms erbjuds som tjänst), GraphQL, plugins, förhandsgranskning av inlägg på kundsajten.
 
 Fas 0–5 (e2e-harness, funktioner, paket) och integrationen är byggda. Fas 6 är all publik dokumentation och SEO/GEO-text (sitecms.se, README:er, `docs/`, llms-filerna). **Kvar till Oskar:** publicera paketen på npm innan sajten deployas, slå ihop `release/1.0` och deploya.

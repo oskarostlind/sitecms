@@ -845,14 +845,14 @@ export const EN_FEATURES: ContentPage = {
             "**Draft mode off:** Save goes live immediately. Each save is also stored as a version in the history.",
             "**Draft mode on:** Save stores a draft, and the site keeps showing the published version. The save bar offers Publish, Schedule and Discard. Publishing applies the draft, stores a version and sends the revalidate webhook to the site.",
             "Drafts exist for pages, posts, services, SEO titles and descriptions, entries in custom content types and translations. A new post is created unpublished.",
-            "Live preview in the panel shows saved drafts and unsaved changes on the real site.",
+            "Live preview in the panel shows saved drafts and unsaved changes on the real site, but only drafts of the pages the signed-in member's role may edit.",
             "If someone else published in the meantime, publishing shows a conflict with the choices to publish anyway or to see the difference.",
             "If the owner turns draft mode off while drafts remain, the owner chooses to publish all of them or to discard all of them.",
           ],
         },
         {
           type: "p",
-          text: "A role without the permission to publish can save drafts and ask for publishing. Everyone who may publish sees the request in the overview and gets an email, at most one per item and hour.",
+          text: "A role without the permission to publish can save drafts and ask for publishing. Everyone who may publish sees the request in the overview and gets an email: at most one per item and hour, and at most 10 per user and hour.",
         },
         {
           type: "warning",
@@ -872,9 +872,11 @@ export const EN_FEATURES: ContentPage = {
         {
           type: "ul",
           items: [
-            "A scheduled job checks every few minutes and publishes everything that is due. Any request to the content or posts API and any panel load for the site also publishes due drafts first, so a due draft does not wait for the next job.",
+            "A scheduled job checks every few minutes and publishes everything that is due. Any request to the content, posts or collections API and any panel load for the site also publishes due drafts first, so a due draft does not wait for the next job.",
+            "If a draft cannot be published when its time comes, for example because a required field in an entry is empty, the schedule is removed and the draft stays unpublished.",
+            "If someone without the permission to publish saves a scheduled draft, the schedule is removed. Someone who may publish can keep editing it and the time stays.",
             "It works on drafts and on unpublished posts and entries. Scheduling needs the permission to publish.",
-            "A site whose trial has ended without a subscription is locked. It does not publish scheduled drafts, which stay in place until the site is unlocked.",
+            "A site whose trial has ended without a subscription is locked. It does not publish scheduled drafts, which stay in place and are published once the site is unlocked.",
             "Scheduled publishing goes ahead even if someone else published in the meantime, because the editor asked for it explicitly.",
           ],
         },
@@ -1169,7 +1171,7 @@ const { data: content } = await useSitecmsContent();
       blocks: [
         {
           type: "p",
-          text: "SvelteKit 2 with Svelte 5 and Node 18.17 or later. The init command creates three small endpoints under `src/routes/api/sitecms/` and a `src/hooks.server.ts` with `sitecmsHandle`, unless they exist.",
+          text: "SvelteKit 2 or 3 with Svelte 5, and Node 18.17 or later for the package and the CLI (SvelteKit 3 itself needs a newer Node). The init command creates three small endpoints under `src/routes/api/sitecms/` and a `src/hooks.server.ts` with `sitecmsHandle`, unless they exist; in SvelteKit 3 it also creates `src/env.ts`.",
         },
         { type: "code", lang: "bash", code: "npx sitecms-sveltekit init" },
         {

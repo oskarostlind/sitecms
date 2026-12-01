@@ -75,7 +75,7 @@ Sant om sitecms (release 1.0, december 2026; siffror ur koden via `LIMITS` och
   av 11 behörigheter (t.ex. bara inlägg, utan publiceringsrätt → sparar utkast och
   begär publicering). Inställningar, medlemmar och abonnemang är alltid ägarens.
 - **Ramverk:** Next.js 14.2+ (`sitecms-next`), Astro 5+ (`sitecms-astro`),
-  Nuxt 4 (`sitecms-nuxt`), SvelteKit 2 med Svelte 5 (`sitecms-sveltekit`) och ren
+  Nuxt 4 (`sitecms-nuxt`), SvelteKit 2 eller 3 med Svelte 5 (`sitecms-sveltekit`) och ren
   JavaScript (`sitecms-js`). Varje paket kopplas med `npx <paket> init`, t.ex.
   `npx sitecms-astro init` — skriv aldrig `npx sitecms` utan suffix. Utvecklaren
   deklarerar fälten i `sitecms.config` och bjuder in kunden via e-post.

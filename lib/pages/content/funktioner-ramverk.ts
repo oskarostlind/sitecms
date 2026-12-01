@@ -155,7 +155,7 @@ const page: ContentPage = {
     },
     {
       q: "Fungerar sitecms med SvelteKit?",
-      a: "Ja. Paketet sitecms-sveltekit kräver SvelteKit 2 med Svelte 5 och kopplas med npx sitecms-sveltekit init, som skapar endpoints för uppdatering, förhandsgranskning och statistik.",
+      a: "Ja. Paketet sitecms-sveltekit kräver SvelteKit 2 eller 3 med Svelte 5 och kopplas med npx sitecms-sveltekit init, som skapar endpoints för uppdatering, förhandsgranskning och statistik.",
     },
     {
       q: "Kan jag använda sitecms utan ramverk?",

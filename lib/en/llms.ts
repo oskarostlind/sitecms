@@ -118,7 +118,11 @@ ${EN_PRICE_NOTE} Trial: ${TRIAL_DAYS} days free, every feature, up to ${TRIAL_MA
 
 ## Key facts
 
-${enKeyFacts().map(([k, v]) => `- **${k}:** ${v}`).join("\n")}
+${enKeyFacts()
+  // "What it does not do" står som lista under "Features and limits" nedan (EN_LIMITS), inte två gånger.
+  .filter(([k]) => k !== "What it does not do")
+  .map(([k, v]) => `- **${k}:** ${v}`)
+  .join("\n")}
 
 ## Frameworks
 

@@ -113,7 +113,7 @@ Nuläge (kontrollerat 2026-11-30): GitHub-repot `oskarostlind/sitecms` är publi
 
 sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar sajten med ett npm-paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.
 
-- Det här paketet kräver Next.js 14.2 eller senare (App Router). Övriga paket: `sitecms-astro` (Astro 5+), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit` (SvelteKit 2 med Svelte 5) och `sitecms-js` (ren JavaScript). MIT-licens.
+- Det här paketet kräver Next.js 14.2 eller senare (App Router). Övriga paket: `sitecms-astro` (Astro 5+), `sitecms-nuxt` (Nuxt 4), `sitecms-sveltekit` (SvelteKit 2 eller 3 med Svelte 5) och `sitecms-js` (ren JavaScript). MIT-licens.
 - Koppla sajten: `npx sitecms-next init`
 - 30 dagar gratis, inget kort. Priser: https://sitecms.se/priser
 - Dokumentation: https://sitecms.se/docs

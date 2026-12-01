@@ -39,12 +39,16 @@ export const US = {
   included: INCLUDED_FEATURES.join(", "),
 };
 
-/** "Vad gör sitecms inte?" på varje jämförelse och i markdown-exporten. Ren text, ingen markdown. */
+/**
+ * "Vad gör sitecms inte?" – den enda svenska listan. Visas på varje jämförelse,
+ * på /for-utvecklare och i markdown-exporten. Ren text, ingen markdown.
+ * Speglas punkt för punkt av EN_LIMITS i lib/en/facts.ts (samma ordning).
+ */
 export const US_LIMITS = [
   "Erbjuds bara som tjänst och går inte att köra på egen server. npm-paketen är MIT-licensierade, panelen och API:t är det inte.",
-  "Ingen dra-och-släpp-sidbyggare. Redaktören fyller i fält, utvecklaren äger layouten.",
+  "Ingen hemsidebyggare och ingen dra-och-släpp-sidbyggare: redaktören fyller i fält och utvecklaren äger layouten. Inget e-handelssystem, och det fungerar inte för WordPress-, Wix- eller Squarespace-sajter.",
   `Inga relationer mellan innehållstyper och inget GraphQL-API. Egna innehållstyper har fasta gränser: ${LIMITS.collections} samlingar, ${LIMITS.fields} fält och ${n(LIMITS.entries)} poster per samling.`,
-  `Panelen finns bara på svenska. Flera språk (upp till ${LIMITS.locales}) gäller innehållet, routing och hreflang på sajten bygger utvecklaren, och etiketterna i valfält översätts inte.`,
+  `Panelen och supporten finns bara på svenska. Flera språk (upp till ${LIMITS.locales}) gäller innehållet, routing och hreflang på sajten bygger utvecklaren, och etiketterna i valfält översätts inte.`,
   "Bara sidor kan förhandsgranskas på kundsajten, inte inlägg eller poster i egna innehållstyper. Schemalagd publicering sker med några minuters fördröjning.",
   "Inget arbetsflöde med flera godkännandesteg. En roll utan publiceringsrätt kan spara utkast och begära publicering, mer än så finns inte.",
   `En ung produkt med en utvecklare bakom, utan stora kundcase eller certifieringar att luta sig mot. Paketen för ${adapterVersions} är nya (version ${adapterVersion}).`,

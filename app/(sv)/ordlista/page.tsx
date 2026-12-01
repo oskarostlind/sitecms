@@ -6,6 +6,7 @@ import { ByLine, DirectAnswer, RelatedList } from "@/components/public/PublicBit
 import { GuideShell, SpaceBreadcrumbs, SpaceHero } from "@/components/guides/GuideShell";
 import { GLOSSARY } from "@/lib/glossary";
 import { articleJsonLd, breadcrumbJsonLd, personJsonLd } from "@/lib/seo";
+import { RELEASE_DATE } from "@/lib/site-facts";
 
 export const dynamic = "force-static";
 
@@ -30,7 +31,7 @@ export default function Ordlista() {
               headline: "Ordlista om CMS och hemsidor",
               description: "Korta definitioner av ord om CMS och hemsidor.",
               published: PUBLISHED,
-              modified: PUBLISHED,
+              modified: RELEASE_DATE,
               type: "WebPage",
             }),
             personJsonLd,
@@ -47,7 +48,7 @@ export default function Ordlista() {
             <h1 className="text-balance text-3xl font-extrabold tracking-[-0.02em] text-ink sm:text-[2.6rem] sm:leading-[1.1]">
               Ordlista: vad betyder CMS, headless, API och deploy?
             </h1>
-            <ByLine published={PUBLISHED} modified={PUBLISHED} />
+            <ByLine published={PUBLISHED} modified={RELEASE_DATE} />
           </header>
         </SpaceHero>
         <div className="mx-auto max-w-4xl space-y-10 px-4 pb-16 pt-10 sm:px-6 sm:pt-12">

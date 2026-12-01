@@ -1529,8 +1529,11 @@ export default function DocsPage() {
                 </li>
                 <li>
                   <strong>Schemalagt</strong> publiceras vid vald tid, med några minuters fördröjning: ett jobb körs var
-                  femte minut, och varje anrop till content- och posts-API:t publicerar förfallna utkast först. En låst
-                  sajt (inget abonnemang) publicerar inte schemalagda utkast.
+                  femte minut, och varje anrop till content-, posts- och collections-API:t publicerar förfallna utkast
+                  först. Kan ett utkast inte publiceras (till exempel ett tomt obligatoriskt fält) tas schemaläggningen
+                  bort och utkastet ligger kvar. En låst sajt (inget abonnemang) publicerar inte schemalagda utkast; de
+                  ligger kvar och publiceras när sajten låses upp. Sparar någon utan publiceringsrätt i ett schemalagt
+                  utkast tas schemaläggningen bort.
                 </li>
                 <li>
                   <strong>API:t lämnar bara ut publicerat innehåll</strong> — utan förhandsgransknings-token syns aldrig
@@ -1539,8 +1542,8 @@ export default function DocsPage() {
                 <li>
                   <strong>Förhandsgranskning:</strong> när kunden förhandsgranskar en sida visar{" "}
                   <code>getContent()</code> utkasten för sidor, tjänster och SEO ovanpå det publicerade, plus osparade
-                  ändringar, även på det språk som är valt i panelen. Inlägg och poster kan inte förhandsgranskas på
-                  kundsajten.
+                  ändringar, även på det språk som är valt i panelen. Utkast visas bara för de sidor som den inloggades
+                  roll får redigera. Inlägg och poster kan inte förhandsgranskas på kundsajten.
                 </li>
                 <li>
                   <strong>Versionshistorik:</strong> varje publicering sparas som en version. De {LIMITS.revisionCount}{" "}
@@ -1690,7 +1693,8 @@ export default function DocsPage() {
                 </li>
                 <li>
                   Utan <code>content.publish</code> kan rollen bara spara utkast och begära publicering, vilket kräver
-                  utkastläge. De som får publicera ser begäran i översikten och får mejl, högst ett per sak och timme.
+                  utkastläge. De som får publicera ser begäran i översikten och får mejl: högst ett per innehåll och timme,
+                  och högst 10 per användare och timme.
                 </li>
                 <li>
                   Det här är alltid ägarens och går inte att ge en egen roll:{" "}

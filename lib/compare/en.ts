@@ -1,5 +1,5 @@
 import { TRIAL_DAYS } from "../billing/plans";
-import { EN_PRICE_NOTE, enPlanSummary } from "../en/facts";
+import { EN_LIMITS, EN_PRICE_NOTE, enPlanSummary } from "../en/facts";
 import { FRAMEWORKS, INIT_CMD, LIMITS, NEXT_MIN_VERSION } from "../site-facts";
 import type { CompareEntry } from "./types";
 
@@ -29,15 +29,8 @@ const US = {
   ops: "No operations for you. The developer only runs the customer's website.",
 };
 
-export const US_LIMITS_EN = [
-  "Offered only as a service and cannot be run on your own server. The npm packages are MIT-licensed, the panel and the API are not.",
-  "No drag-and-drop page builder. The editor fills in fields and the developer owns the layout.",
-  `No relations between content types and no GraphQL API. Custom content types have fixed limits: ${LIMITS.collections} collections, ${LIMITS.fields} fields and ${n(LIMITS.entries)} entries per collection.`,
-  `The panel is in Swedish only, and so is support. Multiple languages (up to ${LIMITS.locales}) apply to the content, routing and hreflang on the site are built by the developer, and select option labels are not translated.`,
-  "Only pages can be previewed on the customer's site, not posts or entries in custom content types. Scheduled publishing happens with a delay of a few minutes.",
-  "No multi-step approval workflow. A role without the right to publish can save drafts and request publishing, and that is all.",
-  `A young product with one developer behind it, without large customer cases or certifications to lean on. The Astro, Nuxt and SvelteKit packages are new (version ${adapterVersion}).`,
-];
+/** Same list as EN_LIMITS in lib/en/facts.ts (one English truth, mirror of US_LIMITS). */
+export const US_LIMITS_EN = EN_LIMITS;
 
 const sanity: CompareEntry = {
   slug: "sanity",

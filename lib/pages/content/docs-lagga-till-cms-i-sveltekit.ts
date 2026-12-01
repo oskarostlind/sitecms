@@ -29,7 +29,7 @@ const page: ContentPage = {
         {
           type: "ul",
           items: [
-            `${kit.requires}. Paketets peerDependencies tillåter också SvelteKit 3.`,
+            `${kit.requires}. Paketet är testat med båda.`,
             `Node ${kit.node} eller senare för paketet och CLI:t (SvelteKit 3 kräver själv en nyare Node).`,
             "En sajt i sitecms-panelen och dess API-nyckel, som finns under Integration.",
           ],

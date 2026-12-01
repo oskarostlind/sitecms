@@ -44,12 +44,12 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Vid vald tid, med några minuters fördröjning. Tiden måste ligga minst två minuter och högst ett år fram. Ett jobb publicerar förfallna utkast var femte minut, och varje anrop till content- och posts-API:t publicerar sajtens förfallna utkast först. När något publicerats skickas webhooken som vanligt.",
+          text: "Vid vald tid, med några minuters fördröjning. Tiden måste ligga minst två minuter och högst ett år fram. Ett jobb publicerar förfallna utkast var femte minut, och varje anrop till content-, posts- och collections-API:t publicerar sajtens förfallna utkast först. När något publicerats skickas webhooken som vanligt. Kan ett utkast inte publiceras, till exempel för att ett obligatoriskt fält i en post är tomt, tas schemaläggningen bort och utkastet ligger kvar.",
         },
         {
           type: "warning",
           title: "Låst sajt",
-          text: "En sajt utan aktivt abonnemang publicerar inte schemalagda utkast. De ligger kvar tills sajten är upplåst. Innehålls-API:t fortsätter svara med det publicerade.",
+          text: "En sajt utan aktivt abonnemang publicerar inte schemalagda utkast. De ligger kvar och publiceras när sajten låses upp. Innehålls-API:t fortsätter svara med det publicerade.",
         },
       ],
     },
@@ -64,6 +64,7 @@ const page: ContentPage = {
         {
           type: "ul",
           items: [
+            "Förhandsgranskningen visar bara utkast för de sidor som den inloggades roll får redigera. Övriga sidor visas som de är publicerade.",
             "Väljer kunden ett annat språk i panelen visar förhandsgranskningen det språkets utkast (sitecms-next 0.7 och paket byggda på sitecms-js). Äldre paket visar standardspråket.",
             "Inlägg och poster i samlingar kan inte förhandsgranskas på kundsajten; posts- och collections-API:t har ingen preview-header.",
             "Utan token, eller med en ogiltig, visas det publicerade. En ogiltig token ger `401` med `code: \"preview_invalid\"` och paketen faller tillbaka på vanligt innehåll.",
@@ -111,11 +112,11 @@ const page: ContentPage = {
     },
     {
       q: "När skickas webhooken till sajten?",
-      a: "Utan utkastläge när kunden sparar. Med utkastläge när någon publicerar, när ett schemalagt utkast publiceras och när en version återställs direkt.",
+      a: "Utan utkastläge när kunden sparar eller återställer en version. Med utkastläge när någon publicerar och när ett schemalagt utkast publiceras; en återställd version blir där ett utkast.",
     },
     {
       q: "Hur exakt publiceras ett schemalagt utkast?",
-      a: "Vid vald tid, med några minuters fördröjning. Ett jobb körs var femte minut, och anrop till content- och posts-API:t publicerar förfallna utkast först.",
+      a: "Vid vald tid, med några minuters fördröjning. Ett jobb körs var femte minut, och anrop till content-, posts- och collections-API:t publicerar förfallna utkast först.",
     },
     {
       q: "Kan inlägg förhandsgranskas på kundsajten?",

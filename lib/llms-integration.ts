@@ -217,8 +217,8 @@ ${code("tsx", localeUsageSnippet())}
 - Utkastläge väljs per sajt av ägaren under Inställningar. Nya sajter har det på, befintliga av. Inget behöver ändras i koden.
 - Utan utkastläge: Spara skriver live, sparar en version och skickar webhooken. Med utkastläge: Spara skapar ett utkast; API:t lämnar fortfarande ut det publicerade. Publicera skriver live och skickar webhooken.
 - Utkast finns för sidor, inlägg, tjänster, SEO-rader och poster, per språk. Ett nytt inlägg i utkastläge skapas opublicerat.
-- Schemalagt: ett utkast publiceras vid vald tid, med några minuters fördröjning (minst två minuter och högst ett år fram). Ett jobb körs var femte minut, och varje anrop till content- och posts-API:t publicerar förfallna utkast först. En låst sajt (inget abonnemang) publicerar inte schemalagda utkast.
-- Förhandsgranskning (\`x-sitecms-preview\` på \`GET ${SITE_API_PATH}/content\`, som paketen skickar själva): utkast för sidor, tjänster och SEO ovanpå det publicerade, plus osparade ändringar. Inlägg och poster kan inte förhandsgranskas på kundsajten.
+- Schemalagt: ett utkast publiceras vid vald tid, med några minuters fördröjning (minst två minuter och högst ett år fram). Ett jobb körs var femte minut, och varje anrop till content-, posts- och collections-API:t publicerar förfallna utkast först. Kan ett utkast inte publiceras (till exempel ett tomt obligatoriskt fält) tas schemaläggningen bort och utkastet ligger kvar. En låst sajt (inget abonnemang) publicerar inte schemalagda utkast; de ligger kvar och publiceras när sajten låses upp. Sparar någon utan publiceringsrätt i ett schemalagt utkast tas schemaläggningen bort.
+- Förhandsgranskning (\`x-sitecms-preview\` på \`GET ${SITE_API_PATH}/content\`, som paketen skickar själva): utkast för sidor, tjänster och SEO ovanpå det publicerade, plus osparade ändringar, bara för de sidor som den inloggades roll får redigera. Inlägg och poster kan inte förhandsgranskas på kundsajten.
 - Versionshistorik: de ${LIMITS.revisionCount} senaste versionerna och alla från de senaste ${LIMITS.revisionDays} dagarna per sida, inlägg, tjänstelista, SEO-rad och post. Återställ blir ett utkast i utkastläge, annars publiceras det direkt.
 
 ## Roller
@@ -227,7 +227,7 @@ ${code("tsx", localeUsageSnippet())}
 
 ${PERMISSION_KEYS.map((key) => `- \`${key}\` (${PERMISSION_INFO[key].label}): ${PERMISSION_INFO[key].description}`).join("\n")}
 
-\`pages.edit\` och \`collections.edit\` kan gälla valda sidor (slug) eller samlingar (nyckel). En roll utan \`content.publish\` sparar utkast och begär publicering (kräver utkastläge).
+\`pages.edit\` och \`collections.edit\` kan gälla valda sidor (slug) eller samlingar (nyckel). En roll utan \`content.publish\` sparar utkast och begär publicering (kräver utkastläge). Begäran mejlar dem som får publicera, högst ett mejl per innehåll och timme och högst 10 per användare och timme.
 
 ## Live-förhandsgranskning i Next.js (sitecms-next 0.4+)
 

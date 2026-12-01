@@ -52,7 +52,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Med utkastläge sparar den utkast och kan trycka Begär publicering. De som får publicera ser begäran i översikten och får ett mejl, högst ett per sak och timme. Utan utkastläge skulle varje sparning gå live, så då krävs publiceringsrätt även för att spara; rollformuläret varnar för det.",
+          text: "Med utkastläge sparar den utkast och kan trycka Begär publicering. De som får publicera ser begäran i översikten och får ett mejl, högst ett per innehåll och timme och högst 10 per användare och timme. Utan utkastläge skulle varje sparning gå live, så då krävs publiceringsrätt även för att spara; rollformuläret varnar för det.",
         },
         {
           type: "p",

@@ -7,7 +7,8 @@ export const dynamic = "force-static";
 
 export const metadata: Metadata = {
   title: "Integritet och kakor",
-  description: "Vilka uppgifter sitecms sparar om dig, varför, var de lagras och hur du får dem raderade.",
+  description:
+    "Vilka uppgifter sitecms sparar om dig och varför, hur länge versioner och utkast sparas, vilka kakor som används, var allt lagras och hur du får det raderat.",
   alternates: { canonical: "/integritet" },
 };
 
@@ -40,7 +41,7 @@ export default function PrivacyPage() {
             <h2>Vad vi sparar</h2>
             <ul>
               <li>
-                <strong>Konto:</strong> namn, e-postadress och lösenord. Lösenordet sparas bara som en krypterad hash och
+                <strong>Konto:</strong> namn, e-postadress och lösenord. Lösenordet sparas bara som en hash (bcrypt) och
                 kan inte läsas av någon. Loggar du in med Google sparas namn och e-post från ditt Google-konto.
               </li>
               <li>
@@ -58,8 +59,8 @@ export default function PrivacyPage() {
                 återställa. Per innehåll sparas de {LIMITS.revisionCount} senaste versionerna och alla som är yngre än{" "}
                 {LIMITS.revisionDays} dagar. En version rensas bort först när båda villkoren är uppfyllda, det vill säga när den
                 är äldre än {LIMITS.revisionDays} dagar och det finns fler än {LIMITS.revisionCount} nyare versioner. Rensningen
-                körs en gång per dygn. När en sajt tas bort raderas dess versioner med den. Avslutar du ditt konto finns din
-                e-postadress kvar på de versioner du gjort tills de rensas enligt reglerna ovan eller sajten tas bort.
+                körs en gång per dygn. När en sajt tas bort raderas dess versioner med den. Avslutar du ditt konto anonymiseras din
+                e-postadress på de versioner du gjort, så att den inte längre går att koppla till dem.
               </li>
               <li>
                 <strong>Roller:</strong> vilka egna roller och behörigheter ägaren har skapat för en sajt, och vilken roll varje
@@ -99,7 +100,7 @@ export default function PrivacyPage() {
                 <strong>Resend</strong> – utskick av e-post (bekräftelse, inbjudningar, lösenordsåterställning och, när någon
                 med begränsad roll trycker på Begär publicering, ett mejl till dem som får publicera. Det innehåller
                 namnet på den som begär, sajtens namn, vad som ska publiceras och en länk, och skickas högst en gång i
-                timmen för samma innehåll).
+                timmen för samma innehåll och högst 10 gånger i timmen per användare).
               </li>
               <li>
                 <strong>Google</strong> – endast om du väljer att logga in med Google.

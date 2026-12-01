@@ -144,7 +144,7 @@ Kontrakt och "Så blev det" per funktion står i `docs/RELEASE-1.0.md`. Det här
 ### Utkast, schemaläggning och versionshistorik
 
 - `sites.draft_mode` väljs av ägaren under Inställningar. Nya sajter har det på, befintliga av. Av: Spara skriver live som förut, plus en version. På: Spara skriver ett utkast som syns på sajten först vid Publicera.
-- Ett utkast kan schemaläggas (svensk tid i panelen, minst 2 minuter fram, högst ett år). Det publiceras av `/api/cron/publish` (var 5:e minut) och lat vid anrop till content-/posts-API:t och panelladdningar, alltså med några minuters fördröjning. En låst sajt publicerar inte schemalagda utkast.
+- Ett utkast kan schemaläggas (svensk tid i panelen, minst 2 minuter fram, högst ett år). Det publiceras av `/api/cron/publish` (var 5:e minut) och lat vid anrop till content-/posts-/collections-API:t och panelladdningar, alltså med några minuters fördröjning. En låst sajt publicerar inte schemalagda utkast; de ligger kvar och publiceras när sajten låses upp. Kan ett utkast inte publiceras (t.ex. tomt obligatoriskt fält) tas schemaläggningen bort och utkastet ligger kvar. Sparar någon utan publiceringsrätt i ett schemalagt utkast tas schemaläggningen bort; den som har publiceringsrätt behåller tiden.
 - Varje publicering sparas som en version (`content_revisions`). De 50 senaste per innehåll och allt yngre än 90 dagar behålls; dagliga cronen rensar (`REVISION_KEEP_COUNT`, `REVISION_KEEP_DAYS`).
 - Inlägg kan inte förhandsgranskas på kundsajten i utkastläge.
 
@@ -161,7 +161,7 @@ Kontrakt och "Så blev det" per funktion står i `docs/RELEASE-1.0.md`. Det här
 ### Roller och behörigheter (1.0)
 
 - Behörigheterna är `pages.edit`, `posts.edit`, `services.edit`, `seo.edit`, `media.manage`, `collections.edit`, `content.publish`, `quotes.view`, `quotes.manage`, `traffic.view` och `history.restore`. `pages.edit` och `collections.edit` kan gälla alla eller valda sidor respektive samlingar.
-- En roll utan `content.publish` kan spara utkast men inte publicera, och använder "Begär publicering" (kräver utkastläge). Begäran markerar utkastet och mejlar dem som får publicera, högst ett mejl per innehåll och timme.
+- En roll utan `content.publish` kan spara utkast men inte publicera, och använder "Begär publicering" (kräver utkastläge). Begäran markerar utkastet och mejlar dem som får publicera, högst ett mejl per innehåll och timme och högst 10 per användare och timme.
 - Inbjudan och rollbyte väljer bland Ägare, Redaktör och sajtens egna roller. En roll som används går inte att radera.
 
 ### Ramverk

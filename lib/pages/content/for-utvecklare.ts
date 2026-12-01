@@ -1,5 +1,6 @@
 import { PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "../../billing/plans";
 import { AFTER_TRIAL, FRAMEWORKS, frameworkList, INIT_CMD, LIMITS, NEXT_MIN_VERSION, planSummary, TRIAL_PHRASE } from "../../site-facts";
+import { US_LIMITS } from "../../compare/us";
 import type { ContentPage } from "../types";
 
 const [, studio, byra] = PLANS;
@@ -109,14 +110,7 @@ export default async function Home() {
       blocks: [
         {
           type: "ul",
-          items: [
-            "Ingen dra-och-släpp-sidbyggare. Redaktören fyller i fält, utvecklaren äger layouten.",
-            "Inga relationer mellan innehållstyper och inget GraphQL-API. Behöver innehållsmodellen referenser mellan typer passar ett mer flexibelt system bättre.",
-            "Routing, språkväljare och hreflang för flera språk bygger du själv på kundsajten. Etiketterna i valfält översätts inte.",
-            "Inlägg och poster i samlingar kan inte förhandsgranskas på kundsajten. Sidor kan.",
-            "Panelen och supporten är på svenska, och tjänsten går inte att köra på egen server.",
-            "En ung produkt med en utvecklare bakom. Det finns inga stora kundcase eller certifieringar att luta sig mot.",
-          ],
+          items: [...US_LIMITS],
         },
         {
           type: "p",
@@ -128,7 +122,7 @@ export default async function Home() {
   faq: [
     {
       q: "Vilka ramverk och versioner stöds?",
-      a: `sitecms-next kräver Next.js ${NEXT_MIN_VERSION} eller senare med App Router, sitecms-astro Astro 5 eller senare, sitecms-nuxt Nuxt 4 och sitecms-sveltekit SvelteKit 2 med Svelte 5. Övriga miljöer använder kärnpaketet sitecms-js eller REST-API:t. Se [ramverk](/funktioner/ramverk).`,
+      a: `sitecms-next kräver Next.js ${NEXT_MIN_VERSION} eller senare med App Router, sitecms-astro Astro 5 eller senare, sitecms-nuxt Nuxt 4 och sitecms-sveltekit SvelteKit 2 eller 3 med Svelte 5. Övriga miljöer använder kärnpaketet sitecms-js eller REST-API:t. Se [ramverk](/funktioner/ramverk).`,
     },
     {
       q: "Vilka miljövariabler behövs?",

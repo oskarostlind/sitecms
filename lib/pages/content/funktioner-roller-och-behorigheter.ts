@@ -93,7 +93,7 @@ const page: ContentPage = {
           type: "ol",
           items: [
             "Skribenten sparar utkastet och klickar på **Begär publicering**. Sparraden visar **Publicering begärd av** och namnet.",
-            "Ägare och redaktörer som får publicera ser utkastet i kortet **Väntar på publicering** på sajtens översikt och får ett mejl, högst ett per utkast och timme.",
+            "Ägare och redaktörer som får publicera ser utkastet i kortet **Väntar på publicering** på sajtens översikt och får ett mejl. Det går högst ett mejl per utkast och timme, och en användare kan skicka högst 10 begäranden i timmen.",
             "Någon med publiceringsrätt granskar och klickar på **Publicera** eller **Förkasta**. Begäran försvinner då av sig själv.",
             "Har inget hänt kan skribenten klicka på **Påminn om publicering**.",
           ],
