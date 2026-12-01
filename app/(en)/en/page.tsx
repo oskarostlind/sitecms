@@ -4,7 +4,7 @@ import { GuideShell } from "@/components/guides/GuideShell";
 import { EN_HOME } from "@/lib/en/pages";
 import { pageMetadata } from "@/lib/pages/meta";
 import { aggregateOfferJsonLd, organizationJsonLd, SITE_NAME, SITE_URL } from "@/lib/seo";
-import { EN_ENTITY_DESCRIPTION } from "@/lib/en/facts";
+import { EN_ENTITY_DESCRIPTION, enFeatureList } from "@/lib/en/facts";
 
 export const dynamic = "force-static";
 
@@ -29,6 +29,7 @@ export default function Page() {
             operatingSystem: "Web",
             inLanguage: "en",
             description: EN_ENTITY_DESCRIPTION,
+            featureList: enFeatureList(),
             offers: aggregateOfferJsonLd(),
             publisher: { "@id": `${SITE_URL}/#organization` },
           },
