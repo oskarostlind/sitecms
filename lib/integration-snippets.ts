@@ -206,6 +206,13 @@ export default async function Home() {
 }
 
 /**
+ * Förklaringen till npmImagesConfigSnippet (markdown med `kod`), samma text i guiderna under
+ * lib/pages. Panelen och /docs säger samma sak i JSX.
+ */
+export const NPM_IMAGES_NOTE =
+  "`next/image` visar bara bilder från värdar som finns i `images.remotePatterns`. Bilder som kunden laddar upp i panelen ligger på Vercel Blob. Utan raden nedan svarar `/_next/image` med 400 (`\"url\" parameter is not allowed`) och bilden syns inte. Vill du slippa konfigurationen, använd `<img>` i stället.";
+
+/**
  * next.config för `next/image` i npmUsageSnippet: bilder som kunden laddar upp i panelen ligger
  * på Vercel Blob. Utan remotePatterns svarar /_next/image 400 ("url" parameter is not allowed).
  */

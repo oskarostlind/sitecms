@@ -46,6 +46,7 @@ import {
   maskKeyForDisplay,
   NPM_SYNC,
   npmQuoteSnippet,
+  npmImagesConfigSnippet,
   npmUsageSnippet,
   packageJsonSnippet,
   PREVIEW_FILES,
@@ -415,6 +416,13 @@ export default async function IntegrationPage({
                 steg 2 fylls i automatiskt om den saknas.
               </p>
               <CodeBlock code={npmUsageSnippet()} filename="app/page.tsx" language="tsx" />
+              <p className="text-sm text-neutral-500">
+                <code className="font-mono">next/image</code> visar bara bilder från värdar i{" "}
+                <code className="font-mono">images.remotePatterns</code>. Bilder som kunden laddar upp ligger på Vercel
+                Blob; utan raden nedan svarar <code className="font-mono">/_next/image</code> med 400 och bilden syns
+                inte. Alternativet är <code className="font-mono">&lt;img&gt;</code>.
+              </p>
+              <CodeBlock code={npmImagesConfigSnippet()} filename="next.config.ts" language="ts" maxHeight={null} />
             </section>
 
             <aside
@@ -998,6 +1006,12 @@ export default async function IntegrationPage({
           <div className="space-y-2">
             <SubHeading>Använd innehållet</SubHeading>
             <CodeBlock code={usageSnippet()} filename="app/page.tsx" language="tsx" />
+            <p className="text-sm text-neutral-500">
+              <code className="font-mono">next/image</code> kräver att bildvärden finns i{" "}
+              <code className="font-mono">images.remotePatterns</code>, annars svarar{" "}
+              <code className="font-mono">/_next/image</code> med 400:
+            </p>
+            <CodeBlock code={npmImagesConfigSnippet()} filename="next.config.ts" language="ts" maxHeight={null} />
           </div>
         </Collapsible>
 

@@ -1,6 +1,6 @@
 import { TRIAL_DAYS } from "../../billing/plans";
 import { INIT_CMD, LIMITS, NEXT_MIN_VERSION, TRIAL_PHRASE } from "../../site-facts";
-import { npmConfigSnippet, npmUsageSnippet } from "../../integration-snippets";
+import { NPM_IMAGES_NOTE, npmConfigSnippet, npmImagesConfigSnippet, npmUsageSnippet } from "../../integration-snippets";
 import type { ContentPage } from "../types";
 
 const page: ContentPage = {
@@ -33,6 +33,8 @@ const page: ContentPage = {
 }`,
         },
         { type: "code", lang: "tsx", filename: "app/page.tsx (efter)", code: npmUsageSnippet() },
+        { type: "p", text: NPM_IMAGES_NOTE },
+        { type: "code", lang: "ts", filename: "next.config.ts", code: npmImagesConfigSnippet() },
         {
           type: "p",
           text: "Layout, klasser och komponenter är oförändrade. Det som byts är de hårdkodade strängarna och bilderna, som nu hämtas på servern. Exemplet ovan är samma som i dokumentationen.",

@@ -1,5 +1,6 @@
 import { INIT_CMD, NEXT_MIN_VERSION } from "../../site-facts";
 import {
+  NPM_IMAGES_NOTE,
   npmCacheComponentsSnippet,
   npmConfigSnippet,
   npmImagesConfigSnippet,
@@ -86,7 +87,7 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: "`next/image` visar bara bilder från värdar som finns i `images.remotePatterns`. Bilder som kunden laddar upp i panelen ligger på Vercel Blob. Utan raden nedan svarar `/_next/image` med 400 (`\"url\" parameter is not allowed`) och bilden syns inte. Vill du slippa konfigurationen, använd `<img>` i stället.",
+          text: NPM_IMAGES_NOTE,
         },
         { type: "code", lang: "ts", filename: "next.config.ts", code: npmImagesConfigSnippet() },
       ],
