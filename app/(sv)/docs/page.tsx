@@ -87,6 +87,7 @@ import {
   TSX_INSTALL,
   usageSnippet,
   webhookBodyExample,
+  OPENAPI_URL,
 } from "@/lib/integration-snippets";
 
 export const dynamic = "force-static";
@@ -727,6 +728,7 @@ const TOC: { id: string; label: string; children?: { id: string; label: string }
     label: "API-referens",
     children: [
       { id: "api-autentisering", label: "Autentisering" },
+      { id: "api-openapi", label: "OpenAPI" },
       { id: "api-content", label: "GET content" },
       { id: "api-posts", label: "GET posts" },
       { id: "api-post", label: "GET posts/[slug]" },
@@ -2373,6 +2375,19 @@ export default function DocsPage() {
                 language="bash"
                 maxHeight={null}
               />
+            </SubSection>
+
+            <SubSection id="api-openapi" title="OpenAPI">
+              <Prose>
+                <p>
+                  Hela API:t finns som en OpenAPI 3.1-specifikation:{" "}
+                  <DocLink href={OPENAPI_URL}>{OPENAPI_URL.replace(/^https:\/\//, "")}</DocLink>. Den beskriver alla
+                  routes nedan, även de äldre med slug, med <code>x-api-key</code>, <code>?locale=</code>, felkoder och
+                  svarsformer med exempel. Importera den i Postman, Insomnia eller Bruno, generera en klient, eller ge den
+                  till en AI-assistent. Beskrivningarna i specen är på engelska, felmeddelandena från API:t på svenska.
+                </p>
+              </Prose>
+              <CodeBlock code={`curl -s ${OPENAPI_URL}`} language="bash" maxHeight={null} />
             </SubSection>
 
             <Endpoint

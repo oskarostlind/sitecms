@@ -26,6 +26,8 @@ export const DEFAULT_CMS_URL = "https://sitecms.se";
 /** Maskinläsbar beskrivning av integrationen för AI-assistenter. */
 export const LLMS_TXT_URL = `${DEFAULT_CMS_URL}/llms.txt`;
 export const DOCS_URL = `${DEFAULT_CMS_URL}/docs`;
+/** OpenAPI 3.1-specifikationen för det publika API:t (public/openapi.json, skrivs av scripts/openapi.mjs). */
+export const OPENAPI_URL = `${DEFAULT_CMS_URL}/openapi.json`;
 export const PLACEHOLDER_SITE = "din-sajt";
 
 /** Var revalidate-routen hamnar på kundsajten (init och snuttarna nedan). */

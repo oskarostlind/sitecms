@@ -27,6 +27,10 @@ synkar fälten. De andra paketens `init` gör motsvarande för sitt ramverk (se 
 - Nyckelbaserade API-routes: `/api/v1/site/{content,posts,posts/<slug>,collections,collections/<key>,collections/<key>/<slug>,schema,health,quote-requests,events}`
   med `x-api-key`. `?locale=xx` på content, posts och collections lämnar ut ett språk (okänt språk: 400 `locale_unknown`).
   Utan parametern är svaren desamma som före 1.0.
+- OpenAPI 3.1-specifikation för hela API:t: `public/openapi.json`, serveras på `https://sitecms.se/openapi.json` och länkas från
+  `/docs#api-openapi` och `/llms.txt`. Den skrivs av `npm run openapi` (`scripts/openapi.mjs`; ändra där, inte i JSON-filen).
+  `npm run test:openapi` faller om filen inte är uppdaterad, om en route under `app/api/v1` saknas i specen eller tvärtom,
+  om ett exempel inte stämmer med sitt schema eller om golden-svaren i `scripts/fixtures/*golden*.json` inte validerar.
 - Webhooken till sajtens revalidate-URL är signerad (`x-sitecms-signature: v1=…`, HMAC-SHA256 med `sha256hex(apiKey)`
   över `${timestamp}.${rawBody}`). Den skickas när innehåll sparas, eller publiceras om sajten har utkastläge; ett sparat
   utkast skickar ingen webhook. Panelen visar status för senaste anropet.
