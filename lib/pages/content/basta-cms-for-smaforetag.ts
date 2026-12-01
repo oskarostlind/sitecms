@@ -1,4 +1,4 @@
-import { planSummary, TRIAL_PHRASE } from "../../site-facts";
+import { frameworkList, planSummary, TRIAL_PHRASE } from "../../site-facts";
 import type { ContentPage } from "../types";
 
 const page: ContentPage = {
@@ -9,9 +9,9 @@ const page: ContentPage = {
     "Hemsidebyggare, WordPress eller ett CMS kopplat till en skräddarsydd sajt? En ärlig översikt för småföretag, med när vilken väg passar.",
   eyebrow: "Översikt",
   answer:
-    "För ett litet företag finns tre vägar: en hemsidebyggare som Squarespace där allt ingår, WordPress om du vill ha ett färdigt sajtsystem med många tillägg, eller ett CMS kopplat till en skräddarsydd sajt, till exempel sitecms för Next.js. Rätt väg beror på om du redan har en sajt och vem som ska ändra den.",
+    "För ett litet företag finns tre vägar: en hemsidebyggare som Squarespace där allt ingår, WordPress om du vill ha ett färdigt sajtsystem med många tillägg, eller ett CMS kopplat till en skräddarsydd sajt, till exempel sitecms för sajter byggda i Next.js, Astro, Nuxt eller SvelteKit. Rätt väg beror på om du redan har en sajt och vem som ska ändra den.",
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "tre-vagar",
@@ -78,7 +78,30 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: `Jämför totalkostnaden, inte bara månadsavgiften: licens, webbhotell, uppdateringar och utvecklarens tid. Hos sitecms är priset ${planSummary()}, utan moms ovanpå, och ${TRIAL_PHRASE}. Det är den som äger kontot som betalar, ofta utvecklaren. Läs [vad kostar ett CMS för en företagssajt](/guider/vad-kostar-ett-cms-for-en-foretagssajt).`,
+          text: `Jämför totalkostnaden, inte bara månadsavgiften: licens, webbhotell, uppdateringar och utvecklarens tid. Hos sitecms är priset ${planSummary()}, utan moms ovanpå, och ${TRIAL_PHRASE}. Alla funktioner, som utkast, versionshistorik, flera språk och egna roller, ingår i alla planer. Det är den som äger kontot som betalar, ofta utvecklaren. Läs [vad kostar ett CMS för en företagssajt](/guider/vad-kostar-ett-cms-for-en-foretagssajt).`,
+        },
+      ],
+    },
+    {
+      id: "vad-ska-cms-kunna",
+      heading: "Vad ska ett CMS kunna för ett litet företag?",
+      blocks: [
+        {
+          type: "table",
+          caption: "Funktioner som brukar spela roll för småföretag, och hur sitecms löser dem",
+          head: ["Behov", "Varför", "I sitecms"],
+          rows: [
+            ["Granska innan det syns", "Ett stavfel eller ett fel pris ska inte hamna på sajten", "[Utkast och publicering](/funktioner/utkast-och-publicering)"],
+            ["Ångra en ändring", "Någon råkar radera en text", "[Versionshistorik](/funktioner/versionshistorik)"],
+            ["Publicera vid en viss tid", "Kampanjer, julöppettider, nyheter", "[Schemalagd publicering](/funktioner/schemalagd-publicering)"],
+            ["Egna listor", "Personal, referensjobb, meny", "[Egna innehållstyper](/funktioner/egna-innehallstyper)"],
+            ["Flera språk", "Turister eller internationella kunder", "[Flera språk](/funktioner/flera-sprak)"],
+            ["Olika behörigheter", "En medarbetare ska bara skriva nyheter", "[Roller och behörigheter](/funktioner/roller-och-behorigheter)"],
+          ],
+        },
+        {
+          type: "p",
+          text: "Panelen i sitecms är på svenska. Det sitecms inte har är en sidbyggare där du flyttar block fritt, e-handel och tillägg som bokningssystem. Behöver du det passar en hemsidebyggare eller WordPress bättre.",
         },
       ],
     },
@@ -94,11 +117,11 @@ const page: ContentPage = {
     },
     {
       q: "Kan jag byta från hemsidebyggare till sitecms?",
-      a: "Inte direkt. sitecms kräver en sajt byggd i Next.js, så sajten behöver byggas om först. Innehållet kan du flytta över.",
+      a: `Inte direkt. sitecms kräver en sajt byggd i kod med ${frameworkList()}, så sajten behöver byggas om först. Innehållet kan du flytta över.`,
     },
     {
       q: "Finns det ett svenskt CMS för småföretag?",
-      a: "sitecms är ett svenskt CMS för småföretagssajter byggda i Next.js. Det passar inte alla, och på [fakta-sidan](/fakta) står vad det gör och inte gör.",
+      a: "sitecms är ett svenskt CMS för småföretagssajter som en utvecklare har byggt i Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript. Det passar inte alla, och på [fakta-sidan](/fakta) står vad det gör och inte gör.",
     },
   ],
   sources: [

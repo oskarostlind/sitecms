@@ -1,5 +1,5 @@
 import { PLANS, TRIAL_DAYS, TRIAL_MAX_SITES, formatKr } from "../../billing/plans";
-import { INIT_CMD } from "../../site-facts";
+import { FRAMEWORKS, frameworkList, INIT_CMD, LIMITS, TRIAL_PHRASE } from "../../site-facts";
 import type { ContentPage } from "../types";
 
 /**
@@ -10,14 +10,14 @@ import type { ContentPage } from "../types";
 const page: ContentPage = {
   slug: "for-byraer",
   title: "CMS för byråer och frilansare med flera kundsajter",
-  h1: "CMS för byråer: en plan för flera kundsajter i Next.js",
+  h1: "CMS för byråer: en plan för flera kundsajter",
   description:
-    "Så använder en byrå sitecms för flera kundsajter: ett konto och en plan, kunden som gratis redaktör, vidarefakturering och vad som händer om du slutar betala.",
+    "Så använder en byrå sitecms för flera kundsajter: ett konto och en plan, kunden som gratis redaktör, egna roller, vidarefakturering och om du slutar betala.",
   eyebrow: "För byråer",
   schema: "Article",
-  answer: `Som byrå eller frilansare betalar du för ett konto med en plan efter antal sajter, och bjuder in varje kund som redaktör utan extra kostnad. Du kopplar varje kundsajt med \`${INIT_CMD}\`. Slutar kontot betala låses panelen, men kundernas sajter och formulär fortsätter fungera. Allt ingår i alla planer.`,
+  answer: `Som byrå eller frilansare betalar du för ett konto med en plan efter antal sajter, och bjuder in varje kund som redaktör eller med en egen roll utan extra kostnad. Du kopplar varje kundsajt med ramverkets paket, till exempel \`${INIT_CMD}\`. Slutar kontot betala låses panelen, men kundernas sajter och formulär fortsätter fungera. Allt ingår i alla planer.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "en-plan",
@@ -45,15 +45,40 @@ const page: ContentPage = {
         {
           type: "ol",
           items: [
-            `Skapa sajten i panelen och koppla den med \`${INIT_CMD}\` i kundens projekt. Se [koppla Next.js till ett CMS](/docs/lagga-till-cms-i-nextjs).`,
-            "Deklarera fälten i `sitecms.config.ts` och kör `npx sitecms-next sync`, så syns de i panelen.",
-            "Bjud in kundens e-postadress som redaktör under sajtens medlemmar. Kunden får ett mejl och sätter ett lösenord.",
+            `Skapa sajten i panelen och koppla den med ramverkets kommando i kundens projekt: ${FRAMEWORKS.map((f) => `\`${f.init}\``).join(", ")}. Se [ramverken](/funktioner/ramverk) och [koppla Next.js till ett CMS](/docs/lagga-till-cms-i-nextjs).`,
+            "Deklarera fälten och eventuella [samlingar](/funktioner/egna-innehallstyper) i `sitecms.config.ts`. `init` lägger in `sync` före varje bygge, så syns de i panelen.",
+            "Bjud in kundens e-postadress under **Medlemmar**, som redaktör eller med en egen roll. Kunden får ett mejl och sätter ett lösenord.",
             "Visa kunden panelen en gång. Redaktören ändrar texter, bilder, inlägg och tjänster, men inte layouten.",
           ],
         },
         {
           type: "p",
-          text: "Redaktörer kostar inget. Aktivitetsloggen visar vem som ändrade vad och när, och en ändring går att ångra. Se [för företag](/for-foretag) för hur panelen ser ut ur kundens synvinkel.",
+          text: "Redaktörer kostar inget. Aktivitetsloggen visar vem som ändrade vad och när, och varje publicering sparas i [versionshistoriken](/funktioner/versionshistorik) så att den går att återställa. Se [för företag](/for-foretag) för hur panelen ser ut ur kundens synvinkel.",
+        },
+      ],
+    },
+    {
+      id: "roller",
+      heading: "Hur delar jag upp ansvaret mellan byrån och kunden?",
+      blocks: [
+        {
+          type: "p",
+          text: `Den som äger sajten, oftast byrån, styr inställningar, medlemmar, integration och struktur. Kunden kan vara redaktör med tillgång till allt innehåll, eller få en [egen roll](/funktioner/roller-och-behorigheter). Varje sajt kan ha upp till ${LIMITS.roles} egna roller byggda av ${LIMITS.permissions} behörigheter.`,
+        },
+        {
+          type: "table",
+          caption: "Exempel på uppdelning på en kundsajt",
+          head: ["Vem", "Roll", "Får göra"],
+          rows: [
+            ["Byrån", "Ägare", "Allt, inklusive medlemmar, roller, integration och abonnemang"],
+            ["Kundens kontaktperson", "Redaktör", "Allt innehåll och publicering"],
+            ["Kundens medarbetare", "Egen roll: Skribent", "Skriva inlägg och spara utkast, men inte publicera"],
+            ["Kundens säljare", "Egen roll: Säljare", "Läsa och hantera offertförfrågningar"],
+          ],
+        },
+        {
+          type: "p",
+          text: "Med [utkastläge](/funktioner/utkast-och-publicering), som nya sajter har på, klickar en skribent utan publiceringsrätt på **Begär publicering**. Ägare och redaktörer som får publicera ser utkastet på översikten och får ett mejl. Ändringar kan också [schemaläggas](/funktioner/schemalagd-publicering) inför en kampanj.",
         },
       ],
     },
@@ -93,7 +118,7 @@ const page: ContentPage = {
             ],
             [
               "Du och kunden kan läsa allt i panelen, även förfrågningar",
-              "Live-förhandsgranskning",
+              "Live-förhandsgranskning, publicering och schemalagda publiceringar (de väntar tills kontot betalar)",
             ],
             [
               "Medlemmar och API-nycklar kan fortfarande tas bort",
@@ -119,7 +144,9 @@ const page: ContentPage = {
         {
           type: "ul",
           items: [
-            "Sajterna måste vara byggda i Next.js (App Router, version 14.2 eller senare). Det finns ingen WordPress- eller Wix-koppling.",
+            `Sajterna ska vara byggda i ${frameworkList()}, med ett npm-paket per ramverk. Det finns ingen WordPress- eller Wix-koppling.`,
+            "Det finns inga relationer mellan innehållstyper och inget GraphQL-API.",
+            "Tjänsten går inte att köra på egen server.",
             "Panel och support är på svenska, och det finns ingen sidbyggare. Du äger layouten och koden.",
             "Det finns ingen automatisk import från andra system. Se [från WordPress till Next.js](/byta/wordpress-till-nextjs) och [från Sanity till sitecms](/byta/sanity-till-sitecms).",
             "Kundens egna konto och överlåtelse av sajter mellan konton finns inte än.",
@@ -147,19 +174,21 @@ const page: ContentPage = {
     },
     {
       q: "Går panelen att använda på engelska?",
-      a: "Nej. Panelen och supporten är på svenska. Sajten du bygger kan vara på vilket språk som helst, men flera språk i samma sajt stöds inte.",
+      a: `Nej. Panelen och supporten är på svenska. Sajten du bygger kan ha upp till ${LIMITS.locales} språk, och kunden översätter fält för fält i den svenska panelen. Läs om [flera språk](/funktioner/flera-sprak).`,
     },
   ],
   related: [
     { href: "/priser", label: "Priser", note: "Planer och vad som ingår." },
     { href: "/for-utvecklare", label: "För utvecklare", note: "Hur du kopplar en sajt." },
     { href: "/for-foretag", label: "För företag", note: "Hur panelen fungerar för kunden." },
+    { href: "/funktioner/roller-och-behorigheter", label: "Roller och behörigheter", note: "Egna roller och Begär publicering." },
+    { href: "/funktioner/ramverk", label: "Ramverk", note: "Next.js, Astro, Nuxt, SvelteKit och ren JavaScript." },
     { href: "/docs/lagga-till-cms-i-nextjs", label: "Lägga till CMS i en Next.js-sajt" },
   ],
   cta: {
     title: "Testa med flera kundsajter",
-    text: "30 dagar gratis och inget kort, med upp till 20 sajter under provperioden.",
-    primary: { href: "/signup", label: "Prova 30 dagar gratis" },
+    text: `${TRIAL_PHRASE}, med upp till ${TRIAL_MAX_SITES} sajter under provperioden.`,
+    primary: { href: "/signup", label: `Prova ${TRIAL_DAYS} dagar gratis` },
     secondary: { href: "/priser", label: "Se priser" },
   },
 };

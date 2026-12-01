@@ -1,4 +1,5 @@
-import { INIT_CMD, NEXT_MIN_VERSION } from "../../site-facts";
+import { TRIAL_DAYS } from "../../billing/plans";
+import { INIT_CMD, LIMITS, NEXT_MIN_VERSION, TRIAL_PHRASE } from "../../site-facts";
 import { npmConfigSnippet, npmSeoSnippet } from "../../integration-snippets";
 import type { ContentPage } from "../types";
 
@@ -12,7 +13,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Att byta från WordPress till Next.js betyder att sajten byggs om i kod och att innehållet flyttas för hand. Ingen import finns. Du kartlägger vad kunden ändrar, bygger sidorna, kopplar sitecms med \`${INIT_CMD}\`, lägger in innehållet och sätter 308-omdirigeringar från de gamla adresserna så att sökplaceringen följer med.`,
   published: "2026-11-30",
-  modified: "2026-11-30",
+  modified: "2026-12-01",
   sections: [
     {
       id: "passar-det",
@@ -24,7 +25,7 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: "Det finns också skäl att stanna. Behöver sajten flera språk, e-handel eller en mängd plugins fungerar inte sitecms, och då är en annan väg bättre. Läs [sitecms eller WordPress](/jamfor/wordpress) för en ärlig genomgång, och [CMS eller hemsidebyggare](/guider/cms-eller-hemsidebyggare) om du är osäker på vilken sorts verktyg du behöver.",
+          text: "Det finns också skäl att stanna. Behöver sajten e-handel, en mängd plugins eller innehåll med referenser mellan typer fungerar inte sitecms, och då är en annan väg bättre. Föredrar du Astro, Nuxt eller SvelteKit framför Next.js fungerar stegen nedan likadant med ramverkets paket, se [ramverk](/funktioner/ramverk). Läs [sitecms eller WordPress](/jamfor/wordpress) för en ärlig genomgång, och [CMS eller hemsidebyggare](/guider/cms-eller-hemsidebyggare) om du är osäker på vilken sorts verktyg du behöver.",
         },
       ],
     },
@@ -34,18 +35,21 @@ const page: ContentPage = {
       blocks: [
         {
           type: "table",
-          caption: "sitecms har fasta byggstenar. Det som saknas motsvarighet till får du bygga i koden eller avstå från.",
+          caption: "Det som saknar motsvarighet i sitecms får du bygga i koden eller avstå från.",
           head: ["I WordPress", "I Next.js med sitecms"],
           rows: [
             ["Sidor och sidinnehåll", "Sidor med fält (`text`, `richtext`, `image`) som du deklarerar i `sitecms.config.ts`"],
             ["Inlägg (nyheter)", "Inlägg i panelen, hämtas med `getPosts()` och `getPost(slug)`"],
             ["Mediabiblioteket", "Mediabibliotek i panelen. Bilder har alt-text"],
-            ["Användare och roller", "Ägare och redaktörer per sajt. Redaktörer kostar inget extra"],
+            ["Egna inläggstyper (custom post types)", `[Samlingar](/funktioner/egna-innehallstyper) som du deklarerar i \`sitecms.config.ts\`, upp till ${LIMITS.collections} per sajt, hämtas med \`getEntries()\``],
+            ["Utkast, schemalagda inlägg och revisioner", "[Utkastläge](/funktioner/utkast-och-publicering), [schemalagd publicering](/funktioner/schemalagd-publicering) och [versionshistorik](/funktioner/versionshistorik)"],
+            ["Användare och roller", `Ägare, redaktör och upp till ${LIMITS.roles} [egna roller](/funktioner/roller-och-behorigheter) per sajt. Medlemmar kostar inget extra`],
             ["SEO-plugin (titel och beskrivning)", "SEO-titel och beskrivning per sida, hämtas med `seo()` i `generateMetadata`"],
             ["Kontaktformulär-plugin", "Offertförfrågningar via `submitQuoteRequest()`, som landar i panelen"],
             ["Tema och sidbyggare", "Din egen kod. sitecms har ingen sidbyggare"],
             ["Övriga plugins", "Ingen motsvarighet. Bygg det i koden eller låt bli"],
-            ["Flera språk (plugin)", "Stöds inte"],
+            ["Flera språk (plugin som WPML eller Polylang)", `[Upp till ${LIMITS.locales} språk](/funktioner/flera-sprak) per sajt. Routing och hreflang bygger du i Next.js`],
+            ["Fält-plugin (till exempel ACF)", "Fält per sida och samlingsfält. Inga relationsfält eller upprepningsfält"],
           ],
         },
       ],
@@ -117,7 +121,8 @@ export default nextConfig;`,
           type: "ul",
           items: [
             "Pluginekosystemet. Varje funktion du använde ett plugin till måste byggas eller utgå.",
-            "Flera språk. sitecms stöder inte flera språkversioner av samma innehåll.",
+            "Relationer och upprepningsfält. sitecms har inga relationer mellan innehållstyper och inga listor inuti en post.",
+            "Färdig språkhantering i temat. sitecms levererar texterna per språk, men adresser, språkväljare och hreflang bygger du själv.",
             "Dra-och-släpp-redigering av sidors uppbyggnad. Kunden fyller i fält, du äger layouten.",
             "Automatisk import. Allt innehåll flyttas för hand.",
           ],
@@ -140,7 +145,7 @@ export default nextConfig;`,
     },
     {
       q: "Kan kunden fortfarande ändra allt själv?",
-      a: "Kunden kan ändra det du deklarerat som fält: texter, bilder, nyheter, tjänster och priser, samt SEO per sida. Layouten ändras av dig i koden.",
+      a: "Kunden kan ändra det du deklarerat som fält och samlingar: texter, bilder, nyheter, tjänster och priser, listor som medarbetare eller referenser, och SEO per sida. Layouten ändras av dig i koden.",
     },
   ],
   sources: [
@@ -155,8 +160,8 @@ export default nextConfig;`,
   ],
   cta: {
     title: "Prova på en riktig sajt",
-    text: "30 dagar gratis och inget kort. Koppla den nya sajten med ett kommando och bjud in kunden.",
-    primary: { href: "/signup", label: "Prova 30 dagar gratis" },
+    text: `${TRIAL_PHRASE}. Koppla den nya sajten med ett kommando och bjud in kunden.`,
+    primary: { href: "/signup", label: `Prova ${TRIAL_DAYS} dagar gratis` },
     secondary: { href: "/docs", label: "Läs dokumentationen" },
   },
 };
