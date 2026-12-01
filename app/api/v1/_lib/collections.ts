@@ -11,6 +11,7 @@ import { collectionToApi, entryToApi } from "@/lib/collections/serialize";
 import { COLLECTION_LIMITS } from "@/lib/collections/types";
 import { localeFields, resolveApiLocale } from "@/app/api/v1/_lib/locale";
 import { localizeEntries } from "@/app/api/v1/_lib/localize";
+import { publishDueLazily } from "@/lib/content/store";
 
 /**
  * Delade svar för samlings-API:t (docs/RELEASE-1.0.md Fas 2), båda varianterna:
@@ -31,6 +32,10 @@ import { localizeEntries } from "@/app/api/v1/_lib/localize";
  * översatta med fältvis fallback, varje post får `fallback` och
  * `fallbackFields`. Samlingarnas namn, fältetiketter och select-alternativens
  * etiketter översätts inte i release 1.0. Okänt språk → 400 `locale_unknown`.
+ *
+ * Lat publicering (granskningen, fynd 7): förfallna schemalagda utkast
+ * publiceras först, som i content-/posts-API:t — en indexerad fråga när inget
+ * är schemalagt, revalidate-webhooken i bakgrunden.
  */
 
 function json(body: unknown, status = 200) {
@@ -50,6 +55,8 @@ function parseNonNegativeInt(raw: string | null, fallback: number): number | nul
 }
 
 export async function collectionsListResponse(site: ApiSite, request?: Request): Promise<Response> {
+  // Förfallna schemalagda utkast (även poster) publiceras först, som i content/posts (webhooken i bakgrunden).
+  await publishDueLazily(site.id);
   const localeResult = await resolveApiLocale(site, request);
   if (!localeResult.ok) return localeResult.response;
   const [rows, counts] = await Promise.all([listCollections(site.id), countPublishedByCollection(site.id)]);
@@ -60,6 +67,8 @@ export async function collectionsListResponse(site: ApiSite, request?: Request):
 }
 
 export async function collectionEntriesResponse(site: ApiSite, key: string, request: Request): Promise<Response> {
+  // Förfallna schemalagda utkast (även poster) publiceras först, som i content/posts (webhooken i bakgrunden).
+  await publishDueLazily(site.id);
   const localeResult = await resolveApiLocale(site, request);
   if (!localeResult.ok) return localeResult.response;
   const apiLocale = localeResult.locale;
@@ -93,6 +102,8 @@ export async function collectionEntriesResponse(site: ApiSite, key: string, requ
 }
 
 export async function collectionEntryResponse(site: ApiSite, key: string, slugOrId: string, request?: Request): Promise<Response> {
+  // Förfallna schemalagda utkast (även poster) publiceras först, som i content/posts (webhooken i bakgrunden).
+  await publishDueLazily(site.id);
   const localeResult = await resolveApiLocale(site, request);
   if (!localeResult.ok) return localeResult.response;
   const apiLocale = localeResult.locale;

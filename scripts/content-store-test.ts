@@ -65,6 +65,8 @@ import {
 import { applyPagePatch, type PageData, type PostData, type ServicesData } from "../lib/content/model";
 import { GET as keyContentGET } from "../app/api/v1/site/content/route";
 import { GET as keyPostsGET } from "../app/api/v1/site/posts/route";
+import { GET as keyEntriesGET } from "../app/api/v1/site/collections/[key]/route";
+import { GET as keyEntryGET } from "../app/api/v1/site/collections/[key]/[slugOrId]/route";
 
 const SLUG_A = "content-test-a";
 const SLUG_B = "content-test-b";
@@ -794,6 +796,26 @@ async function main() {
     assert.equal(due.published, 1);
     assert.equal((await entryRow(anna)).data.namn, "Anna Schemalagd");
     assert.equal((await listRevisions(annaRef()))[0].kind, "scheduled");
+  });
+  await test("granskning 7: samlings-API:t publicerar förfallna utkast lat (lista och enskild post)", async () => {
+    await saveEntry({ canPublish: true, siteId: siteA.id, collection: team, entryId: anna, values: { namn: "Anna lat" }, actor: storeActor });
+    assert.ok((await scheduleDraft(annaRef(), new Date(Date.now() + 5 * 60_000), { actor })).ok);
+    await db.update(contentDrafts).set({ scheduledAt: new Date(Date.now() - 1000) }).where(eq(contentDrafts.entityId, anna));
+    const res = await keyEntriesGET(new Request("http://localhost/api/v1/site/collections/team", { headers: { "x-api-key": key } }), {
+      params: Promise.resolve({ key: "team" }),
+    });
+    const body = (await res.json()) as { entries: { id: string; title: string }[] };
+    assert.equal(body.entries.find((e) => e.id === anna)?.title, "Anna lat", JSON.stringify(body));
+    assert.equal(await getDraft(annaRef()), null);
+    // Enskild post: samma sak.
+    await saveEntry({ canPublish: true, siteId: siteA.id, collection: team, entryId: anna, values: { namn: "Anna lat 2" }, actor: storeActor });
+    assert.ok((await scheduleDraft(annaRef(), new Date(Date.now() + 5 * 60_000), { actor })).ok);
+    await db.update(contentDrafts).set({ scheduledAt: new Date(Date.now() - 1000) }).where(eq(contentDrafts.entityId, anna));
+    const one = await keyEntryGET(new Request(`http://localhost/api/v1/site/collections/team/${anna}`, { headers: { "x-api-key": key } }), {
+      params: Promise.resolve({ key: "team", slugOrId: anna }),
+    });
+    const oneBody = (await one.json()) as { entry?: { title: string } };
+    assert.equal(oneBody.entry?.title, "Anna lat 2", JSON.stringify(oneBody));
   });
   await test("Avpublicera i utkastläge är direkt och lämnar utkastet", async () => {
     await saveEntry({ canPublish: true, siteId: siteA.id, collection: team, entryId: anna, values: { namn: "Anna D" }, actor: storeActor });
