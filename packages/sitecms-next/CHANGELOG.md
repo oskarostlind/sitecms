@@ -1,5 +1,17 @@
 # Ändringar i sitecms-next
 
+## 0.7.1
+
+Patch för Next.js 16 med `cacheComponents` (standard i `create-next-app`). Inga API-ändringar.
+
+- `<SitecmsAnalytics />` lägger klientkomponenten i en egen `<Suspense fallback={null}>`.
+  Med `cacheComponents: true` stoppade annars `usePathname()` förrenderingen av varje
+  dynamisk route i layouten (`usePathname() in a Client Component outside of <Suspense>`),
+  även när sidan själv låg i Suspense. Komponenten renderar ingen markup, så inget ändras
+  i Next.js 14–15 eller utan `cacheComponents`.
+- README: avsnitt om `cacheComponents` (`"use cache"` + `cacheTag("sitecms")` runt
+  hämtningen, så att revalidate-routen fortfarande tömmer cachen).
+
 ## 0.7.0
 
 Byggt ovanpå den nya ramverksoberoende kärnan `sitecms-js` (0.1), med

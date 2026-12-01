@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ANALYTICS_ROUTE_PATH, POST, SitecmsAnalytics, createAnalyticsRoute, shouldTrack, utmQuery } from "../dist/analytics.js";
 import { SitecmsAnalyticsClient, shouldTrack as shouldTrackFromClient } from "../dist/analytics-client.js";
+import { Suspense } from "react";
 
 const KEY = "sk_test_analytics";
 const API = "https://cms.example";
@@ -214,13 +215,18 @@ test("POST: sitecms som inte svarar → 204 efter timeout, funktionen hänger in
 // <SitecmsAnalytics />
 // ---------------------------------------------------------------------------
 
-test("SitecmsAnalytics: utanför förhandsgranskningen renderas klientkomponenten med endpoint", async () => {
+test("SitecmsAnalytics: utanför förhandsgranskningen renderas klientkomponenten med endpoint, i en egen Suspense", async () => {
   assert.equal(ANALYTICS_ROUTE_PATH, "/api/sitecms/events");
   const element = await SitecmsAnalytics();
   assert.ok(element, "renderar något utanför draft mode");
-  assert.equal(element.type, SitecmsAnalyticsClient);
-  assert.equal(element.props.endpoint, "/api/sitecms/events");
+  // cacheComponents (Next 16): usePathname() i klientkomponenten får inte ligga utanför <Suspense>,
+  // annars stoppas förrenderingen av varje dynamisk route i layouten.
+  assert.equal(element.type, Suspense, "klientkomponenten ligger i <Suspense>");
+  assert.equal(element.props.fallback, null, "ingen fallback-markup");
+  const client = element.props.children;
+  assert.equal(client.type, SitecmsAnalyticsClient);
+  assert.equal(client.props.endpoint, "/api/sitecms/events");
 
   const custom = await SitecmsAnalytics({ endpoint: "/api/egen/events" });
-  assert.equal(custom.props.endpoint, "/api/egen/events");
+  assert.equal(custom.props.children.props.endpoint, "/api/egen/events");
 });
