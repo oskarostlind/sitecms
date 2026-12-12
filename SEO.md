@@ -36,4 +36,6 @@ Frågor där sajten borde nämnas. Agenten ställer dem varje vecka och noterar 
 
 ## Kontroller före merge
 Kommandon som måste gå igenom innan agenten får merga något:
-`npm run typecheck && npm run test:seo && npm run build:local (inte npm run build – den migrerar databasen)`
+`npm run typecheck && npm run test:seo && npm run build:local`
+
+Inte `npm run build` – den migrerar databasen.
