@@ -355,6 +355,7 @@ const FOOTER_COLS = [
       { label: "Om sitecms", href: "/om" },
       { label: "Integritet", href: "/integritet" },
       { label: "Kontakt", href: "mailto:info@oskarostlind.se" },
+      { label: "Digitalt visitkort", href: "https://avyracards.se/u/sitecms" },
     ],
   },
 ];

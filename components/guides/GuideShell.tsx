@@ -246,6 +246,7 @@ export function GuideShell({
                   { href: "/", label: "Svenska" },
                   { href: "/om", label: "About (Swedish)" },
                   { href: "mailto:info@oskarostlind.se", label: "Contact" },
+                  { href: "https://avyracards.se/u/sitecms", label: "Digital business card" },
                 ]}
               />
             </>
@@ -293,6 +294,7 @@ export function GuideShell({
                   { href: "/om", label: "Om sitecms" },
                   { href: "/integritet", label: "Integritet" },
                   { href: "mailto:info@oskarostlind.se", label: "Kontakt" },
+                  { href: "https://avyracards.se/u/sitecms", label: "Digitalt visitkort" },
                 ]}
               />
             </>
