@@ -7,6 +7,7 @@ Regler och mål för SEO/GEO-agenten på den här sajten. Oskar äger filen. Age
 - **Domän:** sitecms.se
 - **Vad den är och för vem:** Svenskt CMS för småföretag där kunden själv ändrar texter, bilder och priser; paket för Next.js, Astro, Nuxt, SvelteKit och JavaScript.
 - **Språk och marknad:** Svenska (huvud) och engelska under /en
+- **Produktionsbranch (PR:er går hit):** main
 
 ## Mål
 - **Vad ett bra besök leder till (`goal`):** Startar provperiod
@@ -36,6 +37,8 @@ Frågor där sajten borde nämnas. Agenten ställer dem varje vecka och noterar 
 
 ## Kontroller före merge
 Kommandon som måste gå igenom innan agenten får merga något:
-`npm run typecheck && npm run test:seo && npm run build:local`
+`npm run typecheck && npm run test:seo && DATABASE_URL=postgres://ci:ci@localhost:5432/ci npm run build:local`
+
+`DATABASE_URL` är en påhittad adress: bygget kräver att variabeln finns men ansluter inte.
 
 Inte `npm run build` – den migrerar databasen.
