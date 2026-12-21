@@ -716,6 +716,7 @@ const GEO_PAGES = [
   "/basta-cms-for-nuxt",
   "/basta-cms-for-sveltekit",
   "/for",
+  "/cms-for-hobbyprojekt",
   "/guider/flersprakig-hemsida",
   "/guider/schemalagga-inlagg-pa-hemsidan",
   "/guider/lata-flera-redigera-hemsidan",

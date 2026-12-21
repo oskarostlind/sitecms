@@ -284,6 +284,7 @@ export function GuideShell({
                   { href: "/for-foretag", label: "För företag" },
                   { href: "/for-utvecklare", label: "För utvecklare" },
                   { href: "/for-byraer", label: "För byråer" },
+                  { href: "/cms-for-hobbyprojekt", label: "För hobbyprojekt" },
                   { href: "/byta", label: "Byta CMS" },
                   { href: "/for", label: "Branscher" },
                   { href: "/for/byggforetag", label: "För byggföretag" },

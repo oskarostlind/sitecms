@@ -5,12 +5,12 @@ import { US } from "../us";
 const entry: CompareEntry = {
   slug: "sanity",
   name: "Sanity",
-  title: "sitecms eller Sanity",
-  h1: "sitecms eller Sanity: ärlig jämförelse för Next.js-sajter",
+  title: "Sanity CMS eller sitecms? Jämförelse",
+  h1: "Sanity CMS eller sitecms: ärlig jämförelse för små sajter",
   description:
-    "Sanity eller sitecms för en Next.js-sajt? Prismodell, redigering, visuell förhandsvisning och flera språk, och när Sanity är det starkare valet.",
+    "Letar du efter ett alternativ till Sanity CMS? Prismodell, redigering, visuell förhandsvisning och flera språk, och när Sanity är det starkare valet.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-21",
   reviewed: "2026-12-01",
   answer:
     "Välj Sanity om du behöver en flexibel innehållsmodell med relationer, frågespråket GROQ eller klicka-i-sidan-redigering på en större sajt. Välj sitecms om du vill ha en färdig panel för texter, bilder, nyheter, priser och enklare egna innehållstyper på en liten sajt, med utkast, historik och flera språk till fast pris per sajt. Sanity kan nästan allt, men du bygger mer själv.",

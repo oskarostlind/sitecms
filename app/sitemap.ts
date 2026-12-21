@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { COMPARISONS, latestComparisonDate } from "@/lib/compare";
 import { GUIDES } from "@/lib/guides";
-import { BYTA_PAGES, DOCS_PAGES, PAGES } from "@/lib/pages";
+import { BYTA_INDEX_MODIFIED, DOCS_PAGES, PAGES } from "@/lib/pages";
 import { EN_COMPARISONS, latestEnComparisonDate } from "@/lib/compare/en";
 import { EN_PAGES } from "@/lib/en/pages";
 import { absoluteUrl } from "@/lib/seo";
@@ -27,7 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: p.slug === "vad-ar-ett-cms" || p.slug === "funktioner" ? 0.9 : 0.8,
     })),
-    { url: absoluteUrl("/byta"), lastModified: BYTA_PAGES.map((p) => p.modified).sort().at(-1) ?? LAUNCH_DATE, changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl("/byta"), lastModified: BYTA_INDEX_MODIFIED, changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/ordlista"), lastModified: RELEASE_DATE, changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/jamfor"), lastModified: latestComparisonDate(), changeFrequency: "monthly", priority: 0.9 },
     ...COMPARISONS.map((c) => ({

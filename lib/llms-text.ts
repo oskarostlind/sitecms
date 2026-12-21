@@ -80,6 +80,7 @@ ${line("/basta-cms-for-smaforetag", page("basta-cms-for-smaforetag").h1, page("b
 
 ### Välja CMS per ramverk
 ${FRAMEWORK_PAGES.map((p) => line(`/${p.slug}`, p.h1, p.description)).join("\n")}
+${line("/cms-for-hobbyprojekt", page("cms-for-hobbyprojekt").h1, page("cms-for-hobbyprojekt").description)}
 
 ### För olika branscher och byråer
 ${line("/for", FOR_INDEX.h1, FOR_INDEX.description)}
