@@ -3,27 +3,27 @@ import Link from "next/link";
 import { JsonLd } from "@/components/JsonLd";
 import { SpaceBreadcrumbs, SpaceHero } from "@/components/guides/GuideShell";
 import { ByLine, DirectAnswer, RelatedList } from "@/components/public/PublicBits";
-import { BYTA_PAGES } from "@/lib/pages";
+import { BYTA_INDEX_MODIFIED, BYTA_PAGES } from "@/lib/pages";
 import { absoluteUrl, breadcrumbJsonLd, personJsonLd } from "@/lib/seo";
 
 export const dynamic = "force-static";
 
 export const metadata: Metadata = {
-  title: "Byta till ett CMS för Next.js",
+  title: "Byta CMS: guider steg för steg",
   description:
-    "Guider för dig som vill byta till Next.js och sitecms: från WordPress, från Sanity eller från en sajt med hårdkodade texter. Utan löfte om automatisk import.",
+    "Så byter du CMS: från WordPress, från Sanity eller från en sajt med hårdkodade texter till Next.js och sitecms. Utan löfte om automatisk import.",
   alternates: { canonical: "/byta" },
 };
 
 export default function BytaIndex() {
-  const modified = BYTA_PAGES.map((p) => p.modified).sort().at(-1) ?? "2026-11-30";
+  const modified = BYTA_INDEX_MODIFIED;
   return (
     <main>
       <JsonLd
         nodes={[
           {
             "@type": "CollectionPage",
-            name: "Byta till ett CMS för Next.js",
+            name: "Byta CMS: guider steg för steg",
             url: absoluteUrl("/byta"),
             inLanguage: "sv-SE",
             dateModified: modified,
@@ -48,7 +48,7 @@ export default function BytaIndex() {
         <SpaceBreadcrumbs items={[{ label: "sitecms", href: "/" }, { label: "Byta" }]} />
         <p className="mt-8 text-xs font-semibold uppercase tracking-[0.18em] text-brand-400">Byta CMS</p>
         <h1 className="mt-3 max-w-3xl text-balance text-3xl font-extrabold tracking-[-0.02em] text-ink sm:text-5xl sm:leading-[1.05]">
-          Byta till Next.js och sitecms
+          Byta CMS till sitecms, steg för steg
         </h1>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ink-muted">
           Steg för steg, utan löfte om automatisk import. Du flyttar innehållet för hand, och guiderna visar vad som behöver hända och i vilken ordning.

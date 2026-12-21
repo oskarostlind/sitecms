@@ -11,6 +11,7 @@ import bastaNuxt from "./content/basta-cms-for-nuxt";
 import bastaSvelteKit from "./content/basta-cms-for-sveltekit";
 import forIndex from "./content/for-index";
 import forByraer from "./content/for-byraer";
+import hobbyprojekt from "./content/cms-for-hobbyprojekt";
 import bytaWordpress from "./content/byta-wordpress-till-nextjs";
 import bytaSanity from "./content/byta-sanity-till-sitecms";
 import bytaHardkodad from "./content/byta-hardkodad-nextjs-till-redigerbar";
@@ -40,6 +41,8 @@ import { INDUSTRY_PAGES } from "./content/branscher";
 
 /** Sidor under /byta/<slug>. */
 export const BYTA_PAGES: ContentPage[] = [bytaWordpress, bytaSanity, bytaHardkodad];
+/** Datum då indexsidan /byta senast ändrades i sak (sidan och sitemap). */
+export const BYTA_INDEX_MODIFIED = "2026-12-21";
 /** Tekniska hur-gör-man-sidor under /docs/<slug>, bredvid själva dokumentationen på /docs. */
 export const DOCS_PAGES: ContentPage[] = [
   docsLaggaTill,
@@ -75,6 +78,7 @@ export const PAGES: ContentPage[] = [
   forByraer,
   ...FRAMEWORK_PAGES,
   bastaSmaforetag,
+  hobbyprojekt,
   om,
   fakta,
   FEATURES_INDEX,

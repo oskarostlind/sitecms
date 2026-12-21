@@ -33,6 +33,7 @@ const STATIC_PATHS = [
   "/basta-cms-for-sveltekit",
   "/for",
   "/for-byraer",
+  "/cms-for-hobbyprojekt",
   "/byta",
   "/funktioner",
 ];
