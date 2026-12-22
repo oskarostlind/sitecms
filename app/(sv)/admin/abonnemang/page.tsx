@@ -7,7 +7,7 @@ import { requireUser } from "@/lib/guard";
 import { startCheckout, openBillingPortal } from "@/lib/actions/billing";
 import { countPayerSites, getBillingRow, getBillingState, hasLiveSubscription, maxSitesFor, type BillingState } from "@/lib/billing/access";
 import { billingEnforced } from "@/lib/billing/stripe";
-import { INCLUDED_FEATURES, PLANS, TRIAL_DAYS, formatKr, getPlan, type BillingInterval } from "@/lib/billing/plans";
+import { INCLUDED_FEATURES, PLANS, TRIAL_DAYS, formatKr, getPlan, HOBBY, type BillingInterval } from "@/lib/billing/plans";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import {
@@ -46,6 +46,12 @@ function StatusBadge({ state }: { state: BillingState }) {
       return (
         <Badge tone={state.daysLeft <= 7 ? "warning" : "success"} dot>
           Provperiod
+        </Badge>
+      );
+    case "free":
+      return (
+        <Badge tone="success" dot>
+          {HOBBY.name}
         </Badge>
       );
     case "active":
@@ -200,6 +206,8 @@ export default async function SubscriptionPage({
         <Alert tone="danger" title="Panelen är låst">
           {state.reason === "canceled" ? "Ditt abonnemang har avslutats." : "Din provperiod är slut."} Hemsidorna
           fungerar som vanligt och visar senast sparat innehåll, men ingen kan redigera förrän du väljer en plan.
+          Vill du fortsätta gratis med {HOBBY.name} behöver du ha högst en sajt och vara ensam på den: ta bort övriga
+          sajter och medlemmar, så låses panelen upp.
         </Alert>
       ) : null}
 
@@ -219,6 +227,14 @@ export default async function SubscriptionPage({
               <Row label="Provperiod">
                 {state.daysLeft === 1 ? "1 dag kvar" : `${state.daysLeft} dagar kvar`} (till {formatDate(state.endsAt)})
               </Row>
+            ) : null}
+            {state.kind === "trial" ? (
+              <Row label="Därefter">
+                {HOBBY.name} gratis om du har en sajt och är ensam på den, annars väljer du en plan
+              </Row>
+            ) : null}
+            {state.kind === "free" ? (
+              <Row label="Plan">{HOBBY.name} · gratis för en sajt så länge ingen annan är medlem</Row>
             ) : null}
             {currentPlan ? (
               <Row label="Plan">

@@ -19,7 +19,7 @@ import {
   SITE_NAME,
   SITE_URL,
 } from "@/lib/seo";
-import { LAUNCH_DATE, RELEASE_DATE } from "@/lib/site-facts";
+import { LAUNCH_DATE, PRICING_MODIFIED } from "@/lib/site-facts";
 
 export const dynamic = "force-static";
 
@@ -56,7 +56,7 @@ export default function PricingPage() {
               headline: "sitecms pricing",
               description: enPricingAnswer(),
               published: LAUNCH_DATE,
-              modified: RELEASE_DATE,
+              modified: PRICING_MODIFIED,
               type: "WebPage",
               lang: "en",
             }),
@@ -76,7 +76,7 @@ export default function PricingPage() {
           </h1>
           <p className="mt-5 max-w-3xl text-lg leading-relaxed text-ink-muted">{enPricingAnswer()}</p>
           <div className="mt-6">
-            <ByLine published={LAUNCH_DATE} modified={RELEASE_DATE} lang="en" />
+            <ByLine published={LAUNCH_DATE} modified={PRICING_MODIFIED} lang="en" />
           </div>
           <div className="mt-10">
             <PricingCards lang="en" />
@@ -123,7 +123,7 @@ export default function PricingPage() {
               <p>
                 You create an account and get every feature for {TRIAL_DAYS} days, with up to {TRIAL_MAX_SITES} sites. You enter no payment details.
               </p>
-              <p>{EN_AFTER_TRIAL} Nothing is deleted, and you can choose a plan whenever you like to unlock the panel again.</p>
+              <p>{EN_AFTER_TRIAL} Nothing is deleted, and you can choose a plan whenever you like.</p>
             </div>
           </section>
 

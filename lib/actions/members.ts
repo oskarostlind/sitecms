@@ -8,7 +8,9 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { authTokens, memberships, siteRoles, sites, users, type MembershipRole } from "@/lib/db/schema";
 import { requireSiteOwner, requireUser } from "@/lib/guard";
+import { getSiteBilling } from "@/lib/billing/access";
 import { requireSiteOwnerWrite } from "@/lib/billing/guard";
+import { billingEnforced } from "@/lib/billing/stripe";
 import { auth, signIn, signOut } from "@/lib/auth";
 import { consumeToken, peekToken, type TokenRow } from "@/lib/tokens";
 import { logActivity } from "@/lib/audit";
@@ -97,9 +99,25 @@ async function findPendingInvite(siteId: string, tokenId: string) {
 // Ägarens åtgärder på medlemssidan
 // ---------------------------------------------------------------------------
 
+/**
+ * Hobby (docs/BILLING.md) gäller bara den som är ensam på sajten. En inbjudan
+ * stoppas här i stället för att sajten låses när den accepteras. Fail-open.
+ */
+async function assertCanInvite(siteId: string): Promise<void> {
+  if (!billingEnforced()) return;
+  let hobby = false;
+  try {
+    hobby = (await getSiteBilling(siteId)).state.kind === "free";
+  } catch (err) {
+    console.error("inviteMember: kunde inte läsa betalstatus", err instanceof Error ? err.message : err);
+  }
+  if (hobby) redirect(membersUrl(siteId, { error: "hobby-solo" }));
+}
+
 /** Bjud in (e-post + roll). formData: email, role ("owner" | "editor"). */
 export async function inviteMember(siteId: string, formData: FormData): Promise<void> {
   const user = await requireSiteOwnerWrite(siteId);
+  await assertCanInvite(siteId);
   const email = normalizeEmail(formData.get("email"));
   const choice = parseRoleChoice(formData.get("role"));
 
@@ -118,6 +136,7 @@ export async function inviteMember(siteId: string, formData: FormData): Promise<
 /** Skicka om en väntande inbjudan (ny länk, den gamla slutar gälla, ny giltighetstid). */
 export async function resendInvite(siteId: string, tokenId: string): Promise<void> {
   const user = await requireSiteOwnerWrite(siteId);
+  await assertCanInvite(siteId);
   const invite = await findPendingInvite(siteId, tokenId);
   if (!invite) redirect(membersUrl(siteId, { error: "invite-not-found" }));
 

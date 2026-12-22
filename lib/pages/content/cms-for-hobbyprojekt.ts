@@ -1,4 +1,4 @@
-import { formatKr, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "../../billing/plans";
+import { formatKr, HOBBY, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "../../billing/plans";
 import { AFTER_TRIAL, FRAMEWORKS, TRIAL_PHRASE } from "../../site-facts";
 import type { ContentPage } from "../types";
 
@@ -6,18 +6,18 @@ const [solo] = PLANS;
 
 /**
  * /cms-for-hobbyprojekt. För utvecklare som bygger något eget och vill testa innan de betalar.
- * sitecms har ingen gratisnivå, bara en provperiod: sidan ska säga det rakt ut.
+ * Gratisnivån Hobby: en sajt, ensam medlem (docs/BILLING.md).
  */
 const page: ContentPage = {
   slug: "cms-for-hobbyprojekt",
   title: "Gratis CMS för hobbyprojekt: så väljer du",
   h1: "Vilket CMS passar ett hobbyprojekt?",
   description:
-    "CMS till ett eget projekt i Next.js, Astro, Nuxt eller SvelteKit: vad som är gratis på riktigt, vad du driftar själv och när en provperiod räcker.",
+    "Gratis CMS till ett eget projekt i Next.js, Astro, Nuxt eller SvelteKit: vad som ingår gratis, vad du driftar själv och när du behöver betala.",
   eyebrow: "Jag bygger något eget",
-  answer: `Är du den enda som redigerar räcker ofta Markdown-filer i repot. Vill du ha en panel gratis är Decap CMS, Payload eller gratisplanerna hos Sanity och Storyblok rimliga val. sitecms är gratis i ${TRIAL_DAYS} dagar utan kort och kostar sedan från ${formatKr(solo.monthly)} i månaden, så det passar bäst när någon annan ska redigera.`,
+  answer: `Är du den enda som redigerar räcker ofta Markdown-filer i repot. Vill du ha en panel gratis är Decap CMS, Payload eller gratisplanerna hos Sanity och Storyblok rimliga val. sitecms är gratis för en sajt så länge du är ensam på den, och kostar från ${formatKr(solo.monthly)} i månaden när någon annan ska redigera.`,
   published: "2026-12-21",
-  modified: "2026-12-21",
+  modified: "2026-12-22",
   sections: [
     {
       id: "gratis",
@@ -33,7 +33,7 @@ const page: ContentPage = {
             ["Payload", "Programvaran (MIT)", "Kör den i din Next.js-app med MongoDB, Postgres eller SQLite"],
             ["Sanity", "Gratisplan med upp till 20 platser och 10 000 dokument. Dataseten är publika", "Bygger redigeringsschemat och frågorna"],
             ["Storyblok", "Gratisplanen Starter: ett space och en plats", "Bygger komponenterna"],
-            ["sitecms", `Provperiod: ${TRIAL_DAYS} dagar, alla funktioner, upp till ${TRIAL_MAX_SITES} sajter`, "Kör ett init-kommando och deklarerar fälten"],
+            ["sitecms", `${HOBBY.name}: en sajt, bara du som medlem, alla funktioner. Första ${TRIAL_DAYS} dagarna upp till ${TRIAL_MAX_SITES} sajter`, "Kör ett init-kommando och deklarerar fälten"],
           ],
         },
         {
@@ -73,7 +73,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: `${AFTER_TRIAL} Vill du fortsätta redigera kostar ${solo.name} ${formatKr(solo.monthly)} i månaden för en sajt. Alla planer står på [priser](/priser).`,
+          text: `${AFTER_TRIAL} ${solo.name} kostar ${formatKr(solo.monthly)} i månaden för en sajt med hur många redaktörer som helst. Alla planer står på [priser](/priser).`,
         },
         {
           type: "p",
@@ -88,7 +88,7 @@ const page: ContentPage = {
         {
           type: "ul",
           items: [
-            "**Du vill inte betala alls.** Det finns ingen gratisnivå efter provperioden. Välj filer i repot, Decap CMS eller en gratisplan.",
+            "**Ni är flera som redigerar och ingen vill betala.** Gratisnivån gäller en person. Välj Decap CMS eller en gratisplan med fler platser.",
             "**Du vill drifta själv.** sitecms finns bara som tjänst. Payload, Strapi och Directus går att köra på egen server.",
             "**Du behöver GraphQL eller relationer mellan innehållstyper.** Det har sitecms inte.",
             "**Den som redigerar läser inte svenska.** Panelen finns bara på svenska.",
@@ -104,7 +104,7 @@ const page: ContentPage = {
   faq: [
     {
       q: "Är sitecms gratis för hobbyprojekt?",
-      a: `Bara under provperioden, som är ${TRIAL_DAYS} dagar utan kort med alla funktioner. Därefter kostar en sajt ${formatKr(solo.monthly)} i månaden. Ingen gratisnivå finns.`,
+      a: `Ja, för en sajt där du är den enda medlemmen. De första ${TRIAL_DAYS} dagarna får du också ha fler sajter och bjuda in andra, utan kort. Därefter kostar det från ${formatKr(solo.monthly)} i månaden om någon mer ska redigera.`,
     },
     {
       q: "Behöver jag ett CMS till min portfolio?",
@@ -112,7 +112,7 @@ const page: ContentPage = {
     },
     {
       q: "Försvinner innehållet om jag inte betalar?",
-      a: "Panelen låses så att ingen kan redigera, men sajten fortsätter visa det som sparades senast.",
+      a: "Nej. Med en sajt och bara dig som medlem fortsätter allt på gratisnivån. Annars låses panelen, men sajten fortsätter visa det som sparades senast.",
     },
     {
       q: "Kan jag testa på flera projekt samtidigt?",

@@ -9,7 +9,7 @@ import "./landing.css";
 import { JsonLd } from "@/components/JsonLd";
 import { faqJsonLd, organizationJsonLd, personJsonLd, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
 import { LogoMark } from "@/components/ui/Logo";
-import { formatKr, INCLUDED_FEATURES, PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
+import { formatKr, HOBBY, INCLUDED_FEATURES, PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
 import { AFTER_TRIAL, ENTITY_DESCRIPTION, FRAMEWORKS, frameworkList, LIMITS, TRIAL_PHRASE } from "@/lib/site-facts";
 import { plainText } from "@/lib/guides/text";
 
@@ -368,7 +368,7 @@ const LANDING_FAQ = [
   },
   {
     q: "Vad kostar sitecms?",
-    a: `${PLANS.map((p) => `${p.name} ${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}, ingen moms tillkommer. Provperioden är ${TRIAL_DAYS} dagar gratis utan kort. Alla funktioner ingår i alla planer.`,
+    a: `${PLANS.map((p) => `${p.name} ${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}, ingen moms tillkommer. Provperioden är ${TRIAL_DAYS} dagar gratis utan kort, och därefter är ${HOBBY.name} gratis för en sajt där du är ensam. Alla funktioner ingår i alla planer.`,
   },
   {
     q: "Vad händer när gratisperioden är slut?",

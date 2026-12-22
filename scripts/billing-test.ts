@@ -13,6 +13,7 @@ import {
   endOfStockholmDay,
   exemptSnapshotUpdate,
   hasLiveSubscriptionRow,
+  hobbyOrLocked,
   MAX_TRIAL_DAYS_AHEAD,
   revokeExemptPlan,
   validateTrialEnd,
@@ -56,6 +57,29 @@ function test(name: string, fn: () => void) {
   passed += 1;
   console.log(`  ✔ ${name}`);
 }
+
+console.log("Hobby");
+test("en sajt och ensam → gratis, även efter avslutat abonnemang och utan sajt", () => {
+  for (const reason of ["trial_ended", "canceled"] as const) {
+    for (const n of [0, 1]) assert.deepEqual(hobbyOrLocked({ kind: "locked", reason }, n, 0), { kind: "free", maxSites: 1 });
+  }
+});
+test("fler sajter eller en medlem till → fortsatt låst", () => {
+  assert.equal(hobbyOrLocked({ kind: "locked", reason: "trial_ended" }, 2, 0).kind, "locked");
+  assert.equal(hobbyOrLocked({ kind: "locked", reason: "trial_ended" }, 1, 1).kind, "locked");
+});
+test("over_limit, provperiod och aktivt abonnemang påverkas inte", () => {
+  const over = { kind: "locked", reason: "over_limit", plan: "solo", maxSites: 1, siteCount: 1 } as const;
+  assert.deepEqual(hobbyOrLocked(over, 1, 0), over);
+  assert.equal(hobbyOrLocked({ kind: "trial", endsAt: now, daysLeft: 1 }, 1, 0).kind, "trial");
+});
+test("Hobby: en sajt får skapas, inte två, och det är inget levande abonnemang", () => {
+  const free = { kind: "free", maxSites: 1 } as const;
+  assert.deepEqual(canCreateSite(free, 0), { ok: true });
+  assert.deepEqual(canCreateSite(free, 1), { ok: false, reason: "limit" });
+  assert.equal(hasLiveSubscription(free), false);
+  assert.equal(canChangeTrial({ status: "trialing" }, free), true);
+});
 
 console.log("resolveBillingState");
 test("utan rad: provperiod från users.created_at + 30 d", () => {
@@ -342,7 +366,10 @@ test("räknar per status och MRR i öre", () => {
       { ...row({ status: "active", plan: "studio", interval: "month" }), userCreatedAt: created },
       { ...row({ status: "active", plan: "byra", interval: "year" }), userCreatedAt: created },
       { ...row({ status: "past_due", plan: "solo", interval: "month" }), userCreatedAt: created },
-      { ...row({ status: "canceled", trialEndsAt: new Date(0) }), userCreatedAt: created },
+      { ...row({ status: "canceled", trialEndsAt: new Date(0) }), userCreatedAt: created, siteCount: 2 },
+      // en sajt och ensam → Hobby, men en medlem till → låst
+      { ...row({ status: "canceled", trialEndsAt: new Date(0) }), userCreatedAt: created, siteCount: 1 },
+      { ...row({ trialEndsAt: new Date(0) }), userCreatedAt: created, siteCount: 1, otherMembers: 1 },
       // over_limit: låst men betalar fortfarande → räknas i MRR
       { ...row({ status: "active", plan: "solo", interval: "month" }), userCreatedAt: created, siteCount: 2 },
     ],
@@ -352,9 +379,10 @@ test("räknar per status och MRR i öre", () => {
     trialing: 1,
     active: 2,
     pastDue: 1,
-    locked: 2,
+    locked: 3,
     mrr: 49900 + Math.round((14900 * 100) / 12) + 14900 + 14900,
     exempt: 0,
+    free: 1,
   });
 });
 test("exempt räknas separat — inte i trialing, locked eller mrr", () => {
@@ -367,7 +395,7 @@ test("exempt räknas separat — inte i trialing, locked eller mrr", () => {
     ],
     now,
   );
-  assert.deepEqual(stats, { trialing: 1, active: 0, pastDue: 0, locked: 0, mrr: 0, exempt: 2 });
+  assert.deepEqual(stats, { trialing: 1, active: 0, pastDue: 0, locked: 0, mrr: 0, exempt: 2, free: 0 });
 });
 
 console.log("gratis åtkomst (exempt)");

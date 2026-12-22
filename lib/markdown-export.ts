@@ -4,7 +4,7 @@ import type { CompareEntry } from "./compare/types";
 import { GLOSSARY } from "./glossary";
 import type { Guide, GuideBlock, GuideFaq, GuideSection } from "./guides/types";
 import { AUDIENCE_LABELS } from "./guides/types";
-import { formatKr, INCLUDED_FEATURES, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "./billing/plans";
+import { formatKr, HOBBY, INCLUDED_FEATURES, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "./billing/plans";
 import { PRICING_FAQ, pricingAnswer } from "./pricing-content";
 import type { ContentPage } from "./pages/types";
 import { AFTER_TRIAL, AUTHOR, ENTITY_DESCRIPTION, keyFacts, PRICE_NOTE } from "./site-facts";
@@ -106,7 +106,7 @@ export function pricingToMarkdown(): string {
     "# Priser för sitecms",
     `*Källa: ${absoluteUrl("/priser")}*`,
     pricingAnswer(),
-    `| Plan | Antal sajter | Per månad | Per år |\n| --- | --- | --- | --- |\n${PLANS.map((p) => `| ${p.name} | ${p.maxSites} | ${formatKr(p.monthly)} | ${formatKr(p.yearly)} |`).join("\n")}`,
+    `| Plan | Antal sajter | Per månad | Per år |\n| --- | --- | --- | --- |\n| ${HOBBY.name} (bara en medlem) | ${HOBBY.maxSites} | 0 kr | 0 kr |\n${PLANS.map((p) => `| ${p.name} | ${p.maxSites} | ${formatKr(p.monthly)} | ${formatKr(p.yearly)} |`).join("\n")}`,
     PRICE_NOTE,
     `## Ingår i alla planer\n\n${INCLUDED_FEATURES.map((f) => `- ${f}`).join("\n")}`,
     `## ${TRIAL_DAYS} dagar gratis, inget kort\n\nAlla funktioner i ${TRIAL_DAYS} dagar, upp till ${TRIAL_MAX_SITES} sajter, utan kort. ${AFTER_TRIAL}`,

@@ -20,7 +20,7 @@ import {
   SITE_URL,
   SOFTWARE_FEATURE_LIST,
 } from "@/lib/seo";
-import { AFTER_TRIAL, ENTITY_DESCRIPTION, LAUNCH_DATE, RELEASE_DATE } from "@/lib/site-facts";
+import { AFTER_TRIAL, ENTITY_DESCRIPTION, LAUNCH_DATE, PRICING_MODIFIED } from "@/lib/site-facts";
 
 export const dynamic = "force-static";
 
@@ -56,7 +56,7 @@ export default function PriserPage() {
               headline: "Priser för sitecms",
               description: pricingAnswer(),
               published: LAUNCH_DATE,
-              modified: RELEASE_DATE,
+              modified: PRICING_MODIFIED,
               type: "WebPage",
             }),
             personJsonLd,
@@ -75,7 +75,7 @@ export default function PriserPage() {
           </h1>
           <p className="mt-5 max-w-3xl text-lg leading-relaxed text-ink-muted">{pricingAnswer()}</p>
           <div className="mt-6">
-            <ByLine published={LAUNCH_DATE} modified={RELEASE_DATE} />
+            <ByLine published={LAUNCH_DATE} modified={PRICING_MODIFIED} />
           </div>
           <div className="mt-10">
             <PricingCards />
@@ -116,7 +116,7 @@ export default function PriserPage() {
                 Du skapar ett konto och får alla funktioner i {TRIAL_DAYS} dagar, med upp till {TRIAL_MAX_SITES} sajter. Du anger ingen betalning.
               </p>
               <p>
-                {AFTER_TRIAL} Ingenting raderas, och du kan välja plan när du vill för att låsa upp panelen igen.
+                {AFTER_TRIAL} Ingenting raderas, och du kan välja plan när du vill.
               </p>
             </div>
           </section>

@@ -68,6 +68,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   "site-not-found": "Hittade inte sajten.",
   "invite-not-found": "Inbjudan finns inte längre — den kan redan ha accepterats, återkallats eller gått ut.",
   "member-not-found": "Hittade inte medlemmen.",
+  "hobby-solo": "Gratisnivån Hobby gäller när du är ensam på sajten. Välj planen Solo under Abonnemang för att bjuda in någon.",
   "last-owner": "Sajten måste ha minst en ägare. Gör någon annan till ägare först.",
 };
 

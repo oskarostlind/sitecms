@@ -147,7 +147,7 @@ export default async function Home() {
     { href: "/jamfor", label: "Jämförelser", note: "sitecms mot andra CMS och hemsidebyggare." },
     { href: "/docs", label: "Dokumentation", note: "Allt om integrationen och API:t." },
     { href: "/for-byraer", label: "För byråer", note: "En plan för flera kundsajter." },
-    { href: "/cms-for-hobbyprojekt", label: "CMS för hobbyprojekt", note: "Vad som är gratis och när en provperiod räcker." },
+    { href: "/cms-for-hobbyprojekt", label: "CMS för hobbyprojekt", note: "Gratis för en sajt när du är ensam." },
     { href: "/funktioner", label: "Alla funktioner", note: "Utkast, historik, språk, samlingar och roller." },
     { href: "/funktioner/ramverk", label: "Ramverk", note: "Paketen och vad som fungerar var." },
     { href: "/basta-cms-for-astro", label: "Bästa CMS för Astro", note: "Ärlig översikt." },

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import { pillClassName } from "@/components/guides/GuideShell";
 import { cn } from "@/lib/cn";
-import { formatKr, PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
+import { formatKr, HOBBY, PLANS, TRIAL_DAYS } from "@/lib/billing/plans";
 import { sek } from "@/lib/en/facts";
 
 /**
@@ -97,6 +97,14 @@ export function PricingCards({ compact = false, lang = "sv" }: { compact?: boole
           </li>
         ))}
       </ul>
+      <p className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] px-6 py-4 text-sm leading-relaxed text-ink-muted">
+        <strong className="font-semibold text-ink">
+          {HOBBY.name}, {money(0)}.
+        </strong>{" "}
+        {en
+          ? "Free after the trial for one site where you are the only member. Every feature is included. Inviting someone requires Solo."
+          : "Gratis efter provperioden för en sajt där du är ensam medlem. Alla funktioner ingår. Vill du bjuda in någon behövs Solo."}
+      </p>
     </div>
   );
 }

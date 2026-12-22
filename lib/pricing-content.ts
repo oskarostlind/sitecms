@@ -1,18 +1,22 @@
-import { formatKr, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "./billing/plans";
-import { AFTER_TRIAL, LIMITS } from "./site-facts";
+import { formatKr, HOBBY, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "./billing/plans";
+import { LIMITS } from "./site-facts";
 import type { GuideFaq } from "./guides/types";
 
 const [solo, studio, byra] = PLANS;
 
 /** Direkt svar på /priser. Allt från plans.ts. */
 export function pricingAnswer(): string {
-  return `sitecms kostar ${solo.name} ${formatKr(solo.monthly)} i månaden för ${solo.maxSites} sajt, ${studio.name} ${formatKr(studio.monthly)} för ${studio.maxSites} sajter och ${byra.name} ${formatKr(byra.monthly)} för ${byra.maxSites} sajter. Ingen moms tillkommer. Årsbetalning kostar tio månader. Alla funktioner ingår i alla planer. De första ${TRIAL_DAYS} dagarna är gratis och kräver inget kort.`;
+  return `sitecms kostar ${solo.name} ${formatKr(solo.monthly)} i månaden för ${solo.maxSites} sajt, ${studio.name} ${formatKr(studio.monthly)} för ${studio.maxSites} sajter och ${byra.name} ${formatKr(byra.monthly)} för ${byra.maxSites} sajter. Ingen moms tillkommer. Årsbetalning kostar tio månader. Alla funktioner ingår i alla planer. De första ${TRIAL_DAYS} dagarna är gratis och kräver inget kort. Därefter är ${HOBBY.name} gratis för en sajt där du är ensam.`;
 }
 
 export const PRICING_FAQ: GuideFaq[] = [
   {
     q: "Vad kostar sitecms?",
     a: `${pricingAnswer().split(". ").slice(0, 1).join("")}. Det är priset per konto, inte per redaktör: antalet redaktörer är obegränsat.`,
+  },
+  {
+    q: "Finns det en gratisnivå?",
+    a: `Ja, ${HOBBY.name}. Den gäller en sajt där du är den enda medlemmen, och alla funktioner ingår. Alla nya konton börjar med provperioden och går sedan över till ${HOBBY.name} av sig själva. Vill du bjuda in en kund eller kollega, eller ha fler sajter, väljer du ${solo.name}, ${studio.name} eller ${byra.name}.`,
   },
   {
     q: "Ingår utkast, flera språk och egna roller i alla planer?",
@@ -28,7 +32,7 @@ export const PRICING_FAQ: GuideFaq[] = [
   },
   {
     q: "Vad händer med sajten om jag slutar betala?",
-    a: `${AFTER_TRIAL} Besökarna märker alltså ingenting, men ingen kan ändra innehållet förrän abonnemanget är betalt. Offertförfrågningar och besöksstatistik fortsätter tas emot.`,
+    a: `Har du en sajt och är ensam på den går kontot över till ${HOBBY.name}, som är gratis. Annars låses panelen, så att ingen kan ändra innehållet förrän abonnemanget är betalt. Sajten fortsätter visa det som sparades senast, så besökarna märker ingenting. Offertförfrågningar och besöksstatistik fortsätter tas emot.`,
   },
   {
     q: "Vem betalar, utvecklaren eller kunden?",
@@ -40,7 +44,7 @@ export const PRICING_FAQ: GuideFaq[] = [
   },
   {
     q: "Hur avslutar jag?",
-    a: "Du avslutar själv i panelen under abonnemanget. Abonnemanget gäller till slutet av den period du redan har betalat för. Därefter låses panelen och sajten visar det innehåll som sparades sist.",
+    a: "Du avslutar själv i panelen under abonnemanget. Abonnemanget gäller till slutet av den period du redan har betalat för. Därefter går kontot över till gratisnivån Hobby om du har en sajt och är ensam på den. Annars låses panelen, och sajten visar det innehåll som sparades sist.",
   },
   {
     q: "Är det bindningstid?",

@@ -2,9 +2,9 @@ import { asc, eq } from "drizzle-orm";
 import { KeyRound, Trash2, Users as UsersIcon } from "lucide-react";
 import { db } from "@/lib/db";
 import { billingAccounts, memberships, sites, users } from "@/lib/db/schema";
-import { allSitePayers, countByPayer, resolveBillingState, toBillingRow, type BillingState } from "@/lib/billing/access";
+import { allSitePayers, countByPayer, hobbyOrLocked, otherMembersByPayer, resolveBillingState, toBillingRow, type BillingState } from "@/lib/billing/access";
 import { canChangeTrial, hasLiveSubscriptionRow, MAX_TRIAL_DAYS_AHEAD } from "@/lib/billing/rules";
-import { getPlan } from "@/lib/billing/plans";
+import { getPlan, HOBBY } from "@/lib/billing/plans";
 import { requireAdmin } from "@/lib/admin-guard";
 import { deleteUserAction, inviteUserAction, resetPasswordAction } from "@/lib/actions/users";
 import { changeTrialAction, grantExemptAction, revokeExemptAction } from "@/lib/actions/billing-admin";
@@ -96,6 +96,8 @@ function billingBadge(state: BillingState | null, info?: BillingInfo): React.Rea
           Prov · {state.daysLeft} d
         </Badge>
       );
+    case "free":
+      return <Badge tone="neutral" title="Gratis: en sajt, ensam på den">{HOBBY.name}</Badge>;
     case "active":
       return (
         <Badge tone={state.cancelAtPeriodEnd ? "warning" : "success"} dot title={state.cancelAtPeriodEnd ? "Uppsagt" : "Aktivt"}>
@@ -199,6 +201,7 @@ export default async function UsersPage({
     const accountByUser = new Map(accounts.map((a) => [a.userId, a]));
     const payerIds = new Set([...payers.values()].filter(Boolean));
     const counts = countByPayer(payers);
+    const others = await otherMembersByPayer(payers);
     const now = new Date();
     for (const u of userRows) {
       if (u.role === "admin") {
@@ -206,7 +209,8 @@ export default async function UsersPage({
         continue;
       }
       const account = accountByUser.get(u.id);
-      const state = resolveBillingState(account ? toBillingRow(account) : null, u.createdAt, now, counts.get(u.id) ?? 0);
+      const count = counts.get(u.id) ?? 0;
+      const state = hobbyOrLocked(resolveBillingState(account ? toBillingRow(account) : null, u.createdAt, now, count), count, others.get(u.id) ?? 0);
       // Utan rad och utan sajter att betala för visas ingen badge, men admin kan ändå ge gratis åtkomst (raden skapas då).
       if (account || payerIds.has(u.id)) billingByUser.set(u.id, state);
       const row = account ? toBillingRow(account) : null;

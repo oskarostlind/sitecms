@@ -7,7 +7,7 @@ varje katalog, och där en sida inte gick att nå står det "kunde inte verifier
 Alla uppgifter om sitecms kommer från `lib/site-facts.ts`, `lib/en/facts.ts` och `lib/billing/plans.ts`: hanterad
 tjänst (går inte att köra på egen server), panelen och supporten på svenska, lanserad 2026-11-30, priser i SEK utan moms
 (Solo 149 kr/mån för 1 sajt, Studio 499 kr/mån för 5, Byrå 1 490 kr/mån för 20, årspris = 10 månader), 30 dagar gratis
-utan kort. npm-paketen är MIT, appen är proprietär (`LICENSE`). Ändras något av det: uppdatera posterna innan de skickas.
+utan kort, därefter gratis för en sajt med en enda medlem (Hobby). npm-paketen är MIT, appen är proprietär (`LICENSE`). Ändras något av det: uppdatera posterna innan de skickas.
 
 **Typ av insats**
 
@@ -148,7 +148,7 @@ It is a hosted service (SaaS) and cannot be self-hosted. The npm packages are MI
 
 ## Pricing
 
-Plans differ only in the number of sites: Solo SEK 149/month (1 site), Studio SEK 499/month (5 sites), Byrå SEK 1,490/month (20 sites). Yearly billing costs ten months. 30 days free, no card. Pricing: https://sitecms.se/en/pricing
+Plans differ only in the number of sites: Solo SEK 149/month (1 site), Studio SEK 499/month (5 sites), Byrå SEK 1,490/month (20 sites). Yearly billing costs ten months. 30 days free, no card. After that, one site with a single member stays free (Hobby). Pricing: https://sitecms.se/en/pricing
 ```
 
 PR-titel: `Add sitecms to the list of headless CMS`.

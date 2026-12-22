@@ -155,6 +155,9 @@ async function main() {
 
   // --- låst sajt (betalstatus ändras av scenariot) -------------------------
   const last = await site({ name: "Låst sajt", slug: "e2e-last", ownerId: lastOwner.id });
+  // En medlem till: annars vore kontot berättigat till gratisnivån Hobby och aldrig låst.
+  const medlem = await account("medlem@e2e.test", "Medlem På Låst", "customer");
+  await db.insert(memberships).values({ userId: medlem.id, siteId: last.id, role: "editor" });
   const lastHome = await page(last.id, "home", "Startsida", 0, [
     { key: "hero.title", type: "text", label: "Rubrik", value: "Innehåll som lever på låst sajt" },
   ]);

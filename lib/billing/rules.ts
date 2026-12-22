@@ -5,6 +5,7 @@
  */
 import {
   getPlan,
+  HOBBY,
   planByLookupKey,
   PLANS,
   TRIAL_DAYS,
@@ -34,6 +35,8 @@ export type BillingState =
    */
   | { kind: "exempt"; maxSites?: number }
   | { kind: "trial"; endsAt: Date; daysLeft: number }
+  /** Hobby: gratis efter provperioden för en sajt där kontot är ensamt. */
+  | { kind: "free"; maxSites: number }
   | {
       kind: "active";
       plan: PlanId;
@@ -49,6 +52,18 @@ export type BillingState =
    * portalen). Låst tills kontot uppgraderar eller tar bort sajter.
    */
   | { kind: "locked"; reason: "over_limit"; plan: PlanId; maxSites: number; siteCount: number };
+
+/**
+ * Hobby: ett konto vars provperiod eller abonnemang är slut får fortsätta gratis
+ * om det betalar för högst en sajt och ingen annan är medlem på den. Bjuds någon
+ * in, eller finns fler sajter, gäller låsningen. `over_limit` påverkas inte: där
+ * finns ett levande abonnemang.
+ */
+export function hobbyOrLocked(state: BillingState, siteCount: number, otherMembers: number): BillingState {
+  if (state.kind !== "locked" || state.reason === "over_limit") return state;
+  if (siteCount > HOBBY.maxSites || otherMembers > 0) return state;
+  return { kind: "free", maxSites: HOBBY.maxSites };
+}
 
 export type LockReason = "trial_ended" | "canceled" | "over_limit";
 
@@ -138,6 +153,7 @@ export function maxSitesFor(state: BillingState): number | null {
       return state.maxSites ?? null;
     case "trial":
       return TRIAL_MAX_SITES;
+    case "free":
     case "active":
     case "past_due":
       return state.maxSites;
@@ -383,21 +399,28 @@ export type BillingStats = {
   mrr: number;
   /** Konton med gratis åtkomst (status exempt, ej admin). */
   exempt: number;
+  /** Konton på gratisnivån Hobby. */
+  free: number;
 };
 
 export function billingStats(
-  rows: readonly (BillingRow & { userCreatedAt: Date; siteCount?: number })[],
+  rows: readonly (BillingRow & { userCreatedAt: Date; siteCount?: number; otherMembers?: number })[],
   now: Date,
 ): BillingStats {
-  const stats: BillingStats = { trialing: 0, active: 0, pastDue: 0, locked: 0, mrr: 0, exempt: 0 };
+  const stats: BillingStats = { trialing: 0, active: 0, pastDue: 0, locked: 0, mrr: 0, exempt: 0, free: 0 };
   for (const row of rows) {
     // Gratis åtkomst räknas för sig — aldrig som provperiod, låst eller i MRR.
     if (row.status === "exempt") {
       stats.exempt += 1;
       continue;
     }
-    const state = resolveBillingState(row, row.userCreatedAt, now, row.siteCount ?? 0);
+    const state = hobbyOrLocked(
+      resolveBillingState(row, row.userCreatedAt, now, row.siteCount ?? 0),
+      row.siteCount ?? 0,
+      row.otherMembers ?? 0,
+    );
     if (state.kind === "trial") stats.trialing += 1;
+    else if (state.kind === "free") stats.free += 1;
     else if (state.kind === "locked" && state.reason !== "over_limit") stats.locked += 1;
     else if (state.kind === "active" || state.kind === "past_due" || state.kind === "locked") {
       // over_limit betalar fortfarande: räknas i MRR och som låst.
@@ -471,7 +494,7 @@ export function revokeExemptPlan(
 /** Provperioden kan ändras av admin bara för konton i provperiod eller låsta för att den tagit slut. */
 export function canChangeTrial(row: Pick<BillingRow, "status"> | null, state: BillingState): boolean {
   if (row && row.status !== "trialing") return false;
-  return state.kind === "trial" || (state.kind === "locked" && state.reason === "trial_ended");
+  return state.kind === "trial" || state.kind === "free" || (state.kind === "locked" && state.reason === "trial_ended");
 }
 
 /** Max hur långt fram admin får sätta en provperiod. */

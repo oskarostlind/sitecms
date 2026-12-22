@@ -102,7 +102,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Ingen kundsajt går sönder för att en faktura är obetald. Efter provperioden, eller om prenumerationen avslutas, låses panelen och ingen kan redigera tills kontot betalar igen.",
+          text: "Ingen kundsajt går sönder för att en faktura är obetald. Har kontot flera sajter eller en kund som medlem låses panelen efter provperioden, eller om prenumerationen avslutas, och ingen kan redigera tills kontot betalar igen.",
         },
         {
           type: "table",
