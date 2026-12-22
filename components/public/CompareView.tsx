@@ -47,7 +47,7 @@ const T = {
     chooseUs: "Choose sitecms if",
     limitsH: "What does sitecms not do?",
     ctaTitle: "Try sitecms on a real site",
-    ctaText: `All features in every plan, and no card during the ${TRIAL_DAYS}-day trial. Note that the panel and support are in Swedish.`,
+    ctaText: `All features in every plan, and no card during the ${TRIAL_DAYS}-day trial. Note that support is in Swedish.`,
     howH: "How we reviewed this",
     sourcesLabel: (n: string) => `Sources about ${n}`,
     related: (n: string) => `sitecms or ${n}`,
@@ -189,7 +189,7 @@ export function CompareView({
             <TrialCta
               title={t.ctaTitle}
               text={t.ctaText}
-              primary={{ href: "/signup", label: ui.trial }}
+              primary={{ href: lang === "en" ? "/signup?lang=en" : "/signup", label: ui.trial }}
               secondary={{ href: t.pricing.href, label: ui.prices }}
             />
 

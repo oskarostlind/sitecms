@@ -37,8 +37,10 @@ import {
   Kbd,
   fieldIds,
   useToast,
+  useT,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { tx, type T } from "@/lib/ui-lang";
 import { siteUrl } from "@/lib/site-url";
 
 type GroupStatus = "idle" | "saving" | "saved" | "error";
@@ -56,14 +58,14 @@ const SAVED_BADGE_MS = 4000;
 /** Avstånd från fönstrets överkant (topbar + luft) där en sektion räknas som aktiv. */
 const ACTIVE_SECTION_OFFSET = 140;
 
-const LEAVE_CONFIRM = "Du har ändringar som inte är sparade. Vill du lämna sidan ändå?";
+const LEAVE_CONFIRM = tx("Du har ändringar som inte är sparade. Vill du lämna sidan ändå?", "You have unsaved changes. Do you still want to leave the page?");
 
 function groupAnchor(key: string) {
   return `grupp-${key}`;
 }
 
-function unsavedLabel(count: number) {
-  return count === 1 ? "1 osparad ändring" : `${count} osparade ändringar`;
+function unsavedLabel(t: T, count: number) {
+  return count === 1 ? t("1 osparad ändring", "1 unsaved change") : t(`${count} osparade ändringar`, `${count} unsaved changes`);
 }
 
 /** Live-förhandsgranskning i sidredigeraren (docs/LIVE-PREVIEW.md §6). */
@@ -123,6 +125,7 @@ export default function PageBlockEditor({
   /** Utkast/publicering/historik (fas 1). */
   drafts?: PageEditorDraftConfig;
 }) {
+  const t = useT();
   const manage = canManageStructure && pageId ? { pageId } : null;
   const { toast } = useToast();
 
@@ -418,9 +421,9 @@ export default function PageBlockEditor({
 
   function announceSaved(snapshot: SavedSnapshot) {
     toast({
-      title: "Sparat",
-      description: "Ändringen syns på sajten inom några sekunder.",
-      ...(snapshot.undoId ? { action: { label: "Ångra", onClick: () => void undoSave(snapshot) } } : {}),
+      title: t("Sparat", "Saved"),
+      description: t("Ändringen syns på sajten inom några sekunder.", "The change will appear on the site within a few seconds."),
+      ...(snapshot.undoId ? { action: { label: t("Ångra", "Undo"), onClick: () => void undoSave(snapshot) } } : {}),
     });
   }
 
@@ -429,10 +432,10 @@ export default function PageBlockEditor({
     setDraftInfo(next);
     rememberLastSave(null);
     toast({
-      title: next ? "Utkast sparat" : "Sparat – inga ändringar kvar att publicera",
+      title: next ? t("Utkast sparat", "Draft saved") : t("Sparat – inga ändringar kvar att publicera", "Saved – no changes left to publish"),
       description: next
-        ? "Ändringen syns inte på sajten förrän du klickar på Publicera."
-        : "Sidan är likadan som den publicerade versionen, så utkastet togs bort.",
+        ? t("Ändringen syns inte på sajten förrän du klickar på Publicera.", "The change won't appear on the site until you click Publish.")
+        : t("Sidan är likadan som den publicerade versionen, så utkastet togs bort.", "The page is the same as the published version, so the draft was removed."),
     });
   }
 
@@ -459,12 +462,12 @@ export default function PageBlockEditor({
     const isAlt = field.endsWith(".alt") && !blockByKey.has(field);
     const key = isAlt ? field.slice(0, -4) : field;
     const block = blockByKey.get(key);
-    const base = block ? (block.label ?? fieldLabel(block.key)) : key;
-    return isAlt ? `${base} (alt-text)` : base;
+    const base = block ? (block.label ?? fieldLabel(t, block.key)) : key;
+    return isAlt ? t(`${base} (alt-text)`, `${base} (alt text)`) : base;
   }
 
   function announceError(error: string) {
-    toast({ tone: "danger", title: "Kunde inte spara", description: error });
+    toast({ tone: "danger", title: t("Kunde inte spara", "Couldn't save"), description: error });
   }
 
   async function saveGroup(group: BlockGroupDTO) {
@@ -499,7 +502,7 @@ export default function PageBlockEditor({
     if (savingAllRef.current) return;
     const allChanged = groups.flatMap((group) => changedInGroup(group));
     if (allChanged.length === 0) {
-      if (options.fromShortcut) toast({ tone: "neutral", title: "Inga ändringar att spara." });
+      if (options.fromShortcut) toast({ tone: "neutral", title: t("Inga ändringar att spara.", "No changes to save.") });
       return;
     }
 
@@ -546,8 +549,8 @@ export default function PageBlockEditor({
     if (lastSaveRef.current?.undoId !== snapshot.undoId) {
       toast({
         tone: "warning",
-        title: "Kan inte ångras här",
-        description: "Du har sparat igen efter den ändringen. Äldre ändringar ångrar du under Aktivitet.",
+        title: t("Kan inte ångras här", "Can't be undone here"),
+        description: t("Du har sparat igen efter den ändringen. Äldre ändringar ångrar du under Aktivitet.", "You have saved again since that change. Undo older changes under Activity."),
       });
       return;
     }
@@ -562,7 +565,7 @@ export default function PageBlockEditor({
       for (const key of snapshot.groupKeys) {
         setStatus(key, "error", result.error);
       }
-      toast({ tone: "danger", title: "Kunde inte ångra", description: result.error });
+      toast({ tone: "danger", title: t("Kunde inte ångra", "Couldn't undo"), description: result.error });
       return;
     }
 
@@ -588,8 +591,8 @@ export default function PageBlockEditor({
 
     rememberLastSave(null);
     syncPreviewAfterSave();
-    setUndoNotice("Ändringen är ångrad.");
-    toast({ tone: "neutral", title: "Ändringen är ångrad." });
+    setUndoNotice(t("Ändringen är ångrad.", "The change has been undone."));
+    toast({ tone: "neutral", title: t("Ändringen är ångrad.", "The change has been undone.") });
   }
 
   // Ctrl/Cmd+S sparar hela sidan. Ref så att lyssnaren alltid ser senaste state.
@@ -632,7 +635,7 @@ export default function PageBlockEditor({
       if (url.origin !== window.location.origin) return;
       // Ankarlänkar på samma sida (sektionsnavigeringen) är ofarliga.
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
-      if (!window.confirm(LEAVE_CONFIRM)) {
+      if (!window.confirm(t(LEAVE_CONFIRM))) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -644,7 +647,7 @@ export default function PageBlockEditor({
       window.removeEventListener("beforeunload", onBeforeUnload);
       window.removeEventListener("click", onClickCapture, true);
     };
-  }, [anyDirty]);
+  }, [anyDirty, t]);
 
   // Markera sektionen som syns i sektionsnavigeringen.
   useEffect(() => {
@@ -689,11 +692,11 @@ export default function PageBlockEditor({
   const emptyState = (
     <EmptyState
       icon={<FileText />}
-      title="Den här sidan har inget innehåll ännu"
+      title={t("Den här sidan har inget innehåll ännu", "This page has no content yet")}
       description={
         manage
-          ? "Lägg till fält nedan, eller låt kundsajten deklarera dem med schema-sync."
-          : "Fälten läggs upp av din leverantör. Hör av dig om det är något du vill kunna ändra här."
+          ? t("Lägg till fält nedan, eller låt kundsajten deklarera dem med schema-sync.", "Add fields below, or let the customer site declare them with schema-sync.")
+          : t("Fälten läggs upp av din leverantör. Hör av dig om det är något du vill kunna ändra här.", "Your provider sets up the fields. Get in touch if there is something you want to be able to change here.")
       }
     />
   );
@@ -701,7 +704,7 @@ export default function PageBlockEditor({
   const sections = groups.map((group) => {
     const status = groupStatus[group.key] ?? "idle";
     const dirty = changedInGroup(group).length > 0;
-    const description = groupDescription(group.key);
+    const description = groupDescription(t, group.key);
     const titleId = `${groupAnchor(group.key)}-titel`;
 
     return (
@@ -718,11 +721,11 @@ export default function PageBlockEditor({
               <>
                 <span aria-live="polite" className="flex items-center">
                   {status === "saved" && !dirty ? (
-                    <Badge tone="success">Sparat ✓</Badge>
+                    <Badge tone="success">{t("Sparat ✓", "Saved ✓")}</Badge>
                   ) : dirty && status !== "saving" ? (
                     <span className="flex items-center gap-1.5 text-xs font-medium text-amber-700">
                       <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />
-                      Ej sparat
+                      {t("Ej sparat", "Not saved")}
                     </span>
                   ) : null}
                 </span>
@@ -732,7 +735,7 @@ export default function PageBlockEditor({
                   onClick={() => saveGroup(group)}
                   disabled={!dirty || status === "saving" || savingAll}
                 >
-                  {status === "saving" ? "Sparar…" : "Spara"}
+                  {status === "saving" ? t("Sparar…", "Saving…") : t("Spara", "Save")}
                 </Button>
               </>
             }
@@ -819,13 +822,13 @@ export default function PageBlockEditor({
             ) : anyDirty ? (
               <span className="flex items-center gap-2 font-medium text-amber-700">
                 <span aria-hidden className="size-2 rounded-full bg-amber-500" />
-                {unsavedLabel(dirtyCount)}
+                {unsavedLabel(t, dirtyCount)}
               </span>
             ) : lastSave?.undoId ? (
               <>
                 <span className="flex items-center gap-1.5 text-neutral-700">
                   <CircleCheck aria-hidden className="size-4 text-emerald-600" />
-                  Sparat på sajten
+                  {t("Sparat på sajten", "Saved to the site")}
                 </span>
                 <Button
                   size="sm"
@@ -835,7 +838,7 @@ export default function PageBlockEditor({
                   onClick={() => lastSave && undoSave(lastSave)}
                   className="-ml-1"
                 >
-                  {undoing ? "Ångrar…" : "Ångra"}
+                  {undoing ? t("Ångrar…", "Undoing…") : t("Ångra", "Undo")}
                 </Button>
                 {pageUrl && !previewOpen ? (
                   <a
@@ -844,16 +847,16 @@ export default function PageBlockEditor({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 rounded-md text-sm text-brand-700 underline-offset-2 hover:text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2"
                   >
-                    Visa sidan
+                    {t("Visa sidan", "View page")}
                     <ExternalLink aria-hidden className="size-3.5" />
-                    <span className="sr-only">(öppnas i ny flik)</span>
+                    <span className="sr-only">{t("(öppnas i ny flik)", "(opens in a new tab)")}</span>
                   </a>
                 ) : null}
               </>
             ) : savingAll ? (
-              <span className="text-neutral-500">Sparar…</span>
+              <span className="text-neutral-500">{t("Sparar…", "Saving…")}</span>
             ) : (
-              <span className="text-neutral-500">Inga osparade ändringar</span>
+              <span className="text-neutral-500">{t("Inga osparade ändringar", "No unsaved changes")}</span>
             )}
           </div>
 
@@ -862,7 +865,7 @@ export default function PageBlockEditor({
               <Kbd>{isMac ? "⌘S" : "Ctrl+S"}</Kbd>
             </span>
             <Button onClick={() => saveAll()} disabled={!anyDirty} loading={savingAll}>
-              {savingAll ? "Sparar hela sidan…" : "Spara hela sidan"}
+              {savingAll ? t("Sparar hela sidan…", "Saving the whole page…") : t("Spara hela sidan", "Save whole page")}
             </Button>
           </div>
         </div>
@@ -877,17 +880,17 @@ export default function PageBlockEditor({
       >
         {/* Mobil/surfplatta: flikar i stället för delad vy. */}
         <div className="sticky top-14 z-10 -mx-4 mb-5 border-b border-neutral-200 bg-neutral-50/90 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 md:-mx-8 md:px-8 lg:hidden">
-          <div role="tablist" aria-label="Redigera eller förhandsgranska" className="grid grid-cols-2 gap-1 rounded-lg bg-neutral-200/70 p-1">
+          <div role="tablist" aria-label={t("Redigera eller förhandsgranska", "Edit or preview")} className="grid grid-cols-2 gap-1 rounded-lg bg-neutral-200/70 p-1">
             <MobileTabButton
               selected={mobileTab === "edit"}
               controls="sidredigerare-falt"
               onClick={() => showMobileTab("edit")}
               icon={<PencilLine />}
             >
-              Redigera
+              {t("Redigera", "Edit")}
               {anyDirty ? (
-                <span title={unsavedLabel(dirtyCount)} className="size-1.5 rounded-full bg-amber-500">
-                  <span className="sr-only">({unsavedLabel(dirtyCount)})</span>
+                <span title={unsavedLabel(t, dirtyCount)} className="size-1.5 rounded-full bg-amber-500">
+                  <span className="sr-only">({unsavedLabel(t, dirtyCount)})</span>
                 </span>
               ) : null}
             </MobileTabButton>
@@ -897,7 +900,7 @@ export default function PageBlockEditor({
               onClick={() => showMobileTab("preview")}
               icon={<Eye />}
             >
-              Förhandsgranska
+              {t("Förhandsgranska", "Preview")}
             </MobileTabButton>
           </div>
         </div>
@@ -918,7 +921,7 @@ export default function PageBlockEditor({
                 className="-ml-1 inline-flex items-center gap-0.5 rounded-md px-1 text-xs font-medium text-neutral-500 transition-colors duration-150 hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
               >
                 <ChevronLeft aria-hidden className="size-3.5" />
-                Sidor
+                {t("Sidor", "Pages")}
               </Link>
               <h2 className="mt-1 truncate text-lg font-semibold tracking-tight text-neutral-900">{preview.pageTitle}</h2>
               <p className="mt-0.5 text-xs text-neutral-500">{preview.pageMeta}</p>
@@ -971,10 +974,10 @@ export default function PageBlockEditor({
       </div>
 
       {/* Sektionsnavigering (desktop) */}
-      <aside aria-label="Sektioner på sidan" className="hidden w-56 shrink-0 lg:block">
+      <aside aria-label={t("Sektioner på sidan", "Sections on the page")} className="hidden w-56 shrink-0 lg:block">
         <nav className="sticky top-20">
           <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-            På den här sidan
+            {t("På den här sidan", "On this page")}
           </p>
           <ul className="space-y-0.5 border-l border-neutral-200">
             {groups.map((group) => {
@@ -998,13 +1001,13 @@ export default function PageBlockEditor({
                     <span className="truncate">{group.title}</span>
                     {dirty ? (
                       <span
-                        title="Osparade ändringar"
+                        title={t("Osparade ändringar", "Unsaved changes")}
                         className="size-2 shrink-0 rounded-full bg-amber-500"
                       >
-                        <span className="sr-only">(osparade ändringar)</span>
+                        <span className="sr-only">{t("(osparade ändringar)", "(unsaved changes)")}</span>
                       </span>
                     ) : status === "saved" ? (
-                      <Check aria-label="Sparat" className="size-4 shrink-0 text-emerald-600" />
+                      <Check aria-label={t("Sparat", "Saved")} className="size-4 shrink-0 text-emerald-600" />
                     ) : null}
                   </a>
                 </li>
@@ -1013,7 +1016,7 @@ export default function PageBlockEditor({
           </ul>
           {anyDirty ? (
             <p className="mt-4 px-3 text-xs text-neutral-500">
-              {unsavedLabel(dirtyCount)} – spara med knappen längst ner eller{" "}
+              {unsavedLabel(t, dirtyCount)} {t("– spara med knappen längst ner eller", "– save with the button at the bottom or")}{" "}
               <span className="whitespace-nowrap">{isMac ? "⌘S" : "Ctrl+S"}</span>.
             </p>
           ) : null}
@@ -1062,8 +1065,9 @@ function MobileTabButton({
 // ---------------------------------------------------------------------------
 
 function DirtyDot({ dirty }: { dirty: boolean }) {
+  const t = useT();
   if (!dirty) return null;
-  return <span aria-hidden title="Osparad ändring" className="inline-block size-2 shrink-0 rounded-full bg-amber-500" />;
+  return <span aria-hidden title={t("Osparad ändring", "Unsaved change")} className="inline-block size-2 shrink-0 rounded-full bg-amber-500" />;
 }
 
 function FieldLabel({ label, dirty, fieldKey }: { label: string; dirty: boolean; fieldKey?: string }) {
@@ -1094,9 +1098,15 @@ function DeleteFieldForm({
   label: string;
   pageHasUnsaved: boolean;
 }) {
+  const t = useT();
   const confirmText =
-    `Ta bort fältet "${label}" (${block.key})? Innehållet försvinner från sajten och går inte att få tillbaka.` +
-    (pageHasUnsaved ? "\n\nOsparade ändringar på sidan går förlorade – spara först om du vill behålla dem." : "");
+    t(
+      `Ta bort fältet "${label}" (${block.key})? Innehållet försvinner från sajten och går inte att få tillbaka.`,
+      `Delete the field "${label}" (${block.key})? The content disappears from the site and can't be recovered.`,
+    ) +
+    (pageHasUnsaved
+      ? t("\n\nOsparade ändringar på sidan går förlorade – spara först om du vill behålla dem.", "\n\nUnsaved changes on the page will be lost – save first if you want to keep them.")
+      : "");
   return (
     <form action={deleteBlock.bind(null, siteId, pageId, block.id)} className="shrink-0">
       <ConfirmButton
@@ -1104,8 +1114,8 @@ function DeleteFieldForm({
         size="sm"
         className="px-2 text-neutral-500 hover:bg-red-50 hover:text-red-700"
         icon={<Trash2 />}
-        aria-label={`Ta bort fältet ${label}`}
-        title="Ta bort fältet"
+        aria-label={t(`Ta bort fältet ${label}`, `Delete the field ${label}`)}
+        title={t("Ta bort fältet", "Delete field")}
         confirmText={confirmText}
       >
         {null}
@@ -1135,8 +1145,9 @@ function BlockField({
   manage: { pageId: string } | null;
   pageHasUnsaved: boolean;
 }) {
-  const label = block.label || fieldLabel(block.key);
-  const hint = block.help || fieldHint(block.key);
+  const t = useT();
+  const label = block.label || fieldLabel(t, block.key);
+  const hint = block.help || fieldHint(t, block.key);
   const fieldKey = manage ? block.key : undefined;
 
   const field = (
@@ -1193,6 +1204,7 @@ function BlockFieldControl({
   onChange: (value: string) => void;
   onImageChange: (next: { value: string; alt: string }) => void;
 }) {
+  const t = useT();
   const { hintId } = fieldIds(block.id);
 
   if (block.type === "image" || block.type === "richtext") {
@@ -1212,7 +1224,7 @@ function BlockFieldControl({
         {block.type === "image" ? (
           <ImageField siteId={siteId} value={value} alt={alt} onChange={onImageChange} />
         ) : (
-          <RichTextEditor value={value} onChange={onChange} ariaLabel={label} placeholder="Skriv texten här…" />
+          <RichTextEditor value={value} onChange={onChange} ariaLabel={label} placeholder={t("Skriv texten här…", "Write the text here…")} />
         )}
       </div>
     );

@@ -9,7 +9,7 @@ const entry: CompareEntry = {
   description:
     "Decap CMS eller sitecms? Ett gratis Git-baserat CMS med MIT-licens mot en hanterad tjänst: inloggning, drift, språk och när Decap passar bättre.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Decap CMS om du vill ha ett gratis, öppet CMS där innehållet ligger i ditt Git-repo och du kan sätta upp autentiseringen själv. Välj sitecms om du vill ha en färdig panel utan Git-konto för kunden, där ändringar syns inom sekunder när de sparas eller publiceras, och med offertförfrågningar. Decap kostar inget i licens men lägger arbetet på dig, sitecms kostar en månadsavgift och tar bort arbetet.",

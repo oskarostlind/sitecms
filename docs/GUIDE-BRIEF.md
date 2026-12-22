@@ -81,7 +81,7 @@ Sant om sitecms (release 1.0, december 2026; siffror ur koden via `LIMITS` och
   deklarerar fälten i `sitecms.config` och bjuder in kunden via e-post.
 - Alla funktioner ingår i alla planer; planerna skiljer sig bara i antal sajter.
   30 dagar gratis utan kort.
-- Panelen och supporten är på svenska. Inlägg kan inte förhandsgranskas på
+- Panelen finns på svenska och engelska, supporten på svenska. Inlägg kan inte förhandsgranskas på
   kundsajten (sidor kan).
 - Det är INTE: en hemsidebyggare, ett WordPress-tillägg, ett e-handelssystem,
   ett GraphQL-API eller något som går att köra på egen server (erbjuds som

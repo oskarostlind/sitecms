@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Payload eller sitecms för en Next.js-sajt? Egen databas och drift mot färdig tjänst, plus live preview, flera språk och när Payload är bättre.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-12-01",
   answer:
     "Välj Payload om du vill ha ett fullständigt, öppet CMS som körs inuti din egen Next.js-app med egen databas, relationer och åtkomstregler i kod. Välj sitecms om du vill slippa databas, drift och uppdateringar och vill ha en färdig panel med utkast, versionshistorik, flera språk och roller, även för Astro, Nuxt eller SvelteKit. Payload ger mer kontroll, sitecms ger mindre att underhålla.",
@@ -68,7 +68,7 @@ const entry: CompareEntry = {
     "Du behöver relationer mellan innehållstyper, åtkomstregler i kod eller fler innehållstyper och fält än sitecms gränser.",
     `Sajten ska finnas på fler än ${LIMITS.locales} språk.`,
     "Du vill äga data och kod fullt ut och har någon som sköter driften.",
-    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska.",
+    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska eller engelska.",
   ],
   chooseUs: [
     "Du vill slippa databas, backup och versionssamordning mellan CMS och Next.js.",

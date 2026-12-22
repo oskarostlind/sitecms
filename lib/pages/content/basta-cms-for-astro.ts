@@ -23,7 +23,7 @@ const page: ContentPage = {
   answer:
     "Det finns inget CMS som är bäst för alla Astro-sajter. Ändras innehållet sällan räcker Astros egna innehållssamlingar med filer i repot. Ett Git-baserat CMS som Keystatic eller Decap passar när innehållet ska ligga i Git, Storyblok och Sanity när du vill modellera fritt, och sitecms när en småföretagare ska ändra texter, bilder och priser själv.",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   sections: [
     {
       id: "sa-valjer-du",
@@ -97,7 +97,7 @@ const page: ContentPage = {
             [
               "[sitecms](/for-utvecklare)",
               `Paketet \`${astro.pkg}\` (${astro.requires}). \`${astro.init}\` lägger in integrationen och skapar \`sitecms.config.ts\`.`,
-              "Hos sitecms (tjänst med svensk panel)",
+              "Hos sitecms (tjänst med färdig panel)",
               "Småföretagssajter där kunden ändrar texter, bilder, nyheter, listor och priser, med utkast, historik och flera språk.",
             ],
           ],
@@ -138,7 +138,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: `sitecms passar en Astro-sajt för ett litet eller medelstort företag där kunden ska ändra innehåll i en svensk panel utan att röra koden. Fälten deklareras i \`sitecms.config\`, så kunden kan inte ha sönder layouten. [Utkast](/funktioner/utkast-och-publicering), [schemalagd publicering](/funktioner/schemalagd-publicering), [versionshistorik](/funktioner/versionshistorik) med de ${LIMITS.revisionCount} senaste versionerna, [upp till ${LIMITS.locales} språk](/funktioner/flera-sprak), [${LIMITS.collections} egna innehållstyper](/funktioner/egna-innehallstyper) och [egna roller](/funktioner/roller-och-behorigheter) ingår i alla planer. Priset är per konto efter antal sajter: ${planSummary()}. ${TRIAL_PHRASE}.`,
+          text: `sitecms passar en Astro-sajt för ett litet eller medelstort företag där kunden ska ändra innehåll i en färdig panel utan att röra koden. Fälten deklareras i \`sitecms.config\`, så kunden kan inte ha sönder layouten. [Utkast](/funktioner/utkast-och-publicering), [schemalagd publicering](/funktioner/schemalagd-publicering), [versionshistorik](/funktioner/versionshistorik) med de ${LIMITS.revisionCount} senaste versionerna, [upp till ${LIMITS.locales} språk](/funktioner/flera-sprak), [${LIMITS.collections} egna innehållstyper](/funktioner/egna-innehallstyper) och [egna roller](/funktioner/roller-och-behorigheter) ingår i alla planer. Priset är per konto efter antal sajter: ${planSummary()}. ${TRIAL_PHRASE}.`,
         },
         { type: "h3", text: "sitecms passar inte när" },
         {
@@ -146,7 +146,7 @@ const page: ContentPage = {
           items: [
             "innehållet behöver **relationer mellan innehållstyper**, till exempel projekt som pekar på medarbetare,",
             "du vill ha **GraphQL** eller **köra CMS:et på egen server** (sitecms erbjuds bara som tjänst),",
-            "redaktörerna behöver en panel på **något annat språk än svenska**,",
+            "redaktörerna behöver en panel på **något annat språk än svenska eller engelska**,",
             "redaktören ska **bygga sidor fritt** av block, som i en sidbyggare,",
             "innehållet ska ligga **som filer i Git**, eller",
             `sajten kör en äldre Astro än version 5 (paketet kräver ${astro.requires}).`,
@@ -191,7 +191,7 @@ const page: ContentPage = {
             "**Redaktören ska ha ett formulär men innehållet ska ligga i Git:** Keystatic eller [Decap CMS](/jamfor/decap-cms).",
             "**Redaktörer som bygger sidor visuellt av block:** [Storyblok](/jamfor/storyblok).",
             "**Fri modellering, referenser mellan typer, eget redigeringsgränssnitt:** [Sanity](/jamfor/sanity).",
-            "**Småföretagssajt där kunden ändrar texter, bilder och priser i en svensk panel:** sitecms. Läs också [CMS åt kunden i Astro, Nuxt eller SvelteKit](/guider/valja-cms-at-kund-astro-nuxt-sveltekit).",
+            "**Småföretagssajt där kunden ändrar texter, bilder och priser i en färdig panel:** sitecms. Läs också [CMS åt kunden i Astro, Nuxt eller SvelteKit](/guider/valja-cms-at-kund-astro-nuxt-sveltekit).",
           ],
         },
       ],
@@ -208,7 +208,7 @@ const page: ContentPage = {
     },
     {
       q: "Finns det ett svenskt CMS för Astro?",
-      a: `sitecms är ett svenskt headless CMS med paketet sitecms-astro för ${astro.requires}. Panelen och supporten är på svenska. Läs [vad det inte gör](/for-utvecklare#begransningar) innan du väljer.`,
+      a: `sitecms är ett svenskt headless CMS med paketet sitecms-astro för ${astro.requires}. Panelen finns på svenska och engelska, supporten på svenska. Läs [vad det inte gör](/for-utvecklare#begransningar) innan du väljer.`,
     },
     {
       q: "Vilket CMS har visuell redigering i Astro?",

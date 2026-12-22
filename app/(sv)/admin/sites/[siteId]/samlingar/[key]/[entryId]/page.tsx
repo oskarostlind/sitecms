@@ -8,6 +8,7 @@ import { EntryForm } from "@/components/collections/EntryForm";
 import { DeleteEntryButton } from "@/components/collections/DeleteEntryButton";
 import { entryFormCollection } from "@/components/collections/entryFormProps";
 import { ButtonLink, PageHeader } from "@/components/ui";
+import { getT } from "@/lib/ui-lang-server";
 import { History } from "lucide-react";
 import { getEditorState, publishDueLazily } from "@/lib/content/store";
 import { historyHref } from "@/lib/content/links";
@@ -27,6 +28,7 @@ export default async function EditEntryPage({
   // Fas 4: collections.edit för samlingens nyckel — samma på alla språk.
   const permission = await requireCollectionView(siteId, rawKey);
   const { locale: requestedLocale, error } = await searchParams;
+  const t = await getT();
 
   const collection = await getCollectionByKey(siteId, decodeURIComponent(rawKey));
   if (!collection) notFound();
@@ -43,7 +45,7 @@ export default async function EditEntryPage({
     <LocaleSwitcher settings={editorLocale.settings} current={editorLocale.code} hrefFor={(code) => withLocaleParam(basePath, code)} />
   ) : null;
   if (editorLocale.translation) {
-    const liveTitle = entryTitle(collection.titleField, entry.data) || "(Utan titel)";
+    const liveTitle = entryTitle(collection.titleField, entry.data) || t("(Utan titel)", "(Untitled)");
     return (
       <div>
         <PageHeader title={liveTitle} breadcrumbs={[{ label: collection.label, href: listHref }, { label: liveTitle }]} />
@@ -73,19 +75,22 @@ export default async function EditEntryPage({
   return (
     <div>
       <PageHeader
-        title={title || "(Utan titel)"}
+        title={title || t("(Utan titel)", "(Untitled)")}
         description={
           state.draftMode
-            ? "Spara skriver ett utkast. Publicera eller schemalägg när du är klar – först då syns ändringen på sajten."
+            ? t(
+                "Spara skriver ett utkast. Publicera eller schemalägg när du är klar – först då syns ändringen på sajten.",
+                "Save writes a draft. Publish or schedule when you’re done – only then does the change appear on the site.",
+              )
             : entry.published
-              ? "Posten är publicerad – sparade ändringar syns på sajten inom kort."
-              : "Posten är ett utkast och syns bara här i panelen."
+              ? t("Posten är publicerad – sparade ändringar syns på sajten inom kort.", "The entry is published – saved changes appear on the site shortly.")
+              : t("Posten är ett utkast och syns bara här i panelen.", "The entry is a draft and is only visible here in the panel.")
         }
-        breadcrumbs={[{ label: collection.label, href: listHref }, { label: title || "(Utan titel)" }]}
+        breadcrumbs={[{ label: collection.label, href: listHref }, { label: title || t("(Utan titel)", "(Untitled)") }]}
         actions={
           <>
             <ButtonLink href={history} variant="ghost" icon={<History />} data-testid="history-link">
-              Historik
+              {t("Historik", "History")}
             </ButtonLink>
             <form action={deleteEntryAction.bind(null, siteId, collection.key, entry.id)}>
               <DeleteEntryButton title={title} />

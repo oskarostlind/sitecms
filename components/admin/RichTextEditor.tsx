@@ -5,7 +5,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
 import { markdownToHtml, richDocToMarkdown } from "@/lib/markdown";
-import { Button, Input } from "@/components/ui";
+import { Button, Input, useT } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 /**
@@ -78,10 +78,11 @@ function Divider() {
 export default function RichTextEditor({
   value,
   onChange,
-  placeholder = "Skriv här…",
+  placeholder,
   minHeight = 160,
   ariaLabel,
 }: RichTextEditorProps) {
+  const t = useT();
   // Senaste markdown vi själva skickade uppåt. Används för att skilja
   // "föräldern gav oss nytt innehåll" från "det här är vår egen ändring på
   // väg tillbaka" — annars skulle varje tangenttryck återställa markören.
@@ -116,7 +117,7 @@ export default function RichTextEditor({
           HTMLAttributes: { rel: "noopener noreferrer nofollow" },
         },
       }),
-      Placeholder.configure({ placeholder }),
+      Placeholder.configure({ placeholder: placeholder ?? t("Skriv här…", "Write here…") }),
     ],
     content: markdownToHtml(value),
     editorProps: {
@@ -205,47 +206,47 @@ export default function RichTextEditor({
     <div className="overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-xs transition-colors duration-150 hover:border-neutral-400 focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/30 focus-within:hover:border-brand-500">
       <div
         role="toolbar"
-        aria-label={ariaLabel ? `Formatering: ${ariaLabel}` : "Formatering"}
+        aria-label={ariaLabel ? t(`Formatering: ${ariaLabel}`, `Formatting: ${ariaLabel}`) : t("Formatering", "Formatting")}
         className="flex flex-wrap items-center gap-0.5 border-b border-neutral-200 bg-neutral-50 px-2 py-1.5"
       >
         <ToolbarButton
-          title="Fet text (Ctrl+B)"
+          title={t("Fet text (Ctrl+B)", "Bold text (Ctrl+B)")}
           active={state.bold}
           onClick={() => editor.chain().focus().toggleBold().run()}
         >
-          <span className="font-bold">F</span>
+          <span className="font-bold">{t("F", "B")}</span>
         </ToolbarButton>
         <ToolbarButton
-          title="Kursiv text (Ctrl+I)"
+          title={t("Kursiv text (Ctrl+I)", "Italic text (Ctrl+I)")}
           active={state.italic}
           onClick={() => editor.chain().focus().toggleItalic().run()}
         >
-          <span className="font-serif italic">K</span>
+          <span className="font-serif italic">{t("K", "I")}</span>
         </ToolbarButton>
 
         <Divider />
 
         <ToolbarButton
-          title="Rubrik"
+          title={t("Rubrik", "Heading")}
           wide
           active={state.heading2}
           onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
         >
-          Rubrik
+          {t("Rubrik", "Heading")}
         </ToolbarButton>
         <ToolbarButton
-          title="Underrubrik"
+          title={t("Underrubrik", "Subheading")}
           wide
           active={state.heading3}
           onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
         >
-          <span className="text-xs">Underrubrik</span>
+          <span className="text-xs">{t("Underrubrik", "Subheading")}</span>
         </ToolbarButton>
 
         <Divider />
 
         <ToolbarButton
-          title="Punktlista"
+          title={t("Punktlista", "Bulleted list")}
           active={state.bulletList}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
         >
@@ -259,7 +260,7 @@ export default function RichTextEditor({
           </svg>
         </ToolbarButton>
         <ToolbarButton
-          title="Numrerad lista"
+          title={t("Numrerad lista", "Numbered list")}
           active={state.orderedList}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         >
@@ -273,7 +274,7 @@ export default function RichTextEditor({
           </svg>
         </ToolbarButton>
         <ToolbarButton
-          title="Citat"
+          title={t("Citat", "Quote")}
           active={state.blockquote}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
         >
@@ -282,7 +283,7 @@ export default function RichTextEditor({
 
         <Divider />
 
-        <ToolbarButton title="Länk" active={state.link || linkOpen} onClick={openLinkEditor}>
+        <ToolbarButton title={t("Länk", "Link")} active={state.link || linkOpen} onClick={openLinkEditor}>
           <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
             <path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1" strokeLinecap="round" />
             <path d="M11.5 8.5a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1" strokeLinecap="round" />
@@ -291,7 +292,7 @@ export default function RichTextEditor({
 
         <div className="ml-auto flex items-center gap-0.5">
           <ToolbarButton
-            title="Ångra (Ctrl+Z)"
+            title={t("Ångra (Ctrl+Z)", "Undo (Ctrl+Z)")}
             disabled={!state.canUndo}
             onClick={() => editor.chain().focus().undo().run()}
           >
@@ -301,7 +302,7 @@ export default function RichTextEditor({
             </svg>
           </ToolbarButton>
           <ToolbarButton
-            title="Gör om (Ctrl+Shift+Z)"
+            title={t("Gör om (Ctrl+Shift+Z)", "Redo (Ctrl+Shift+Z)")}
             disabled={!state.canRedo}
             onClick={() => editor.chain().focus().redo().run()}
           >
@@ -317,7 +318,7 @@ export default function RichTextEditor({
         <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 bg-white px-3 py-2">
           <Input
             type="text"
-            aria-label="Länkadress"
+            aria-label={t("Länkadress", "Link address")}
             autoFocus
             value={linkValue}
             onChange={(event) => setLinkValue(event.target.value)}
@@ -331,19 +332,19 @@ export default function RichTextEditor({
                 setLinkOpen(false);
               }
             }}
-            placeholder="jjbyggboden.se eller https://…"
+            placeholder={t("jjbyggboden.se eller https://…", "jjbyggboden.se or https://…")}
             className="h-8 min-w-0 flex-1 basis-48"
           />
           <Button size="sm" onClick={applyLink}>
-            Spara länk
+            {t("Spara länk", "Save link")}
           </Button>
           {state.link && (
             <Button size="sm" variant="secondary" onClick={removeLink}>
-              Ta bort länk
+              {t("Ta bort länk", "Remove link")}
             </Button>
           )}
           <Button size="sm" variant="ghost" onClick={() => setLinkOpen(false)}>
-            Avbryt
+            {t("Avbryt", "Cancel")}
           </Button>
         </div>
       )}

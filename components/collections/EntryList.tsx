@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, ChevronRight, GripVertical, Image as ImageIcon } from "lucide-react";
 import { moveEntryAction, reorderVisibleEntriesAction } from "@/lib/actions/collections";
 import { cn } from "@/lib/cn";
-import { Badge, Card, useToast } from "@/components/ui";
+import { Badge, Card, useT, useToast } from "@/components/ui";
 import { DraftBadge } from "@/components/admin/DraftBadge";
 import type { DraftStatus } from "@/lib/content/model";
 
@@ -58,6 +58,7 @@ export function EntryList({
 }: EntryListProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const t = useT();
   const [rows, setRows] = useState(initialRows);
   const [busy, setBusy] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -92,7 +93,8 @@ export function EntryList({
       [next[index], next[target]] = [next[target], next[index]];
       setRows(next);
       pendingFocus.current = { id, direction };
-      setAnnouncement(`${rows[index].title || "Posten"} flyttades till plats ${target + 1}.`);
+      const name = rows[index].title || t("Posten", "The entry");
+      setAnnouncement(t(`${name} flyttades till plats ${target + 1}.`, `${name} moved to position ${target + 1}.`));
     }
     setBusy(true);
     const result = await moveEntryAction(siteId, collectionKey, id, direction);
@@ -120,8 +122,8 @@ export function EntryList({
       toast({ title: result.error, tone: "danger" });
       return;
     }
-    setAnnouncement("Ordningen sparades.");
-    toast({ title: "Ordningen sparades" });
+    setAnnouncement(t("Ordningen sparades.", "Order saved."));
+    toast({ title: t("Ordningen sparades", "Order saved") });
     router.refresh();
   }
 
@@ -177,7 +179,7 @@ export function EntryList({
                 {canReorder ? (
                   <span
                     aria-hidden
-                    title="Dra för att flytta"
+                    title={t("Dra för att flytta", "Drag to move")}
                     className="flex h-full cursor-grab items-center pl-2 text-neutral-400 hover:text-neutral-600 active:cursor-grabbing sm:pl-3"
                   >
                     <GripVertical className="size-4" />
@@ -208,7 +210,7 @@ export function EntryList({
                   ) : null}
                   <div className="min-w-0 flex-1">
                     <p className={cn("truncate font-medium", row.title ? "text-neutral-900" : "italic text-neutral-500")}>
-                      {row.title || "(Utan titel)"}
+                      {row.title || t("(Utan titel)", "(Untitled)")}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-neutral-500" title={row.statusTitle}>
                       {row.statusLine}
@@ -216,7 +218,7 @@ export function EntryList({
                     </p>
                   </div>
                   <Badge tone={row.published ? "success" : "neutral"} className="shrink-0">
-                    {row.published ? "Publicerad" : row.draftStatus ? "Inte publicerad" : "Utkast"}
+                    {row.published ? t("Publicerad", "Published") : row.draftStatus ? t("Inte publicerad", "Not published") : t("Utkast", "Draft")}
                   </Badge>
                   <DraftBadge status={row.draftStatus} />
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-neutral-400" />
@@ -228,7 +230,9 @@ export function EntryList({
                       // aria-disabled, så att knappen behåller tangentbordsfokus.
                       const disabled = direction === "up" ? first : last;
                       const Icon = direction === "up" ? ArrowUp : ArrowDown;
-                      const label = `Flytta ${row.title ? `"${row.title}"` : "posten"} ${direction === "up" ? "upp" : "ner"}`;
+                      const name = row.title ? `"${row.title}"` : t("posten", "the entry");
+                      const label =
+                        direction === "up" ? t(`Flytta ${name} upp`, `Move ${name} up`) : t(`Flytta ${name} ner`, `Move ${name} down`);
                       return (
                         <button
                           key={direction}
@@ -241,7 +245,7 @@ export function EntryList({
                           disabled={disabled}
                           aria-disabled={busy || undefined}
                           aria-label={label}
-                          title={direction === "up" ? "Flytta upp" : "Flytta ner"}
+                          title={direction === "up" ? t("Flytta upp", "Move up") : t("Flytta ner", "Move down")}
                           data-testid={direction === "up" ? "entry-move-up" : "entry-move-down"}
                           onClick={() => {
                             if (!busy) void move(row.id, direction);

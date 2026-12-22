@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { authTokens, memberships, pages, siteRoles, MAX_SITE_ROLES } from "@/lib/db/schema";
 import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { logActivity } from "@/lib/audit";
+import { getT } from "@/lib/ui-lang-server";
 import {
   PermissionValidationError,
   describePermissions,
@@ -101,12 +102,16 @@ export async function createRole(siteId: string, formData: FormData): Promise<vo
     throw err;
   }
 
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "roles.create",
-    detail: `Skapade rollen ${parsed.name} (${describePermissions(parsed.permissions)})`,
+    detail: t(
+      `Skapade rollen ${parsed.name} (${describePermissions(parsed.permissions, t)})`,
+      `Created the role ${parsed.name} (${describePermissions(parsed.permissions, t)})`,
+    ),
   });
 
   revalidatePath(rolesUrl(siteId));
@@ -137,6 +142,8 @@ export async function updateRole(siteId: string, roleId: string, formData: FormD
     throw err;
   }
 
+  const t = await getT();
+  const summary = describePermissions(parsed.permissions, t);
   await logActivity({
     userId: user.id,
     userEmail: user.email,
@@ -144,8 +151,8 @@ export async function updateRole(siteId: string, roleId: string, formData: FormD
     action: "roles.update",
     detail:
       existing.name === parsed.name
-        ? `Ändrade rollen ${parsed.name} (${describePermissions(parsed.permissions)})`
-        : `Ändrade rollen ${existing.name} → ${parsed.name} (${describePermissions(parsed.permissions)})`,
+        ? t(`Ändrade rollen ${parsed.name} (${summary})`, `Changed the role ${parsed.name} (${summary})`)
+        : t(`Ändrade rollen ${existing.name} → ${parsed.name} (${summary})`, `Changed the role ${existing.name} → ${parsed.name} (${summary})`),
   });
 
   // Menyn för medlemmar med rollen ändras.
@@ -212,12 +219,13 @@ export async function deleteRole(siteId: string, roleId: string): Promise<void> 
     throw err;
   }
 
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "roles.delete",
-    detail: `Tog bort rollen ${existing.name}`,
+    detail: t(`Tog bort rollen ${existing.name}`, `Deleted the role ${existing.name}`),
   });
 
   revalidatePath("/admin", "layout");

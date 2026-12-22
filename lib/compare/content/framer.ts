@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Framer eller sitecms? En webbplatsbyggare där du designar och publicerar i Framer mot ett CMS för en sajt byggd i kod. Prismodell och när Framer passar.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Framer om du vill designa och publicera sajten visuellt i ett verktyg som har hosting och CMS inbyggt. Välj sitecms om sajten är byggd i kod av en utvecklare, till exempel i Next.js eller Astro, och kunden bara ska ändra texter, bilder, nyheter och priser. Framer är ett designverktyg med publicering, sitecms är ett CMS för en sajt som ligger i kod.",

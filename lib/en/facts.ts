@@ -105,14 +105,14 @@ export const EN_LIMITS: readonly string[] = [
   "Offered only as a service and cannot be run on your own server. The npm packages are MIT-licensed, the panel and the API are not.",
   "Not a website builder and no drag-and-drop page builder: the editor fills in fields and the developer owns the layout. Not an e-commerce system, and it does not work for WordPress, Wix or Squarespace sites.",
   `No relations between content types and no GraphQL API. Custom content types have fixed limits: ${LIMITS.collections} collections, ${LIMITS.fields} fields and ${LIMITS.entries.toLocaleString("en-GB")} entries per collection.`,
-  `The panel and support are in Swedish only. Multiple languages (up to ${LIMITS.locales}) apply to the content, routing and hreflang on the site are built by the developer, and select option labels are not translated.`,
+  `Support, the full documentation and the guides are in Swedish only. The panel is in Swedish and English only. Multiple languages (up to ${LIMITS.locales}) apply to the content, routing and hreflang on the site are built by the developer, and select option labels are not translated.`,
   "Only pages can be previewed on the customer's site, not posts or entries in custom content types. Scheduled publishing happens within a minute or so of the chosen time, not to the second.",
   "No multi-step approval workflow. A role without the right to publish can save drafts and request publishing, and that is all.",
   `A young product with one developer behind it, without large customer cases or certifications to lean on. The ${FRAMEWORKS.filter((f) => f.key !== "nextjs" && f.key !== "js").map((f) => f.name).join(", ").replace(/, ([^,]+)$/, " and $1")} packages are new (version ${FRAMEWORKS.find((f) => f.key === "astro")?.version ?? "0.1.0"}).`,
 ];
 /** The honest part, stated up front on every English page that needs it. */
 export const EN_LANGUAGE_NOTE =
-  "The editing panel, the emails sitecms sends and support are in Swedish today. There is no English interface. Prices are in Swedish kronor (SEK). sitecms is built for small Swedish business websites, so check that this fits before you start a trial.";
+  "The editing panel, sign-up, login and account emails are in Swedish and English: Swedish is the default and each user picks the language. Support, the full documentation, the guides, CLI messages, content and quote API errors and the receipt email to a site's visitor are in Swedish only. Prices are in Swedish kronor (SEK). sitecms is built for small Swedish business websites, so check that this fits before you start a trial.";
 
 export function enKeyFacts(): [label: string, value: string][] {
   return [
@@ -140,7 +140,7 @@ export function enKeyFacts(): [label: string, value: string][] {
     ],
     [
       "What it does not do",
-      "It is not a website builder and has no drag-and-drop page builder. It is not an e-commerce system. There is no GraphQL API and there are no relations between content types. The panel is only in Swedish. It does not work for WordPress, Wix or Squarespace. It is offered as a hosted service and cannot be run on your own server.",
+      "It is not a website builder and has no drag-and-drop page builder. It is not an e-commerce system. There is no GraphQL API and there are no relations between content types. Support is only in Swedish. It does not work for WordPress, Wix or Squarespace. It is offered as a hosted service and cannot be run on your own server.",
     ],
     ["Language", EN_LANGUAGE_NOTE],
     ["Built by", `${AUTHOR.name}, ${AUTHOR.place}, Sweden.`],

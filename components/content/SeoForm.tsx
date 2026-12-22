@@ -12,6 +12,7 @@ import {
   Input,
   SubmitButton,
   fieldIds,
+  useT,
 } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { SiteFavicon } from "@/components/admin/SiteFavicon";
@@ -53,12 +54,13 @@ export function SeoForm({
   initialOgImage,
   hiddenFields,
 }: SeoFormProps) {
+  const t = useT();
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
   const [ogImage, setOgImage] = useState(initialOgImage);
   const [brokenImage, setBrokenImage] = useState<string | null>(null);
 
-  const host = domain || "din-sajt.se";
+  const host = domain || t("din-sajt.se", "your-site.com");
   const path = pageSlug.replace(/^\/+/, "");
   const initial = (siteName.trim()[0] ?? host[0] ?? "?").toUpperCase();
   const showImage = /^https?:\/\//i.test(ogImage.trim()) && brokenImage !== ogImage;
@@ -70,35 +72,35 @@ export function SeoForm({
       ))}
       <Card>
         <CardHeader>
-          <CardTitle>Sökresultat</CardTitle>
-          <CardDescription>Det här visas när någon hittar sidan i Google.</CardDescription>
+          <CardTitle>{t("Sökresultat", "Search result")}</CardTitle>
+          <CardDescription>{t("Det här visas när någon hittar sidan i Google.", "This is shown when someone finds the page in Google.")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <CharCounterField
             id="title"
             name="title"
-            label="Titel"
+            label={t("Titel", "Title")}
             limit={TITLE_LIMIT}
             value={title}
             onValueChange={setTitle}
-            placeholder="T.ex. Takläggning i Umeå – Firma AB"
-            hint="Kort och tydligt. Nämn gärna vad du gör och var."
+            placeholder={t("T.ex. Takläggning i Umeå – Firma AB", "E.g. Roofing in Leeds – Company AB")}
+            hint={t("Kort och tydligt. Nämn gärna vad du gör och var.", "Short and clear. Mention what you do and where.")}
           />
           <CharCounterField
             id="description"
             name="description"
-            label="Beskrivning"
+            label={t("Beskrivning", "Description")}
             limit={DESCRIPTION_LIMIT}
             multiline
             value={description}
             onValueChange={setDescription}
-            placeholder="Kort beskrivning som visas under titeln i sökresultat"
-            hint="En eller två meningar som får folk att vilja klicka."
+            placeholder={t("Kort beskrivning som visas under titeln i sökresultat", "Short description shown below the title in search results")}
+            hint={t("En eller två meningar som får folk att vilja klicka.", "One or two sentences that make people want to click.")}
           />
 
           <div>
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-neutral-500">
-              Så syns sidan i Google
+              {t("Så syns sidan i Google", "How the page appears in Google")}
             </p>
             <div className="rounded-lg border border-neutral-200 bg-white p-4">
               <div className="flex items-center gap-3">
@@ -106,7 +108,8 @@ export function SeoForm({
                 <div className="min-w-0 leading-tight">
                   <p className="truncate text-sm text-neutral-800">{siteName || host}</p>
                   <p className="truncate text-xs text-neutral-500">
-                    https://{host}
+                    {"https://"}
+                    {host}
                     {path ? ` › ${path}` : ""}
                   </p>
                 </div>
@@ -117,7 +120,7 @@ export function SeoForm({
                   title.trim() ? "text-brand-700" : "italic text-neutral-400",
                 )}
               >
-                {title.trim() ? clip(title, TITLE_LIMIT) : "Ingen titel ännu"}
+                {title.trim() ? clip(title, TITLE_LIMIT) : t("Ingen titel ännu", "No title yet")}
               </p>
               <p
                 className={cn(
@@ -127,7 +130,7 @@ export function SeoForm({
               >
                 {description.trim()
                   ? clip(description, DESCRIPTION_LIMIT)
-                  : "Ingen beskrivning ännu – då väljer Google själv en textbit från sidan."}
+                  : t("Ingen beskrivning ännu – då väljer Google själv en textbit från sidan.", "No description yet – Google then picks a snippet from the page itself.")}
               </p>
             </div>
           </div>
@@ -136,18 +139,22 @@ export function SeoForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Delning i sociala medier</CardTitle>
-          <CardDescription>Bilden som visas när någon delar sidan på t.ex. Facebook eller LinkedIn.</CardDescription>
+          <CardTitle>{t("Delning i sociala medier", "Social media sharing")}</CardTitle>
+          <CardDescription>{t("Bilden som visas när någon delar sidan på t.ex. Facebook eller LinkedIn.", "The image shown when someone shares the page on, for example, Facebook or LinkedIn.")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <Field htmlFor="ogImage" label="Delningsbild (webbadress)" hint="Klistra in en länk till bilden, t.ex. från mediabiblioteket.">
+          <Field
+            htmlFor="ogImage"
+            label={t("Delningsbild (webbadress)", "Sharing image (URL)")}
+            hint={t("Klistra in en länk till bilden, t.ex. från mediabiblioteket.", "Paste a link to the image, e.g. from the media library.")}
+          >
             <Input
               id="ogImage"
               name="ogImage"
               type="text"
               value={ogImage}
               onChange={(event) => setOgImage(event.target.value)}
-              placeholder="https://..."
+              placeholder="https://..." // ui-lang-ok: adressprefix
               aria-describedby={fieldIds("ogImage").hintId}
             />
           </Field>
@@ -164,7 +171,7 @@ export function SeoForm({
       </Card>
 
       <div className="flex justify-end">
-        <SubmitButton pendingText="Sparar…">Spara</SubmitButton>
+        <SubmitButton pendingText={t("Sparar…", "Saving…")}>{t("Spara", "Save")}</SubmitButton>
       </div>
     </form>
   );

@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Ärlig jämförelse mellan WordPress och sitecms: pris, drift, redigering, Next.js och flera språk. Vi säger när WordPress är det bättre valet.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-12-01",
   answer:
     "Välj WordPress om du vill ha ett färdigt system med sidbyggare, tillägg och eget webbhotell, eller om allt ska köras på din egen server. Välj sitecms om sajten redan är byggd i kod (Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript) och kunden bara ska ändra texter, bilder, nyheter och priser utan att kunna ändra layouten. De löser olika problem: WordPress är en hel sajtplattform, sitecms är bara redigeringsdelen.",

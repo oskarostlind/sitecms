@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { memberships, siteRoles, sites, MAX_SITE_ROLES } from "@/lib/db/schema";
 import { requireSiteOwner } from "@/lib/guard";
 import { describePermissions, parsePermissions } from "@/lib/permissions";
+import { getT } from "@/lib/ui-lang-server";
 import {
   Alert,
   Badge,
@@ -37,6 +38,7 @@ export default async function SiteRolesPage({
   const { siteId } = await params;
   await requireSiteOwner(siteId);
   const { error, deleted } = await searchParams;
+  const t = await getT();
 
   const [site] = await db.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.id, siteId)).limit(1);
   if (!site) notFound();
@@ -54,18 +56,21 @@ export default async function SiteRolesPage({
     .orderBy(sql`lower(${siteRoles.name})`, asc(siteRoles.createdAt));
 
   const atLimit = roles.length >= MAX_SITE_ROLES;
-  const errorMessage = roleErrorMessage(error);
+  const errorMessage = roleErrorMessage(t, error);
   const base = `/admin/sites/${siteId}/roller`;
 
   return (
     <div className="max-w-4xl">
       <PageHeader
-        title="Roller"
-        description={`Bestäm exakt vad en medlem får göra på ${site.name}. Ägare och Redaktör finns alltid; egna roller ger bara det du kryssar i.`}
+        title={t("Roller", "Roles")}
+        description={t(
+          `Bestäm exakt vad en medlem får göra på ${site.name}. Ägare och Redaktör finns alltid; egna roller ger bara det du kryssar i.`,
+          `Decide exactly what a member can do on ${site.name}. Owner and Editor are always available; custom roles grant only what you tick.`,
+        )}
         actions={
           atLimit ? null : (
             <ButtonLink href={`${base}/ny`} icon={<Plus />}>
-              Ny roll
+              {t("Ny roll", "New role")}
             </ButtonLink>
           )
         }
@@ -73,24 +78,39 @@ export default async function SiteRolesPage({
 
       <div className="space-y-6">
         {errorMessage ? <Alert tone="danger">{errorMessage}</Alert> : null}
-        {deleted === "1" ? <Alert tone="success">Rollen togs bort.</Alert> : null}
+        {deleted === "1" ? <Alert tone="success">{t("Rollen togs bort.", "The role was deleted.")}</Alert> : null}
         {atLimit ? (
-          <Alert tone="info">Sajten har {MAX_SITE_ROLES} roller, som är max. Ta bort en roll som inte används för att skapa en ny.</Alert>
+          <Alert tone="info">
+            {t(
+              `Sajten har ${MAX_SITE_ROLES} roller, som är max. Ta bort en roll som inte används för att skapa en ny.`,
+              `The site has ${MAX_SITE_ROLES} roles, which is the maximum. Delete an unused role to create a new one.`,
+            )}
+          </Alert>
         ) : null}
 
         <Card>
           <CardHeader>
-            <CardTitle>Fasta roller</CardTitle>
+            <CardTitle>{t("Fasta roller", "Built-in roles")}</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div className="rounded-lg border border-neutral-200 px-4 py-3">
-                <dt className="font-medium text-neutral-900">Ägare</dt>
-                <dd className="mt-0.5 text-neutral-500">Allt, inklusive inställningar, medlemmar, roller, integration och abonnemang.</dd>
+                <dt className="font-medium text-neutral-900">{t("Ägare", "Owner")}</dt>
+                <dd className="mt-0.5 text-neutral-500">
+                  {t(
+                    "Allt, inklusive inställningar, medlemmar, roller, integration och abonnemang.",
+                    "Everything, including settings, members, roles, integration and subscription.",
+                  )}
+                </dd>
               </div>
               <div className="rounded-lg border border-neutral-200 px-4 py-3">
-                <dt className="font-medium text-neutral-900">Redaktör</dt>
-                <dd className="mt-0.5 text-neutral-500">Allt innehåll, publicering, förfrågningar och trafik — men inga ägarsaker.</dd>
+                <dt className="font-medium text-neutral-900">{t("Redaktör", "Editor")}</dt>
+                <dd className="mt-0.5 text-neutral-500">
+                  {t(
+                    "Allt innehåll, publicering, förfrågningar och trafik — men inga ägarsaker.",
+                    "All content, publishing, quote requests and traffic — but none of the owner-only areas.",
+                  )}
+                </dd>
               </div>
             </dl>
           </CardContent>
@@ -98,22 +118,28 @@ export default async function SiteRolesPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Egna roller</CardTitle>
+            <CardTitle>{t("Egna roller", "Custom roles")}</CardTitle>
             <CardDescription>
               {roles.length === 0
-                ? "Inga egna roller ännu."
-                : `${roles.length} av högst ${MAX_SITE_ROLES}. Ändringar gäller direkt för alla med rollen.`}
+                ? t("Inga egna roller ännu.", "No custom roles yet.")
+                : t(
+                    `${roles.length} av högst ${MAX_SITE_ROLES}. Ändringar gäller direkt för alla med rollen.`,
+                    `${roles.length} of at most ${MAX_SITE_ROLES}. Changes apply immediately to everyone with the role.`,
+                  )}
             </CardDescription>
           </CardHeader>
           <CardContent>
             {roles.length === 0 ? (
               <EmptyState
                 icon={<ShieldCheck />}
-                title="Skapa en roll"
-                description="T.ex. en skribent som bara får skriva inlägg, eller en säljare som bara ser förfrågningar."
+                title={t("Skapa en roll", "Create a role")}
+                description={t(
+                  "T.ex. en skribent som bara får skriva inlägg, eller en säljare som bara ser förfrågningar.",
+                  "For example, a writer who can only write posts, or a salesperson who only sees quote requests.",
+                )}
                 action={
                   <ButtonLink href={`${base}/ny`} icon={<Plus />}>
-                    Ny roll
+                    {t("Ny roll", "New role")}
                   </ButtonLink>
                 }
                 className="py-8"
@@ -122,9 +148,9 @@ export default async function SiteRolesPage({
               <Table>
                 <Thead>
                   <Tr hover={false}>
-                    <Th>Roll</Th>
-                    <Th>Får</Th>
-                    <Th className="text-right">Medlemmar</Th>
+                    <Th>{t("Roll", "Role")}</Th>
+                    <Th>{t("Får", "Can")}</Th>
+                    <Th className="text-right">{t("Medlemmar", "Members")}</Th>
                   </Tr>
                 </Thead>
                 <Tbody>
@@ -139,7 +165,7 @@ export default async function SiteRolesPage({
                         </Link>
                         {role.description ? <p className="mt-0.5 line-clamp-2 text-xs text-neutral-500">{role.description}</p> : null}
                       </Td>
-                      <Td className="text-neutral-600">{describePermissions(parsePermissions(role.permissions))}</Td>
+                      <Td className="text-neutral-600">{describePermissions(parsePermissions(role.permissions), t)}</Td>
                       <Td className="text-right">
                         <Badge tone={role.members > 0 ? "brand" : "neutral"}>{role.members}</Badge>
                       </Td>

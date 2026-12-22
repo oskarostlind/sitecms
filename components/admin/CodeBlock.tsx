@@ -40,7 +40,7 @@ export function CodeBlock({ code, filename, language, maxHeight = "28rem", copyV
           variant="ghost"
           size="sm"
           className="h-7 text-neutral-300 hover:bg-white/10 hover:text-white"
-          aria-label={filename ? `Kopiera ${filename}` : "Kopiera kod"}
+          codeName={filename ?? null}
         />
       </div>
       <pre

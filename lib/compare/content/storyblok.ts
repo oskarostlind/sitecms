@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Storyblok eller sitecms? En visuell editor mot strukturerade fält, plus prismodell, flera språk och när Storyblok är det bättre valet.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Storyblok om redaktörerna ska bygga och flytta sidor visuellt i en editor. Välj sitecms om kunden bara ska fylla i texter, bilder, nyheter och priser i färdiga fält på en liten sajt byggd i kod, till exempel i Next.js eller Astro. Storyblok är byggt för redaktionellt arbete på sidnivå, sitecms för enkelhet.",

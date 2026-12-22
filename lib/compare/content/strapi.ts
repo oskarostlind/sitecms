@@ -9,7 +9,7 @@ const entry: CompareEntry = {
   description:
     "Strapi eller sitecms? Skillnaden mellan ett CMS du driftar själv och en hanterad tjänst: pris, drift, flera språk och förhandsvisning.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Strapi om du vill äga och driftsätta ditt CMS själv, modellera innehållstyper med relationer eller använda GraphQL. Välj sitecms om du hellre slipper drifta något och vill ha en färdig panel med utkast, versionshistorik, flera språk och egna roller till en sajt byggd i Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript. Strapis kostnad är drift och din tid, sitecms kostnad är en månadsavgift per sajt.",
@@ -72,7 +72,7 @@ const entry: CompareEntry = {
     "Du behöver egna innehållstyper och relationer mellan dem.",
     "Du vill använda GraphQL.",
     "Projektet är större än en liten företagssajt och teamet kan sköta driften.",
-    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska.",
+    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska eller engelska.",
   ],
   chooseUs: [
     "Du vill inte drifta, uppdatera och säkerhetskopiera ett CMS åt varje kund.",

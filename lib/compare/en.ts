@@ -20,7 +20,7 @@ const US = {
   nextjs: `Its own package, sitecms-next (Next.js ${NEXT_MIN_VERSION} or later with the App Router): \`${INIT_CMD}\` and one environment variable connect the site. There are also packages for Astro, Nuxt, SvelteKit and plain JavaScript.`,
   preview:
     "Live preview of pages: the real site is shown next to the fields, shows the draft and updates as the editor types. Click-to-edit on marked elements. With Astro, Nuxt, SvelteKit and plain JavaScript the page has to be rendered on the server per request, not prerendered. Posts and entries in custom content types cannot be previewed on the customer's site.",
-  i18n: `Up to ${LIMITS.locales} languages per site. Text is translated field by field in the panel, and the API returns one language with \`?locale=\` and falls back to the default language where a translation is missing. Images, numbers and select values are shared between languages. Routing and hreflang on the site are built by the developer, and the panel is in Swedish.`,
+  i18n: `Up to ${LIMITS.locales} languages per site. Text is translated field by field in the panel, and the API returns one language with \`?locale=\` and falls back to the default language where a translation is missing. Images, numbers and select values are shared between languages. Routing and hreflang on the site are built by the developer, and the panel is in Swedish or English.`,
   model: `Pages with fields, posts and services, plus custom content types (collections) that the developer declares in the config: at most ${LIMITS.collections} collections, ${LIMITS.fields} fields per collection and ${n(LIMITS.entries)} entries per collection. The field types are text, rich text, image, number, yes/no, date, select and URL. No relations between content types.`,
   drafts: "Draft mode is chosen per site (on for new sites). Changes are then saved as drafts and appear on the site only when someone publishes them. A draft can be scheduled up to a year ahead and is published at the chosen time.",
   history: `Every change that goes live is saved as a version that can be compared field by field and restored. The latest ${LIMITS.revisionCount} versions and all versions from the last ${LIMITS.revisionDays} days are kept, in every plan.`,
@@ -42,7 +42,7 @@ const sanity: CompareEntry = {
   description:
     "Sanity or sitecms for a Next.js site? Pricing model, editing, visual preview and multiple languages, and when Sanity is the stronger choice.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-12-01",
   answer:
     "Choose Sanity if you need a flexible content model with relations, the GROQ query language or click-in-the-page editing on a larger site. Choose sitecms if you want a ready-made panel for text, images, news, prices and simpler custom content types on a small site, with drafts, history and multiple languages at a fixed price per site. Sanity can do almost anything, but you build more yourself.",
@@ -83,7 +83,7 @@ const sanity: CompareEntry = {
     "Editors should click straight in the page and see the change live, and you are prepared to set that up.",
     "Several teams or many editors work in the same content, and you need a system built for large editorial teams.",
     "You want to build your own editing environment in React.",
-    "Your editors need an interface in English or another language than Swedish.",
+    "Your editors need an interface in a language other than Swedish or English.",
   ],
   chooseUs: [
     "The site is small and the customer needs to change text, images, news and prices.",
@@ -144,7 +144,7 @@ const payload: CompareEntry = {
   description:
     "Payload or sitecms for a Next.js site? Your own database and operations against a ready-made service, plus live preview, languages and when Payload is better.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-12-01",
   answer:
     "Choose Payload if you want a complete, open CMS that runs inside your own Next.js app with your own database, relations and access rules in code. Choose sitecms if you want to avoid the database, operations and upgrades and want a ready-made panel with drafts, version history, multiple languages and roles, also for Astro, Nuxt or SvelteKit. Payload gives more control, sitecms gives less to maintain.",
@@ -176,7 +176,7 @@ const payload: CompareEntry = {
     "You need relations between content types, access rules in code, or more content types and fields than the sitecms limits allow.",
     `The site has to exist in more than ${LIMITS.locales} languages.`,
     "You want to own data and code fully and have someone who handles operations.",
-    "Your editors need an interface in English or another language than Swedish.",
+    "Your editors need an interface in a language other than Swedish or English.",
   ],
   chooseUs: [
     "You want to avoid the database, backups and version coordination between CMS and Next.js.",
@@ -232,7 +232,7 @@ const strapi: CompareEntry = {
   description:
     "Strapi or sitecms? The difference between a CMS you run yourself and a managed service: pricing, operations, multiple languages and preview.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Choose Strapi if you want to own and run your CMS yourself, model content types with relations or use GraphQL. Choose sitecms if you would rather not run anything and want a ready-made panel with drafts, version history, multiple languages and custom roles for a site built with Next.js, Astro, Nuxt, SvelteKit or plain JavaScript. Strapi's cost is operations and your time, sitecms's cost is a monthly fee per site.",
@@ -267,7 +267,7 @@ const strapi: CompareEntry = {
     "You need custom content types and relations between them.",
     "You want to use GraphQL.",
     "The project is bigger than a small business site and the team can handle operations.",
-    "Your editors need an interface in English or another language than Swedish.",
+    "Your editors need an interface in a language other than Swedish or English.",
   ],
   chooseUs: [
     "You do not want to run, update and back up a CMS for every customer.",
@@ -310,7 +310,7 @@ const contentful: CompareEntry = {
   description:
     "Contentful or sitecms? A usage-based model with add-ons against a fixed price per site, multiple languages, preview and when Contentful fits better.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Choose Contentful if you build for a larger organisation with many editors, content used in several channels and needs for workflows and support. Choose sitecms if you have a small site and want a simple panel with drafts, version history, multiple languages and custom roles at a fixed price per site. Contentful is an enterprise platform, sitecms is a tool for small business sites.",
@@ -346,7 +346,7 @@ const contentful: CompareEntry = {
     "Many editors and several teams collaborate, with workflows and roles.",
     "The content is used in several places, not just on one site.",
     "The organisation requires support and service level agreements.",
-    "Your editors need an interface in English or another language than Swedish.",
+    "Your editors need an interface in a language other than Swedish or English.",
   ],
   chooseUs: [
     "It is a small business site built with Next.js, Astro, Nuxt, SvelteKit or plain JavaScript.",
@@ -388,7 +388,7 @@ const storyblok: CompareEntry = {
   description:
     "Storyblok or sitecms? A visual editor against structured fields, plus pricing model, multiple languages and when Storyblok is the better choice.",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Choose Storyblok if the editors should build and rearrange pages visually in an editor. Choose sitecms if the customer only needs to fill in text, images, news and prices in fixed fields on a small site built in code, for example with Astro, Nuxt, SvelteKit or Next.js. Storyblok is built for editorial work at page level, sitecms for simplicity.",
@@ -475,7 +475,7 @@ const prismic: CompareEntry = {
   description:
     "Prismic or sitecms? Slices and the Page Builder against fixed fields: pricing per repository, multiple languages, preview and when Prismic fits better.",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Choose Prismic if the editors should build pages from reusable sections (slices). Choose sitecms if the customer only needs to fill in fixed fields for text, images, news and prices on a small site built in code, at a fixed price per site. Prismic gives the editor more freedom, sitecms gives you fewer things to set up.",
@@ -570,7 +570,7 @@ const datocms: CompareEntry = {
   description:
     "DatoCMS or sitecms? A pricing model with add-ons and usage, GraphQL, languages and preview, and when DatoCMS fits better than a ready-made panel.",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Choose DatoCMS if you want a flexible headless CMS with GraphQL and your own models, and are prepared to build fetching and preview yourself. Choose sitecms if you want a ready-made panel for text, images, news, prices and simpler custom content types on a small site, at a fixed price per site. DatoCMS is a building block, sitecms is a finished solution.",
@@ -651,7 +651,7 @@ const directus: CompareEntry = {
   description:
     "Directus or sitecms? A backend on top of your own database against a ready-made CMS as a service: licence, operations, pricing and when Directus is stronger.",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Choose Directus if you want a backend on top of your own database with REST and GraphQL, flows and role-based access, and can run it yourself or through their cloud service. Choose sitecms if you only need a ready-made panel for text, images, news and prices on a small site built in code. Directus is a backend to build on, sitecms is a finished solution.",
@@ -742,7 +742,7 @@ const tinacms: CompareEntry = {
   description:
     "TinaCMS or sitecms? Content as files in your Git repository against a hosted CMS with an API: pricing, visual editing, operations and when TinaCMS fits better.",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Choose TinaCMS if you want the content to live as files in your Git repository and be edited visually, with full control over the data. Choose sitecms if you want a ready-made panel where the content lives in a service and the site updates without a new deploy. TinaCMS makes the content part of the code, sitecms keeps it outside.",
@@ -824,7 +824,7 @@ const decap: CompareEntry = {
   description:
     "Decap CMS or sitecms? A free Git-based CMS under the MIT licence against a hosted service: sign-in, operations, languages and when Decap fits better.",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Choose Decap CMS if you want a free, open CMS where the content lives in your Git repository and you can set up authentication yourself. Choose sitecms if you want a ready-made panel without a Git account for the customer, where changes show within seconds when they are saved or published, and with quote requests. Decap costs nothing in licences but puts the work on you, sitecms costs a monthly fee and takes the work away.",

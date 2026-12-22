@@ -59,7 +59,7 @@ i `lib/site-facts.ts`.
   dagliga cronen, alltså med längre fördröjning. Se "Schemalagd publicering (QStash)" nedan.
 - **Versionshistorik:** varje publicering är en version som går att jämföra och återställa; de 50 senaste och allt yngre än 90 dagar
   per innehåll sparas (dagliga cronen rensar).
-- **Flera språk:** upp till 10 per sajt, översättning fält för fält med fallback till standardspråket. Panelen är bara på svenska.
+- **Flera språk:** upp till 10 per sajt, översättning fält för fält med fallback till standardspråket. Panelen finns på svenska och engelska.
 - **Egna innehållstyper (samlingar):** deklareras i `sitecms.config`, högst 20 samlingar, 30 fält och 2 000 poster per samling,
   fälttyperna text, richtext, image, number, boolean, date, select och url. Inga relationer mellan innehållstyper, och
   select-alternativens etiketter översätts inte.

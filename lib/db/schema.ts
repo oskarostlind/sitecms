@@ -98,6 +98,8 @@ export const users = pgTable("users", {
   signupSource: text("signup_source"),
   // The first public page the visitor landed on, e.g. "/guider/andra-text-pa-hemsidan".
   signupLanding: text("signup_landing"),
+  // Panelens språk, "sv" eller "en" (lib/ui-lang.ts). Null = svenska.
+  uiLang: text("ui_lang"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [

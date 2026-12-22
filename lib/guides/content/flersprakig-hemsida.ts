@@ -10,7 +10,7 @@ const guide: Guide = {
     "Så gör du en flerspråkig hemsida: egna adresser per språk, hreflang, översatt SEO och språkväljare, och vad ditt CMS måste klara för svenska och engelska.",
   primaryQuery: "flerspråkig hemsida",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   intro: [
     "Ge varje språk egna adresser, till exempel /en/ för engelska, översätt texterna och SEO-titlarna, lägg till en språkväljare och märk upp sidorna med hreflang så att Google kan visa rätt språkversion. Ditt CMS ska kunna lagra varje text per språk, och någon behöver bygga adresserna, språkväljaren och taggarna.",
     "Guiden går igenom vad en flerspråkig sajt behöver, hur hreflang fungerar enligt Google och hur det görs i WordPress, Wix och i en sajt byggd med ett headless CMS.",
@@ -124,7 +124,7 @@ const guide: Guide = {
         {
           type: "warning",
           title: "sitecms passar inte när",
-          text: "du vill att CMS:et ska sköta adresser, språkväljare och hreflang åt dig, när du behöver inbyggd maskinöversättning eller olika adresser (slug) per språk för inlägg, eller när den som översätter behöver en panel på något annat språk än svenska.",
+          text: "du vill att CMS:et ska sköta adresser, språkväljare och hreflang åt dig, när du behöver inbyggd maskinöversättning eller olika adresser (slug) per språk för inlägg, eller när den som översätter behöver en panel på något annat språk än svenska eller engelska.",
         },
       ],
     },

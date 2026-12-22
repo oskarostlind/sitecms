@@ -121,7 +121,7 @@ const NAV = [
   { key: "docs", href: "/docs", label: "Dokumentation", short: "Docs" },
 ] as const satisfies readonly NavItem[];
 
-/** Engelska sidor (/en/…): egen meny och sidfot. Panelen och supporten är på svenska. */
+/** Engelska sidor (/en/…): egen meny och sidfot. Panelen finns på svenska och engelska, supporten på svenska. */
 const NAV_EN = [
   { key: "funktioner", href: "/en/features", label: "Features" },
   { key: "priser", href: "/en/pricing", label: "Pricing" },
@@ -189,12 +189,12 @@ export function GuideShell({
           </nav>
           <nav aria-label={en ? "Account" : "Konto"} className="ml-auto flex h-14 items-center gap-1 sm:h-16 sm:gap-2">
             <Link
-              href="/login"
+              href={en ? "/login?lang=en" : "/login"}
               className="inline-flex h-9 items-center rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-white/5 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70"
             >
               {en ? "Log in" : "Logga in"}
             </Link>
-            <Link href="/signup" className={pillClassName({ size: "sm" })}>
+            <Link href={en ? "/signup?lang=en" : "/signup"} className={pillClassName({ size: "sm" })}>
               {en ? "Create account" : "Skapa konto"}
             </Link>
           </nav>
@@ -210,7 +210,7 @@ export function GuideShell({
             <Logo tone="dark" size={26} />
             <p className="max-w-xs leading-relaxed text-ink-muted">
               {en
-                ? "A Swedish headless CMS for small business websites built in Next.js, Astro, Nuxt, SvelteKit or plain JavaScript. The panel and support are in Swedish."
+                ? "A Swedish headless CMS for small business websites built in Next.js, Astro, Nuxt, SvelteKit or plain JavaScript. The panel is in Swedish and English, support is in Swedish."
                 : "Innehållshantering för småföretag och deras utvecklare."}
             </p>
           </div>
@@ -225,7 +225,7 @@ export function GuideShell({
                   { href: "/en/pricing", label: "Pricing" },
                   { href: "/en/compare", label: "Compare CMS" },
                   { href: "/en/docs", label: "Docs" },
-                  { href: "/signup", label: "Create account (Swedish)" },
+                  { href: "/signup?lang=en", label: "Create account" },
                 ]}
               />
               <FooterCol

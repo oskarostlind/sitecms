@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Contentful eller sitecms? Prismodell med användning och tillägg mot fast pris per sajt, flera språk, förhandsvisning och när Contentful passar bättre.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Contentful om du bygger för en större organisation med många redaktörer, innehåll i flera kanaler och krav på arbetsflöden och support. Välj sitecms om du har en liten sajt och vill ha en enkel panel med utkast, versionshistorik, flera språk och egna roller till ett fast pris per sajt. Contentful är en företagsplattform, sitecms är ett verktyg för småföretagssajter.",
@@ -63,7 +63,7 @@ const entry: CompareEntry = {
     "Många redaktörer och flera team ska samarbeta, med arbetsflöden och roller.",
     "Innehållet ska användas på flera ställen, inte bara på en sajt.",
     "Organisationen kräver support och tjänstenivåavtal.",
-    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska.",
+    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska eller engelska.",
   ],
   chooseUs: [
     "Det är en liten företagssajt byggd i Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.",

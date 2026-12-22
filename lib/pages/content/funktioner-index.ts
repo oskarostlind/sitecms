@@ -13,7 +13,7 @@ const page: ContentPage = {
   pair: { sv: "/funktioner", en: "/en/features" },
   answer: `I sitecms redigerar kunden texter, bilder, inlägg, tjänster med priser och SEO på sin hemsida i strukturerade fält. Ändringar kan sparas som utkast, schemaläggas och återställas från historiken. En sajt kan ha upp till ${LIMITS.locales} språk, egna innehållstyper och egna roller, och kopplas med ett npm-paket för ${frameworkList()}. Allt ingår i alla planer.`,
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "nya-i-1-0",
@@ -47,7 +47,7 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: "När kunden redigerar en sida kan den riktiga sajten visas bredvid fälten och uppdateras medan hen skriver (live-förhandsgranskning). Ändringen syns på sajten inom sekunder när kunden sparar, eller publicerar om sajten har [utkastläge](/funktioner/utkast-och-publicering). Panelen är på svenska.",
+          text: "När kunden redigerar en sida kan den riktiga sajten visas bredvid fälten och uppdateras medan hen skriver (live-förhandsgranskning). Ändringen syns på sajten inom sekunder när kunden sparar, eller publicerar om sajten har [utkastläge](/funktioner/utkast-och-publicering). Panelen finns på svenska och engelska.",
         },
       ],
     },
@@ -115,7 +115,7 @@ const page: ContentPage = {
             "**Inget e-handelssystem.**",
             "**Inget GraphQL-API och inga relationer mellan innehållstyper.**",
             "**Fungerar inte för WordPress, Wix eller Squarespace.** sitecms är för sajter byggda i kod.",
-            "**Panelen finns bara på svenska.**",
+            "**Supporten finns bara på svenska.**",
             "**Erbjuds som tjänst och går inte att köra på egen server.**",
           ],
         },

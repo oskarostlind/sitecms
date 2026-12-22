@@ -14,6 +14,8 @@ import { billingEnforced } from "@/lib/billing/stripe";
 import { auth, signIn, signOut } from "@/lib/auth";
 import { consumeToken, peekToken, type TokenRow } from "@/lib/tokens";
 import { logActivity } from "@/lib/audit";
+import { tx, type T, type UiText } from "@/lib/ui-lang";
+import { getT } from "@/lib/ui-lang-server";
 import {
   BCRYPT_COST,
   MIN_PASSWORD_LENGTH,
@@ -40,11 +42,11 @@ import { parseRoleChoice } from "@/lib/permissions";
  *   migration 0016 stoppar det även om koden skulle missa.
  */
 
-const ROLE_WORD: Record<MembershipRole, string> = { owner: "ägare", editor: "redaktör" };
+const ROLE_WORD: Record<MembershipRole, UiText> = { owner: tx("ägare", "owner"), editor: tx("redaktör", "editor") };
 
-function roleWord(role: MembershipRole, customRoleName?: string | null): string {
-  if (role === "editor" && customRoleName) return `rollen ${customRoleName}`;
-  return ROLE_WORD[role];
+function roleWord(t: T, role: MembershipRole, customRoleName?: string | null): string {
+  if (role === "editor" && customRoleName) return t(`rollen ${customRoleName}`, `the ${customRoleName} role`);
+  return t(ROLE_WORD[role]);
 }
 
 function membersUrl(siteId: string, params: Record<string, string | undefined> = {}): string {
@@ -153,12 +155,17 @@ export async function resendInvite(siteId: string, tokenId: string): Promise<voi
   }
   const mailSent = await sendInviteMail({ userId: invite.userId, email: invite.email, site, role, customRole, inviter: user });
 
+  const t = await getT();
+  const word = roleWord(t, role, customRole?.name);
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "members.invite_resend",
-    detail: `Skickade om inbjudan till ${invite.email} (${roleWord(role, customRole?.name)})${mailSent ? "" : " — mejlet kunde inte skickas"}`,
+    detail: t(
+      `Skickade om inbjudan till ${invite.email} (${word})${mailSent ? "" : " — mejlet kunde inte skickas"}`,
+      `Resent the invitation to ${invite.email} (${word})${mailSent ? "" : " — the email couldn't be sent"}`,
+    ),
   });
 
   revalidatePath(membersUrl(siteId));
@@ -174,12 +181,13 @@ export async function revokeInvite(siteId: string, tokenId: string): Promise<voi
 
   await db.update(authTokens).set({ usedAt: new Date() }).where(eq(authTokens.id, invite.id));
 
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "members.invite_revoke",
-    detail: `Återkallade inbjudan till ${invite.email}`,
+    detail: t(`Återkallade inbjudan till ${invite.email}`, `Revoked the invitation to ${invite.email}`),
   });
 
   revalidatePath(membersUrl(siteId));
@@ -227,12 +235,18 @@ export async function changeMemberRole(siteId: string, membershipId: string, for
     .set({ role: choice.role, customRoleId: newCustomRoleId, updatedAt: new Date() })
     .where(and(eq(memberships.id, member.id), eq(memberships.siteId, siteId)));
 
+  const t = await getT();
+  const from = roleWord(t, member.role, member.customRoleName);
+  const to = roleWord(t, choice.role, newCustomRole?.name);
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "members.role_change",
-    detail: `Ändrade rollen för ${member.name} (${member.email}) från ${roleWord(member.role, member.customRoleName)} till ${roleWord(choice.role, newCustomRole?.name)}`,
+    detail: t(
+      `Ändrade rollen för ${member.name} (${member.email}) från ${from} till ${to}`,
+      `Changed the role of ${member.name} (${member.email}) from ${from} to ${to}`,
+    ),
   });
 
   revalidatePath("/admin", "layout");
@@ -263,6 +277,8 @@ export async function removeMember(siteId: string, membershipId: string): Promis
 
   await db.delete(memberships).where(eq(memberships.id, member.id));
 
+  const t = await getT();
+  const was = t(ROLE_WORD[member.role]);
   await logActivity({
     userId: user.id,
     userEmail: user.email,
@@ -270,8 +286,8 @@ export async function removeMember(siteId: string, membershipId: string): Promis
     action: "members.remove",
     detail:
       member.userId === user.id
-        ? `Lämnade sajten (var ${ROLE_WORD[member.role]})`
-        : `Tog bort ${member.name} (${member.email}) som ${ROLE_WORD[member.role]}`,
+        ? t(`Lämnade sajten (var ${was})`, `Left the site (was ${was})`)
+        : t(`Tog bort ${member.name} (${member.email}) som ${was}`, `Removed ${member.name} (${member.email}) as ${was}`),
   });
 
   revalidatePath("/admin", "layout");
@@ -295,12 +311,14 @@ async function finishAccept(
   const role: MembershipRole = token.membershipRole ?? "editor";
   const customRole =
     role === "editor" && token.customRoleId && token.siteId ? await findSiteRole(token.siteId, token.customRoleId) : null;
+  const t = await getT();
+  const word = roleWord(t, role, customRole?.name);
   await logActivity({
     userId: acceptedBy.id,
     userEmail: acceptedBy.email,
     siteId: token.siteId,
     action: "members.accept",
-    detail: `Accepterade inbjudan som ${roleWord(role, customRole?.name)}`,
+    detail: t(`Accepterade inbjudan som ${word}`, `Accepted the invitation as ${word}`),
   });
 
   revalidatePath("/admin", "layout");

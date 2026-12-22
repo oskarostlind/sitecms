@@ -7,6 +7,7 @@
  * titel/beskrivning/pris, SEO-titel/beskrivning, och i poster (Fas 2)
  * text-/richtext-fält samt select-fältets etikett. Allt annat delas.
  */
+import { translator, type T } from "../ui-lang";
 import { blockTranslatableField, hasSourceValue, isTranslated } from "./merge";
 import type {
   EntryTranslation,
@@ -53,12 +54,16 @@ function current(value: TranslatedText | undefined): string | null {
 
 export type PageFieldBlock = { key: string; type: string; value: string | null; alt: string | null; label: string };
 
-export function pageFields(blocks: readonly PageFieldBlock[], translation?: PageTranslation | null): TranslatableField[] {
+export function pageFields(
+  blocks: readonly PageFieldBlock[],
+  translation?: PageTranslation | null,
+  t: T = translator("sv"),
+): TranslatableField[] {
   return blocks.map((block) => {
     const prop = blockTranslatableField(block.type);
     return {
       name: `block:${block.key}`,
-      label: prop === "alt" ? `${block.label} – bildbeskrivning (alt)` : block.label,
+      label: prop === "alt" ? t(`${block.label} – bildbeskrivning (alt)`, `${block.label} – image description (alt)`) : block.label,
       kind: block.type === "richtext" ? "richtext" : prop === "alt" ? "text" : (block.value ?? "").length > 80 || (block.value ?? "").includes("\n") ? "textarea" : "text",
       source: prop === "alt" ? block.alt : block.value,
       translation: current(translation?.blocks?.[block.key]?.[prop]),
@@ -69,17 +74,17 @@ export function pageFields(blocks: readonly PageFieldBlock[], translation?: Page
 
 export type PostFieldSource = { title: string; excerpt: string | null; body: string | null; coverImageAlt: string | null; coverImage?: string | null };
 
-export function postFields(post: PostFieldSource, translation?: PostTranslation | null): TranslatableField[] {
+export function postFields(post: PostFieldSource, translation?: PostTranslation | null, t: T = translator("sv")): TranslatableField[] {
   const fields: TranslatableField[] = [
-    { name: "title", label: "Rubrik", kind: "text", source: post.title, translation: current(translation?.title), target: { kind: "prop", prop: "title" } },
-    { name: "excerpt", label: "Utdrag", kind: "textarea", source: post.excerpt, translation: current(translation?.excerpt), target: { kind: "prop", prop: "excerpt" } },
-    { name: "body", label: "Brödtext", kind: "richtext", source: post.body, translation: current(translation?.body), target: { kind: "prop", prop: "body" } },
+    { name: "title", label: t("Rubrik", "Heading"), kind: "text", source: post.title, translation: current(translation?.title), target: { kind: "prop", prop: "title" } },
+    { name: "excerpt", label: t("Utdrag", "Excerpt"), kind: "textarea", source: post.excerpt, translation: current(translation?.excerpt), target: { kind: "prop", prop: "excerpt" } },
+    { name: "body", label: t("Brödtext", "Body text"), kind: "richtext", source: post.body, translation: current(translation?.body), target: { kind: "prop", prop: "body" } },
   ];
   // Alt-texten är bara meningsfull när inlägget har en omslagsbild (eller redan en alt-text).
   if (post.coverImage || hasSourceValue(post.coverImageAlt) || isTranslated(translation?.coverImageAlt)) {
     fields.push({
       name: "coverImageAlt",
-      label: "Omslagsbildens beskrivning (alt)",
+      label: t("Omslagsbildens beskrivning (alt)", "Cover image description (alt)"),
       kind: "text",
       source: post.coverImageAlt,
       translation: current(translation?.coverImageAlt),
@@ -91,24 +96,32 @@ export function postFields(post: PostFieldSource, translation?: PostTranslation 
 
 export type ServiceFieldSource = { id: string; title: string; description: string | null; price: string | null };
 
-export function servicesFields(items: readonly ServiceFieldSource[], translation?: ServicesTranslation | null): TranslatableField[] {
+export function servicesFields(
+  items: readonly ServiceFieldSource[],
+  translation?: ServicesTranslation | null,
+  t: T = translator("sv"),
+): TranslatableField[] {
   const out: TranslatableField[] = [];
   for (const item of items) {
     const tr = translation?.items?.find((candidate) => candidate.id === item.id);
-    const group = item.title || "Namnlös tjänst";
+    const group = item.title || t("Namnlös tjänst", "Untitled service");
     out.push(
-      { name: `service:${item.id}:title`, label: "Titel", kind: "text", source: item.title, translation: current(tr?.title), group, target: { kind: "service", id: item.id, prop: "title" } },
-      { name: `service:${item.id}:description`, label: "Beskrivning", kind: "textarea", source: item.description, translation: current(tr?.description), group, target: { kind: "service", id: item.id, prop: "description" } },
-      { name: `service:${item.id}:price`, label: "Pris", kind: "text", source: item.price, translation: current(tr?.price), group, target: { kind: "service", id: item.id, prop: "price" } },
+      { name: `service:${item.id}:title`, label: t("Titel", "Title"), kind: "text", source: item.title, translation: current(tr?.title), group, target: { kind: "service", id: item.id, prop: "title" } },
+      { name: `service:${item.id}:description`, label: t("Beskrivning", "Description"), kind: "textarea", source: item.description, translation: current(tr?.description), group, target: { kind: "service", id: item.id, prop: "description" } },
+      { name: `service:${item.id}:price`, label: t("Pris", "Price"), kind: "text", source: item.price, translation: current(tr?.price), group, target: { kind: "service", id: item.id, prop: "price" } },
     );
   }
   return out;
 }
 
-export function seoFields(seo: { title: string | null; description: string | null }, translation?: SeoTranslation | null): TranslatableField[] {
+export function seoFields(
+  seo: { title: string | null; description: string | null },
+  translation?: SeoTranslation | null,
+  t: T = translator("sv"),
+): TranslatableField[] {
   return [
-    { name: "title", label: "Sidtitel (title)", kind: "text", source: seo.title, translation: current(translation?.title), target: { kind: "prop", prop: "title" } },
-    { name: "description", label: "Beskrivning (meta description)", kind: "textarea", source: seo.description, translation: current(translation?.description), target: { kind: "prop", prop: "description" } },
+    { name: "title", label: t("Sidtitel (title)", "Page title (title)"), kind: "text", source: seo.title, translation: current(translation?.title), target: { kind: "prop", prop: "title" } },
+    { name: "description", label: t("Beskrivning (meta description)", "Description (meta description)"), kind: "textarea", source: seo.description, translation: current(translation?.description), target: { kind: "prop", prop: "description" } },
   ];
 }
 
@@ -127,6 +140,7 @@ export function entryFields(
   defs: readonly EntryFieldDef[],
   data: Record<string, unknown>,
   translation?: EntryTranslation | null,
+  t: T = translator("sv"),
 ): TranslatableField[] {
   const out: TranslatableField[] = [];
   for (const def of defs) {
@@ -171,10 +185,15 @@ export function sumProgress(items: readonly TranslationProgress[]): TranslationP
 }
 
 /** "3 av 5 fält översatta", "Inget att översätta", "Allt översatt (5 fält)". */
-export function progressText(progress: TranslationProgress): string {
-  if (progress.total === 0) return "Inget att översätta";
-  if (progress.translated >= progress.total) return `Allt översatt (${progress.total} fält)`;
-  return `${progress.translated} av ${progress.total} fält översatta`;
+export function progressText(progress: TranslationProgress, t: T = translator("sv")): string {
+  if (progress.total === 0) return t("Inget att översätta", "Nothing to translate");
+  if (progress.translated >= progress.total) {
+    return t(`Allt översatt (${progress.total} fält)`, `All translated (${progress.total} ${progress.total === 1 ? "field" : "fields"})`);
+  }
+  return t(
+    `${progress.translated} av ${progress.total} fält översatta`,
+    `${progress.translated} of ${progress.total} ${progress.total === 1 ? "field" : "fields"} translated`,
+  );
 }
 
 // ---------------------------------------------------------------------------

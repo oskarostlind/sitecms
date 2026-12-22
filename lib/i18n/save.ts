@@ -24,7 +24,8 @@ import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { getDraft, getDraftMode, saveEntity, type EntityRef } from "@/lib/content/store";
 import { loadEntity, type ViewEntityType } from "./entities";
 import { translationFromForm } from "./fields";
-import { localeLabel, normalizeLocale } from "./locales";
+import { localeDisplayName, localeLabel, normalizeLocale } from "./locales";
+import { translator, type T as Translate } from "../ui-lang";
 import { isTranslationLocale } from "./locale-key";
 import { TranslationDataError, type TranslationData } from "./shapes";
 import { getSiteLocaleSettings, getTranslation } from "./store";
@@ -41,6 +42,8 @@ export type SaveTranslationInput<T extends ViewEntityType = ViewEntityType> = {
   canPublish: boolean;
   /** Revisionen redigeraren laddades mot (utkastets bas, konfliktkontroll vid publicering). */
   baseRevisionId?: string | null;
+  /** Den agerandes språk (aktivitetsloggens text). */
+  t?: Translate;
 };
 
 export type SaveTranslationResult =
@@ -56,6 +59,7 @@ export type SaveTranslationResult =
   | { ok: false; error: "locale" | "not-found" | "invalid" | "conflict" };
 
 export async function saveTranslation(input: SaveTranslationInput): Promise<SaveTranslationResult> {
+  const t = input.t ?? translator("sv");
   const settings = await getSiteLocaleSettings(input.siteId);
   const locale = normalizeLocale(input.locale);
   // Bara sajtens ANDRA språk — standardspråket redigeras i de vanliga vyerna (live-tabellerna).
@@ -63,7 +67,7 @@ export async function saveTranslation(input: SaveTranslationInput): Promise<Save
     return { ok: false, error: "locale" };
   }
 
-  const entity = await loadEntity(input.siteId, input.entityType, input.entityId);
+  const entity = await loadEntity(input.siteId, input.entityType, input.entityId, t);
   if (!entity) return { ok: false, error: "not-found" };
 
   // Fälten byggs från standardspråkets innehåll just nu: okända formulärnamn ignoreras.
@@ -78,7 +82,7 @@ export async function saveTranslation(input: SaveTranslationInput): Promise<Save
 
   const ref: EntityRef = { siteId: input.siteId, type: input.entityType, entityId: entity.entityId, locale };
   const draftMode = await getDraftMode(input.siteId);
-  const actor = { userId: input.user.id, email: input.user.email };
+  const actor = { userId: input.user.id, email: input.user.email, t };
   let result: Awaited<ReturnType<typeof saveEntity>>;
   try {
     result = await saveEntity(ref, data as never, { draftMode, actor, canPublish: input.canPublish, baseRevisionId: input.baseRevisionId ?? null });
@@ -104,7 +108,10 @@ export async function saveTranslation(input: SaveTranslationInput): Promise<Save
     userEmail: input.user.email,
     siteId: input.siteId,
     action: "translations.save",
-    detail: `Sparade översättningen till ${localeLabel(locale).toLowerCase()} av ${describeEntity(input.entityType, entity.title)}`,
+    detail: t(
+      `Sparade översättningen till ${localeLabel(locale).toLowerCase()} av ${describeEntity(input.entityType, entity.title, t)}`,
+      `Saved the ${localeDisplayName(locale, "en")} translation of ${describeEntity(input.entityType, entity.title, t)}`,
+    ),
   });
   await triggerSiteRevalidation(input.siteId);
 
@@ -126,17 +133,17 @@ export async function readTranslation<T extends ViewEntityType>(
   return getTranslation(siteId, entityType, entityId, locale);
 }
 
-function describeEntity(entityType: ViewEntityType, title: string): string {
+function describeEntity(entityType: ViewEntityType, title: string, t: Translate): string {
   switch (entityType) {
     case "page":
-      return `sidan "${title}"`;
+      return t(`sidan "${title}"`, `the page "${title}"`);
     case "post":
-      return `inlägget "${title}"`;
+      return t(`inlägget "${title}"`, `the post "${title}"`);
     case "services":
-      return "tjänsterna";
+      return t("tjänsterna", "the services");
     case "seo":
-      return `SEO för ${title.replace(/^SEO: /, "")}`;
+      return t(`SEO för ${title.replace(/^SEO: /, "")}`, `SEO for ${title.replace(/^SEO: /, "")}`);
     case "entry":
-      return `posten "${title}"`;
+      return t(`posten "${title}"`, `the entry "${title}"`);
   }
 }

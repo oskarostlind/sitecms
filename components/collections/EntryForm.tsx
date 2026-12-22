@@ -23,6 +23,7 @@ import {
   Field,
   Input,
   fieldIds,
+  useT,
   useToast,
 } from "@/components/ui";
 import { EntryFieldInput, fieldDomId } from "./EntryFields";
@@ -92,6 +93,7 @@ function sameValue(a: EditorValue | undefined, b: EditorValue | undefined): bool
 export function EntryForm({ siteId, collection, entry, initialValues, listHref, drafts }: EntryFormProps) {
   const router = useRouter();
   const { toast } = useToast();
+  const t = useT();
   const draftMode = Boolean(drafts?.draftMode);
   const [draftInfo, setDraftInfo] = useState<DraftInfo>(drafts?.draft ?? null);
   /** Senaste sparningen i direktläge som går att ångra (aktivitetsloggens id). */
@@ -112,12 +114,12 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
   const fieldLabelFor = useMemo(() => {
     const labels = new Map(collection.fields.map((f) => [f.key, f.label?.trim() || f.key]));
     return (field: string) => {
-      if (field === "slug") return "Webbadress";
+      if (field === "slug") return t("Webbadress", "URL");
       if (labels.has(field)) return labels.get(field)!;
-      if (field.endsWith(".alt") && labels.has(field.slice(0, -4))) return `${labels.get(field.slice(0, -4))} (alt-text)`;
+      if (field.endsWith(".alt") && labels.has(field.slice(0, -4))) return t(`${labels.get(field.slice(0, -4))} (alt-text)`, `${labels.get(field.slice(0, -4))} (alt text)`);
       return field;
     };
-  }, [collection.fields]);
+  }, [collection.fields, t]);
 
   const [values, setValues] = useState<EditorValues>(initialValues);
   const [slug, setSlug] = useState(entry?.slug ?? "");
@@ -198,11 +200,11 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
     const result = await undoActivity(id);
     setUndoing(false);
     if (!result.ok) {
-      toast({ title: "Kunde inte ångra", description: result.error, tone: "danger" });
+      toast({ title: t("Kunde inte ångra", "Couldn’t undo"), description: result.error, tone: "danger" });
       return;
     }
     setUndoId(null);
-    toast({ title: "Ändringen ångrades", description: result.detail, tone: "success" });
+    toast({ title: t("Ändringen ångrades", "Change undone"), description: result.detail, tone: "success" });
     navigating.current = true;
     router.refresh();
   }
@@ -214,17 +216,19 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
       if (!saved) return;
       if (draftMode) {
         toast({
-          title: saved.created ? "Posten är skapad" : "Utkast sparat",
+          title: saved.created ? t("Posten är skapad", "Entry created") : t("Utkast sparat", "Draft saved"),
           description: saved.created
-            ? "Den är inte publicerad ännu. Publicera eller schemalägg den här."
-            : "Ändringen syns inte på sajten förrän du klickar på Publicera.",
+            ? t("Den är inte publicerad ännu. Publicera eller schemalägg den här.", "It isn’t published yet. Publish or schedule it here.")
+            : t("Ändringen syns inte på sajten förrän du klickar på Publicera.", "The change won’t appear on the site until you click Publish."),
         });
       } else {
         const undo = saved.undoId;
         toast({
-          title: "Sparat",
-          description: published ? "Ändringarna syns på sajten inom kort." : "Posten är inte publicerad ännu.",
-          ...(undo ? { action: { label: "Ångra", onClick: () => void undoLastSave(undo) } } : {}),
+          title: t("Sparat", "Saved"),
+          description: published
+            ? t("Ändringarna syns på sajten inom kort.", "The changes will appear on the site shortly.")
+            : t("Posten är inte publicerad ännu.", "The entry isn’t published yet."),
+          ...(undo ? { action: { label: t("Ångra", "Undo"), onClick: () => void undoLastSave(undo) } } : {}),
         });
       }
       if (saved.created) {
@@ -262,8 +266,10 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
       }
       setPublished(result.published);
       toast({
-        title: next ? "Publicerad" : "Avpublicerad",
-        description: next ? "Posten syns på sajten inom kort." : "Posten syns inte längre på sajten.",
+        title: next ? t("Publicerad", "Published") : t("Avpublicerad", "Unpublished"),
+        description: next
+          ? t("Posten syns på sajten inom kort.", "The entry will appear on the site shortly.")
+          : t("Posten syns inte längre på sajten.", "The entry no longer appears on the site."),
       });
       if (created) {
         navigating.current = true;
@@ -310,8 +316,8 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
                 {field.key === titleKey && collection.hasSlug ? (
                   <Field
                     htmlFor="entry-slug"
-                    label="Webbadress"
-                    hint="Skapas från titeln, men du kan ändra den. Små bokstäver och bindestreck."
+                    label={t("Webbadress", "URL")}
+                    hint={t("Skapas från titeln, men du kan ändra den. Små bokstäver och bindestreck.", "Created from the title, but you can change it. Lowercase letters and hyphens.")}
                     error={fieldErrors.slug}
                   >
                     <div className="flex items-stretch">
@@ -330,7 +336,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
                           setSlug(event.target.value);
                           setSlugTouched(true);
                         }}
-                        placeholder="skapas-fran-titeln"
+                        placeholder={t("skapas-fran-titeln", "created-from-the-title")}
                         aria-describedby={slugHint}
                         className="rounded-l-none font-mono"
                       />
@@ -347,17 +353,17 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
             <CardHeader
               actions={
                 <Badge tone={published ? "success" : "neutral"} dot data-testid="entry-status">
-                  {published ? "Publicerad" : "Inte publicerad"}
+                  {published ? t("Publicerad", "Published") : t("Inte publicerad", "Not published")}
                 </Badge>
               }
             >
-              <CardTitle>Publicering</CardTitle>
+              <CardTitle>{t("Publicering", "Publishing")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <p className="text-sm text-neutral-600">
                 {entry
-                  ? "Spara skriver ett utkast. Det syns på sajten först när du publicerar."
-                  : "Posten skapas opublicerad. Du publicerar den i nästa steg."}
+                  ? t("Spara skriver ett utkast. Det syns på sajten först när du publicerar.", "Save writes a draft. It doesn’t appear on the site until you publish.")
+                  : t("Posten skapas opublicerad. Du publicerar den i nästa steg.", "The entry is created unpublished. You publish it in the next step.")}
               </p>
               {entry ? (
                 <DraftBar
@@ -379,7 +385,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
                 />
               ) : null}
               {entry?.publishedAt ? (
-                <p className="text-xs text-neutral-500">Först publicerad {formatDate(entry.publishedAt)}</p>
+                <p className="text-xs text-neutral-500">{t("Först publicerad", "First published")} {formatDate(entry.publishedAt, t.lang)}</p>
               ) : null}
               {entry && published && (drafts?.access?.canPublish ?? true) ? (
                 <Button
@@ -390,11 +396,15 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
                   loading={busy === "unpublish"}
                   disabled={busy !== null}
                   onClick={() => {
-                    if (window.confirm("Avpublicera posten? Den försvinner från sajten direkt. Du kan publicera den igen.")) void onPublish(false);
+                    const message = t(
+                      "Avpublicera posten? Den försvinner från sajten direkt. Du kan publicera den igen.",
+                      "Unpublish the entry? It disappears from the site immediately. You can publish it again.",
+                    );
+                    if (window.confirm(message)) void onPublish(false);
                   }}
                   data-testid="entry-unpublish"
                 >
-                  Avpublicera
+                  {t("Avpublicera", "Unpublish")}
                 </Button>
               ) : null}
             </CardContent>
@@ -404,20 +414,20 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
           <CardHeader
             actions={
               <Badge tone={published ? "success" : "neutral"} dot data-testid="entry-status">
-                {published ? "Publicerad" : "Utkast"}
+                {published ? t("Publicerad", "Published") : t("Utkast", "Draft")}
               </Badge>
             }
           >
-            <CardTitle>Publicering</CardTitle>
+            <CardTitle>{t("Publicering", "Publishing")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <p className="text-sm text-neutral-600">
               {published
-                ? "Posten syns på sajten. Sparade ändringar syns direkt."
-                : "Posten syns bara här i panelen tills du publicerar den."}
+                ? t("Posten syns på sajten. Sparade ändringar syns direkt.", "The entry is visible on the site. Saved changes appear immediately.")
+                : t("Posten syns bara här i panelen tills du publicerar den.", "The entry is only visible here in the panel until you publish it.")}
             </p>
             {entry?.publishedAt ? (
-              <p className="text-xs text-neutral-500">Först publicerad {formatDate(entry.publishedAt)}</p>
+              <p className="text-xs text-neutral-500">{t("Först publicerad", "First published")} {formatDate(entry.publishedAt, t.lang)}</p>
             ) : null}
             {published ? (
               <Button
@@ -430,7 +440,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
                 onClick={() => void onPublish(false)}
                 data-testid="entry-unpublish"
               >
-                Avpublicera
+                {t("Avpublicera", "Unpublish")}
               </Button>
             ) : (
               <Button
@@ -443,7 +453,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
                 onClick={() => void onPublish(true)}
                 data-testid="entry-publish"
               >
-                {dirty || !entry ? "Spara och publicera" : "Publicera"}
+                {dirty || !entry ? t("Spara och publicera", "Save and publish") : t("Publicera", "Publish")}
               </Button>
             )}
           </CardContent>
@@ -456,14 +466,14 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
           <p aria-live="polite" className="flex items-center gap-2 text-sm">
             <span aria-hidden className={cn("size-2 rounded-full", dirty ? "bg-amber-500" : "bg-neutral-300")} />
             <span className={dirty ? "font-medium text-amber-800" : "text-neutral-500"}>
-              {dirty ? "Osparade ändringar" : "Inga osparade ändringar"}
+              {dirty ? t("Osparade ändringar", "Unsaved changes") : t("Inga osparade ändringar", "No unsaved changes")}
             </span>
             {Object.keys(fieldErrors).length > 0 ? (
               <span className="font-medium text-red-700" data-testid="entry-field-errors">
-                · {formError ?? "Kontrollera de markerade fälten."}
+                · {formError ?? t("Kontrollera de markerade fälten.", "Check the highlighted fields.")}
               </span>
             ) : draftMode && entry ? (
-              <span className="hidden text-neutral-500 sm:inline">· sparas som utkast, publiceras separat</span>
+              <span className="hidden text-neutral-500 sm:inline">{t("· sparas som utkast, publiceras separat", "· saved as a draft, published separately")}</span>
             ) : null}
           </p>
           {undoId && !dirty && !draftMode ? (
@@ -477,7 +487,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
               data-testid="entry-undo"
               className="ml-auto"
             >
-              {undoing ? "Ångrar…" : "Ångra"}
+              {undoing ? t("Ångrar…", "Undoing…") : t("Ångra", "Undo")}
             </Button>
           ) : null}
           <Button
@@ -487,7 +497,7 @@ export function EntryForm({ siteId, collection, entry, initialValues, listHref, 
             disabled={busy !== null}
             data-testid="entry-save"
           >
-            {busy === "save" ? "Sparar…" : "Spara"}
+            {busy === "save" ? t("Sparar…", "Saving…") : t("Spara", "Save")}
           </Button>
         </div>
       </div>

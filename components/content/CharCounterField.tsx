@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Field, Input, Textarea, fieldIds } from "@/components/ui";
+import { Field, Input, Textarea, fieldIds, useT } from "@/components/ui";
 
 type CharCounterFieldProps = {
   id: string;
@@ -36,6 +36,7 @@ export function CharCounterField({
   value: controlledValue,
   onValueChange,
 }: CharCounterFieldProps) {
+  const t = useT();
   const [internal, setInternal] = useState(defaultValue);
   const value = controlledValue ?? internal;
   const count = value.length;
@@ -49,7 +50,7 @@ export function CharCounterField({
 
   const hintContent = over ? (
     <span className="text-amber-700">
-      Texten är längre än rekommenderat ({limit} tecken) och kan klippas av i sökresultat.
+      {t(`Texten är längre än rekommenderat (${limit} tecken) och kan klippas av i sökresultat.`, `The text is longer than recommended (${limit} characters) and may be cut off in search results.`)}
     </span>
   ) : (
     hint

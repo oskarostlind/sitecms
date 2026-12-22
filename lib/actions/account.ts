@@ -9,6 +9,7 @@ import { cancelSubscriptionsForDeletion } from "@/lib/billing/cancel";
 import { DELETED_USER_LABEL, deleteUserAccount } from "@/lib/account-deletion";
 import { logActivity } from "@/lib/audit";
 import { signOut } from "@/lib/auth";
+import { getT } from "@/lib/ui-lang-server";
 
 const MIN_PASSWORD_LENGTH = 10;
 
@@ -67,12 +68,13 @@ export async function changePasswordAction(formData: FormData): Promise<void> {
     .set({ passwordHash: newPasswordHash, updatedAt: new Date() })
     .where(eq(users.id, user.id));
 
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId: null,
     action: "account.password_change",
-    detail: "Bytte lösenord",
+    detail: t("Bytte lösenord", "Changed password"),
   });
 
   redirect("/admin/konto?success=1");
@@ -124,12 +126,13 @@ export async function closeAccountAction(formData: FormData): Promise<void> {
   }
 
   // Utan adress: kontot raderas direkt efteråt och loggen anonymiseras (lib/account-deletion.ts).
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: DELETED_USER_LABEL,
     siteId: null,
     action: "account.delete",
-    detail: "Avslutade sitt konto",
+    detail: t("Avslutade sitt konto", "Closed their account"),
   });
 
   await deleteUserAccount(user.id, user.email);

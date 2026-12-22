@@ -16,6 +16,7 @@ import { apiKeyColumns, generateApiKey } from "@/lib/api-keys";
 import { setReveal } from "@/lib/reveal-flash";
 import { revalidateUrlForDomain, revalidateUrlProblem } from "@/lib/webhook-url";
 import { normalizePreviewUrl, previewUrlProblem } from "@/lib/preview";
+import { getT } from "@/lib/ui-lang-server";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -137,10 +138,11 @@ export async function createSite(formData: FormData): Promise<void> {
   // is still written so ownership survives a later role change.
   await db.insert(memberships).values({ userId: user.id, siteId: site.id, role: "owner" });
 
+  const t = await getT();
   await db.insert(pages).values({
     siteId: site.id,
     slug: "home",
-    title: "Startsida",
+    title: t("Startsida", "Home"),
     sortOrder: 0,
   });
 
@@ -148,7 +150,7 @@ export async function createSite(formData: FormData): Promise<void> {
   await db.insert(apiKeys).values({
     siteId: site.id,
     ...apiKeyColumns(apiKeyValue),
-    name: "Standardnyckel",
+    name: t("Standardnyckel", "Default key"),
   });
 
   await logActivity({
@@ -156,7 +158,7 @@ export async function createSite(formData: FormData): Promise<void> {
     userEmail: user.email,
     siteId: site.id,
     action: "sites.create",
-    detail: `Skapade sajten "${name}"`,
+    detail: t(`Skapade sajten "${name}"`, `Created the site "${name}"`),
   });
 
   // Sidomenyns sajtväljare (AdminShell) läser sajtlistan från layouten —
@@ -257,14 +259,18 @@ export async function updateSiteSettings(siteId: string, formData: FormData): Pr
 
   await db.update(sites).set(update).where(eq(sites.id, siteId));
 
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "sites.update",
     detail: autoRevalidateUrl
-      ? `Uppdaterade inställningarna för "${name}" (revalidate-URL satt till ${revalidateUrl})`
-      : `Uppdaterade inställningarna för "${name}"`,
+      ? t(
+          `Uppdaterade inställningarna för "${name}" (revalidate-URL satt till ${revalidateUrl})`,
+          `Updated the settings for "${name}" (revalidate URL set to ${revalidateUrl})`,
+        )
+      : t(`Uppdaterade inställningarna för "${name}"`, `Updated the settings for "${name}"`),
   });
 
   revalidatePath(`/admin/sites/${siteId}`, "layout");
@@ -289,12 +295,13 @@ export async function regenerateRevalidateSecret(siteId: string, formData?: Form
     .set({ revalidateSecret: newSecret, updatedAt: new Date() })
     .where(eq(sites.id, siteId));
 
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "sites.secret_regenerate",
-    detail: "Genererade en ny revalidate-hemlighet (den gamla slutade fungera)",
+    detail: t("Genererade en ny revalidate-hemlighet (den gamla slutade fungera)", "Generated a new revalidate secret (the old one stopped working)"),
   });
 
   await setReveal({ scope: `site:${siteId}`, revalidateSecret: newSecret });
@@ -305,7 +312,8 @@ export async function regenerateRevalidateSecret(siteId: string, formData?: Form
 export async function createApiKey(siteId: string, formData: FormData): Promise<void> {
   const user = await requireSiteOwnerWrite(siteId);
 
-  const name = readString(formData, "name") || "Namnlös nyckel";
+  const t = await getT();
+  const name = readString(formData, "name") || t("Namnlös nyckel", "Unnamed key");
   const keyValue = generateApiKey();
 
   await db.insert(apiKeys).values({ siteId, ...apiKeyColumns(keyValue), name });
@@ -315,7 +323,7 @@ export async function createApiKey(siteId: string, formData: FormData): Promise<
     userEmail: user.email,
     siteId,
     action: "apikeys.create",
-    detail: `Skapade API-nyckeln "${name}"`,
+    detail: t(`Skapade API-nyckeln "${name}"`, `Created the API key "${name}"`),
   });
 
   revalidatePath(`/admin/sites/${siteId}/installningar`);
@@ -343,12 +351,13 @@ export async function deleteApiKey(siteId: string, keyId: string, formData?: For
   await db.delete(apiKeys).where(and(eq(apiKeys.id, keyId), eq(apiKeys.siteId, siteId)));
 
   if (existing) {
+    const t = await getT();
     await logActivity({
       userId: user.id,
       userEmail: user.email,
       siteId,
       action: "apikeys.delete",
-      detail: `Tog bort API-nyckeln "${existing.name}"`,
+      detail: t(`Tog bort API-nyckeln "${existing.name}"`, `Deleted the API key "${existing.name}"`),
     });
   }
 
@@ -380,12 +389,14 @@ export async function removeSite(siteId: string, formData: FormData): Promise<vo
 
   await db.delete(sites).where(eq(sites.id, siteId));
 
+  const t = await getT();
+
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId: null,
     action: "sites.delete",
-    detail: `Tog bort sajten "${site.name}" med allt innehåll`,
+    detail: t(`Tog bort sajten "${site.name}" med allt innehåll`, `Deleted the site "${site.name}" and all its content`),
   });
 
   revalidatePath("/admin", "layout");

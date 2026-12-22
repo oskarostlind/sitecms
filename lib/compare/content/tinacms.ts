@@ -9,7 +9,7 @@ const entry: CompareEntry = {
   description:
     "TinaCMS eller sitecms? Innehåll som filer i ditt Git-repo mot ett hanterat CMS med API: prismodell, visuell redigering, drift och när TinaCMS passar bättre.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj TinaCMS om du vill att innehållet ska ligga som filer i ditt Git-repo och redigeras visuellt, med full kontroll över data. Välj sitecms om du vill ha en färdig panel där innehållet ligger hos en tjänst och sajten uppdateras utan ny deploy. TinaCMS gör innehållet till en del av koden, sitecms håller det utanför.",

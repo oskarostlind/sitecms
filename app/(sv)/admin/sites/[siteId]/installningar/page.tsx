@@ -18,6 +18,8 @@ import {
 import { setDraftMode } from "@/lib/actions/content";
 import { listDrafts } from "@/lib/content/store";
 import { formatDateTime } from "@/lib/format";
+import { tx, type UiText } from "@/lib/ui-lang";
+import { getT } from "@/lib/ui-lang-server";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import { AdminRevealSecret } from "@/components/admin/AdminRevealSecret";
 import { LocaleSettingsCard, isLocaleError } from "@/components/admin/LocaleSettingsCard";
@@ -44,10 +46,10 @@ import {
   Tr,
 } from "@/components/ui";
 
-const ERROR_MESSAGES: Record<string, string> = {
-  missing: "Fyll i ett namn för sajten.",
-  "confirm-name": "Skriv sajtens namn exakt som det står för att bekräfta borttagningen.",
-  "notify-email": "E-postadressen för förfrågningar ser inte giltig ut.",
+const ERROR_MESSAGES: Record<string, UiText> = {
+  missing: tx("Fyll i ett namn för sajten.", "Enter a name for the site."),
+  "confirm-name": tx("Skriv sajtens namn exakt som det står för att bekräfta borttagningen.", "Type the site's name exactly as shown to confirm deletion."),
+  "notify-email": tx("E-postadressen för förfrågningar ser inte giltig ut.", "The email address for quote requests doesn't look valid."),
   ...REVALIDATE_URL_ERROR_MESSAGES,
   ...PREVIEW_URL_ERROR_MESSAGES,
 };
@@ -76,6 +78,7 @@ export default async function SiteSettingsPage({
 
   const [site] = await db.select().from(sites).where(eq(sites.id, siteId)).limit(1);
   if (!site) notFound();
+  const t = await getT();
 
   const draftCount = draftmode === "confirm" || draftmode === "failed" ? (await listDrafts(siteId)).length : 0;
   const translationCounts = await countTranslationsByLocale(siteId);
@@ -90,7 +93,7 @@ export default async function SiteSettingsPage({
   // Språkfel (locale-*) visas i avsnittet Språk.
   const errorMessage =
     error && error !== "preview-url-invalid" && !isLocaleError(error)
-      ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.")
+      ? t(ERROR_MESSAGES[error] ?? tx("Något gick fel. Försök igen.", "Something went wrong. Try again."))
       : null;
   // Det förhandsgranskningen faller tillbaka på när fältet är tomt (domän → revalidate-URL).
   const previewFallback = previewBaseUrl({ domain: site.domain, revalidateUrl: site.revalidateUrl });
@@ -98,56 +101,69 @@ export default async function SiteSettingsPage({
   return (
     <div className="max-w-3xl">
       {reveal ? <ConsumeReveal /> : null}
-      <PageHeader title="Inställningar" description={`Grundinställningar, revalidation och API-nycklar för ${site.name}.`} />
+      <PageHeader
+        title={t("Inställningar", "Settings")}
+        description={t(`Grundinställningar, revalidation och API-nycklar för ${site.name}.`, `General settings, revalidation and API keys for ${site.name}.`)}
+      />
 
       <div className="space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle>Grundinställningar</CardTitle>
-            <CardDescription>Namn, domän och webhook-URL:en som kundens sajt hämtar nytt innehåll från.</CardDescription>
+            <CardTitle>{t("Grundinställningar", "General settings")}</CardTitle>
+            <CardDescription>
+              {t(
+                "Namn, domän och webhook-URL:en som kundens sajt hämtar nytt innehåll från.",
+                "Name, domain and the webhook URL from which the customer's site fetches new content.",
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {errorMessage ? <Alert tone="danger">{errorMessage}</Alert> : null}
-            {success === "1" ? <Alert tone="success">Inställningarna har sparats.</Alert> : null}
+            {success === "1" ? <Alert tone="success">{t("Inställningarna har sparats.", "Settings saved.")}</Alert> : null}
 
             <form action={updateSiteSettings.bind(null, siteId)} className="space-y-4">
-              <Field htmlFor="name" label="Namn" required>
+              <Field htmlFor="name" label={t("Namn", "Name")} required>
                 <Input id="name" name="name" type="text" required defaultValue={site.name} />
               </Field>
 
-              <Field htmlFor="domain" label="Domän" hint="T.ex. exempel.se – utan https://.">
-                <Input id="domain" name="domain" type="text" defaultValue={site.domain ?? ""} placeholder="T.ex. exempel.se" />
+              <Field htmlFor="domain" label={t("Domän", "Domain")} hint={t("T.ex. exempel.se – utan https://.", "E.g. example.com – without https://.")}>
+                <Input id="domain" name="domain" type="text" defaultValue={site.domain ?? ""} placeholder={t("T.ex. exempel.se", "E.g. example.com")} />
               </Field>
 
               <Field
                 htmlFor="revalidateUrl"
-                label="Revalidate-URL"
-                hint="Anropas (signerat med API-nyckeln) varje gång innehåll sparas, så kundens sajt visar nytt innehåll direkt. Fungerar även med ett webbhotells deploy hook."
+                label={t("Revalidate-URL", "Revalidate URL")}
+                hint={t(
+                  "Anropas (signerat med API-nyckeln) varje gång innehåll sparas, så kundens sajt visar nytt innehåll direkt. Fungerar även med ett webbhotells deploy hook.",
+                  "Called (signed with the API key) every time content is saved, so the customer's site shows new content right away. Also works with a host's deploy hook.",
+                )}
               >
                 <Input
                   id="revalidateUrl"
                   name="revalidateUrl"
                   type="text"
                   defaultValue={site.revalidateUrl ?? ""}
-                  placeholder="https://kundsajt.se/api/sitecms/revalidate"
+                  placeholder={t("https://kundsajt.se/api/sitecms/revalidate", "https://customer-site.com/api/sitecms/revalidate")}
                   className="font-mono"
                 />
               </Field>
 
               <Field
                 htmlFor="previewUrl"
-                label="Adress för förhandsgranskning"
-                error={error === "preview-url-invalid" ? PREVIEW_URL_ERROR_MESSAGES["preview-url-invalid"] : undefined}
+                label={t("Adress för förhandsgranskning", "Preview address")}
+                error={error === "preview-url-invalid" ? t(PREVIEW_URL_ERROR_MESSAGES["preview-url-invalid"]) : undefined}
                 hint={
                   <>
-                    Sajten som visas bredvid fälten när du förhandsgranskar en sida, t.ex. en testadress hos
-                    webbhotellet. Börjar med https:// (eller http://localhost när du utvecklar).{" "}
+                    {t(
+                      "Sajten som visas bredvid fälten när du förhandsgranskar en sida, t.ex. en testadress hos webbhotellet. Börjar med https:// (eller http://localhost när du utvecklar).",
+                      "The site shown next to the fields when you preview a page, e.g. a test address at your host. Starts with https:// (or http://localhost while developing).",
+                    )}{" "}
                     {previewFallback ? (
                       <>
-                        Lämna tomt för att använda <span className="font-mono">{previewFallback}</span>.
+                        {t("Lämna tomt för att använda", "Leave empty to use")} <span className="font-mono">{previewFallback}</span>.
                       </>
                     ) : (
-                      "Lämna tomt för att använda sajtens domän."
+                      t("Lämna tomt för att använda sajtens domän.", "Leave empty to use the site's domain.")
                     )}
                   </>
                 }
@@ -165,7 +181,7 @@ export default async function SiteSettingsPage({
                       ? `${fieldIds("previewUrl").hintId} ${fieldIds("previewUrl").errorId}`
                       : fieldIds("previewUrl").hintId
                   }
-                  placeholder={previewFallback ?? "https://min-sajt.vercel.app"}
+                  placeholder={previewFallback ?? t("https://min-sajt.vercel.app", "https://my-site.vercel.app")}
                   invalid={error === "preview-url-invalid"}
                   className="font-mono"
                 />
@@ -173,69 +189,80 @@ export default async function SiteSettingsPage({
 
               <Field
                 htmlFor="notifyEmail"
-                label="E-post för offertförfrågningar"
-                hint="Nya förfrågningar från sajtens formulär mejlas hit (svara-till = kunden). Lämna tomt för att bara spara dem under Förfrågningar."
+                label={t("E-post för offertförfrågningar", "Email for quote requests")}
+                hint={t(
+                  "Nya förfrågningar från sajtens formulär mejlas hit (svara-till = kunden). Lämna tomt för att bara spara dem under Förfrågningar.",
+                  "New requests from the site's forms are emailed here (reply-to = the customer). Leave empty to only save them under Quote requests.",
+                )}
               >
                 <Input
                   id="notifyEmail"
                   name="notifyEmail"
                   type="email"
                   defaultValue={site.notifyEmail ?? ""}
-                  placeholder="offert@kundensajt.se"
+                  placeholder={t("offert@kundensajt.se", "quotes@customer-site.com")}
                 />
               </Field>
 
-              <SubmitButton pendingText="Sparar…">Spara</SubmitButton>
+              <SubmitButton pendingText={t("Sparar…", "Saving…")}>{t("Spara", "Save")}</SubmitButton>
             </form>
           </CardContent>
         </Card>
 
         <Card id="utkastlage" className="scroll-mt-20" data-testid="draft-mode-card">
           <CardHeader>
-            <CardTitle>Utkastläge</CardTitle>
+            <CardTitle>{t("Utkastläge", "Draft mode")}</CardTitle>
             <CardDescription>
-              När utkastläget är på sparas ändringar som utkast. De syns på sajten först när någon klickar på
-              Publicera – eller vid en tid ni schemalägger. När det är av går varje sparning ut på sajten direkt.
-              Oavsett läge sparas varje publicerad version i historiken så att den går att återställa.
+              {t(
+                "När utkastläget är på sparas ändringar som utkast. De syns på sajten först när någon klickar på Publicera – eller vid en tid ni schemalägger. När det är av går varje sparning ut på sajten direkt. Oavsett läge sparas varje publicerad version i historiken så att den går att återställa.",
+                "When draft mode is on, changes are saved as drafts. They appear on the site only when someone clicks Publish – or at a time you schedule. When it is off, every save goes straight to the site. In either mode, every published version is kept in the history so it can be restored.",
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {draftmode === "on" ? <Alert tone="success">Utkastläget är på. Spara skriver nu utkast.</Alert> : null}
-            {draftmode === "off" ? <Alert tone="success">Utkastläget är av. Spara går nu ut på sajten direkt.</Alert> : null}
+            {draftmode === "on" ? <Alert tone="success">{t("Utkastläget är på. Spara skriver nu utkast.", "Draft mode is on. Save now writes drafts.")}</Alert> : null}
+            {draftmode === "off" ? <Alert tone="success">{t("Utkastläget är av. Spara går nu ut på sajten direkt.", "Draft mode is off. Save now goes straight to the site.")}</Alert> : null}
             {draftmode === "failed" ? (
               <Alert tone="danger">
-                Alla utkast kunde inte publiceras, så utkastläget är fortfarande på. Öppna utkasten från översikten och
-                publicera eller förkasta dem, och försök sedan igen.
+                {t(
+                  "Alla utkast kunde inte publiceras, så utkastläget är fortfarande på. Öppna utkasten från översikten och publicera eller förkasta dem, och försök sedan igen.",
+                  "Not all drafts could be published, so draft mode is still on. Open the drafts from the overview and publish or discard them, then try again.",
+                )}
               </Alert>
             ) : null}
 
             {draftmode === "confirm" && draftCount > 0 ? (
               <div data-testid="draft-mode-confirm" className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
                 <p className="text-sm text-amber-900">
-                  {draftCount === 1 ? "Det finns 1 opublicerat utkast" : `Det finns ${draftCount} opublicerade utkast`}. Vad ska
-                  hända med {draftCount === 1 ? "det" : "dem"} när utkastläget slås av? Schemalagda publiceringar tas också bort.
+                  {draftCount === 1
+                    ? t("Det finns 1 opublicerat utkast", "There is 1 unpublished draft")
+                    : t(`Det finns ${draftCount} opublicerade utkast`, `There are ${draftCount} unpublished drafts`)}
+                  {t(
+                    `. Vad ska hända med ${draftCount === 1 ? "det" : "dem"} när utkastläget slås av? Schemalagda publiceringar tas också bort.`,
+                    `. What should happen to ${draftCount === 1 ? "it" : "them"} when draft mode is turned off? Scheduled publishing is also removed.`,
+                  )}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <form action={setDraftMode.bind(null, siteId)}>
                     <input type="hidden" name="resolve" value="publish" />
-                    <SubmitButton pendingText="Publicerar…" data-testid="draft-mode-publish-all">
-                      Publicera alla och slå av
+                    <SubmitButton pendingText={t("Publicerar…", "Publishing…")} data-testid="draft-mode-publish-all">
+                      {t("Publicera alla och slå av", "Publish all and turn off")}
                     </SubmitButton>
                   </form>
                   <form action={setDraftMode.bind(null, siteId)}>
                     <input type="hidden" name="resolve" value="discard" />
                     <ConfirmButton
                       data-testid="draft-mode-discard-all"
-                      confirmText="Förkasta alla utkast? Ändringarna som inte är publicerade försvinner."
+                      confirmText={t("Förkasta alla utkast? Ändringarna som inte är publicerade försvinner.", "Discard all drafts? Unpublished changes will be lost.")}
                     >
-                      Förkasta alla och slå av
+                      {t("Förkasta alla och slå av", "Discard all and turn off")}
                     </ConfirmButton>
                   </form>
                   <a
                     href={`/admin/sites/${siteId}/installningar#utkastlage`}
                     className="inline-flex h-10 items-center rounded-lg px-4 text-sm font-medium text-neutral-700 hover:bg-white"
                   >
-                    Avbryt
+                    {t("Avbryt", "Cancel")}
                   </a>
                 </div>
               </div>
@@ -245,12 +272,15 @@ export default async function SiteSettingsPage({
                   id="draftMode"
                   name="draftMode"
                   defaultChecked={site.draftMode}
-                  label="Spara som utkast och publicera separat"
-                  description="Rekommenderas när flera redigerar sajten eller när ändringar ska granskas innan de syns."
+                  label={t("Spara som utkast och publicera separat", "Save as draft and publish separately")}
+                  description={t(
+                    "Rekommenderas när flera redigerar sajten eller när ändringar ska granskas innan de syns.",
+                    "Recommended when several people edit the site or changes need review before they appear.",
+                  )}
                   data-testid="draft-mode-toggle"
                 />
-                <SubmitButton variant="secondary" pendingText="Sparar…" data-testid="draft-mode-save">
-                  Spara utkastläge
+                <SubmitButton variant="secondary" pendingText={t("Sparar…", "Saving…")} data-testid="draft-mode-save">
+                  {t("Spara utkastläge", "Save draft mode")}
                 </SubmitButton>
               </form>
             )}
@@ -267,20 +297,34 @@ export default async function SiteSettingsPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Revalidate-hemlighet (äldre integrationer)</CardTitle>
-            <CardDescription>Behövs bara för integrationer byggda före sitecms-next 0.3, som kontrollerar CMS_REVALIDATE_SECRET. Nya integrationer verifierar anropen med API-nyckeln.</CardDescription>
+            <CardTitle>{t("Revalidate-hemlighet (äldre integrationer)", "Revalidate secret (older integrations)")}</CardTitle>
+            <CardDescription>
+              {t(
+                "Behövs bara för integrationer byggda före sitecms-next 0.3, som kontrollerar CMS_REVALIDATE_SECRET. Nya integrationer verifierar anropen med API-nyckeln.",
+                "Only needed for integrations built before sitecms-next 0.3, which check CMS_REVALIDATE_SECRET. New integrations verify requests with the API key.",
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <Alert tone="info">
               {site.revalidateSecret
-                ? "En hemlighet är konfigurerad. Regenerera bara om du misstänker att den läckt — den gamla slutar fungera omedelbart."
-                : "Ingen hemlighet konfigurerad — det behövs inte med sitecms-next 0.3 eller senare."}
+                ? t(
+                    "En hemlighet är konfigurerad. Regenerera bara om du misstänker att den läckt — den gamla slutar fungera omedelbart.",
+                    "A secret is configured. Only regenerate it if you suspect it has leaked — the old one stops working immediately.",
+                  )
+                : t(
+                    "Ingen hemlighet konfigurerad — det behövs inte med sitecms-next 0.3 eller senare.",
+                    "No secret configured — none is needed with sitecms-next 0.3 or later.",
+                  )}
             </Alert>
 
             {newSecret ? (
               <AdminRevealSecret
-                title="Ny revalidate-hemlighet"
-                description="Den gamla hemligheten slutade fungera direkt. Uppdatera kundens frontend-integration med det nya värdet nu."
+                title={t("Ny revalidate-hemlighet", "New revalidate secret")}
+                description={t(
+                  "Den gamla hemligheten slutade fungera direkt. Uppdatera kundens frontend-integration med det nya värdet nu.",
+                  "The old secret stopped working immediately. Update the customer's frontend integration with the new value now.",
+                )}
                 value={newSecret}
               />
             ) : null}
@@ -288,9 +332,9 @@ export default async function SiteSettingsPage({
             <form action={regenerateRevalidateSecret.bind(null, siteId)}>
               <ConfirmButton
                 variant="secondary"
-                confirmText="Regenerera hemligheten? Den gamla hemligheten slutar fungera omedelbart."
+                confirmText={t("Regenerera hemligheten? Den gamla hemligheten slutar fungera omedelbart.", "Regenerate the secret? The old secret stops working immediately.")}
               >
-                {site.revalidateSecret ? "Regenerera hemlighet" : "Generera hemlighet"}
+                {site.revalidateSecret ? t("Regenerera hemlighet", "Regenerate secret") : t("Generera hemlighet", "Generate secret")}
               </ConfirmButton>
             </form>
           </CardContent>
@@ -298,32 +342,37 @@ export default async function SiteSettingsPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>API-nycklar</CardTitle>
+            <CardTitle>{t("API-nycklar", "API keys")}</CardTitle>
             <CardDescription>
-              Varje nyckel ger full läs-/skrivåtkomst till sajtens innehåll via API:et. Tar du bort en nyckel slutar
-              alla integrationer som använder den att fungera omedelbart.
+              {t(
+                "Varje nyckel ger full läs-/skrivåtkomst till sajtens innehåll via API:et. Tar du bort en nyckel slutar alla integrationer som använder den att fungera omedelbart.",
+                "Each key gives full read/write access to the site's content via the API. If you delete a key, all integrations using it stop working immediately.",
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {deleted === "1" ? <Alert tone="success">API-nyckeln togs bort.</Alert> : null}
+            {deleted === "1" ? <Alert tone="success">{t("API-nyckeln togs bort.", "The API key was deleted.")}</Alert> : null}
 
             {newKey ? (
               <AdminRevealSecret
-                title="Ny API-nyckel"
-                description={`Nyckeln "${newKeyName ?? ""}" skapades. Ge den till den integration som ska använda den.`}
+                title={t("Ny API-nyckel", "New API key")}
+                description={t(
+                  `Nyckeln "${newKeyName ?? ""}" skapades. Ge den till den integration som ska använda den.`,
+                  `The key "${newKeyName ?? ""}" was created. Give it to the integration that will use it.`,
+                )}
                 value={newKey}
               />
             ) : null}
 
             {keys.length === 0 ? (
-              <p className="text-sm text-neutral-500">Inga API-nycklar ännu.</p>
+              <p className="text-sm text-neutral-500">{t("Inga API-nycklar ännu.", "No API keys yet.")}</p>
             ) : (
               <Table>
                 <Thead>
                   <Tr hover={false}>
-                    <Th>Namn</Th>
-                    <Th>Nyckel</Th>
-                    <Th>Skapad</Th>
+                    <Th>{t("Namn", "Name")}</Th>
+                    <Th>{t("Nyckel", "Key")}</Th>
+                    <Th>{t("Skapad", "Created")}</Th>
                     <Th />
                   </Tr>
                 </Thead>
@@ -336,15 +385,18 @@ export default async function SiteSettingsPage({
                       <Td>
                         <code className="font-mono text-xs text-neutral-700">{maskApiKey(k.keyHint)}</code>
                       </Td>
-                      <Td className="whitespace-nowrap text-neutral-500">{formatDateTime(k.createdAt)}</Td>
+                      <Td className="whitespace-nowrap text-neutral-500">{formatDateTime(k.createdAt, t.lang)}</Td>
                       <Td className="text-right">
                         <form action={deleteApiKey.bind(null, siteId, k.id)}>
                           <ConfirmButton
                             variant="danger"
                             size="sm"
-                            confirmText={`Ta bort nyckeln "${k.name}"? Integrationer som använder den slutar fungera omedelbart.`}
+                            confirmText={t(
+                              `Ta bort nyckeln "${k.name}"? Integrationer som använder den slutar fungera omedelbart.`,
+                              `Delete the key "${k.name}"? Integrations that use it stop working immediately.`,
+                            )}
                           >
-                            Ta bort
+                            {t("Ta bort", "Delete")}
                           </ConfirmButton>
                         </form>
                       </Td>
@@ -355,11 +407,11 @@ export default async function SiteSettingsPage({
             )}
 
             <form action={createApiKey.bind(null, siteId)} className="flex flex-wrap items-end gap-3">
-              <Field htmlFor="keyName" label="Namn på ny nyckel" className="min-w-[200px] flex-1">
-                <Input id="keyName" name="name" type="text" required placeholder="T.ex. Frontend-integration" />
+              <Field htmlFor="keyName" label={t("Namn på ny nyckel", "Name of the new key")} className="min-w-[200px] flex-1">
+                <Input id="keyName" name="name" type="text" required placeholder={t("T.ex. Frontend-integration", "E.g. Frontend integration")} />
               </Field>
-              <SubmitButton variant="secondary" pendingText="Skapar…">
-                + Skapa nyckel
+              <SubmitButton variant="secondary" pendingText={t("Skapar…", "Creating…")}>
+                {t("+ Skapa nyckel", "+ Create key")}
               </SubmitButton>
             </form>
           </CardContent>
@@ -367,19 +419,21 @@ export default async function SiteSettingsPage({
 
         <Card className="border-red-200">
           <CardHeader>
-            <CardTitle>Ta bort sajten</CardTitle>
+            <CardTitle>{t("Ta bort sajten", "Delete the site")}</CardTitle>
             <CardDescription>
-              Tar bort sajten med alla sidor, fält, inlägg, tjänster, SEO-inställningar, API-nycklar och
-              medlemskap. Det går inte att ångra.
+              {t(
+                "Tar bort sajten med alla sidor, fält, inlägg, tjänster, SEO-inställningar, API-nycklar och medlemskap. Det går inte att ångra.",
+                "Deletes the site with all pages, fields, posts, services, SEO settings, API keys and memberships. This can't be undone.",
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form action={removeSite.bind(null, siteId)} className="flex flex-wrap items-end gap-3" aria-label="Ta bort sajten">
-              <Field htmlFor="confirmName" label={`Skriv "${site.name}" för att bekräfta`} className="min-w-[240px] flex-1">
+            <form action={removeSite.bind(null, siteId)} className="flex flex-wrap items-end gap-3" aria-label={t("Ta bort sajten", "Delete the site")}>
+              <Field htmlFor="confirmName" label={t(`Skriv "${site.name}" för att bekräfta`, `Type "${site.name}" to confirm`)} className="min-w-[240px] flex-1">
                 <Input id="confirmName" name="confirmName" type="text" required autoComplete="off" placeholder={site.name} />
               </Field>
-              <ConfirmButton confirmText={`Ta bort sajten "${site.name}" permanent? Allt innehåll försvinner.`}>
-                Ta bort sajten
+              <ConfirmButton confirmText={t(`Ta bort sajten "${site.name}" permanent? Allt innehåll försvinner.`, `Permanently delete the site "${site.name}"? All content will be lost.`)}>
+                {t("Ta bort sajten", "Delete the site")}
               </ConfirmButton>
             </form>
           </CardContent>

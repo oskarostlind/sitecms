@@ -1,5 +1,8 @@
-/** Kodexemplet i panelens tomläge för samlingar (och i docs). */
-export const COLLECTION_CONFIG_EXAMPLE = `import { defineConfig } from "sitecms-next";
+import { tx } from "@/lib/ui-lang";
+
+/** Kodexemplet i panelens tomläge för samlingar. */
+export const COLLECTION_CONFIG_EXAMPLE = tx(
+  `import { defineConfig } from "sitecms-next";
 
 export default defineConfig({
   version: 2,
@@ -22,4 +25,29 @@ export default defineConfig({
       ],
     },
   ],
-});`;
+});`,
+  `import { defineConfig } from "sitecms-next";
+
+export default defineConfig({
+  version: 2,
+  pages: [
+    // your pages as before …
+  ],
+  collections: [
+    {
+      key: "team",
+      label: "Team members",
+      singular: "Team member",
+      titleField: "name",
+      sortable: true,
+      fields: [
+        { key: "name", type: "text", label: "Name", required: true },
+        { key: "role", type: "text", label: "Role" },
+        { key: "photo", type: "image", label: "Portrait" },
+        { key: "bio", type: "richtext", label: "About me" },
+        { key: "active", type: "boolean", label: "Show on the site" },
+      ],
+    },
+  ],
+});`,
+);

@@ -13,7 +13,7 @@ const guide: Guide = {
     "Så väljer du CMS till en kundsajt i Astro, Nuxt eller SvelteKit: frågorna till kunden, statiskt eller server, vilka CMS som har paket och överlämningen.",
   primaryQuery: "cms astro nuxt sveltekit kund",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   intro: [
     "Börja med kunden, inte med ramverket: vem som ska redigera, hur ofta, på hur många språk och om ändringar ska granskas. Avgör sedan om sajten byggs statiskt eller renderas på servern, eftersom det styr hur snabbt en ändring syns och om förhandsgranskning fungerar. Välj sist ett CMS som har ett färdigt paket för ditt ramverk.",
     "Guiden är skriven för frilansare och små byråer. Den går igenom frågorna, vad statiskt och server betyder för CMS:et, vilka CMS som har paket för Astro, Nuxt och SvelteKit och vad kunden behöver vid överlämningen.",
@@ -104,12 +104,12 @@ const guide: Guide = {
         },
         {
           type: "p",
-          text: `Ett exempel: sitecms tar betalt per konto efter antal sajter, från ${formatKr(PLANS[0].monthly)} i månaden för en sajt, utan moms ovanpå, och redaktörer kostar inget extra. Utkast, [upp till ${LIMITS.locales} språk](/funktioner/flera-sprak) och [${LIMITS.roles} egna roller](/funktioner/roller-och-behorigheter) ingår i alla planer. Panelen finns bara på svenska, och det finns inga relationer mellan innehållstyper. Alla planer står på [priser](/priser).`,
+          text: `Ett exempel: sitecms tar betalt per konto efter antal sajter, från ${formatKr(PLANS[0].monthly)} i månaden för en sajt, utan moms ovanpå, och redaktörer kostar inget extra. Utkast, [upp till ${LIMITS.locales} språk](/funktioner/flera-sprak) och [${LIMITS.roles} egna roller](/funktioner/roller-och-behorigheter) ingår i alla planer. Panelen finns på svenska och engelska, supporten bara på svenska, och det finns inga relationer mellan innehållstyper. Alla planer står på [priser](/priser).`,
         },
         {
           type: "warning",
           title: "sitecms passar inte när",
-          text: "kunden behöver en panel på något annat språk än svenska, ska bygga sidor fritt med block, när du behöver GraphQL eller egen server, eller när sajten kör Nuxt 3, Svelte 4 eller en äldre Astro än 5.",
+          text: "kunden behöver en panel på något annat språk än svenska eller engelska, ska bygga sidor fritt med block, när du behöver GraphQL eller egen server, eller när sajten kör Nuxt 3, Svelte 4 eller en äldre Astro än 5.",
         },
       ],
     },
@@ -137,7 +137,7 @@ const guide: Guide = {
   faq: [
     {
       q: "Vilket CMS är bäst för Astro, Nuxt och SvelteKit?",
-      a: "Det finns inget som är bäst för alla. Det finns paket för Storyblok och Sanity i alla tre, och de passar fri modellering. sitecms passar småföretagssajter med fasta fält och svensk panel. Filbaserat innehåll räcker om du själv gör ändringarna.",
+      a: "Det finns inget som är bäst för alla. Det finns paket för Storyblok och Sanity i alla tre, och de passar fri modellering. sitecms passar småföretagssajter med fasta fält och färdig panel. Filbaserat innehåll räcker om du själv gör ändringarna.",
     },
     {
       q: "Fungerar ett headless CMS med en helt statisk sajt?",

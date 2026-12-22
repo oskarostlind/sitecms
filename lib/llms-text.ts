@@ -142,7 +142,7 @@ export function buildLlmsFull(): string {
     ...COMPARISONS.map(compareToMarkdown),
     ...GUIDES.map(guideToMarkdown),
     `# Utvecklardokumentation\n\n${INTEGRATION_DOCS}`,
-    `# English\n\nThe pages below are the English versions of the site. The panel and support are in Swedish.`,
+    `# English\n\nThe pages below are the English versions of the site. The panel is in Swedish and English, support is in Swedish.`,
     enPricingToMarkdown(),
     ...EN_PAGES.map(enPageToMarkdown),
     ...EN_COMPARISONS.map(enCompareToMarkdown),

@@ -13,7 +13,7 @@ const page: ContentPage = {
   schema: "WebPage",
   answer: `sitecms är ett svenskt headless CMS för småföretagssajter byggda i ${frameworkList()}. Priset är ${PLANS.map((p) => `${formatKr(p.monthly)} i månaden för ${p.maxSites} ${p.maxSites === 1 ? "sajt" : "sajter"}`).join(", ")}, ingen moms tillkommer. De första ${TRIAL_DAYS} dagarna är gratis utan kort, med upp till ${TRIAL_MAX_SITES} sajter.`,
   published: "2026-11-30",
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "nyckelfakta",

@@ -5,6 +5,8 @@ import { blocks, collections, entries, memberships, pages, posts, publishRequest
 import type { PreviewDraftAllow } from "@/lib/content/store";
 import type { AuthUser } from "@/lib/guard";
 import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { translator, tx, type T, type UiText } from "@/lib/ui-lang";
+import { getT } from "@/lib/ui-lang-server";
 import { getRevision, listDrafts } from "@/lib/content/store";
 import { DEFAULT_LOCALE_KEY, toStoredLocale } from "@/lib/i18n/locale-key";
 import { getSiteLocaleSettings } from "@/lib/i18n/store";
@@ -68,8 +70,15 @@ function forbiddenRedirect(siteId: string): never {
   redirect(`/admin/sites/${siteId}?error=${FORBIDDEN_PERMISSION_ERROR}`);
 }
 
-const FORBIDDEN: EntityCheck = { ok: false, code: "forbidden", error: FORBIDDEN_PERMISSION_MESSAGE };
-const LOCKED: EntityCheck = { ok: false, code: "locked", error: SITE_LOCKED_MESSAGE };
+/** Byggs vid anropet, så att felet kommer på panelens språk. */
+async function forbidden(): Promise<EntityCheck> {
+  const t = await getT();
+  return { ok: false, code: "forbidden", error: t(FORBIDDEN_PERMISSION_MESSAGE) };
+}
+async function locked(): Promise<EntityCheck> {
+  const t = await getT();
+  return { ok: false, code: "locked", error: t(SITE_LOCKED_MESSAGE) };
+}
 
 // ---------------------------------------------------------------------------
 // Enheter
@@ -130,11 +139,11 @@ export async function checkEntityAction(
   const details = await requireSiteAccessDetails(siteId);
   const draftMode = options.draftMode ?? (await readDraftMode(siteId));
   if (entity) {
-    if (!canEntityAction(asAccess(details), entity, action, { draftMode, published: options.published })) return FORBIDDEN;
+    if (!canEntityAction(asAccess(details), entity, action, { draftMode, published: options.published })) return forbidden();
   } else if (!details.isOwner) {
-    return FORBIDDEN;
+    return forbidden();
   }
-  if (action !== "view" && (await isSiteLocked(siteId))) return LOCKED;
+  if (action !== "view" && (await isSiteLocked(siteId))) return await locked();
   return { ok: true, access: details, draftMode };
 }
 
@@ -278,11 +287,11 @@ export async function checkBlocksAction(siteId: string, blockIds: readonly unkno
         .where(and(eq(blocks.siteId, siteId), inArray(blocks.id, ids)))
     : [];
   // Inga kända block → inget skrivs, men kräv ändå rätt att redigera någon sida.
-  if (rows.length === 0 && !can(access, "pages.edit")) return FORBIDDEN;
+  if (rows.length === 0 && !can(access, "pages.edit")) return forbidden();
   for (const row of rows) {
-    if (!canEntityAction(access, { type: "page", pageSlug: row.slug }, action, { draftMode })) return FORBIDDEN;
+    if (!canEntityAction(access, { type: "page", pageSlug: row.slug }, action, { draftMode })) return forbidden();
   }
-  if (action !== "view" && (await isSiteLocked(siteId))) return LOCKED;
+  if (action !== "view" && (await isSiteLocked(siteId))) return await locked();
   return { ok: true, access: details, draftMode };
 }
 
@@ -443,7 +452,11 @@ export type PendingPublishRequest = {
  * Översiktens "Väntar på publicering": begäranden vars utkast fortfarande
  * finns och som användaren själv får publicera (canPublishEntity per enhet).
  */
-export async function listPendingPublishRequests(siteId: string, details: SiteAccessDetails): Promise<PendingPublishRequest[]> {
+export async function listPendingPublishRequests(
+  siteId: string,
+  details: SiteAccessDetails,
+  t: T = translator("sv"),
+): Promise<PendingPublishRequest[]> {
   const access = asAccess(details);
   if (!can(access, "content.publish")) return [];
   try {
@@ -470,7 +483,7 @@ export async function listPendingPublishRequests(siteId: string, details: SiteAc
         entityType: r.entityType,
         entityId: r.entityId,
         locale: r.locale,
-        title: r.locale ? `${info.title} (${r.locale})` : info.title,
+        title: r.locale ? `${t(info.title)} (${r.locale})` : t(info.title),
         href: info.href,
         requestedBy: names.get(r.requestedByEmail)?.trim() || r.requestedByEmail,
         requestedAt: new Date(r.requestedAt),
@@ -483,8 +496,8 @@ export async function listPendingPublishRequests(siteId: string, details: SiteAc
   }
 }
 
-/** Läsbar etikett + länk till redigeringsvyn per enhet (null = finns inte). */
-export async function entityTitles(siteId: string, refs: readonly Ref[]): Promise<({ title: string; label: string; href: string } | null)[]> {
+/** Läsbar etikett (svenska och engelska) + länk till redigeringsvyn per enhet (null = finns inte). */
+export async function entityTitles(siteId: string, refs: readonly Ref[]): Promise<({ title: UiText; label: UiText; href: string } | null)[]> {
   const ids = (type: string) => [...new Set(refs.filter((r) => r.type === type && UUID.test(r.entityId)).map((r) => r.entityId))];
   const seoSlugs = [...new Set(refs.filter((r) => r.type === "seo").map((r) => r.entityId))];
   const [pageRows, postRows, seoRows, entryRows] = await Promise.all([
@@ -513,24 +526,28 @@ export async function entityTitles(siteId: string, refs: readonly Ref[]): Promis
     switch (r.type) {
       case "page": {
         const t = pageTitle.get(r.entityId);
-        return t ? { title: t, label: `sidan ${t}`, href: editorHref(siteId, "page", r.entityId)! } : null;
+        return t ? { title: tx(t, t), label: tx(`sidan ${t}`, `the page ${t}`), href: editorHref(siteId, "page", r.entityId)! } : null;
       }
       case "post": {
         const t = postTitle.get(r.entityId);
-        return t ? { title: `Inlägg: ${t}`, label: `inlägget "${t}"`, href: editorHref(siteId, "post", r.entityId)! } : null;
+        return t ? { title: tx(`Inlägg: ${t}`, `Post: ${t}`), label: tx(`inlägget "${t}"`, `the post "${t}"`), href: editorHref(siteId, "post", r.entityId)! } : null;
       }
       case "services":
-        return { title: "Tjänster & priser", label: "tjänsterna", href: editorHref(siteId, "services", r.entityId)! };
+        return { title: tx("Tjänster & priser", "Services & prices"), label: tx("tjänsterna", "the services"), href: editorHref(siteId, "services", r.entityId)! };
       case "seo":
         return seoId.has(r.entityId)
-          ? { title: `SEO för /${r.entityId}`, label: `SEO för /${r.entityId}`, href: editorHref(siteId, "seo", r.entityId, { seoId: seoId.get(r.entityId) ?? null })! }
+          ? { title: tx(`SEO för /${r.entityId}`, `SEO for /${r.entityId}`), label: tx(`SEO för /${r.entityId}`, `SEO for /${r.entityId}`), href: editorHref(siteId, "seo", r.entityId, { seoId: seoId.get(r.entityId) ?? null })! }
           : null;
       case "entry": {
         const e = entry.get(r.entityId);
         return e
           ? {
-              title: `${e.singular || e.key}${e.slug ? `: ${e.slug}` : ""}`,
-              label: `${(e.singular || e.key).toLowerCase()}${e.slug ? ` "${e.slug}"` : ""}`,
+              // Samlingens namn och postens slug är sajtens eget innehåll och översätts inte.
+              title: tx(`${e.singular || e.key}${e.slug ? `: ${e.slug}` : ""}`, `${e.singular || e.key}${e.slug ? `: ${e.slug}` : ""}`),
+              label: tx(
+                `${(e.singular || e.key).toLowerCase()}${e.slug ? ` "${e.slug}"` : ""}`,
+                `${(e.singular || e.key).toLowerCase()}${e.slug ? ` "${e.slug}"` : ""}`,
+              ),
               href: `/admin/sites/${siteId}/samlingar/${encodeURIComponent(e.key)}/${r.entityId}`,
             }
           : null;

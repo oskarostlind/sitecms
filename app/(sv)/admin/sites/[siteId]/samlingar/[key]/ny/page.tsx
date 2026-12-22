@@ -6,6 +6,7 @@ import { EntryForm } from "@/components/collections/EntryForm";
 import { entryFormCollection } from "@/components/collections/entryFormProps";
 import { PageHeader } from "@/components/ui";
 import { getDraftMode } from "@/lib/content/store";
+import { getT } from "@/lib/ui-lang-server";
 
 export default async function NewEntryPage({ params }: { params: Promise<{ siteId: string; key: string }> }) {
   const { siteId, key: rawKey } = await params;
@@ -17,13 +18,17 @@ export default async function NewEntryPage({ params }: { params: Promise<{ siteI
   const listHref = `/admin/sites/${siteId}/samlingar/${encodeURIComponent(collection.key)}`;
   const singular = collection.singular.toLowerCase();
   const draftMode = await getDraftMode(siteId);
+  const t = await getT();
 
   return (
     <div>
       <PageHeader
-        title={`Ny ${singular}`}
-        description="Fyll i fälten och klicka på Spara. Posten syns på sajten först när du publicerar den."
-        breadcrumbs={[{ label: collection.label, href: listHref }, { label: `Ny ${singular}` }]}
+        title={t(`Ny ${singular}`, `New ${singular}`)}
+        description={t(
+          "Fyll i fälten och klicka på Spara. Posten syns på sajten först när du publicerar den.",
+          "Fill in the fields and click Save. The entry doesn’t appear on the site until you publish it.",
+        )}
+        breadcrumbs={[{ label: collection.label, href: listHref }, { label: t(`Ny ${singular}`, `New ${singular}`) }]}
       />
       <EntryForm
         siteId={siteId}

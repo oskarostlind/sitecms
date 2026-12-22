@@ -2,14 +2,15 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useToast, type ToastOptions } from "@/components/ui";
+import { useToast, useT, type ToastOptions } from "@/components/ui";
+import { tx, type UiText } from "@/lib/ui-lang";
 
 type FlashKey = "saved" | "deleted" | "created";
 
-const DEFAULT_MESSAGES: Record<FlashKey, ToastOptions> = {
-  saved: { title: "Sparat", description: "Ändringarna syns på sajten inom kort." },
-  deleted: { title: "Borttaget" },
-  created: { title: "Tillagt" },
+const DEFAULT_MESSAGES: Record<FlashKey, { title: UiText; description?: UiText }> = {
+  saved: { title: tx("Sparat", "Saved"), description: tx("Ändringarna syns på sajten inom kort.", "The changes will appear on the site shortly.") },
+  deleted: { title: tx("Borttaget", "Deleted") },
+  created: { title: tx("Tillagt", "Added") },
 };
 
 export type FlashToastProps = {
@@ -32,6 +33,7 @@ export function FlashToast({ messages }: FlashToastProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { toast } = useToast();
+  const t = useT();
   const handled = useRef<string | null>(null);
 
   useEffect(() => {
@@ -45,7 +47,11 @@ export function FlashToast({ messages }: FlashToastProps) {
     handled.current = signature;
 
     for (const key of keys) {
-      const message = { ...DEFAULT_MESSAGES[key as FlashKey], ...messages?.[key] } as ToastOptions;
+      const fallback = DEFAULT_MESSAGES[key as FlashKey];
+      const defaults = fallback
+        ? { title: t(fallback.title), description: fallback.description ? t(fallback.description) : undefined }
+        : undefined;
+      const message = { ...defaults, ...messages?.[key] } as ToastOptions;
       if (message.title) toast(message);
     }
 
@@ -53,7 +59,7 @@ export function FlashToast({ messages }: FlashToastProps) {
     for (const key of keys) rest.delete(key);
     const query = rest.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-  }, [searchParams, pathname, router, toast, messages]);
+  }, [searchParams, pathname, router, toast, messages, t]);
 
   return null;
 }

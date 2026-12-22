@@ -21,9 +21,9 @@ const page: ContentPage = {
   schema: "Article",
   pair: { sv: "/basta-cms-for-nuxt", en: "/en/nuxt-cms" },
   answer:
-    "Det finns inget CMS som är bäst för alla Nuxt-sajter. Nuxt Content passar när innehållet ska ligga som filer i Git, med Nuxt Studio som redigeringsgränssnitt. Storyblok passar visuell sidbyggnad, Strapi och Directus när du vill drifta själv, och sitecms när en småföretagare ska ändra texter, bilder och priser i en svensk panel.",
+    "Det finns inget CMS som är bäst för alla Nuxt-sajter. Nuxt Content passar när innehållet ska ligga som filer i Git, med Nuxt Studio som redigeringsgränssnitt. Storyblok passar visuell sidbyggnad, Strapi och Directus när du vill drifta själv, och sitecms när en småföretagare ska ändra texter, bilder och priser i en färdig panel.",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   sections: [
     {
       id: "sa-valjer-du",
@@ -91,7 +91,7 @@ const page: ContentPage = {
             [
               "[sitecms](/for-utvecklare)",
               `Nuxt-modulen \`${nuxt.pkg}\` (${nuxt.requires}). \`${nuxt.init}\` lägger in modulen och skapar \`sitecms.config.ts\`. Composables som \`useSitecmsContent()\`.`,
-              "Hos sitecms (tjänst med svensk panel)",
+              "Hos sitecms (tjänst med färdig panel)",
               "Småföretagssajter där kunden ändrar texter, bilder, nyheter, listor och priser, med utkast, historik och flera språk.",
             ],
           ],
@@ -128,7 +128,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: `sitecms passar en Nuxt-sajt för ett litet eller medelstort företag där kunden ska ändra innehåll i en svensk panel utan att röra koden. Fälten deklareras i \`sitecms.config\`, så kunden kan inte ha sönder layouten. [Utkast](/funktioner/utkast-och-publicering), [schemalagd publicering](/funktioner/schemalagd-publicering), [versionshistorik](/funktioner/versionshistorik), [upp till ${LIMITS.locales} språk](/funktioner/flera-sprak), [${LIMITS.collections} egna innehållstyper](/funktioner/egna-innehallstyper) och [egna roller](/funktioner/roller-och-behorigheter) ingår i alla planer. Priset är per konto efter antal sajter: ${planSummary()}. ${TRIAL_PHRASE}.`,
+          text: `sitecms passar en Nuxt-sajt för ett litet eller medelstort företag där kunden ska ändra innehåll i en färdig panel utan att röra koden. Fälten deklareras i \`sitecms.config\`, så kunden kan inte ha sönder layouten. [Utkast](/funktioner/utkast-och-publicering), [schemalagd publicering](/funktioner/schemalagd-publicering), [versionshistorik](/funktioner/versionshistorik), [upp till ${LIMITS.locales} språk](/funktioner/flera-sprak), [${LIMITS.collections} egna innehållstyper](/funktioner/egna-innehallstyper) och [egna roller](/funktioner/roller-och-behorigheter) ingår i alla planer. Priset är per konto efter antal sajter: ${planSummary()}. ${TRIAL_PHRASE}.`,
         },
         { type: "h3", text: "sitecms passar inte när" },
         {
@@ -137,7 +137,7 @@ const page: ContentPage = {
             "sajten kör **Nuxt 3** (paketet kräver Nuxt 4),",
             "innehållet behöver **relationer mellan innehållstyper**,",
             "du vill ha **GraphQL** eller **köra CMS:et på egen server** (sitecms erbjuds bara som tjänst),",
-            "redaktörerna behöver en panel på **något annat språk än svenska**,",
+            "redaktörerna behöver en panel på **något annat språk än svenska eller engelska**,",
             "redaktören ska **bygga sidor fritt** av block, eller",
             "innehållet ska ligga **som filer i Git**, då är Nuxt Content ett naturligare val.",
           ],
@@ -181,7 +181,7 @@ const page: ContentPage = {
             "**Redaktörer som bygger sidor visuellt:** [Storyblok](/jamfor/storyblok).",
             "**Du vill drifta själv och ha GraphQL:** [Strapi](/jamfor/strapi) eller [Directus](/jamfor/directus).",
             "**Fri modellering och referenser mellan typer:** [Sanity](/jamfor/sanity).",
-            "**Småföretagssajt där kunden ändrar texter, bilder och priser i en svensk panel:** sitecms. Läs också [CMS åt kunden i Astro, Nuxt eller SvelteKit](/guider/valja-cms-at-kund-astro-nuxt-sveltekit).",
+            "**Småföretagssajt där kunden ändrar texter, bilder och priser i en färdig panel:** sitecms. Läs också [CMS åt kunden i Astro, Nuxt eller SvelteKit](/guider/valja-cms-at-kund-astro-nuxt-sveltekit).",
           ],
         },
       ],
@@ -202,7 +202,7 @@ const page: ContentPage = {
     },
     {
       q: "Finns det ett svenskt CMS för Nuxt?",
-      a: "sitecms är ett svenskt headless CMS med Nuxt-modulen sitecms-nuxt. Panelen och supporten är på svenska. Läs [vad det inte gör](/for-utvecklare#begransningar) innan du väljer.",
+      a: "sitecms är ett svenskt headless CMS med Nuxt-modulen sitecms-nuxt. Panelen finns på svenska och engelska, supporten på svenska. Läs [vad det inte gör](/for-utvecklare#begransningar) innan du väljer.",
     },
     {
       q: "Fungerar ett headless CMS med nuxt generate?",

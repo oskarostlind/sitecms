@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
-/** Platshållaren som visas när sajten saknar domän – då finns ingen ikon att hämta. */
-const PLACEHOLDER_HOST = "din-sajt.se";
+/** Platshållarna (svenska och engelska) som visas när sajten saknar domän – då finns ingen ikon att hämta. */
+const PLACEHOLDER_HOSTS = ["din-sajt.se", "your-site.com"];
 
 /**
  * Ikonvägar som provas i tur och ordning: den klassiska `/favicon.ico` och
@@ -30,7 +30,7 @@ type SiteFaviconProps = {
  */
 export function SiteFavicon({ host, fallback, className }: SiteFaviconProps) {
   const cleanHost = host.trim();
-  const hasHost = cleanHost !== "" && cleanHost !== PLACEHOLDER_HOST;
+  const hasHost = cleanHost !== "" && !PLACEHOLDER_HOSTS.includes(cleanHost);
 
   // Försöket hör till en viss värd; byts värden börjar vi om från första vägen.
   const [attempt, setAttempt] = useState({ host: cleanHost, index: 0 });

@@ -7,6 +7,7 @@
  * Tom sträng, blank text och null räknas som "inte översatt" (samma sak).
  */
 import type { FieldChange } from "../content/model";
+import { translator, tx, type T as Translate, type UiText } from "../ui-lang";
 import {
   POST_TRANSLATABLE_FIELDS,
   SEO_TRANSLATABLE_FIELDS,
@@ -18,20 +19,20 @@ import {
   type TranslationData,
 } from "./shapes";
 
-const POST_LABELS: Record<(typeof POST_TRANSLATABLE_FIELDS)[number], string> = {
-  title: "Rubrik",
-  excerpt: "Utdrag",
-  body: "Brödtext",
-  coverImageAlt: "Omslagsbildens alt-text",
+const POST_LABELS: Record<(typeof POST_TRANSLATABLE_FIELDS)[number], UiText> = {
+  title: tx("Rubrik", "Heading"),
+  excerpt: tx("Utdrag", "Excerpt"),
+  body: tx("Brödtext", "Body text"),
+  coverImageAlt: tx("Omslagsbildens alt-text", "Cover image alt text"),
 };
-const SEO_LABELS: Record<(typeof SEO_TRANSLATABLE_FIELDS)[number], string> = {
-  title: "Titel",
-  description: "Beskrivning",
+const SEO_LABELS: Record<(typeof SEO_TRANSLATABLE_FIELDS)[number], UiText> = {
+  title: tx("Titel", "Title"),
+  description: tx("Beskrivning", "Description"),
 };
-const SERVICE_LABELS: Record<(typeof SERVICE_TRANSLATABLE_FIELDS)[number], string> = {
-  title: "Titel",
-  description: "Beskrivning",
-  price: "Pris",
+const SERVICE_LABELS: Record<(typeof SERVICE_TRANSLATABLE_FIELDS)[number], UiText> = {
+  title: tx("Titel", "Title"),
+  description: tx("Beskrivning", "Description"),
+  price: tx("Pris", "Price"),
 };
 
 function norm(value: TranslatedText | undefined): string | null {
@@ -80,6 +81,7 @@ export function diffTranslationData<T extends TranslatableEntityType>(
   type: T,
   before: TranslationData[T] | null,
   after: TranslationData[T] | null,
+  t: Translate = translator("sv"),
 ): FieldChange[] {
   const out: FieldChange[] = [];
   switch (type) {
@@ -89,20 +91,20 @@ export function diffTranslationData<T extends TranslatableEntityType>(
       const keys = Array.from(new Set([...Object.keys(b), ...Object.keys(a)])).sort();
       for (const key of keys) {
         push(out, key, key, b[key]?.value, a[key]?.value);
-        push(out, `${key}.alt`, `${key} (alt-text)`, b[key]?.alt, a[key]?.alt);
+        push(out, `${key}.alt`, t(`${key} (alt-text)`, `${key} (alt text)`), b[key]?.alt, a[key]?.alt);
       }
       return out;
     }
     case "post": {
       const b = before as TranslationData["post"] | null;
       const a = after as TranslationData["post"] | null;
-      for (const field of POST_TRANSLATABLE_FIELDS) push(out, field, POST_LABELS[field], b?.[field], a?.[field]);
+      for (const field of POST_TRANSLATABLE_FIELDS) push(out, field, t(POST_LABELS[field]), b?.[field], a?.[field]);
       return out;
     }
     case "seo": {
       const b = before as TranslationData["seo"] | null;
       const a = after as TranslationData["seo"] | null;
-      for (const field of SEO_TRANSLATABLE_FIELDS) push(out, field, SEO_LABELS[field], b?.[field], a?.[field]);
+      for (const field of SEO_TRANSLATABLE_FIELDS) push(out, field, t(SEO_LABELS[field]), b?.[field], a?.[field]);
       return out;
     }
     case "services": {
@@ -113,7 +115,7 @@ export function diffTranslationData<T extends TranslatableEntityType>(
         const bi = b.find((i) => i.id === id);
         const ai = a.find((i) => i.id === id);
         for (const field of SERVICE_TRANSLATABLE_FIELDS) {
-          push(out, `services.${id}.${field}`, `Tjänst – ${SERVICE_LABELS[field]}`, bi?.[field], ai?.[field]);
+          push(out, `services.${id}.${field}`, t(`Tjänst – ${t(SERVICE_LABELS[field])}`, `Service – ${t(SERVICE_LABELS[field])}`), bi?.[field], ai?.[field]);
         }
       }
       return out;

@@ -114,8 +114,8 @@ export function describeCollectionSync(report: CollectionSyncReport): string {
   if (report.created) parts.push(`${report.created} ${report.created === 1 ? "skapad" : "skapade"}`);
   if (report.updated) parts.push(`${report.updated} ${report.updated === 1 ? "uppdaterad" : "uppdaterade"}`);
   if (report.pruned.collections) parts.push(`${report.pruned.collections} borttagna`);
-  if (report.pruned.fields) parts.push(`${report.pruned.fields} fält borttagna`);
-  if (report.orphans.length) parts.push(`${report.orphans.length} fält dolda (datat finns kvar)`);
+  if (report.pruned.fields) parts.push(`${report.pruned.fields} fält borttagna`); // ui-lang-ok: API/CLI
+  if (report.orphans.length) parts.push(`${report.orphans.length} fält dolda (datat finns kvar)`); // ui-lang-ok: API/CLI
   if (report.orphanCollections.length) parts.push(`${report.orphanCollections.length} finns bara i CMS:et`);
-  return `Synkade samlingar: ${parts.length ? parts.join(", ") : "inga ändringar"}`;
+  return `Synkade samlingar: ${parts.length ? parts.join(", ") : "inga ändringar"}`; // ui-lang-ok: API/CLI
 }

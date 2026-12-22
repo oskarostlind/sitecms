@@ -2,7 +2,7 @@
 
 import ImageField from "@/components/admin/ImageField";
 import RichTextEditor from "@/components/admin/RichTextEditor";
-import { Field, Input, Select, Switch, Textarea, fieldIds } from "@/components/ui";
+import { Field, Input, Select, Switch, Textarea, fieldIds, useT } from "@/components/ui";
 import type { EditorValue } from "@/lib/collections/serialize";
 import type { CollectionField } from "@/lib/collections/types";
 
@@ -27,6 +27,7 @@ export function fieldDomId(key: string) {
 }
 
 export function EntryFieldInput({ siteId, field, value, error, onChange }: EntryFieldInputProps) {
+  const t = useT();
   const id = fieldDomId(field.key);
   const label = field.label ?? field.key;
   const { hintId, errorId } = fieldIds(id);
@@ -128,7 +129,7 @@ export function EntryFieldInput({ siteId, field, value, error, onChange }: Entry
     case "select":
       control = (
         <Select {...common} value={text} onChange={(event) => onChange(event.target.value)} wrapperClassName="max-w-md">
-          <option value="">{field.required ? "Välj…" : "— Inget valt —"}</option>
+          <option value="">{field.required ? t("Välj…", "Choose…") : t("— Inget valt —", "— Nothing selected —")}</option>
           {(field.options ?? []).map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
@@ -147,7 +148,7 @@ export function EntryFieldInput({ siteId, field, value, error, onChange }: Entry
           spellCheck={false}
           value={text}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="https://"
+          placeholder="https://" // ui-lang-ok: lika på båda språken
           className="font-mono"
         />
       );

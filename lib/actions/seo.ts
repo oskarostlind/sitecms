@@ -11,6 +11,7 @@ import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { getTodaySeoScoreRow, runSeoScore } from "@/lib/seo-score";
 import { deleteEntityContent, recordRevision, saveEntity } from "@/lib/content/store";
+import { getT } from "@/lib/ui-lang-server";
 
 /** Minsta tid mellan två manuella omräkningar per sajt (docs/SEO-TRAFIK.md §6). */
 const SCORE_RUN_COOLDOWN_MS = 10 * 60 * 1000;
@@ -51,12 +52,13 @@ export async function createSeoMeta(siteId: string, formData: FormData): Promise
   await recordRevision({ siteId, type: "seo", entityId: pageSlug }, "direct", { userId: user.id, email: user.email });
 
   await afterChange(siteId);
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "seo.create",
-    detail: `Lade till SEO-inställningar för /${pageSlug}`,
+    detail: t(`Lade till SEO-inställningar för /${pageSlug}`, `Added SEO settings for /${pageSlug}`),
   });
   redirect(`/admin/sites/${siteId}/seo/${created.id}`);
 }
@@ -94,7 +96,7 @@ export async function updateSeoMeta(
   const result = await saveEntity(
     { siteId, type: "seo", entityId: existing.pageSlug },
     { title, description, ogImage },
-    { draftMode, actor: { userId: user.id, email: user.email }, canPublish: hasPublishRight(access), baseRevisionId },
+    { draftMode, actor: { userId: user.id, email: user.email, t: await getT() }, canPublish: hasPublishRight(access), baseRevisionId },
   );
   if (!result.ok) {
     throw new Error(result.error);
@@ -106,12 +108,13 @@ export async function updateSeoMeta(
   }
 
   await afterChange(siteId);
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "seo.update",
-    detail: `Uppdaterade SEO för /${existing.pageSlug}`,
+    detail: t(`Uppdaterade SEO för /${existing.pageSlug}`, `Updated SEO for /${existing.pageSlug}`),
   });
   redirect(`/admin/sites/${siteId}/seo`);
 }
@@ -131,12 +134,13 @@ export async function deleteSeoMeta(siteId: string, seoId: string): Promise<void
 
   await afterChange(siteId);
   if (existing) {
+    const t = await getT();
     await logActivity({
       userId: user.id,
       userEmail: user.email,
       siteId,
       action: "seo.delete",
-      detail: `Tog bort SEO-inställningar för /${existing.pageSlug}`,
+      detail: t(`Tog bort SEO-inställningar för /${existing.pageSlug}`, `Deleted SEO settings for /${existing.pageSlug}`),
     });
   }
   redirect(`/admin/sites/${siteId}/seo`);
@@ -169,6 +173,7 @@ export async function runSeoScoreNow(siteId: string): Promise<void> {
   let status: "ok" | "failed" = "ok";
   try {
     const result = await runSeoScore(siteId);
+    const t = await getT();
     await logActivity({
       userId: user.id,
       userEmail: user.email,
@@ -176,8 +181,14 @@ export async function runSeoScoreNow(siteId: string): Promise<void> {
       action: "seo.score.run",
       detail:
         result.lighthouseScore === null
-          ? `Räknade om SEO-poängen: ${result.score} av 100 (innehåll ${result.contentScore}, ingen Google-mätning)`
-          : `Räknade om SEO-poängen: ${result.score} av 100 (innehåll ${result.contentScore}, Google ${result.lighthouseScore})`,
+          ? t(
+              `Räknade om SEO-poängen: ${result.score} av 100 (innehåll ${result.contentScore}, ingen Google-mätning)`,
+              `Recalculated the SEO score: ${result.score} out of 100 (content ${result.contentScore}, no Google measurement)`,
+            )
+          : t(
+              `Räknade om SEO-poängen: ${result.score} av 100 (innehåll ${result.contentScore}, Google ${result.lighthouseScore})`,
+              `Recalculated the SEO score: ${result.score} out of 100 (content ${result.contentScore}, Google ${result.lighthouseScore})`,
+            ),
     });
   } catch (err) {
     console.error(`runSeoScoreNow: misslyckades för sajt ${siteId}`, err);

@@ -5,7 +5,7 @@ skickas in utan mer arbete. Reglerna är kontrollerade mot katalogens egna sidor
 varje katalog, och där en sida inte gick att nå står det "kunde inte verifiera".
 
 Alla uppgifter om sitecms kommer från `lib/site-facts.ts`, `lib/en/facts.ts` och `lib/billing/plans.ts`: hanterad
-tjänst (går inte att köra på egen server), panelen och supporten på svenska, lanserad 2026-11-30, priser i SEK utan moms
+tjänst (går inte att köra på egen server), panelen på svenska och engelska, supporten på svenska, lanserad 2026-11-30, priser i SEK utan moms
 (Solo 149 kr/mån för 1 sajt, Studio 499 kr/mån för 5, Byrå 1 490 kr/mån för 20, årspris = 10 månader), 30 dagar gratis
 utan kort, därefter gratis för en sajt med en enda medlem (Hobby). npm-paketen är MIT, appen är proprietär (`LICENSE`). Ändras något av det: uppdatera posterna innan de skickas.
 
@@ -28,7 +28,7 @@ utan kort, därefter gratis för en sajt med en enda medlem (Hobby). npm-paketen
 | 6 | Svelte Society (sveltesociety.dev) | **ägaren loggar in** (GitHub) | gratis | redo |
 | 7 | awesome-headless-cms (`n370/awesome-headless-cms`) | PR | gratis | redo |
 | 8 | awesome-astro (`one-aalam/awesome-astro`) | PR | gratis | redo, sporadiskt underhållen |
-| 9 | Product Hunt | **ägaren loggar in** (personligt konto) | kunde inte verifiera | låg träffsäkerhet (engelsk publik, svensk panel) |
+| 9 | Product Hunt | **ägaren loggar in** (personligt konto) | kunde inte verifiera | låg träffsäkerhet (engelsk publik, svensk support) |
 | 10 | SaaSHub | **ägaren loggar in** | kunde inte verifiera | regler ej verifierade |
 | 11 | StackShare | **ägaren loggar in** | kunde inte verifiera | regler för nya verktyg ej verifierade |
 | – | AlternativeTo | uppfyller inte | – | kräver engelsk support |
@@ -95,7 +95,7 @@ compatibility:
 ```
 
 PR-titel: `feat: add sitecms module`. PR-text: "Adds sitecms-nuxt, the Nuxt module for sitecms (hosted headless CMS from Sweden;
-the editing panel is in Swedish). MIT, published on npm: https://www.npmjs.com/package/sitecms-nuxt. Docs:
+the editing panel is in Swedish and English). MIT, published on npm: https://www.npmjs.com/package/sitecms-nuxt. Docs:
 https://sitecms.se/docs/lagga-till-cms-i-nuxt."
 
 ## 2. jamstack.org – Headless CMS
@@ -130,7 +130,7 @@ description: A hosted headless CMS from Sweden where business owners edit the te
 
 sitecms is a Swedish headless CMS where business owners edit the text, images, news, services and prices on their website themselves, and where the developer connects the site with an npm package for Next.js, Astro, Nuxt, SvelteKit or plain JavaScript.
 
-It is a hosted service (SaaS) and cannot be self-hosted. The npm packages are MIT-licensed. The editing panel and support are in Swedish.
+It is a hosted service (SaaS) and cannot be self-hosted. The npm packages are MIT-licensed. The editing panel is in Swedish and English. Support is in Swedish.
 
 ## How it works
 
@@ -230,7 +230,7 @@ PR-titel: `Add sitecms-next to Extensions`. Commit-meddelande: `Add sitecms-next
 | GitHub Repository | `oskarostlind/sitecms/packages/sitecms-sveltekit` |
 | Description | Connects a SvelteKit site to sitecms, a hosted Swedish headless CMS: typed client, revalidate, events and preview endpoints, live preview, cookie-free analytics and a schema sync CLI. Svelte 5, SvelteKit 2 or 3. |
 | Tags | de som finns av: CMS, SvelteKit, Content, Integration (välj bland sajtens taggar) |
-| Notes | The editing panel is in Swedish. The npm package is MIT-licensed: https://www.npmjs.com/package/sitecms-sveltekit |
+| Notes | The editing panel is in Swedish and English. The npm package is MIT-licensed: https://www.npmjs.com/package/sitecms-sveltekit |
 
 ## 7. awesome-headless-cms
 
@@ -243,7 +243,7 @@ PR-titel: `Add sitecms-next to Extensions`. Commit-meddelande: `Add sitecms-next
 - **Rad** i `readme.md` under `## Tools`, mellan `Silverstripe CMS` och `StoryBlok`:
 
 ```markdown
-* [sitecms](https://sitecms.se/en) - Hosted headless CMS from Sweden where business owners edit their own website, with npm packages for Next.js, Astro, Nuxt, SvelteKit and plain JavaScript and an editing panel in Swedish.
+* [sitecms](https://sitecms.se/en) - Hosted headless CMS from Sweden where business owners edit their own website, with npm packages for Next.js, Astro, Nuxt, SvelteKit and plain JavaScript and an editing panel in Swedish and English.
 ```
 
 Kör `npx awesome-lint` i den egna forken innan PR:en. PR-titel: `Add sitecms to Tools`.
@@ -266,12 +266,12 @@ Kör `npx awesome-lint` i den egna forken innan PR:en. PR-titel: `Add sitecms to
 - **Typ:** **ägaren loggar in** med ett personligt konto ("You need a personal account" och "New accounts need access
   to post", källa: https://help.producthunt.com/posting/how-to-post-a-product). Kostnad, fältlängder och språkregler
   kunde inte verifieras (sidan med detaljerna hämtades inte).
-- **Bedömning:** publiken är engelskspråkig och panelen finns bara på svenska. Låg träffsäkerhet; vänta tills det
+- **Bedömning:** publiken är engelskspråkig. Panelen finns på engelska, men supporten är på svenska. Låg träffsäkerhet; vänta tills det
   finns något att visa för en internationell publik.
 - **Färdig text** (justera längder i formuläret):
   - Name: `sitecms`
   - Tagline: `Hosted Swedish headless CMS with npm packages for 5 stacks`
-  - Description: `sitecms is a Swedish headless CMS where business owners edit the text, images, news, services and prices on their website themselves, and where the developer connects the site with an npm package for Next.js, Astro, Nuxt, SvelteKit or plain JavaScript. Hosted service, panel in Swedish, from SEK 149/month, 30 days free.`
+  - Description: `sitecms is a Swedish headless CMS where business owners edit the text, images, news, services and prices on their website themselves, and where the developer connects the site with an npm package for Next.js, Astro, Nuxt, SvelteKit or plain JavaScript. Hosted service, panel in Swedish and English, from SEK 149/month, 30 days free.`
   - Links: `https://sitecms.se/en`, `https://sitecms.se/en/pricing`, `https://sitecms.se/docs`
 
 ## 10. SaaSHub
@@ -293,7 +293,7 @@ Kör `npx awesome-lint` i den egna forken innan PR:en. PR-titel: `Add sitecms to
 ## Uppfyller inte / passar inte
 
 - **AlternativeTo** – uppfyller inte. Källa https://alternativeto.net/faq: "English-language support is required",
-  och appar som bara finns i ett land tas inte emot. sitecms har panel och support bara på svenska. Kräver också konto
+  och appar som bara finns i ett land tas inte emot. Panelen finns på engelska, men sitecms har support bara på svenska. Kräver också konto
   med verifierad e-post; vanlig granskning är gratis, snabbgranskning kostar en engångsavgift.
 - **awesome-svelte** (`TheComputerM/awesome-svelte`, aktiv, senaste 2026-11-23) – uppfyller inte i dag. Listan har
   inget avsnitt för CMS eller innehåll; `CONTRIBUTING.md` säger "If you cannot think of an appropriate field, open an

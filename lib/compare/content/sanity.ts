@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Letar du efter ett alternativ till Sanity CMS? Prismodell, redigering, visuell förhandsvisning och flera språk, och när Sanity är det starkare valet.",
   published: "2026-11-30",
-  modified: "2026-12-21",
+  modified: "2026-12-22",
   reviewed: "2026-12-01",
   answer:
     "Välj Sanity om du behöver en flexibel innehållsmodell med relationer, frågespråket GROQ eller klicka-i-sidan-redigering på en större sajt. Välj sitecms om du vill ha en färdig panel för texter, bilder, nyheter, priser och enklare egna innehållstyper på en liten sajt, med utkast, historik och flera språk till fast pris per sajt. Sanity kan nästan allt, men du bygger mer själv.",
@@ -69,7 +69,7 @@ const entry: CompareEntry = {
     "Redaktörerna ska klicka direkt i sidan och se ändringen live, och du är beredd att sätta upp det.",
     "Flera team eller många redaktörer arbetar i samma innehåll, och ni behöver ett system byggt för stora redaktioner.",
     "Du vill bygga en egen redigeringsmiljö i React.",
-    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska.",
+    "Redaktörerna behöver ett gränssnitt på något annat språk än svenska eller engelska.",
   ],
   chooseUs: [
     "Sajten är liten och kunden behöver ändra texter, bilder, nyheter och priser.",

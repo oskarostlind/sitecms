@@ -101,6 +101,7 @@ export const ACTION_MATRIX: readonly MatrixRow[] = [
   { file: "lib/auth-actions.ts", name: "loginAction", access: "skriver", requirement: { kind: "public" }, guard: "Auth.js signIn", billing: "ingen sajt" },
   { file: "lib/auth-actions.ts", name: "loginWithGoogleAction", access: "skriver", requirement: { kind: "public" }, guard: "Auth.js signIn", verify: "signIn(", billing: "ingen sajt" },
   { file: "lib/auth-actions.ts", name: "logoutAction", access: "skriver", requirement: { kind: "public" }, guard: "Auth.js signOut", verify: "signOut(", billing: "ingen sajt" },
+  { file: "lib/actions/ui-lang.ts", name: "setUiLangAction", access: "skriver", requirement: { kind: "public" }, guard: "publik (panelens språk; kontot bara den inloggades eget)", verify: "session?.user?.id", billing: "ingen sajt" },
   { file: "lib/actions/billing.ts", name: "startCheckout", access: "skriver", requirement: { kind: "user" }, guard: "requireUser() (eget konto)", verify: "requireUser()", billing: "ingen sajt" },
   { file: "lib/actions/billing.ts", name: "openBillingPortal", access: "skriver", requirement: { kind: "user" }, guard: "requireUser() (eget konto)", verify: "requireUser()", billing: "ingen sajt" },
   { file: "lib/actions/billing-admin.ts", name: "grantExemptAction", access: "skriver", requirement: { kind: "admin" }, guard: "requireAdmin()", verify: "requireAdmin()", billing: "ingen sajt" },

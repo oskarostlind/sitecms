@@ -56,6 +56,6 @@ export const EN_PRICING_FAQ: GuideFaq[] = [
   },
   {
     q: "Is the panel available in English?",
-    a: `No. ${EN_LANGUAGE_NOTE} The multiple-language feature is about the content of the customer's website, which can be translated into up to ${LIMITS.locales} languages. It does not change the language of the panel.`,
+    a: `Yes. ${EN_LANGUAGE_NOTE} The multiple-language feature is about the content of the customer's website, which can be translated into up to ${LIMITS.locales} languages. It does not change the language of the panel.`,
   },
 ];

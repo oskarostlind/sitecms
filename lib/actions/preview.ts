@@ -13,6 +13,7 @@ import {
   previewBaseUrl,
   replacePreviewOverrides,
 } from "@/lib/preview";
+import { getT } from "@/lib/ui-lang-server";
 
 /**
  * Server actions för live-förhandsgranskningen i sidredigeraren
@@ -41,9 +42,10 @@ export async function startPreviewSession(siteId: string): Promise<StartPreviewR
   if (!check.ok) return { ok: false, error: check.error };
   const user = check.access.user;
 
+  const t = await getT();
   const panelOrigin = panelOriginFromHeaders(await headers());
   if (!panelOrigin) {
-    return { ok: false, error: "Kunde inte avgöra panelens adress. Ladda om sidan och försök igen." };
+    return { ok: false, error: t("Kunde inte avgöra panelens adress. Ladda om sidan och försök igen.", "Couldn't determine the panel's address. Reload the page and try again.") };
   }
 
   try {
@@ -52,7 +54,7 @@ export async function startPreviewSession(siteId: string): Promise<StartPreviewR
       .from(sites)
       .where(eq(sites.id, siteId))
       .limit(1);
-    if (!site) return { ok: false, error: "Sajten finns inte längre." };
+    if (!site) return { ok: false, error: t("Sajten finns inte längre.", "The site no longer exists.") };
 
     const { token, session } = await createPreviewSession({ siteId, userId: user.id, panelOrigin });
     return {
@@ -63,7 +65,7 @@ export async function startPreviewSession(siteId: string): Promise<StartPreviewR
     };
   } catch (err) {
     console.error("startPreviewSession misslyckades", err);
-    return { ok: false, error: "Kunde inte starta förhandsgranskningen. Försök igen." };
+    return { ok: false, error: t("Kunde inte starta förhandsgranskningen. Försök igen.", "Couldn't start the preview. Try again.") };
   }
 }
 
@@ -81,12 +83,13 @@ export async function setPreviewOverrides(
   if (!check.ok) return { ok: false, error: check.error, code: "invalid" };
   const user = check.access.user;
   try {
-    const result = await replacePreviewOverrides({ siteId, userId: user.id, token, updates });
+    const result = await replacePreviewOverrides({ siteId, userId: user.id, token, updates, t: await getT() });
     if (!result.ok) return { ok: false, error: result.error, code: result.code };
     return { ok: true, expiresAt: result.expiresAt.toISOString() };
   } catch (err) {
     console.error("setPreviewOverrides misslyckades", err);
-    return { ok: false, error: "Kunde inte uppdatera förhandsgranskningen. Försök igen." };
+    const t = await getT();
+    return { ok: false, error: t("Kunde inte uppdatera förhandsgranskningen. Försök igen.", "Couldn't update the preview. Try again.") };
   }
 }
 

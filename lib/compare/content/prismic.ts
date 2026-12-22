@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Prismic eller sitecms? Slices och Page Builder mot fasta fält: prismodell per repository, flera språk, förhandsvisning och när Prismic passar bättre.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Prismic om redaktörerna ska bygga sidor av återanvändbara sektioner (slices). Välj sitecms om kunden bara ska fylla i fasta fält för texter, bilder, nyheter och priser på en liten sajt byggd i kod, till ett fast pris per sajt. Prismic ger redaktören mer frihet, sitecms ger färre saker att sätta upp.",

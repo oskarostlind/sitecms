@@ -1,9 +1,11 @@
 /**
  * Typer och gränser för egna innehållstyper (samlingar), docs/RELEASE-1.0.md Fas 2.
  *
- * Helt fri från beroenden (ingen databas, inga npm-paket) så att den kan
+ * Fri från beroenden (ingen databas, inga npm-paket) så att den kan
  * importeras av schema-valideringen, tester, API:t och klientkomponenter.
  */
+
+import { tx, type UiText } from "../ui-lang";
 
 export const COLLECTION_FIELD_TYPES = [
   "text",
@@ -17,16 +19,16 @@ export const COLLECTION_FIELD_TYPES = [
 ] as const;
 export type CollectionFieldType = (typeof COLLECTION_FIELD_TYPES)[number];
 
-/** Svenska namn på fälttyperna (felmeddelanden, panel). */
-export const COLLECTION_FIELD_TYPE_LABELS: Record<CollectionFieldType, string> = {
-  text: "text",
-  richtext: "formaterad text",
-  image: "bild",
-  number: "nummer",
-  boolean: "ja/nej",
-  date: "datum",
-  select: "val",
-  url: "länk",
+/** Namn på fälttyperna (felmeddelanden, panel). */
+export const COLLECTION_FIELD_TYPE_LABELS: Record<CollectionFieldType, UiText> = {
+  text: tx("text", "text"),
+  richtext: tx("formaterad text", "formatted text"),
+  image: tx("bild", "image"),
+  number: tx("nummer", "number"),
+  boolean: tx("ja/nej", "yes/no"),
+  date: tx("datum", "date"),
+  select: tx("val", "choice"),
+  url: tx("länk", "link"),
 };
 
 export const COLLECTION_LIMITS = {

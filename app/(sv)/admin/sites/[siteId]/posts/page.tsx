@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { Badge, ButtonLink, Card, EmptyState, PageHeader } from "@/components/ui";
 import { DraftBadge } from "@/components/admin/DraftBadge";
 import { draftKey, getDraftBadges } from "@/lib/content/badges";
+import { getT } from "@/lib/ui-lang-server";
 
 type StatusFilter = "all" | "published" | "draft";
 
@@ -27,6 +28,7 @@ export default async function PostsPage({
   const { status: statusParam } = await searchParams;
   await requirePermission(siteId, "posts.edit");
 
+  const t = await getT();
   const status = parseStatus(statusParam);
   const basePath = `/admin/sites/${siteId}/posts`;
 
@@ -47,19 +49,19 @@ export default async function PostsPage({
         : rows;
 
   const filters: { value: StatusFilter; label: string; count: number; href: string }[] = [
-    { value: "all", label: "Alla", count: rows.length, href: basePath },
-    { value: "published", label: "Publicerade", count: publishedCount, href: `${basePath}?status=published` },
-    { value: "draft", label: "Utkast", count: draftCount, href: `${basePath}?status=draft` },
+    { value: "all", label: t("Alla", "All"), count: rows.length, href: basePath },
+    { value: "published", label: t("Publicerade", "Published"), count: publishedCount, href: `${basePath}?status=published` },
+    { value: "draft", label: t("Utkast", "Drafts"), count: draftCount, href: `${basePath}?status=draft` },
   ];
 
   return (
     <div>
       <PageHeader
-        title="Inlägg"
-        description="Nyheter och blogginlägg som visas på din sajt."
+        title={t("Inlägg", "Posts")}
+        description={t("Nyheter och blogginlägg som visas på din sajt.", "News and blog posts shown on your site.")}
         actions={
           <ButtonLink href={`${basePath}/new`} icon={<Plus />}>
-            Nytt inlägg
+            {t("Nytt inlägg", "New post")}
           </ButtonLink>
         }
       />
@@ -67,17 +69,17 @@ export default async function PostsPage({
       {rows.length === 0 ? (
         <EmptyState
           icon={<Newspaper />}
-          title="Inga inlägg ännu"
-          description="Skriv nyheter och uppdateringar som visas på din sajt."
+          title={t("Inga inlägg ännu", "No posts yet")}
+          description={t("Skriv nyheter och uppdateringar som visas på din sajt.", "Write news and updates to show on your site.")}
           action={
             <ButtonLink href={`${basePath}/new`} icon={<Plus />}>
-              Skriv ditt första inlägg
+              {t("Skriv ditt första inlägg", "Write your first post")}
             </ButtonLink>
           }
         />
       ) : (
         <div className="space-y-4">
-          <nav aria-label="Filtrera inlägg" className="flex flex-wrap gap-2">
+          <nav aria-label={t("Filtrera inlägg", "Filter posts")} className="flex flex-wrap gap-2">
             {filters.map((filter) => {
               const active = filter.value === status;
               return (
@@ -105,11 +107,11 @@ export default async function PostsPage({
           {visible.length === 0 ? (
             <EmptyState
               icon={<Newspaper />}
-              title={status === "published" ? "Inga publicerade inlägg" : "Inga utkast"}
+              title={status === "published" ? t("Inga publicerade inlägg", "No published posts") : t("Inga utkast", "No drafts")}
               description={
                 status === "published"
-                  ? "Öppna ett utkast och publicera det för att visa det på sajten."
-                  : "Alla dina inlägg är publicerade."
+                  ? t("Öppna ett utkast och publicera det för att visa det på sajten.", "Open a draft and publish it to show it on the site.")
+                  : t("Alla dina inlägg är publicerade.", "All your posts are published.")
               }
             />
           ) : (
@@ -145,20 +147,20 @@ export default async function PostsPage({
                             post.title ? "text-neutral-900" : "italic text-neutral-500",
                           )}
                         >
-                          {post.title || "(Utan titel)"}
+                          {post.title || t("(Utan titel)", "(Untitled)")}
                         </p>
                         <p className="mt-0.5 truncate text-xs text-neutral-500">
                           {post.published ? (
                             post.publishedAt ? (
-                              <span title={formatDateTime(post.publishedAt)}>
-                                Publicerad {formatDate(post.publishedAt)}
+                              <span title={formatDateTime(post.publishedAt, t.lang)}>
+                                {t("Publicerad", "Published")} {formatDate(post.publishedAt, t.lang)}
                               </span>
                             ) : (
-                              "Publicerad"
+                              t("Publicerad", "Published")
                             )
                           ) : (
-                            <span title={formatDateTime(post.updatedAt)}>
-                              Utkast · uppdaterad {relativeTime(post.updatedAt)}
+                            <span title={formatDateTime(post.updatedAt, t.lang)}>
+                              {t("Utkast · uppdaterad", "Draft · updated")} {relativeTime(post.updatedAt, new Date(), t.lang)}
                             </span>
                           )}
                         </p>
@@ -174,7 +176,7 @@ export default async function PostsPage({
                         ) : null;
                       })()}
                       <Badge tone={post.published ? "success" : "neutral"} className="shrink-0">
-                        {post.published ? "Publicerad" : "Utkast"}
+                        {post.published ? t("Publicerad", "Published") : t("Utkast", "Draft")}
                       </Badge>
                       <ChevronRight aria-hidden className="size-4 shrink-0 text-neutral-400" />
                     </Link>

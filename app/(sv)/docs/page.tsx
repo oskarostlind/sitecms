@@ -1708,8 +1708,8 @@ export default function DocsPage() {
               head={["Behörighet", "I panelen", "Ger rätt att"]}
               rows={PERMISSION_KEYS.map((key) => [
                 <code key="k">{key}</code>,
-                PERMISSION_INFO[key].label,
-                PERMISSION_INFO[key].description,
+                PERMISSION_INFO[key].label[0],
+                PERMISSION_INFO[key].description[0],
               ])}
             />
             <Prose>
@@ -1727,7 +1727,7 @@ export default function DocsPage() {
                 <li>
                   Det här är alltid ägarens och går inte att ge en egen roll:{" "}
                   {`${Object.values(OWNER_CAPABILITY_LABELS)
-                    .map((label) => label.charAt(0).toLowerCase() + label.slice(1))
+                    .map(([label]) => label.charAt(0).toLowerCase() + label.slice(1))
                     .join(", ")}.`}
                 </li>
                 <li>

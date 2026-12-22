@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Copy, Eye, EyeOff } from "lucide-react";
-import { Button, useToast } from "@/components/ui";
+import { Button, useToast, useT } from "@/components/ui";
 
 type AdminRevealSecretProps = {
   value: string;
@@ -28,13 +28,14 @@ const MASK = "••••••••";
 export function AdminRevealSecret({ value, title, description, variant = "callout" }: AdminRevealSecretProps) {
   const [visible, setVisible] = useState(false);
   const { toast } = useToast();
+  const t = useT();
 
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(value);
-      toast({ title: "Kopierad", tone: "success" });
+      toast({ title: t("Kopierad", "Copied"), tone: "success" });
     } catch {
-      toast({ title: "Kunde inte kopiera", tone: "danger" });
+      toast({ title: t("Kunde inte kopiera", "Could not copy"), tone: "danger" });
     }
   }
 
@@ -50,10 +51,10 @@ export function AdminRevealSecret({ value, title, description, variant = "callou
         icon={visible ? <EyeOff /> : <Eye />}
         onClick={() => setVisible((v) => !v)}
       >
-        {visible ? "Dölj" : "Visa"}
+        {visible ? t("Dölj", "Hide") : t("Visa", "Show")}
       </Button>
       <Button type="button" variant="ghost" size="sm" icon={<Copy />} onClick={handleCopy}>
-        Kopiera
+        {t("Kopiera", "Copy")}
       </Button>
     </div>
   );
@@ -66,7 +67,10 @@ export function AdminRevealSecret({ value, title, description, variant = "callou
       {description ? <p className="mt-1 text-amber-800">{description}</p> : null}
       <div className="mt-3">{controls}</div>
       <p className="mt-2 text-xs text-amber-700">
-        Detta visas bara en gång. Spara värdet nu — det går inte att visa igen senare.
+        {t(
+          "Detta visas bara en gång. Spara värdet nu — det går inte att visa igen senare.",
+          "This is only shown once. Save the value now — it cannot be shown again later.",
+        )}
       </p>
     </div>
   );

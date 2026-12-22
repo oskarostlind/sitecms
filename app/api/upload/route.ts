@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { db } from "@/lib/db";
 import { media } from "@/lib/db/schema";
+import { getT } from "@/lib/ui-lang-server";
 import { requireUser, type AuthUser } from "@/lib/guard";
 import { checkUploadPermission } from "@/lib/permissions/guard";
 import {
@@ -23,11 +24,12 @@ export const runtime = "nodejs";
  * och returnerar { url }.
  */
 export async function POST(req: NextRequest) {
+  const t = await getT();
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     return NextResponse.json(
       {
         error:
-          "Bilduppladdning är inte konfigurerad ännu. Hör av dig till oss så ordnar vi det.",
+          t("Bilduppladdning är inte konfigurerad ännu. Hör av dig till oss så ordnar vi det.", "Image upload is not configured yet. Get in touch and we'll sort it out."),
       },
       { status: 503 }
     );
@@ -38,7 +40,7 @@ export async function POST(req: NextRequest) {
     formData = await req.formData();
   } catch {
     return NextResponse.json(
-      { error: "Ogiltig förfrågan." },
+      { error: t("Ogiltig förfrågan.", "Invalid request.") },
       { status: 400 }
     );
   }
@@ -48,7 +50,7 @@ export async function POST(req: NextRequest) {
 
   if (!(file instanceof File) || typeof siteId !== "string" || !siteId) {
     return NextResponse.json(
-      { error: "Fil eller sajt saknas i förfrågan." },
+      { error: t("Fil eller sajt saknas i förfrågan.", "The file or site is missing from the request.") },
       { status: 400 }
     );
   }
@@ -72,21 +74,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: check.error, code: "forbidden" }, { status: 403 });
     }
     return NextResponse.json(
-      { error: "Du har inte åtkomst till den här sajten." },
+      { error: t("Du har inte åtkomst till den här sajten.", "You don't have access to this site.") },
       { status: 403 }
     );
   }
 
   if (!isAllowedImageType(file.type)) {
     return NextResponse.json(
-      { error: "Filtypen stöds inte. Använd JPG, PNG, WEBP, GIF eller SVG." },
+      { error: t("Filtypen stöds inte. Använd JPG, PNG, WEBP, GIF eller SVG.", "This file type is not supported. Use JPG, PNG, WEBP, GIF or SVG.") },
       { status: 400 }
     );
   }
 
   if (file.size > MAX_UPLOAD_BYTES) {
     return NextResponse.json(
-      { error: `Bilden är för stor. Max ${formatMaxUploadSize()}.` },
+      { error: t(`Bilden är för stor. Max ${formatMaxUploadSize()}.`, `The image is too large. Max ${formatMaxUploadSize()}.`) },
       { status: 400 }
     );
   }
@@ -109,7 +111,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("POST /api/upload: uppladdning misslyckades", err);
     return NextResponse.json(
-      { error: "Uppladdningen misslyckades. Försök igen." },
+      { error: t("Uppladdningen misslyckades. Försök igen.", "The upload failed. Please try again.") },
       { status: 500 }
     );
   }

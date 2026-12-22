@@ -6,6 +6,8 @@ import { sendMail } from "@/lib/mail";
 import { inviteEmail, verifyEmail, resetEmail } from "@/lib/emails";
 import { appUrl } from "@/lib/app-url";
 import { logActivity } from "@/lib/audit";
+import { isUiLang, type UiLang } from "@/lib/ui-lang";
+import { getT, getUiLang } from "@/lib/ui-lang-server";
 import type { AuthUser } from "@/lib/guard";
 
 /**
@@ -62,18 +64,42 @@ async function deliver(to: string, content: { subject: string; text: string; htm
   return result.ok;
 }
 
+/** Mejlen till ett befintligt konto följer valet som sparats på det, annars svenska. */
+async function recipientLang(userId: string): Promise<UiLang> {
+  const [row] = await db.select({ uiLang: users.uiLang }).from(users).where(eq(users.id, userId)).limit(1);
+  return isUiLang(row?.uiLang) ? row.uiLang : "sv";
+}
+
+/** Som recipientLang, men en nyinbjuden utan val får inbjudarens nuvarande språk. */
+async function inviteeLang(userId: string): Promise<UiLang> {
+  const [row] = await db
+    .select({ uiLang: users.uiLang, emailVerifiedAt: users.emailVerifiedAt })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  if (isUiLang(row?.uiLang)) return row.uiLang;
+  return row?.emailVerifiedAt ? "sv" : getUiLang();
+}
+
+/** Länken i mejlet öppnar sidan på mejlets språk, även på en ny enhet (middleware.ts läser ?lang=). */
+function withLang(url: string, lang: UiLang): string {
+  return lang === "en" ? `${url}&lang=en` : url;
+}
+
 /** Skapar en ny verify-token och mejlar länken. Returnerar om mejlet gick iväg. */
 export async function sendVerificationEmail(user: { id: string; email: string; name: string }): Promise<boolean> {
   const token = await createToken({ type: "verify", userId: user.id, email: user.email });
-  const url = `${await appUrl()}/verify?token=${encodeURIComponent(token)}`;
-  return deliver(user.email, verifyEmail({ name: user.name, url }), url);
+  const lang = await recipientLang(user.id);
+  const url = withLang(`${await appUrl()}/verify?token=${encodeURIComponent(token)}`, lang);
+  return deliver(user.email, verifyEmail({ name: user.name, url, lang }), url);
 }
 
 /** Skapar en ny reset-token och mejlar länken. Returnerar om mejlet gick iväg. */
 export async function sendPasswordResetEmail(user: { id: string; email: string; name: string }): Promise<boolean> {
   const token = await createToken({ type: "reset", userId: user.id, email: user.email });
-  const url = `${await appUrl()}/reset?token=${encodeURIComponent(token)}`;
-  return deliver(user.email, resetEmail({ name: user.name, url }), url);
+  const lang = await recipientLang(user.id);
+  const url = withLang(`${await appUrl()}/reset?token=${encodeURIComponent(token)}`, lang);
+  return deliver(user.email, resetEmail({ name: user.name, url, lang }), url);
 }
 
 export type InviteResult =
@@ -167,13 +193,23 @@ export async function inviteToSite(input: {
     inviter: input.inviter,
   });
 
-  const roleWord = input.role === "owner" ? "ägare" : customRole ? `rollen ${customRole.name}` : "redaktör";
+  // Loggraden skrivs på den agerandes språk.
+  const t = await getT();
+  const roleWord =
+    input.role === "owner"
+      ? t("ägare", "owner")
+      : customRole
+        ? t(`rollen ${customRole.name}`, `the ${customRole.name} role`)
+        : t("redaktör", "editor");
   await logActivity({
     userId: input.inviter.id,
     userEmail: input.inviter.email,
     siteId: site.id,
     action: "members.invite",
-    detail: `Bjöd in ${email} som ${roleWord}${mailSent ? "" : " (mejlet kunde inte skickas)"}`,
+    detail: t(
+      `Bjöd in ${email} som ${roleWord}${mailSent ? "" : " (mejlet kunde inte skickas)"}`,
+      `Invited ${email} as ${roleWord}${mailSent ? "" : " (the email could not be sent)"}`,
+    ),
   });
 
   return { ok: true, mailSent, email };
@@ -199,7 +235,8 @@ export async function sendInviteMail(input: {
     customRoleId: customRole?.id ?? null,
     invitedByUserId: input.inviter.id,
   });
-  const url = `${await appUrl()}/invite?token=${encodeURIComponent(token)}`;
+  const lang = await inviteeLang(input.userId);
+  const url = withLang(`${await appUrl()}/invite?token=${encodeURIComponent(token)}`, lang);
   const content = inviteEmail({
     siteName: input.site.name,
     inviterName: input.inviter.name || input.inviter.email,
@@ -207,6 +244,7 @@ export async function sendInviteMail(input: {
     customRole,
     url,
     expiresDays: Math.round(TOKEN_TTL_HOURS.invite / 24),
+    lang,
   });
   return deliver(input.email, content, url);
 }

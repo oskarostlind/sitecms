@@ -2,7 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { PenLine, Newspaper, ShieldCheck } from "lucide-react";
 import { loginWithGoogleAction } from "@/lib/auth-actions";
-import { Button, Logo } from "@/components/ui";
+import { Button, LanguageSwitch, Logo, UiLangProvider } from "@/components/ui";
+import { getT } from "@/lib/ui-lang-server";
+import { tx } from "@/lib/ui-lang";
 import { SpaceBackdrop } from "@/components/brand/SpaceBackdrop";
 
 /**
@@ -14,9 +16,9 @@ import { SpaceBackdrop } from "@/components/brand/SpaceBackdrop";
  */
 
 const BRAND_POINTS = [
-  { icon: PenLine, text: "Ändra texter och bilder direkt" },
-  { icon: Newspaper, text: "Publicera nyheter" },
-  { icon: ShieldCheck, text: "Tryggt – du kan alltid ångra" },
+  { icon: PenLine, text: tx("Ändra texter och bilder direkt", "Change text and images instantly") },
+  { icon: Newspaper, text: tx("Publicera nyheter", "Publish news") },
+  { icon: ShieldCheck, text: tx("Tryggt – du kan alltid ångra", "Safe – you can always undo") },
 ];
 
 /**
@@ -34,12 +36,12 @@ const logoLinkFocus =
   "rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/70 " +
   "focus-visible:ring-offset-4 focus-visible:ring-offset-space-950";
 
-export function AuthShell({
+export async function AuthShell({
   title,
   description,
   children,
   footer,
-  brandHeading = "Din hemsida, dina ändringar.",
+  brandHeading,
 }: {
   title: React.ReactNode;
   description?: React.ReactNode;
@@ -48,7 +50,9 @@ export function AuthShell({
   footer?: React.ReactNode;
   brandHeading?: string;
 }) {
+  const t = await getT();
   return (
+    <UiLangProvider lang={t.lang}>
     <main className="flex min-h-screen flex-col bg-white lg:flex-row">
       {/* Under lg: kompakt mörk topp med loggan och en liten planet i kanten. */}
       <div className="relative isolate overflow-hidden border-b border-white/10 lg:hidden">
@@ -63,7 +67,7 @@ export function AuthShell({
           className="pointer-events-none absolute -right-7 top-1/2 size-28 -translate-y-1/2 opacity-90 [mask-image:radial-gradient(circle_at_center,black_55%,transparent_72%)] sm:right-6"
         />
         <div className="relative flex h-[72px] items-center px-4 sm:px-10">
-          <Link href="/" aria-label="sitecms – till startsidan" className={logoLinkFocus}>
+          <Link href="/" aria-label={t("sitecms – till startsidan", "sitecms – to the home page")} className={logoLinkFocus}>
             <Logo tone="dark" size={28} />
           </Link>
         </div>
@@ -79,18 +83,18 @@ export function AuthShell({
 
         <div className="relative max-w-md [text-shadow:0_1px_24px_rgba(0,0,0,0.6)]">
           <h2 className="text-4xl font-extrabold leading-[1.05] tracking-[-0.02em] text-ink xl:text-[44px]">
-            {brandHeading}
+            {brandHeading ?? t("Din hemsida, dina ändringar.", "Your website, your changes.")}
           </h2>
           <ul className="mt-9 space-y-4">
             {BRAND_POINTS.map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-3.5">
+              <li key={text[0]} className="flex items-center gap-3.5">
                 <span
                   aria-hidden
                   className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] backdrop-blur"
                 >
                   <Icon className="size-[18px] text-brand-400" />
                 </span>
-                <span className="text-[15px] text-ink-muted">{text}</span>
+                <span className="text-[15px] text-ink-muted">{t(text)}</span>
               </li>
             ))}
           </ul>
@@ -117,9 +121,14 @@ export function AuthShell({
           {footer ? (
             <div className="mt-8 space-y-2 border-t border-neutral-200 pt-6 text-center text-sm">{footer}</div>
           ) : null}
+
+          <div className="mt-6 flex justify-center">
+            <LanguageSwitch className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-500 transition-colors hover:text-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50" />
+          </div>
         </div>
       </div>
     </main>
+    </UiLangProvider>
   );
 }
 
@@ -136,12 +145,13 @@ export function AuthLink({ href, children }: { href: string; children: React.Rea
 }
 
 /** "eller"-avdelare + "Logga in med Google". Rendera bara när googleAuthEnabled. */
-export function GoogleSignInButton({ label = "Logga in med Google", callbackUrl }: { label?: string; callbackUrl?: string }) {
+export async function GoogleSignInButton({ label, callbackUrl }: { label?: string; callbackUrl?: string }) {
+  const t = await getT();
   return (
     <>
       <div className="my-6 flex items-center gap-3">
         <div className="h-px flex-1 bg-neutral-200" />
-        <span className="text-xs uppercase tracking-wide text-neutral-500">eller</span>
+        <span className="text-xs uppercase tracking-wide text-neutral-500">{t("eller", "or")}</span>
         <div className="h-px flex-1 bg-neutral-200" />
       </div>
 
@@ -166,7 +176,7 @@ export function GoogleSignInButton({ label = "Logga in med Google", callbackUrl 
               fill="#EA4335"
             />
           </svg>
-          {label}
+          {label ?? t("Logga in med Google", "Log in with Google")}
         </Button>
       </form>
     </>

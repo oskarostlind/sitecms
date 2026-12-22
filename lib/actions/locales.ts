@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { db, sites } from "@/lib/db";
 import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { logActivity } from "@/lib/audit";
+import { getT } from "@/lib/ui-lang-server";
 import { triggerSiteRevalidation } from "@/lib/revalidate";
 import {
   addLocale,
@@ -61,12 +62,16 @@ export async function addSiteLocale(siteId: string, formData: FormData): Promise
 
   const added = result.settings.locales[result.settings.locales.length - 1];
   await saveSettings(siteId, result.settings);
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "site.locale_added",
-    detail: `Lade till språket ${localeLabel(added).toLowerCase()} (${added})`,
+    detail: t(
+      `Lade till språket ${localeLabel(added).toLowerCase()} (${added})`,
+      `Added the language ${localeLabel(added, "en")} (${added})`,
+    ),
   });
   back(siteId, "locale=added");
 }
@@ -87,6 +92,8 @@ export async function removeSiteLocale(siteId: string, locale: string, formData:
 
   await saveSettings(siteId, result.settings);
   const deleted = await deleteTranslationsForLocale(siteId, removed);
+  const t = await getT();
+  const noun = deleted === 1 ? t("översättning", "translation") : t("översättningar", "translations");
   await logActivity({
     userId: user.id,
     userEmail: user.email,
@@ -94,8 +101,14 @@ export async function removeSiteLocale(siteId: string, locale: string, formData:
     action: "site.locale_removed",
     detail:
       deleted > 0
-        ? `Tog bort språket ${localeLabel(removed).toLowerCase()} (${removed}) och ${deleted} ${deleted === 1 ? "översättning" : "översättningar"}`
-        : `Tog bort språket ${localeLabel(removed).toLowerCase()} (${removed})`,
+        ? t(
+            `Tog bort språket ${localeLabel(removed).toLowerCase()} (${removed}) och ${deleted} ${noun}`,
+            `Removed the language ${localeLabel(removed, "en")} (${removed}) and ${deleted} ${noun}`,
+          )
+        : t(
+            `Tog bort språket ${localeLabel(removed).toLowerCase()} (${removed})`,
+            `Removed the language ${localeLabel(removed, "en")} (${removed})`,
+          ),
   });
   revalidatePath(`/admin/sites/${siteId}/oversattningar`);
   if (deleted > 0) await triggerSiteRevalidation(siteId);
@@ -117,12 +130,16 @@ export async function setSiteDefaultLocale(siteId: string, formData: FormData): 
   if (result.settings.defaultLocale === current.defaultLocale) back(siteId, "locale=default");
 
   await saveSettings(siteId, result.settings);
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "site.locale_default_changed",
-    detail: `Bytte standardspråk från ${current.defaultLocale} till ${result.settings.defaultLocale}`,
+    detail: t(
+      `Bytte standardspråk från ${current.defaultLocale} till ${result.settings.defaultLocale}`,
+      `Changed the default language from ${current.defaultLocale} to ${result.settings.defaultLocale}`,
+    ),
   });
   back(siteId, "locale=default");
 }

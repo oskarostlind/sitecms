@@ -29,17 +29,17 @@ const entries = LIMITS.entries.toLocaleString("en-US");
 
 const cta = {
   title: "Try it on a real site",
-  text: `${TRIAL_DAYS} days, every feature and no card. Connect a site with one command and invite the customer. The panel is in Swedish.`,
-  primary: { href: "/signup", label: `Try free for ${TRIAL_DAYS} days` },
+  text: `${TRIAL_DAYS} days, every feature and no card. Connect a site with one command and invite the customer. The panel is in Swedish or English.`,
+  primary: { href: "/signup?lang=en", label: `Try free for ${TRIAL_DAYS} days` },
   secondary: { href: "/en/pricing", label: "See pricing" },
 };
 
-/** Högt upp på varje sida: panelen är på svenska, vem som behöver kunna svenska. */
-function swedishPanel(pkg: string): GuideBlock {
+/** Högt upp på varje sida: vilka språk panelen har och vad som bara finns på svenska. */
+function panelLanguage(pkg: string): GuideBlock {
   return {
     type: "warning",
-    title: "The editing panel is in Swedish",
-    text: `There is no English interface. Menus, buttons, the emails sitecms sends and support are in Swedish, so the person who edits the content should be comfortable reading Swedish. The developer does not need Swedish: the code, the API and these English pages are enough, although the messages from the \`${pkg}\` CLI and most of its README are in Swedish. The field labels and help texts the editor sees come from your \`sitecms.config.ts\`, so you choose their wording.`,
+    title: "The panel is in Swedish or English, support is in Swedish",
+    text: `Menus, buttons, sign-up, login and account emails are in Swedish and English. Swedish is the default and each user picks the language. Support, the full documentation, the guides, the messages from the \`${pkg}\` CLI and most of its README are in Swedish, as are content and quote API errors and the receipt email to your site's visitor. The field labels and help texts the editor sees come from your \`sitecms.config.ts\`, so you choose their wording.`,
   };
 }
 
@@ -50,13 +50,13 @@ function fitsList(name: string): GuideBlock[] {
       items: [
         `**It fits** a small business site made with ${name}, where the client changes text, images, news, services, prices and simple lists (team members, case studies, opening hours) without calling you.`,
         "**It fits** developers and agencies who want a hosted panel instead of running a CMS per client, at a fixed monthly price by number of sites and with unlimited editors.",
-        "**It fits** when the editor reads Swedish, and the site may still publish content in up to " + LIMITS.locales + " languages.",
+        "**It fits** when the editor reads Swedish or English, and the site may still publish content in up to " + LIMITS.locales + " languages.",
       ],
     },
     {
       type: "ul",
       items: [
-        "**It does not fit** when the editor needs an English panel.",
+        "**It does not fit** when you or your client need support in English.",
         "**It does not fit** when the content needs relations between content types, a GraphQL API, a visual page builder or more than " +
           `${LIMITS.collections} content types, ${LIMITS.fields} fields per type or ${entries} entries per type.`,
         "**It does not fit** when the CMS must run on your own server: sitecms is a hosted service only.",
@@ -124,9 +124,9 @@ const costFaq: GuideFaq = {
   a: `${enPlanSummary()}. ${EN_PRICE_NOTE} The first ${TRIAL_DAYS} days are free and need no card.`,
 };
 
-const swedishFaq: GuideFaq = {
+const languageFaq: GuideFaq = {
   q: "Does my client need to understand Swedish?",
-  a: "Yes, the person who edits should be comfortable reading Swedish, because the panel, the emails and support are only in Swedish. You as the developer do not need Swedish to integrate, and the field labels the editor sees are the ones you write in `sitecms.config.ts`.",
+  a: "No. The panel, sign-up, login and account emails are also in English, which the editor can pick. Support is only in Swedish. The field labels the editor sees are the ones you write in `sitecms.config.ts`.",
 };
 
 function related(): RelatedLink[] {
@@ -155,17 +155,17 @@ export const EN_ASTRO_CMS: ContentPage = {
   title: "Headless CMS for Astro sites clients can edit",
   h1: "A headless CMS for Astro sites where the client edits the content",
   description:
-    "sitecms-astro connects an Astro 5+ site to a hosted headless CMS with one command. Your client edits text, images, posts and prices. The panel is in Swedish.",
+    "sitecms-astro connects an Astro 5+ site to a hosted headless CMS with one command. Your client edits text, images, posts and prices.",
   eyebrow: "sitecms for Astro",
   schema: "Article",
-  answer: `sitecms is a hosted headless CMS where your client edits text, images, posts and prices on an Astro site in a ready-made panel. Run \`${ASTRO.init}\`, read content with \`getContent()\` in the frontmatter, and the integration adds the webhook, preview and analytics routes. It needs ${EN_FRAMEWORK_REQUIRES.astro}. The panel is in Swedish.`,
+  answer: `sitecms is a hosted headless CMS where your client edits text, images, posts and prices on an Astro site in a ready-made panel. Run \`${ASTRO.init}\`, read content with \`getContent()\` in the frontmatter, and the integration adds the webhook, preview and analytics routes. It needs ${EN_FRAMEWORK_REQUIRES.astro}.`,
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "who-for",
       heading: "Who is sitecms for Astro for, and who is it not for?",
-      blocks: [swedishPanel(ASTRO.pkg), ...fitsList("Astro")],
+      blocks: [panelLanguage(ASTRO.pkg), ...fitsList("Astro")],
     },
     {
       id: "quick-start",
@@ -269,7 +269,7 @@ const posts = (await getPosts()).slice(0, 3);
       q: "Are sitecms collections the same as Astro content collections?",
       a: `No. sitecms collections are custom content types that you declare under \`collections\` in \`sitecms.config.ts\` and that the client edits in the panel, up to ${LIMITS.collections} per site. You read them with \`getEntries(key)\` and \`getEntry(key, slugOrId)\`. Astro content collections are files in your repository.`,
     },
-    swedishFaq,
+    languageFaq,
     {
       q: "Can the client preview a post before publishing it?",
       a: "Not on your site. Live preview works for pages that render on request. Drafts of posts and entries in custom content types are visible in the panel only.",
@@ -292,17 +292,17 @@ export const EN_NUXT_CMS: ContentPage = {
   title: "Headless CMS for Nuxt sites clients can edit",
   h1: "A headless CMS for Nuxt sites where the client edits the content",
   description:
-    "sitecms-nuxt is a Nuxt 4 module for a hosted headless CMS: composables for content, posts and collections, live preview and a revalidate webhook. Swedish panel.",
+    "sitecms-nuxt is a Nuxt 4 module for a hosted headless CMS: composables for content, posts and collections, live preview and a revalidate webhook.",
   eyebrow: "sitecms for Nuxt",
   schema: "Article",
-  answer: `sitecms is a hosted headless CMS where your client edits text, images, posts and prices on a Nuxt site in a ready-made panel. \`${NUXT.init}\` adds a Nuxt module with composables such as \`useSitecmsContent()\`, a signed revalidate webhook and live preview. It needs ${EN_FRAMEWORK_REQUIRES.nuxt}, not Nuxt 3. The panel is in Swedish.`,
+  answer: `sitecms is a hosted headless CMS where your client edits text, images, posts and prices on a Nuxt site in a ready-made panel. \`${NUXT.init}\` adds a Nuxt module with composables such as \`useSitecmsContent()\`, a signed revalidate webhook and live preview. It needs ${EN_FRAMEWORK_REQUIRES.nuxt}, not Nuxt 3.`,
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "who-for",
       heading: "Who is sitecms for Nuxt for, and who is it not for?",
-      blocks: [swedishPanel(NUXT.pkg), ...fitsList("Nuxt 4")],
+      blocks: [panelLanguage(NUXT.pkg), ...fitsList("Nuxt 4")],
     },
     {
       id: "quick-start",
@@ -413,7 +413,7 @@ const { data: posts } = await useSitecmsPosts();
       q: "Does the API key reach the browser?",
       a: "No. The module keeps the key in private runtime config and reads it on the server at runtime. The composables go through the module's own server route.",
     },
-    swedishFaq,
+    languageFaq,
     costFaq,
   ],
   sources: sources(NUXT.pkg),
@@ -432,17 +432,17 @@ export const EN_SVELTEKIT_CMS: ContentPage = {
   title: "Headless CMS for SvelteKit sites clients can edit",
   h1: "A headless CMS for SvelteKit sites where the client edits the content",
   description:
-    "sitecms-sveltekit connects SvelteKit 2 or 3 to a hosted headless CMS: one command, a typed client for load functions, endpoints and live preview. Swedish panel.",
+    "sitecms-sveltekit connects SvelteKit 2 or 3 to a hosted headless CMS: one command, a typed client for load functions, endpoints and live preview.",
   eyebrow: "sitecms for SvelteKit",
   schema: "Article",
-  answer: `sitecms is a hosted headless CMS where your client edits text, images, posts and prices on a SvelteKit site in a ready-made panel. Run \`${SVELTEKIT.init}\`, read content with \`sitecms(event)\` in a server \`load\`, and the created endpoints handle the webhook, preview and analytics. It needs ${EN_FRAMEWORK_REQUIRES.sveltekit}. The panel is in Swedish.`,
+  answer: `sitecms is a hosted headless CMS where your client edits text, images, posts and prices on a SvelteKit site in a ready-made panel. Run \`${SVELTEKIT.init}\`, read content with \`sitecms(event)\` in a server \`load\`, and the created endpoints handle the webhook, preview and analytics. It needs ${EN_FRAMEWORK_REQUIRES.sveltekit}.`,
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "who-for",
       heading: "Who is sitecms for SvelteKit for, and who is it not for?",
-      blocks: [swedishPanel(SVELTEKIT.pkg), ...fitsList("SvelteKit")],
+      blocks: [panelLanguage(SVELTEKIT.pkg), ...fitsList("SvelteKit")],
     },
     {
       id: "quick-start",
@@ -564,7 +564,7 @@ export const load = async (event) => {
       q: "Does init change my layout?",
       a: "No. It creates the endpoints, `hooks.server.ts`, `sitecms.config.ts` and, in SvelteKit 3, `src/env.ts` if they are missing, and prints the steps for the layout. You add the layout data and the preview and analytics components yourself.",
     },
-    swedishFaq,
+    languageFaq,
     {
       q: "Can the client preview a post before publishing it?",
       a: "Not on your site. Live preview works for pages that render on request. Drafts of posts and entries in custom content types are visible in the panel only.",
@@ -587,17 +587,17 @@ export const EN_NEXTJS_CMS: ContentPage = {
   title: "Headless CMS for Next.js that clients can edit",
   h1: "A headless CMS for Next.js where the client edits the content",
   description:
-    "sitecms-next connects a Next.js App Router site to a hosted headless CMS with one command: typed client, cache-tag revalidation and live preview. Swedish panel.",
+    "sitecms-next connects a Next.js App Router site to a hosted headless CMS with one command: typed client, cache-tag revalidation and live preview.",
   eyebrow: "sitecms for Next.js",
   schema: "Article",
-  answer: `sitecms is a hosted headless CMS where your client edits text, images, posts and prices on a Next.js site in a ready-made panel. Run \`${NEXT.init}\`, read content with \`getContent()\` in server components, and a signed webhook clears the cache when the client saves or publishes. It needs Next.js ${NEXT_MIN_VERSION}+ with the App Router. The panel is in Swedish.`,
+  answer: `sitecms is a hosted headless CMS where your client edits text, images, posts and prices on a Next.js site in a ready-made panel. Run \`${NEXT.init}\`, read content with \`getContent()\` in server components, and a signed webhook clears the cache when the client saves or publishes. It needs Next.js ${NEXT_MIN_VERSION}+ with the App Router.`,
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "who-for",
       heading: "Who is sitecms for Next.js for, and who is it not for?",
-      blocks: [swedishPanel(NEXT.pkg), ...fitsList("Next.js")],
+      blocks: [panelLanguage(NEXT.pkg), ...fitsList("Next.js")],
     },
     {
       id: "quick-start",
@@ -680,7 +680,7 @@ export default async function Home() {
       q: "Which Next.js versions are supported?",
       a: `Next.js ${NEXT_MIN_VERSION} or later with the App Router (the peer dependency is \`next >= ${NEXT_MIN_VERSION}\`), on Node ${NEXT.node} or later. Live preview needs sitecms-next 0.4 or later and visitor statistics 0.6 or later; the current version is ${NEXT.version}.`,
     },
-    swedishFaq,
+    languageFaq,
     {
       q: "Can the client preview a post before publishing it?",
       a: "Not on your site. Live preview works for pages. Drafts of posts and entries in custom content types are visible in the panel only.",

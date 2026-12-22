@@ -11,6 +11,8 @@ import { COLLECTION_LIMITS } from "./types";
 import { entryTitle, mergeEntryData, validateEntryData } from "./validate";
 import { applySubsetOrder, isCompleteOrder, moveInOrder } from "./rules";
 import type { CollectionRow, EntryRow } from "./queries";
+import { translator, tx, type T } from "../ui-lang";
+import { formatNumber } from "../format";
 
 /**
  * ALLA skrivningar av poster går genom den här modulen (docs/RELEASE-1.0.md Fas 2):
@@ -35,13 +37,38 @@ import type { CollectionRow, EntryRow } from "./queries";
  * så att den har ett id att hänga utkast och historik på.
  */
 
-export type StoreActor = { userId: string; userEmail: string };
+export type StoreActor = {
+  userId: string;
+  userEmail: string;
+  /** Den agerandes språk (felmeddelanden och aktivitetsloggen). Utelämnad = svenska. */
+  t?: T;
+};
 
 export type StoreFailure = { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 type EntryTarget = { siteId: string; collection: CollectionRow; entryId: string; actor: StoreActor };
 
-const NOT_FOUND = "Posten hittades inte. Den kan ha tagits bort av någon annan.";
+const NOT_FOUND = tx(
+  "Posten hittades inte. Den kan ha tagits bort av någon annan.",
+  "The entry couldn’t be found. Someone else may have deleted it.",
+);
+const LIST_CHANGED = tx(
+  "Listan har ändrats sedan du laddade sidan. Ladda om och försök igen.",
+  "The list has changed since you loaded the page. Reload and try again.",
+);
+
+function langOf(actor: StoreActor): T {
+  return actor.t ?? translator("sv");
+}
+
+/** Sluggen upptagen (unikt index). */
+function slugTaken(t: T): StoreFailure {
+  return {
+    ok: false,
+    error: t("Webbadressen används redan av en annan post. Välj en annan och spara igen.", "Another entry already uses that URL. Choose a different one and save again."),
+    fieldErrors: { slug: t("Används redan.", "Already in use.") },
+  };
+}
 
 
 async function loadEntry(siteId: string, collectionId: string, entryId: string): Promise<EntryRow | null> {
@@ -68,8 +95,8 @@ async function uniqueEntrySlug(collectionId: string, base: string, excludeId: st
   return `${root}-${nanoid(6).toLowerCase()}`;
 }
 
-function quoteTitle(title: string): string {
-  return title ? `"${title}"` : "en namnlös post";
+function quoteTitle(title: string, t: T): string {
+  return title ? `"${title}"` : t("en namnlös post", "an untitled entry");
 }
 
 /** Skapar en ny (opublicerad) post. Sorteras sist när samlingen sorteras manuellt. */
@@ -145,10 +172,11 @@ export type SaveEntryResult =
 
 export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult> {
   const { siteId, collection, actor } = input;
+  const t = langOf(actor);
   const now = new Date();
 
   const existing = input.entryId ? await loadEntry(siteId, collection.id, input.entryId) : null;
-  if (input.entryId && !existing) return { ok: false, error: NOT_FOUND };
+  if (input.entryId && !existing) return { ok: false, error: t(NOT_FOUND) };
 
   if (!existing) {
     const [row] = await db
@@ -158,14 +186,17 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
     if (Number(row?.n ?? 0) >= COLLECTION_LIMITS.entries) {
       return {
         ok: false,
-        error: `${collection.label} har redan ${COLLECTION_LIMITS.entries.toLocaleString("sv-SE")} poster, som är maxgränsen per samling. Ta bort poster du inte behöver för att kunna lägga till nya.`,
+        error: t(
+          `${collection.label} har redan ${formatNumber(COLLECTION_LIMITS.entries, t.lang)} poster, som är maxgränsen per samling. Ta bort poster du inte behöver för att kunna lägga till nya.`,
+          `${collection.label} already has ${formatNumber(COLLECTION_LIMITS.entries, t.lang)} entries, the maximum per collection. Delete entries you don’t need to add new ones.`,
+        ),
       };
     }
   }
 
-  const validated = validateEntryData(collection.fields, input.values);
+  const validated = validateEntryData(collection.fields, input.values, t);
   if (!validated.ok) {
-    return { ok: false, error: "Kontrollera de markerade fälten.", fieldErrors: validated.fieldErrors };
+    return { ok: false, error: t("Kontrollera de markerade fälten.", "Check the highlighted fields."), fieldErrors: validated.fieldErrors };
   }
 
   const draftMode = await getDraftMode(siteId);
@@ -182,7 +213,7 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
     slug = await uniqueEntrySlug(collection.id, desired, existing?.id ?? null);
   }
   const document: EntryDocument = { slug, data };
-  const contentActor = { userId: actor.userId, email: actor.userEmail };
+  const contentActor = { userId: actor.userId, email: actor.userEmail, t };
 
   // Ny post: skapas direkt (opublicerad) så att den får ett id — även i utkastläge.
   if (!existing) {
@@ -191,7 +222,7 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
       created = await insertEntry(siteId, collection, document, actor, now);
     } catch (err) {
       if (isUniqueViolation(err)) {
-        return { ok: false, error: "Webbadressen används redan av en annan post. Välj en annan och spara igen.", fieldErrors: { slug: "Används redan." } };
+        return slugTaken(t);
       }
       throw err;
     }
@@ -201,13 +232,13 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
       userEmail: actor.userEmail,
       siteId,
       action: "entries.create",
-      detail: `Skapade ${quoteTitle(title)} i ${collection.label}`,
+      detail: t(`Skapade ${quoteTitle(title, t)} i ${collection.label}`, `Created ${quoteTitle(title, t)} in ${collection.label}`),
     });
     return { ok: true, entry: created, created: true, mode: draftMode ? "draft" : "direct", draft: null, undoId: null, slug: created.slug };
   }
 
-  const live = await loadLive(ref!);
-  if (!live) return { ok: false, error: NOT_FOUND };
+  const live = await loadLive(ref!, t);
+  if (!live) return { ok: false, error: t(NOT_FOUND) };
   let result: Awaited<ReturnType<typeof saveEntity<"entry">>>;
   try {
     result = await saveEntity(ref!, document, {
@@ -219,7 +250,7 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
     });
   } catch (err) {
     if (isUniqueViolation(err)) {
-      return { ok: false, error: "Webbadressen används redan av en annan post. Välj en annan och spara igen.", fieldErrors: { slug: "Används redan." } };
+      return slugTaken(t);
     }
     throw err;
   }
@@ -230,7 +261,7 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
     .from(entries)
     .where(and(eq(entries.id, existing.id), eq(entries.siteId, siteId)))
     .limit(1);
-  if (!entry) return { ok: false, error: NOT_FOUND };
+  if (!entry) return { ok: false, error: t(NOT_FOUND) };
 
   if (result.mode === "draft") {
     // content.draft_saved loggas av lib/content/store.ts (högst en per post och 10 min).
@@ -251,7 +282,7 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
     userEmail: actor.userEmail,
     siteId,
     action: "entries.update",
-    detail: `Uppdaterade ${quoteTitle(title)} i ${collection.label}`,
+    detail: t(`Uppdaterade ${quoteTitle(title, t)} i ${collection.label}`, `Updated ${quoteTitle(title, t)} in ${collection.label}`),
     undoData: result.previousRevisionId
       ? { kind: "revision", entityType: "entry", entityId: existing.id, locale: "", revisionId: result.previousRevisionId }
       : null,
@@ -270,28 +301,33 @@ export async function saveEntry(input: SaveEntryInput): Promise<SaveEntryResult>
 export type EntryResult = { ok: true; entry: EntryRow } | StoreFailure;
 
 export async function publishEntry({ siteId, collection, entryId, actor }: EntryTarget): Promise<EntryResult> {
+  const t = langOf(actor);
   const existing = await loadEntry(siteId, collection.id, entryId);
-  if (!existing) return { ok: false, error: NOT_FOUND };
+  if (!existing) return { ok: false, error: t(NOT_FOUND) };
 
   // Utkastläge: Publicera = utkastet (om något) live + revision + published, i en transaktion.
   if (await getDraftMode(siteId)) {
     const result = await publishDraft(
       { siteId, type: "entry", entityId: existing.id },
-      { actor: { userId: actor.userId, email: actor.userEmail } },
+      { actor: { userId: actor.userId, email: actor.userEmail, t } },
     );
     if (!result.ok) {
       if (result.code === "no-draft") return { ok: true, entry: existing };
       return { ok: false, error: result.error, fieldErrors: result.fieldErrors };
     }
     const fresh = await loadEntry(siteId, collection.id, entryId);
-    return fresh ? { ok: true, entry: fresh } : { ok: false, error: NOT_FOUND };
+    return fresh ? { ok: true, entry: fresh } : { ok: false, error: t(NOT_FOUND) };
   }
 
   // Kräv giltiga obligatoriska fält innan posten syns publikt (fält kan ha
   // blivit obligatoriska i configen efter att posten sparades).
-  const check = validateEntryData(collection.fields, { ...(existing.data ?? {}) });
+  const check = validateEntryData(collection.fields, { ...(existing.data ?? {}) }, t);
   if (!check.ok) {
-    return { ok: false, error: "Posten kan inte publiceras förrän de markerade fälten är ifyllda.", fieldErrors: check.fieldErrors };
+    return {
+      ok: false,
+      error: t("Posten kan inte publiceras förrän de markerade fälten är ifyllda.", "The entry can’t be published until the highlighted fields are filled in."),
+      fieldErrors: check.fieldErrors,
+    };
   }
 
   if (existing.published) return { ok: true, entry: existing };
@@ -307,7 +343,7 @@ export async function publishEntry({ siteId, collection, entryId, actor }: Entry
     .returning();
   if (!entry) {
     const fresh = await loadEntry(siteId, collection.id, entryId);
-    return fresh ? { ok: true, entry: fresh } : { ok: false, error: NOT_FOUND };
+    return fresh ? { ok: true, entry: fresh } : { ok: false, error: t(NOT_FOUND) };
   }
 
   await logActivity({
@@ -315,15 +351,19 @@ export async function publishEntry({ siteId, collection, entryId, actor }: Entry
     userEmail: actor.userEmail,
     siteId,
     action: "entries.publish",
-    detail: `Publicerade ${quoteTitle(entryTitle(collection.titleField, entry.data))} i ${collection.label}`,
+    detail: t(
+      `Publicerade ${quoteTitle(entryTitle(collection.titleField, entry.data), t)} i ${collection.label}`,
+      `Published ${quoteTitle(entryTitle(collection.titleField, entry.data), t)} in ${collection.label}`,
+    ),
   });
   await triggerSiteRevalidation(siteId);
   return { ok: true, entry };
 }
 
 export async function unpublishEntry({ siteId, collection, entryId, actor }: EntryTarget): Promise<EntryResult> {
+  const t = langOf(actor);
   const existing = await loadEntry(siteId, collection.id, entryId);
-  if (!existing) return { ok: false, error: NOT_FOUND };
+  if (!existing) return { ok: false, error: t(NOT_FOUND) };
   if (!existing.published) return { ok: true, entry: existing };
 
   const [entry] = await db
@@ -337,7 +377,10 @@ export async function unpublishEntry({ siteId, collection, entryId, actor }: Ent
     userEmail: actor.userEmail,
     siteId,
     action: "entries.unpublish",
-    detail: `Avpublicerade ${quoteTitle(entryTitle(collection.titleField, entry.data))} i ${collection.label}`,
+    detail: t(
+      `Avpublicerade ${quoteTitle(entryTitle(collection.titleField, entry.data), t)} i ${collection.label}`,
+      `Unpublished ${quoteTitle(entryTitle(collection.titleField, entry.data), t)} in ${collection.label}`,
+    ),
   });
   await triggerSiteRevalidation(siteId);
   return { ok: true, entry };
@@ -356,8 +399,9 @@ export async function deleteEntry({
   actor,
   onlyUnpublished = false,
 }: EntryTarget & { onlyUnpublished?: boolean }): Promise<{ ok: true } | (StoreFailure & { code?: "published" })> {
+  const t = langOf(actor);
   const existing = await loadEntry(siteId, collection.id, entryId);
-  if (!existing) return { ok: false, error: NOT_FOUND };
+  if (!existing) return { ok: false, error: t(NOT_FOUND) };
 
   const deleted = await db
     .delete(entries)
@@ -372,9 +416,13 @@ export async function deleteEntry({
     .returning({ id: entries.id, published: entries.published });
   if (deleted.length === 0) {
     if (onlyUnpublished && (await loadEntry(siteId, collection.id, entryId))) {
-      return { ok: false, code: "published", error: "Posten har publicerats och kan inte tas bort utan publiceringsrätt." };
+      return {
+        ok: false,
+        code: "published",
+        error: t("Posten har publicerats och kan inte tas bort utan publiceringsrätt.", "The entry has been published and can’t be deleted without publishing rights."),
+      };
     }
-    return { ok: false, error: NOT_FOUND };
+    return { ok: false, error: t(NOT_FOUND) };
   }
 
   // Utkast (alla språk), översättningar och begäran om publicering; revisionerna ligger kvar.
@@ -384,7 +432,10 @@ export async function deleteEntry({
     userEmail: actor.userEmail,
     siteId,
     action: "entries.delete",
-    detail: `Tog bort ${quoteTitle(entryTitle(collection.titleField, existing.data))} ur ${collection.label}`,
+    detail: t(
+      `Tog bort ${quoteTitle(entryTitle(collection.titleField, existing.data), t)} ur ${collection.label}`,
+      `Deleted ${quoteTitle(entryTitle(collection.titleField, existing.data), t)} from ${collection.label}`,
+    ),
   });
   if (deleted[0].published) await triggerSiteRevalidation(siteId);
   return { ok: true };
@@ -402,7 +453,8 @@ export type ReorderInput = { siteId: string; collection: CollectionRow; orderedI
  * Bara rader vars position ändrats skrivs.
  */
 export async function reorderEntries({ siteId, collection, orderedIds, actor }: ReorderInput): Promise<{ ok: true } | StoreFailure> {
-  if (!collection.sortable) return { ok: false, error: "Den här samlingen sorteras inte manuellt." };
+  const t = langOf(actor);
+  if (!collection.sortable) return { ok: false, error: t("Den här samlingen sorteras inte manuellt.", "This collection isn’t sorted manually.") };
 
   const rows = await db
     .select({ id: entries.id, sortOrder: entries.sortOrder, published: entries.published })
@@ -411,7 +463,7 @@ export async function reorderEntries({ siteId, collection, orderedIds, actor }: 
     .orderBy(asc(entries.sortOrder), asc(entries.createdAt), asc(entries.id));
 
   if (!isCompleteOrder(rows.map((r) => r.id), orderedIds)) {
-    return { ok: false, error: "Listan har ändrats sedan du laddade sidan. Ladda om och försök igen." };
+    return { ok: false, error: t(LIST_CHANGED) };
   }
 
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -438,7 +490,7 @@ export async function reorderEntries({ siteId, collection, orderedIds, actor }: 
     userEmail: actor.userEmail,
     siteId,
     action: "entries.reorder",
-    detail: `Ändrade ordningen i ${collection.label}`,
+    detail: t(`Ändrade ordningen i ${collection.label}`, `Changed the order in ${collection.label}`),
   });
   if (touchedPublished) await triggerSiteRevalidation(siteId);
   return { ok: true };
@@ -475,7 +527,7 @@ export async function reorderSubset(
     rows.map((r) => r.id),
     input.subsetIds,
   );
-  if (!next) return { ok: false, error: "Listan har ändrats sedan du laddade sidan. Ladda om och försök igen." };
+  if (!next) return { ok: false, error: langOf(input.actor)(LIST_CHANGED) };
   return reorderEntries({ siteId: input.siteId, collection: input.collection, orderedIds: next, actor: input.actor });
 }
 

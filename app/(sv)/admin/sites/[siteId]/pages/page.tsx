@@ -24,19 +24,21 @@ import {
   fieldIds,
 } from "@/components/ui";
 import { formatDateTime, relativeTime } from "@/lib/format";
+import { getT } from "@/lib/ui-lang-server";
+import { tx, type T, type UiText } from "@/lib/ui-lang";
 import { DraftBadge } from "@/components/admin/DraftBadge";
 import { draftKey, getDraftBadges } from "@/lib/content/badges";
 
-const ERROR_MESSAGES: Record<string, string> = {
-  "missing-title": "Fyll i en titel för sidan.",
-  "invalid-slug": "Adressen kan bara innehålla a–z, 0–9 och bindestreck.",
-  "slug-taken": "Det finns redan en sida med den adressen. Välj en annan.",
-  "not-found": "Sidan finns inte längre.",
+const ERROR_MESSAGES: Record<string, UiText> = {
+  "missing-title": tx("Fyll i en titel för sidan.", "Enter a title for the page."),
+  "invalid-slug": tx("Adressen kan bara innehålla a–z, 0–9 och bindestreck.", "The address can only contain a–z, 0–9 and hyphens."),
+  "slug-taken": tx("Det finns redan en sida med den adressen. Välj en annan.", "There is already a page with that address. Choose another one."),
+  "not-found": tx("Sidan finns inte längre.", "The page no longer exists."),
 };
 
 const FLASH_MESSAGES = {
-  saved: { title: "Sidan har sparats" },
-  deleted: { title: "Sidan togs bort" },
+  saved: { title: tx("Sidan har sparats", "Page saved") },
+  deleted: { title: tx("Sidan togs bort", "Page deleted") },
 };
 
 export default async function PagesListPage({
@@ -51,6 +53,7 @@ export default async function PagesListPage({
   const permission = await requirePermission(siteId, "pages.edit");
   const { isOwner } = permission;
   const { error } = await searchParams;
+  const t = await getT();
 
   const badges = await getDraftBadges(siteId);
   const sitePages = (
@@ -72,20 +75,25 @@ export default async function PagesListPage({
     .groupBy(blocks.pageId);
 
   const statsByPage = new Map(blockStats.map((row) => [row.pageId, row]));
-  const errorMessage = error ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.") : null;
+  const errorMessage = error ? t(ERROR_MESSAGES[error] ?? tx("Något gick fel. Försök igen.", "Something went wrong. Try again.")) : null;
 
   return (
     <div>
       <Suspense fallback={null}>
-        <FlashToast messages={FLASH_MESSAGES} />
+        <FlashToast
+          messages={{
+            saved: { title: t(FLASH_MESSAGES.saved.title) },
+            deleted: { title: t(FLASH_MESSAGES.deleted.title) },
+          }}
+        />
       </Suspense>
 
       <PageHeader
-        title="Sidor"
+        title={t("Sidor", "Pages")}
         description={
           isOwner
-            ? "Välj en sida för att redigera dess texter och bilder, eller lägg till och ändra sidor."
-            : "Välj en sida för att redigera dess texter och bilder."
+            ? t("Välj en sida för att redigera dess texter och bilder, eller lägg till och ändra sidor.", "Choose a page to edit its text and images, or add and change pages.")
+            : t("Välj en sida för att redigera dess texter och bilder.", "Choose a page to edit its text and images.")
         }
       />
 
@@ -98,11 +106,11 @@ export default async function PagesListPage({
       {sitePages.length === 0 ? (
         <EmptyState
           icon={<FileText />}
-          title="Inga sidor ännu"
+          title={t("Inga sidor ännu", "No pages yet")}
           description={
             isOwner
-              ? "Skapa en sida nedan, eller låt kundsajten deklarera sina sidor med schema-sync."
-              : "Sidor läggs upp av din leverantör när sajten kopplas."
+              ? t("Skapa en sida nedan, eller låt kundsajten deklarera sina sidor med schema-sync.", "Create a page below, or let the customer site declare its pages with schema-sync.")
+              : t("Sidor läggs upp av din leverantör när sajten kopplas.", "Your provider adds pages when the site is connected.")
           }
         />
       ) : (
@@ -137,13 +145,13 @@ export default async function PagesListPage({
                               <span aria-hidden className="text-neutral-300">
                                 ·
                               </span>
-                              <span title={formatDateTime(lastUpdated)}>Uppdaterad {relativeTime(lastUpdated)}</span>
+                              <span title={formatDateTime(lastUpdated, t.lang)}>{t("Uppdaterad", "Updated")} {relativeTime(lastUpdated, undefined, t.lang)}</span>
                             </>
                           ) : null}
                         </span>
                       </span>
                       <DraftBadge status={badges.get(draftKey("page", page.id))} />
-                      <Badge tone="neutral">{fieldCount} fält</Badge>
+                      <Badge tone="neutral">{t(`${fieldCount} fält`, fieldCount === 1 ? "1 field" : `${fieldCount} fields`)}</Badge>
                       <ChevronRight
                         aria-hidden
                         className="size-4 shrink-0 text-neutral-400 transition-colors duration-150 group-hover:text-neutral-600"
@@ -151,7 +159,7 @@ export default async function PagesListPage({
                     </Link>
                   </div>
 
-                  {isOwner ? <PageManageRow siteId={siteId} page={page} fieldCount={fieldCount} /> : null}
+                  {isOwner ? <PageManageRow siteId={siteId} page={page} fieldCount={fieldCount} t={t} /> : null}
                 </li>
               );
             })}
@@ -159,7 +167,7 @@ export default async function PagesListPage({
         </Card>
       )}
 
-      {isOwner ? <NewPageCard siteId={siteId} /> : null}
+      {isOwner ? <NewPageCard siteId={siteId} t={t} /> : null}
     </div>
   );
 }
@@ -173,36 +181,41 @@ function PageManageRow({
   siteId,
   page,
   fieldCount,
+  t,
 }: {
   siteId: string;
   page: typeof pages.$inferSelect;
   fieldCount: number;
+  t: T;
 }) {
   const id = (field: string) => `page-${page.id}-${field}`;
   const deleteText =
     fieldCount > 0
-      ? `Ta bort sidan "${page.title}" och dess ${fieldCount} fält? Innehållet försvinner från sajten och går inte att få tillbaka.`
-      : `Ta bort sidan "${page.title}"? Detta går inte att ångra.`;
+      ? t(
+          `Ta bort sidan "${page.title}" och dess ${fieldCount} fält? Innehållet försvinner från sajten och går inte att få tillbaka.`,
+          `Delete the page "${page.title}" and its ${fieldCount === 1 ? "1 field" : `${fieldCount} fields`}? The content disappears from the site and can't be recovered.`,
+        )
+      : t(`Ta bort sidan "${page.title}"? Detta går inte att ångra.`, `Delete the page "${page.title}"? This can't be undone.`);
 
   return (
     <details className="group/manage border-t border-dashed border-neutral-200 bg-neutral-50/40">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 px-5 py-2 text-xs font-medium text-neutral-600 hover:text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500/50 sm:px-6 [&::-webkit-details-marker]:hidden">
         <Pencil aria-hidden className="size-3.5" />
-        <span className="group-open/manage:hidden">Ändra namn eller ta bort</span>
-        <span className="hidden group-open/manage:inline">Stäng</span>
+        <span className="group-open/manage:hidden">{t("Ändra namn eller ta bort", "Rename or delete")}</span>
+        <span className="hidden group-open/manage:inline">{t("Stäng", "Close")}</span>
         <span className="sr-only"> – {page.title}</span>
       </summary>
 
       <div className="space-y-4 px-5 pb-5 pt-1 sm:px-6">
         <form
           action={renamePage.bind(null, siteId, page.id)}
-          aria-label={`Ändra sidan ${page.title}`}
+          aria-label={t(`Ändra sidan ${page.title}`, `Change the page ${page.title}`)}
           className="grid gap-3 sm:grid-cols-2"
         >
-          <Field htmlFor={id("title")} label="Titel" required>
+          <Field htmlFor={id("title")} label={t("Titel", "Title")} required>
             <Input id={id("title")} name="title" type="text" required defaultValue={page.title} maxLength={200} />
           </Field>
-          <Field htmlFor={id("slug")} label="Adress (slug)" hint="Ändrar du adressen måste kundsajten använda den nya.">
+          <Field htmlFor={id("slug")} label={t("Adress (slug)", "Address (slug)")} hint={t("Ändrar du adressen måste kundsajten använda den nya.", "If you change the address, the customer site must use the new one.")}>
             <Input
               id={id("slug")}
               name="slug"
@@ -213,27 +226,27 @@ function PageManageRow({
               maxLength={100}
             />
           </Field>
-          <Field htmlFor={id("description")} label="Beskrivning" hint="Visas under sidans titel i redigeraren." className="sm:col-span-2">
+          <Field htmlFor={id("description")} label={t("Beskrivning", "Description")} hint={t("Visas under sidans titel i redigeraren.", "Shown under the page title in the editor.")} className="sm:col-span-2">
             <Input
               id={id("description")}
               name="description"
               type="text"
               defaultValue={page.description ?? ""}
-              placeholder="T.ex. Det besökaren ser först."
+              placeholder={t("T.ex. Det besökaren ser först.", "E.g. What visitors see first.")}
               aria-describedby={fieldIds(id("description")).hintId}
               maxLength={1000}
             />
           </Field>
           <div className="sm:col-span-2">
-            <SubmitButton size="sm" pendingText="Sparar…">
-              Spara
+            <SubmitButton size="sm" pendingText={t("Sparar…", "Saving…")}>
+              {t("Spara", "Save")}
             </SubmitButton>
           </div>
         </form>
 
         <form action={deletePage.bind(null, siteId, page.id)} className="border-t border-neutral-200 pt-4">
           <ConfirmButton size="sm" icon={<Trash2 />} confirmText={deleteText}>
-            Ta bort sidan
+            {t("Ta bort sidan", "Delete page")}
           </ConfirmButton>
         </form>
       </div>
@@ -241,33 +254,35 @@ function PageManageRow({
   );
 }
 
-function NewPageCard({ siteId }: { siteId: string }) {
+function NewPageCard({ siteId, t }: { siteId: string; t: T }) {
   return (
     <Card className="mt-6">
       <CardHeader>
-        <CardTitle>Ny sida</CardTitle>
+        <CardTitle>{t("Ny sida", "New page")}</CardTitle>
         <CardDescription>
-          Skapa en tom sida och lägg sedan till fält i redigeraren. Sidor som kundsajten deklarerar via schema-sync
-          skapas automatiskt.
+          {t(
+            "Skapa en tom sida och lägg sedan till fält i redigeraren. Sidor som kundsajten deklarerar via schema-sync skapas automatiskt.",
+            "Create an empty page, then add fields in the editor. Pages that the customer site declares via schema-sync are created automatically.",
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={createPage.bind(null, siteId)} aria-label="Ny sida" className="grid gap-3 sm:grid-cols-2">
-          <Field htmlFor="new-page-title" label="Titel" required>
-            <Input id="new-page-title" name="title" type="text" required placeholder="T.ex. Om oss" maxLength={200} />
+        <form action={createPage.bind(null, siteId)} aria-label={t("Ny sida", "New page")} className="grid gap-3 sm:grid-cols-2">
+          <Field htmlFor="new-page-title" label={t("Titel", "Title")} required>
+            <Input id="new-page-title" name="title" type="text" required placeholder={t("T.ex. Om oss", "E.g. About us")} maxLength={200} />
           </Field>
-          <Field htmlFor="new-page-slug" label="Adress (slug)" hint="Valfri – skapas från titeln om du lämnar den tom.">
+          <Field htmlFor="new-page-slug" label={t("Adress (slug)", "Address (slug)")} hint={t("Valfri – skapas från titeln om du lämnar den tom.", "Optional – created from the title if you leave it empty.")}>
             <Input
               id="new-page-slug"
               name="slug"
               type="text"
-              placeholder="t.ex. om-oss"
+              placeholder={t("t.ex. om-oss", "e.g. about-us")}
               className="font-mono"
               aria-describedby={fieldIds("new-page-slug").hintId}
               maxLength={100}
             />
           </Field>
-          <Field htmlFor="new-page-description" label="Beskrivning" hint="Valfri. Visas under sidans titel i redigeraren." className="sm:col-span-2">
+          <Field htmlFor="new-page-description" label={t("Beskrivning", "Description")} hint={t("Valfri. Visas under sidans titel i redigeraren.", "Optional. Shown under the page title in the editor.")} className="sm:col-span-2">
             <Input
               id="new-page-description"
               name="description"
@@ -277,8 +292,8 @@ function NewPageCard({ siteId }: { siteId: string }) {
             />
           </Field>
           <div className="sm:col-span-2">
-            <SubmitButton icon={<Plus />} pendingText="Skapar…">
-              Skapa sida
+            <SubmitButton icon={<Plus />} pendingText={t("Skapar…", "Creating…")}>
+              {t("Skapa sida", "Create page")}
             </SubmitButton>
           </div>
         </form>

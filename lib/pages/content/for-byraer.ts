@@ -17,7 +17,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Som byrå eller frilansare betalar du för ett konto med en plan efter antal sajter, och bjuder in varje kund som redaktör eller med en egen roll utan extra kostnad. Du kopplar varje kundsajt med ramverkets paket, till exempel \`${INIT_CMD}\`. Slutar kontot betala låses panelen, men kundernas sajter och formulär fortsätter fungera. Allt ingår i alla planer.`,
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   sections: [
     {
       id: "en-plan",
@@ -147,7 +147,7 @@ const page: ContentPage = {
             `Sajterna ska vara byggda i ${frameworkList()}, med ett npm-paket per ramverk. Det finns ingen WordPress- eller Wix-koppling.`,
             "Det finns inga relationer mellan innehållstyper och inget GraphQL-API.",
             "Tjänsten går inte att köra på egen server.",
-            "Panel och support är på svenska, och det finns ingen sidbyggare. Du äger layouten och koden.",
+            "Supporten är på svenska, och det finns ingen sidbyggare. Du äger layouten och koden.",
             "Det finns ingen automatisk import från andra system. Se [från WordPress till Next.js](/byta/wordpress-till-nextjs) och [från Sanity till sitecms](/byta/sanity-till-sitecms).",
             "Kundens egna konto och överlåtelse av sajter mellan konton finns inte än.",
           ],
@@ -174,7 +174,7 @@ const page: ContentPage = {
     },
     {
       q: "Går panelen att använda på engelska?",
-      a: `Nej. Panelen och supporten är på svenska. Sajten du bygger kan ha upp till ${LIMITS.locales} språk, och kunden översätter fält för fält i den svenska panelen. Läs om [flera språk](/funktioner/flera-sprak).`,
+      a: `Ja. Panelen, inloggningen och kontomejlen finns på svenska och engelska, men supporten är på svenska. Sajten du bygger kan ha upp till ${LIMITS.locales} språk, och kunden översätter fält för fält i panelen. Läs om [flera språk](/funktioner/flera-sprak).`,
     },
   ],
   related: [

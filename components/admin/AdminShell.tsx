@@ -32,12 +32,13 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Avatar, Logo, ToastProvider, buttonClassName } from "@/components/ui";
+import { Avatar, LanguageSwitch, Logo, ToastProvider, buttonClassName, useT } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { displayDomain, siteUrl } from "@/lib/site-url";
 import { hasMultipleLocales } from "@/lib/i18n/locales";
 import type { PermissionKey } from "@/lib/permissions";
 import { filterCollectionNav, type CustomRoleNavEntry } from "@/lib/permissions/rules";
+import { tx, type T, type UiText } from "@/lib/ui-lang";
 import type { Site } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -61,41 +62,44 @@ type SiteNavItem = {
   permissions?: PermissionKey[];
 };
 
-const SITE_NAV: SiteNavItem[] = [
-  { label: "Översikt", segment: "", icon: LayoutDashboard, exact: true },
-  { label: "Sidor", segment: "pages", icon: FileText, permissions: ["pages.edit"] },
-  { label: "Inlägg", segment: "posts", icon: Newspaper, permissions: ["posts.edit"] },
-  { label: "Tjänster & priser", segment: "services", icon: BriefcaseBusiness, permissions: ["services.edit"] },
-  { label: "Förfrågningar", segment: "forfragningar", icon: Inbox, permissions: ["quotes.view"] },
-  { label: "SEO & Trafik", segment: "seo", icon: Search, permissions: ["seo.edit", "traffic.view"] },
+/** Fasta menyrader, översätts i skalet. Samlingarnas namn är kundens egna och visas som de är. */
+type Translatable<I> = Omit<I, "label"> & { label: UiText };
+
+const SITE_NAV: Translatable<SiteNavItem>[] = [
+  { label: tx("Översikt", "Overview"), segment: "", icon: LayoutDashboard, exact: true },
+  { label: tx("Sidor", "Pages"), segment: "pages", icon: FileText, permissions: ["pages.edit"] },
+  { label: tx("Inlägg", "Posts"), segment: "posts", icon: Newspaper, permissions: ["posts.edit"] },
+  { label: tx("Tjänster & priser", "Services & prices"), segment: "services", icon: BriefcaseBusiness, permissions: ["services.edit"] },
+  { label: tx("Förfrågningar", "Quote requests"), segment: "forfragningar", icon: Inbox, permissions: ["quotes.view"] },
+  { label: tx("SEO & Trafik", "SEO & traffic"), segment: "seo", icon: Search, permissions: ["seo.edit", "traffic.view"] },
   {
-    label: "Översättningar",
+    label: tx("Översättningar", "Translations"),
     segment: "oversattningar",
     icon: Languages,
     multiLocaleOnly: true,
     permissions: ["pages.edit", "posts.edit", "services.edit", "seo.edit", "collections.edit"],
   },
-  { label: "Media", segment: "media", icon: ImageIcon, permissions: ["media.manage"] },
-  { label: "Aktivitet", segment: "aktivitet", icon: History },
-  { label: "Medlemmar", segment: "medlemmar", icon: Users, ownerOnly: true },
-  { label: "Roller", segment: "roller", icon: ShieldCheck, ownerOnly: true },
-  { label: "Integration", segment: "integration", icon: Plug, ownerOnly: true },
-  { label: "Inställningar", segment: "installningar", icon: Settings, ownerOnly: true },
+  { label: tx("Media", "Media"), segment: "media", icon: ImageIcon, permissions: ["media.manage"] },
+  { label: tx("Aktivitet", "Activity"), segment: "aktivitet", icon: History },
+  { label: tx("Medlemmar", "Members"), segment: "medlemmar", icon: Users, ownerOnly: true },
+  { label: tx("Roller", "Roles"), segment: "roller", icon: ShieldCheck, ownerOnly: true },
+  { label: tx("Integration", "Integration"), segment: "integration", icon: Plug, ownerOnly: true },
+  { label: tx("Inställningar", "Settings"), segment: "installningar", icon: Settings, ownerOnly: true },
 ];
 
 type AdminNavItem = { label: string; href: string; icon: LucideIcon };
 
-const ADMIN_NAV: AdminNavItem[] = [
-  { label: "Användare", href: "/admin/anvandare", icon: Users },
-  { label: "All aktivitet", href: "/admin/aktivitet", icon: Activity },
-  { label: "Tillväxt", href: "/admin/tillvaxt", icon: TrendingUp },
+const ADMIN_NAV: Translatable<AdminNavItem>[] = [
+  { label: tx("Användare", "Users"), href: "/admin/anvandare", icon: Users },
+  { label: tx("All aktivitet", "All activity"), href: "/admin/aktivitet", icon: Activity },
+  { label: tx("Tillväxt", "Growth"), href: "/admin/tillvaxt", icon: TrendingUp },
 ];
 
 /** Visas för alla inloggade — vem som helst kan skapa en sajt (självbetjäning). */
-const GENERAL_NAV: AdminNavItem[] = [
-  { label: "Alla sajter", href: "/admin?list=1", icon: LayoutDashboard },
-  { label: "Ny sajt", href: "/admin/sites/new", icon: Plus },
-  { label: "Abonnemang", href: "/admin/abonnemang", icon: CreditCard },
+const GENERAL_NAV: Translatable<AdminNavItem>[] = [
+  { label: tx("Alla sajter", "All sites"), href: "/admin?list=1", icon: LayoutDashboard },
+  { label: tx("Ny sajt", "New site"), href: "/admin/sites/new", icon: Plus },
+  { label: tx("Abonnemang", "Subscription"), href: "/admin/abonnemang", icon: CreditCard },
 ];
 
 /** Segment under /admin/sites/ som inte är ett sajt-id. */
@@ -167,12 +171,13 @@ function withCollectionNav(
   nav: SiteNavItem[],
   items: { key: string; label: string }[],
   isOwner: boolean,
+  t: T,
 ): SiteNavItem[] {
   const extra: SiteNavItem[] =
     items.length > 0
       ? items.map((item) => ({ label: item.label, segment: `samlingar/${encodeURIComponent(item.key)}`, icon: Library }))
       : isOwner
-        ? [{ label: "Samlingar", segment: "samlingar", icon: Library }]
+        ? [{ label: t("Samlingar", "Collections"), segment: "samlingar", icon: Library }]
         : [];
   if (extra.length === 0) return nav;
   const at = nav.findIndex((item) => item.segment === "posts");
@@ -195,6 +200,7 @@ export default function AdminShell({
   children,
 }: AdminShellProps) {
   const pathname = usePathname() ?? "/admin";
+  const t = useT();
   const isAdmin = user.role === "admin";
 
   const siteMatch = pathname.match(/^\/admin\/sites\/([^/]+)/);
@@ -211,7 +217,7 @@ export default function AdminShell({
       if (item.multiLocaleOnly && !activeMultiLocale) return false;
       if (granted && item.permissions) return item.permissions.some((p) => granted.keys.includes(p));
       return true;
-    }),
+    }).map((item) => ({ ...item, label: t(item.label) })),
     // Fas 4: en egen roll ser bara samlingarna i sin mållista (collections.edit).
     activeSiteId
       ? granted
@@ -219,6 +225,7 @@ export default function AdminShell({
         : (collectionNav?.[activeSiteId] ?? [])
       : [],
     isOwnerOfActive,
+    t,
   );
 
   // Etikett för aktiv sektion (brödsmulan i topbaren).
@@ -228,10 +235,10 @@ export default function AdminShell({
       return item?.label ?? null;
     }
     const adminItem = [...ADMIN_NAV, ...GENERAL_NAV].find((i) => isPathActive(pathname, i.href.replace(/\?.*$/, ""), i.href.startsWith("/admin?")));
-    if (adminItem) return adminItem.label;
-    if (isPathActive(pathname, "/admin/konto")) return "Mitt konto";
-    if (isPathActive(pathname, "/admin/abonnemang")) return "Abonnemang";
-    if (pathname === "/admin") return "Dina sajter";
+    if (adminItem) return t(adminItem.label);
+    if (isPathActive(pathname, "/admin/konto")) return t("Mitt konto", "My account");
+    if (isPathActive(pathname, "/admin/abonnemang")) return t("Abonnemang", "Subscription");
+    if (pathname === "/admin") return t("Dina sajter", "Your sites");
     return null;
   })();
 
@@ -296,7 +303,7 @@ export default function AdminShell({
       <div className="flex min-h-screen overflow-x-clip bg-neutral-50">
         {/* Desktop-sidebar */}
         <aside
-          aria-label="Huvudmeny"
+          aria-label={t("Huvudmeny", "Main menu")}
           className="sticky top-0 hidden h-dvh w-[260px] shrink-0 self-start border-r border-white/10 bg-space-900 bg-linear-to-b from-space-900 to-space-950 text-ink md:block"
         >
           <SidebarContent {...sidebarProps} />
@@ -316,7 +323,7 @@ export default function AdminShell({
           id="admin-mobile-drawer"
           role="dialog"
           aria-modal={drawerOpen || undefined}
-          aria-label="Meny"
+          aria-label={t("Meny", "Menu")}
           inert={!drawerOpen}
           className={cn(
             "fixed inset-y-0 left-0 z-40 w-[280px] max-w-[85vw] border-r border-white/10 bg-space-900 bg-linear-to-b from-space-900 to-space-950 text-ink transition-transform duration-200 ease-out md:hidden",
@@ -340,7 +347,7 @@ export default function AdminShell({
                   href={viewUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Visa sajten (öppnas i ny flik)"
+                  aria-label={t("Visa sajten (öppnas i ny flik)", "View site (opens in a new tab)")}
                   className={cn(
                     "flex size-10 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 hover:bg-white/5 hover:text-ink",
                     focusRingDark,
@@ -353,7 +360,7 @@ export default function AdminShell({
                 ref={hamburgerRef}
                 type="button"
                 onClick={() => (drawerOpen ? closeDrawer() : setDrawerPath(pathname))}
-                aria-label={drawerOpen ? "Stäng meny" : "Öppna meny"}
+                aria-label={drawerOpen ? t("Stäng meny", "Close menu") : t("Öppna meny", "Open menu")}
                 aria-expanded={drawerOpen}
                 aria-controls="admin-mobile-drawer"
                 className={cn(
@@ -369,7 +376,7 @@ export default function AdminShell({
           {/* Desktop-topbar */}
           <div className="sticky top-0 z-20 hidden h-14 border-b border-neutral-200 bg-neutral-50/80 backdrop-blur md:block">
             <div className="mx-auto flex h-full w-full max-w-5xl items-center justify-between gap-4 px-8">
-              <nav aria-label="Du är här" className="min-w-0">
+              <nav aria-label={t("Du är här", "You are here")} className="min-w-0">
                 <ol className="flex min-w-0 items-center gap-2 text-sm">
                   {activeSiteId ? (
                     <li className="min-w-0">
@@ -380,7 +387,7 @@ export default function AdminShell({
                           focusRing,
                         )}
                       >
-                        {activeSite?.name ?? "Sajt"}
+                        {activeSite?.name ?? t("Sajt", "Site")}
                       </Link>
                     </li>
                   ) : null}
@@ -403,9 +410,9 @@ export default function AdminShell({
                   rel="noopener noreferrer"
                   className={buttonClassName({ variant: "ghost", size: "sm" })}
                 >
-                  Visa sajten
+                  {t("Visa sajten", "View site")}
                   <ExternalLink aria-hidden className="size-4" />
-                  <span className="sr-only">(öppnas i ny flik)</span>
+                  <span className="sr-only">{t("(öppnas i ny flik)", "(opens in a new tab)")}</span>
                 </a>
               ) : null}
             </div>
@@ -440,6 +447,7 @@ function BillingBanner({
   isAdmin: boolean;
   pathname: string;
 }) {
+  const t = useT();
   if (!billing) return null;
   const onBillingPage = isPathActive(pathname, "/admin/abonnemang");
   const siteLocked = Boolean(activeSiteId && billing.lockedSiteIds.includes(activeSiteId));
@@ -453,11 +461,13 @@ function BillingBanner({
     tone = "danger";
     content = (
       <>
-        Du har {own.siteCount} sajter men planen {own.planName} rymmer {own.maxSites}. Uppgradera eller ta bort sajter.
-        Hemsidorna fungerar som vanligt.{" "}
+        {t(
+          `Du har ${own.siteCount} sajter men planen ${own.planName} rymmer ${own.maxSites}. Uppgradera eller ta bort sajter. Hemsidorna fungerar som vanligt.`,
+          `You have ${own.siteCount} sites but the ${own.planName} plan has room for ${own.maxSites}. Upgrade or delete sites. The websites work as usual.`,
+        )}{" "}
         {onBillingPage ? null : (
           <Link href="/admin/abonnemang" className={bannerLink}>
-            Hantera abonnemang
+            {t("Hantera abonnemang", "Manage subscription")}
           </Link>
         )}
       </>
@@ -467,10 +477,13 @@ function BillingBanner({
     tone = "danger";
     content = (
       <>
-        Provperioden för den här sajten är slut och den är låst. Hemsidan fungerar som vanligt.{" "}
+        {t(
+          "Provperioden för den här sajten är slut och den är låst. Hemsidan fungerar som vanligt.",
+          "The trial for this site has ended and it is locked. The website works as usual.",
+        )}{" "}
         {onBillingPage ? null : (
           <Link href="/admin/abonnemang" className={bannerLink}>
-            Välj plan
+            {t("Välj plan", "Choose a plan")}
           </Link>
         )}
       </>
@@ -479,22 +492,34 @@ function BillingBanner({
     // Sajten ägs (betalas) av någon annan vars konto saknar abonnemang.
     tone = "danger";
     content = isAdmin ? (
-      <>Sajten är låst – kontot som äger den har inget aktivt abonnemang. Hemsidan fungerar som vanligt.</>
+      <>
+        {t(
+          "Sajten är låst – kontot som äger den har inget aktivt abonnemang. Hemsidan fungerar som vanligt.",
+          "The site is locked – the account that owns it has no active subscription. The website works as usual.",
+        )}
+      </>
     ) : (
       <>
-        Kontot som äger sajten har inget aktivt abonnemang – hör av dig till den som byggt sajten. Hemsidan fungerar som
-        vanligt, men ingen kan redigera just nu.
+        {t(
+          "Kontot som äger sajten har inget aktivt abonnemang – hör av dig till den som byggt sajten. Hemsidan fungerar som vanligt, men ingen kan redigera just nu.",
+          "The account that owns the site has no active subscription – get in touch with whoever built the site. The website works as usual, but nobody can edit right now.",
+        )}
       </>
     );
   } else if (own?.kind === "locked") {
     tone = "danger";
     content = (
       <>
-        {own.reason === "canceled" ? "Ditt abonnemang har avslutats" : "Din provperiod är slut"} och panelen är låst.
-        Hemsidorna fungerar som vanligt. Välj en plan, eller fortsätt gratis med högst en sajt där du är ensam medlem.{" "}
+        {own.reason === "canceled"
+          ? t("Ditt abonnemang har avslutats", "Your subscription has ended")
+          : t("Din provperiod är slut", "Your trial has ended")}{" "}
+        {t(
+          "och panelen är låst. Hemsidorna fungerar som vanligt. Välj en plan, eller fortsätt gratis med högst en sajt där du är ensam medlem.",
+          "and the panel is locked. The websites work as usual. Choose a plan, or continue for free with at most one site where you are the only member.",
+        )}{" "}
         {onBillingPage ? null : (
           <Link href="/admin/abonnemang" className={bannerLink}>
-            Välj plan
+            {t("Välj plan", "Choose a plan")}
           </Link>
         )}
       </>
@@ -502,10 +527,10 @@ function BillingBanner({
   } else if (own?.kind === "past_due") {
     content = (
       <>
-        Betalningen för ditt abonnemang gick inte igenom.{" "}
+        {t("Betalningen för ditt abonnemang gick inte igenom.", "The payment for your subscription did not go through.")}{" "}
         {onBillingPage ? null : (
           <Link href="/admin/abonnemang" className={bannerLink}>
-            Uppdatera kortet
+            {t("Uppdatera kortet", "Update card")}
           </Link>
         )}
       </>
@@ -513,10 +538,12 @@ function BillingBanner({
   } else if (own?.kind === "trial") {
     content = (
       <>
-        {own.daysLeft <= 1 ? "Din provperiod tar slut i dag." : `Din provperiod tar slut om ${own.daysLeft} dagar.`}{" "}
+        {own.daysLeft <= 1
+          ? t("Din provperiod tar slut i dag.", "Your trial ends today.")
+          : t(`Din provperiod tar slut om ${own.daysLeft} dagar.`, `Your trial ends in ${own.daysLeft} days.`)}{" "}
         {onBillingPage ? null : (
           <Link href="/admin/abonnemang" className={bannerLink}>
-            Välj plan
+            {t("Välj plan", "Choose a plan")}
           </Link>
         )}
       </>
@@ -569,6 +596,7 @@ function SidebarContent({
   onNavigate,
 }: SidebarContentProps) {
   const adminHeadingId = useId();
+  const t = useT();
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 px-5">
@@ -579,7 +607,7 @@ function SidebarContent({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Stäng meny"
+            aria-label={t("Stäng meny", "Close menu")}
             className={cn(
               "-mr-2 flex size-9 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 hover:bg-white/5 hover:text-ink",
               focusRingDark,
@@ -600,14 +628,14 @@ function SidebarContent({
             onNavigate={onNavigate}
           />
           {!activeSiteId && sites.length > 1 ? (
-            <p className="mt-2 px-1 text-xs text-ink-muted">Välj en sajt för att börja</p>
+            <p className="mt-2 px-1 text-xs text-ink-muted">{t("Välj en sajt för att börja", "Choose a site to get started")}</p>
           ) : null}
         </div>
       ) : null}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4" data-sidebar-nav="">
         {activeSiteId ? (
-          <nav aria-label="Sajtmeny">
+          <nav aria-label={t("Sajtmeny", "Site menu")}>
             <ul className="space-y-0.5">
               {siteNav.map((item) => {
                 const href = siteHref(activeSiteId, item.segment);
@@ -627,13 +655,13 @@ function SidebarContent({
           </nav>
         ) : null}
 
-        <nav aria-label="Konto" className={cn(activeSiteId && "mt-6")}>
+        <nav aria-label={t("Konto", "Account")} className={cn(activeSiteId && "mt-6")}>
           <ul className="space-y-0.5">
             {GENERAL_NAV.map((item) => (
               <li key={item.href}>
                 <NavLink
                   href={item.href}
-                  label={item.label}
+                  label={t(item.label)}
                   icon={item.icon}
                   active={isPathActive(pathname, item.href.replace(/\?.*$/, ""), item.href.startsWith("/admin?"))}
                   onNavigate={onNavigate}
@@ -656,7 +684,7 @@ function SidebarContent({
                 <li key={item.href}>
                   <NavLink
                     href={item.href}
-                    label={item.label}
+                    label={t(item.label)}
                     icon={item.icon}
                     active={isPathActive(pathname, item.href)}
                     onNavigate={onNavigate}
@@ -756,6 +784,7 @@ function SiteSwitcher({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
+  const t = useT();
   const close = useCallback(() => setOpen(false), []);
   useClickOutside(open, rootRef, close);
 
@@ -848,9 +877,9 @@ function SiteSwitcher({
           </span>
         )}
         <span className="min-w-0 flex-1">
-          <span className="sr-only">Byt sajt. Vald sajt: </span>
+          <span className="sr-only">{t("Byt sajt. Vald sajt:", "Switch site. Selected site:")} </span>
           <span className={cn("block truncate text-sm", current ? "font-medium text-ink" : "text-ink-muted")}>
-            {current ? current.name : "Välj sajt…"}
+            {current ? current.name : t("Välj sajt…", "Choose a site…")}
           </span>
         </span>
         <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-ink-subtle" />
@@ -862,7 +891,7 @@ function SiteSwitcher({
             ref={listRef}
             id={listId}
             role="listbox"
-            aria-label="Sajter"
+            aria-label={t("Sajter", "Sites")}
             onKeyDown={onListKeyDown}
             className="max-h-72 overflow-y-auto p-1"
           >
@@ -885,7 +914,7 @@ function SiteSwitcher({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-ink">{site.name}</span>
                     <span className="block truncate text-xs text-ink-muted">
-                      {site.domain ? displayDomain(site.domain) : "Ingen domän"}
+                      {site.domain ? displayDomain(site.domain) : t("Ingen domän", "No domain")}
                     </span>
                   </span>
                   {selected ? <Check aria-hidden className="size-4 shrink-0 text-brand-400" /> : null}
@@ -904,7 +933,7 @@ function SiteSwitcher({
                 )}
               >
                 <LayoutDashboard aria-hidden className="size-4 text-ink-subtle" />
-                Alla sajter
+                {t("Alla sajter", "All sites")}
               </Link>
             </div>
           ) : null}
@@ -934,6 +963,7 @@ function UserMenu({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const t = useT();
   const close = useCallback(() => setOpen(false), []);
   useClickOutside(open, rootRef, close);
 
@@ -979,7 +1009,7 @@ function UserMenu({
             className={cn(itemClass, accountActive && "bg-brand-400/10 text-brand-300")}
           >
             <UserRound aria-hidden className={cn("size-4", accountActive ? "text-brand-400" : "text-ink-subtle")} />
-            Mitt konto
+            {t("Mitt konto", "My account")}
           </Link>
           <Link
             href="/admin/abonnemang"
@@ -991,12 +1021,13 @@ function UserMenu({
             className={cn(itemClass, billingActive && "bg-brand-400/10 text-brand-300")}
           >
             <CreditCard aria-hidden className={cn("size-4", billingActive ? "text-brand-400" : "text-ink-subtle")} />
-            Abonnemang
+            {t("Abonnemang", "Subscription")}
           </Link>
+          <LanguageSwitch className={itemClass} />
           <form action={logoutAction}>
             <button type="submit" className={itemClass}>
               <LogOut aria-hidden className="size-4 text-ink-subtle" />
-              Logga ut
+              {t("Logga ut", "Log out")}
             </button>
           </form>
         </div>
@@ -1007,7 +1038,7 @@ function UserMenu({
         type="button"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        aria-label={`Kontomeny för ${displayName}`}
+        aria-label={t(`Kontomeny för ${displayName}`, `Account menu for ${displayName}`)}
         onClick={() => setOpen((v) => !v)}
         className={cn(
           "flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-white/5",
@@ -1017,7 +1048,7 @@ function UserMenu({
       >
         <Avatar name={displayName} size={32} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-ink">{user.name || "Mitt konto"}</span>
+          <span className="block truncate text-sm font-medium text-ink">{user.name || t("Mitt konto", "My account")}</span>
           <span className="block truncate text-xs text-ink-muted">{user.email}</span>
         </span>
         <ChevronUp

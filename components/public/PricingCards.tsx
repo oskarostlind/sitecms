@@ -89,7 +89,7 @@ export function PricingCards({ compact = false, lang = "sv" }: { compact?: boole
             </ul>
             <div className="mt-6 flex-1" />
             <Link
-              href="/signup"
+              href={en ? "/signup?lang=en" : "/signup"}
               className={pillClassName({ variant: p.highlighted ? "primary" : "outline", size: "md", className: "w-full" })}
             >
               {en ? `Try free for ${TRIAL_DAYS} days` : `Prova ${TRIAL_DAYS} dagar gratis`}

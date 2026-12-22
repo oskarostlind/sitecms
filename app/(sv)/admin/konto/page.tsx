@@ -19,22 +19,26 @@ import {
   PageHeader,
   SubmitButton,
 } from "@/components/ui";
+import { LanguageSwitch } from "@/components/ui/LanguageSwitch";
+import { buttonClassName } from "@/components/ui/Button";
+import { getT } from "@/lib/ui-lang-server";
+import { tx, type UiText } from "@/lib/ui-lang";
 
-const ROLE_LABELS: Record<"admin" | "customer", string> = {
-  admin: "Administratör",
-  customer: "Kund",
+const ROLE_LABELS: Record<"admin" | "customer", UiText> = {
+  admin: tx("Administratör", "Administrator"),
+  customer: tx("Kund", "Customer"),
 };
 
-const ERROR_MESSAGES: Record<string, string> = {
-  missing: "Fyll i alla fält.",
-  short: "Det nya lösenordet måste vara minst 10 tecken.",
-  mismatch: "De nya lösenorden stämmer inte överens.",
-  "wrong-current": "Nuvarande lösenord är felaktigt.",
-  unknown: "Kunde inte hitta ditt konto. Försök logga in igen.",
-  "confirm-email": "Skriv din e-postadress exakt för att bekräfta att kontot ska avslutas.",
-  "last-owner": "Du är ensam ägare till minst en sajt. Lägg till en annan ägare eller ta bort sajten först.",
-  "last-admin": "Du är den sista administratören och kan inte avsluta kontot.",
-  "billing-cancel": "Ditt abonnemang kunde inte avslutas just nu, så kontot har inte tagits bort. Försök igen om en stund.",
+const ERROR_MESSAGES: Record<string, UiText> = {
+  missing: tx("Fyll i alla fält.", "Fill in all fields."),
+  short: tx("Det nya lösenordet måste vara minst 10 tecken.", "The new password must be at least 10 characters."),
+  mismatch: tx("De nya lösenorden stämmer inte överens.", "The new passwords do not match."),
+  "wrong-current": tx("Nuvarande lösenord är felaktigt.", "The current password is incorrect."),
+  unknown: tx("Kunde inte hitta ditt konto. Försök logga in igen.", "Could not find your account. Try logging in again."),
+  "confirm-email": tx("Skriv din e-postadress exakt för att bekräfta att kontot ska avslutas.", "Type your email address exactly to confirm that the account should be closed."),
+  "last-owner": tx("Du är ensam ägare till minst en sajt. Lägg till en annan ägare eller ta bort sajten först.", "You are the only owner of at least one site. Add another owner or delete the site first."),
+  "last-admin": tx("Du är den sista administratören och kan inte avsluta kontot.", "You are the last administrator and cannot close the account."),
+  "billing-cancel": tx("Ditt abonnemang kunde inte avslutas just nu, så kontot har inte tagits bort. Försök igen om en stund.", "Your subscription could not be cancelled right now, so the account has not been deleted. Try again in a moment."),
 };
 
 export default async function AccountPage({
@@ -42,6 +46,7 @@ export default async function AccountPage({
 }: {
   searchParams: Promise<{ error?: string; success?: string }>;
 }) {
+  const t = await getT();
   const { error, success } = await searchParams;
   const user = await requireUser();
   const [dbUser] = await db
@@ -53,16 +58,16 @@ export default async function AccountPage({
   const emailVerifiedAt = dbUser?.emailVerifiedAt ?? null;
 
   const errorMessage = error
-    ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.")
+    ? t(ERROR_MESSAGES[error] ?? tx("Något gick fel. Försök igen.", "Something went wrong. Try again."))
     : null;
 
   return (
     <div className="max-w-2xl space-y-6">
-      <PageHeader title="Mitt konto" description="Din kontoinformation och lösenord." />
+      <PageHeader title={t("Mitt konto", "My account")} description={t("Din kontoinformation och lösenord.", "Your account details and password.")} />
 
       <Card>
         <CardHeader>
-          <CardTitle>Kontoinformation</CardTitle>
+          <CardTitle>{t("Kontoinformation", "Account details")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex items-center gap-4">
@@ -74,28 +79,28 @@ export default async function AccountPage({
           </div>
           <dl className="mt-4 divide-y divide-neutral-100 border-t border-neutral-100 text-sm">
             <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="text-neutral-500">Roll</dt>
+              <dt className="text-neutral-500">{t("Roll", "Role")}</dt>
               <dd>
-                <Badge tone={user.role === "admin" ? "brand" : "neutral"}>{ROLE_LABELS[user.role]}</Badge>
+                <Badge tone={user.role === "admin" ? "brand" : "neutral"}>{t(ROLE_LABELS[user.role])}</Badge>
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 py-3">
-              <dt className="text-neutral-500">E-post</dt>
+              <dt className="text-neutral-500">{t("E-post", "Email")}</dt>
               <dd>
                 {emailVerifiedAt ? (
-                  <Badge tone="success" dot title={`Bekräftad ${formatDate(emailVerifiedAt)}`}>
-                    Bekräftad
+                  <Badge tone="success" dot title={t(`Bekräftad ${formatDate(emailVerifiedAt)}`, `Confirmed ${formatDate(emailVerifiedAt, "en")}`)}>
+                    {t("Bekräftad", "Confirmed")}
                   </Badge>
                 ) : (
                   <Badge tone="warning" dot>
-                    Ej bekräftad
+                    {t("Ej bekräftad", "Not confirmed")}
                   </Badge>
                 )}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-4 pt-3">
-              <dt className="text-neutral-500">Lösenord</dt>
-              <dd className="text-neutral-700">{hasPassword ? "Valt" : "Inget lösenord ännu"}</dd>
+              <dt className="text-neutral-500">{t("Lösenord", "Password")}</dt>
+              <dd className="text-neutral-700">{hasPassword ? t("Valt", "Set") : t("Inget lösenord ännu", "No password yet")}</dd>
             </div>
           </dl>
         </CardContent>
@@ -103,18 +108,21 @@ export default async function AccountPage({
 
       <Card>
         <CardHeader>
-          <CardTitle>{hasPassword ? "Byt lösenord" : "Välj ett lösenord"}</CardTitle>
+          <CardTitle>{hasPassword ? t("Byt lösenord", "Change password") : t("Välj ett lösenord", "Choose a password")}</CardTitle>
           <CardDescription>
             {hasPassword
-              ? "Ange ditt nuvarande lösenord och ditt nya lösenord."
-              : "Du loggar in med Google eller via en inbjudan. Välj ett lösenord om du även vill kunna logga in med e-post och lösenord."}
+              ? t("Ange ditt nuvarande lösenord och ditt nya lösenord.", "Enter your current password and your new password.")
+              : t(
+                  "Du loggar in med Google eller via en inbjudan. Välj ett lösenord om du även vill kunna logga in med e-post och lösenord.",
+                  "You log in with Google or via an invitation. Choose a password if you also want to be able to log in with email and password.",
+                )}
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form action={changePasswordAction} className="space-y-4">
             <input type="email" name="username" autoComplete="username" value={user.email} readOnly hidden />
             {hasPassword ? (
-              <Field htmlFor="currentPassword" label="Nuvarande lösenord" required>
+              <Field htmlFor="currentPassword" label={t("Nuvarande lösenord", "Current password")} required>
                 <Input
                   id="currentPassword"
                   name="currentPassword"
@@ -128,7 +136,7 @@ export default async function AccountPage({
               <input type="hidden" name="currentPassword" value="-" />
             )}
 
-            <Field htmlFor="newPassword" label="Nytt lösenord" required hint="Minst 10 tecken.">
+            <Field htmlFor="newPassword" label={t("Nytt lösenord", "New password")} required hint={t("Minst 10 tecken.", "At least 10 characters.")}>
               <Input
                 id="newPassword"
                 name="newPassword"
@@ -139,7 +147,7 @@ export default async function AccountPage({
               />
             </Field>
 
-            <Field htmlFor="confirmPassword" label="Upprepa nytt lösenord" required>
+            <Field htmlFor="confirmPassword" label={t("Upprepa nytt lösenord", "Repeat new password")} required>
               <Input
                 id="confirmPassword"
                 name="confirmPassword"
@@ -151,27 +159,40 @@ export default async function AccountPage({
             </Field>
 
             {errorMessage ? <Alert tone="danger">{errorMessage}</Alert> : null}
-            {success ? <Alert tone="success">Lösenordet har sparats.</Alert> : null}
+            {success ? <Alert tone="success">{t("Lösenordet har sparats.", "The password has been saved.")}</Alert> : null}
 
-            <SubmitButton pendingText="Sparar…">{hasPassword ? "Spara nytt lösenord" : "Spara lösenord"}</SubmitButton>
+            <SubmitButton pendingText={t("Sparar…", "Saving…")}>{hasPassword ? t("Spara nytt lösenord", "Save new password") : t("Spara lösenord", "Save password")}</SubmitButton>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          {/* Rubriken är tvåspråkig så att den hittas oavsett valt språk. ui-lang-ok */}
+          <CardTitle>Språk / Language</CardTitle>
+          <CardDescription>{t("Språket i panelen och i mejlen till dig.", "The language of the panel and of the emails we send you.")}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LanguageSwitch className={buttonClassName({ variant: "secondary", size: "sm" })} />
         </CardContent>
       </Card>
 
       <Card className="border-red-200">
         <CardHeader>
-          <CardTitle>Avsluta kontot</CardTitle>
+          <CardTitle>{t("Avsluta kontot", "Close account")}</CardTitle>
           <CardDescription>
-            Tar bort ditt konto och dina medlemskap. Sajter du är ensam ägare till måste först få en annan
-            ägare eller tas bort.
+            {t(
+              "Tar bort ditt konto och dina medlemskap. Sajter du är ensam ägare till måste först få en annan ägare eller tas bort.",
+              "Deletes your account and your memberships. Sites where you are the only owner must first get another owner or be deleted.",
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={closeAccountAction} className="flex flex-wrap items-end gap-3" aria-label="Avsluta kontot">
-            <Field htmlFor="confirmEmail" label="Skriv din e-postadress för att bekräfta" className="min-w-[240px] flex-1">
+          <form action={closeAccountAction} className="flex flex-wrap items-end gap-3" aria-label={t("Avsluta kontot", "Close account")}>
+            <Field htmlFor="confirmEmail" label={t("Skriv din e-postadress för att bekräfta", "Type your email address to confirm")} className="min-w-[240px] flex-1">
               <Input id="confirmEmail" name="confirmEmail" type="email" required autoComplete="off" placeholder={user.email} />
             </Field>
-            <ConfirmButton confirmText="Avsluta ditt konto permanent?">Avsluta kontot</ConfirmButton>
+            <ConfirmButton confirmText={t("Avsluta ditt konto permanent?", "Close your account permanently?")}>{t("Avsluta kontot", "Close account")}</ConfirmButton>
           </form>
         </CardContent>
       </Card>

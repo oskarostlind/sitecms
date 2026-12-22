@@ -26,12 +26,14 @@ import { ChangeList } from "@/components/admin/DraftBar";
 import { ConfirmButton } from "@/components/content/ConfirmButton";
 import { formatDateTime, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { getT } from "@/lib/ui-lang-server";
+import { tx, type UiText } from "@/lib/ui-lang";
 import { Alert, Badge, Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyState, PageHeader } from "@/components/ui";
 
-const ERRORS: Record<string, string> = {
-  "not-found": "Versionen eller innehållet finns inte längre.",
-  invalid: "Versionen går inte att läsa.",
-  conflict: "Någon annan sparade samtidigt. Försök igen.",
+const ERRORS: Record<string, UiText> = {
+  "not-found": tx("Versionen eller innehållet finns inte längre.", "The version or the content no longer exists."),
+  invalid: tx("Versionen går inte att läsa.", "The version can't be read."),
+  conflict: tx("Någon annan sparade samtidigt. Försök igen.", "Someone else saved at the same time. Try again."),
 };
 
 /**
@@ -55,6 +57,7 @@ export default async function HistoryPage({
   const { typ, id, version, restored, error, locale: rawLocale } = await searchParams;
   if (!isEntityType(typ) || !id) notFound();
   const type: EntityType = typ;
+  const t = await getT();
 
   // Språket: '' = standardspråket (lib/i18n/locale-key.ts), annars översättningens historik.
   const settings = rawLocale ? await getSiteLocaleSettings(siteId) : null;
@@ -65,7 +68,7 @@ export default async function HistoryPage({
 
   await publishDueLazily(siteId);
   const ref = { siteId, type, entityId: id, locale: storedLocale };
-  const live = await loadLive(ref);
+  const live = await loadLive(ref, t);
   if (!live) notFound();
 
   const [revisions, draftMode, draft] = await Promise.all([listRevisions(ref), getDraftMode(siteId), getDraft(ref)]);
@@ -78,7 +81,7 @@ export default async function HistoryPage({
     const labels = new Map(live.collection.fields.map((f) => [f.key, f.label?.trim() || f.key]));
     labelFor = (change) => {
       if (labels.has(change.field)) return labels.get(change.field)!;
-      if (change.field.endsWith(".alt") && labels.has(change.field.slice(0, -4))) return `${labels.get(change.field.slice(0, -4))} (alt-text)`;
+      if (change.field.endsWith(".alt") && labels.has(change.field.slice(0, -4))) return t(`${labels.get(change.field.slice(0, -4))} (alt-text)`, `${labels.get(change.field.slice(0, -4))} (alt text)`);
       return change.label;
     };
   }
@@ -88,7 +91,7 @@ export default async function HistoryPage({
     labelFor = (change) => {
       const match = /^services\.([^.]+)\./.exec(change.field);
       const title = match ? titles.get(match[1]) : undefined;
-      return title ? change.label.replace(/^Tjänst/, title) : change.label;
+      return title ? change.label.replace(new RegExp(`^${t("Tjänst", "Service")}`), title) : change.label;
     };
   }
   if (type === "page") {
@@ -96,12 +99,12 @@ export default async function HistoryPage({
       .select({ key: blocks.key, label: blocks.label })
       .from(blocks)
       .where(and(eq(blocks.pageId, id), eq(blocks.siteId, siteId)));
-    const labels = new Map(rows.map((r) => [r.key, r.label ?? fieldLabel(r.key)]));
+    const labels = new Map(rows.map((r) => [r.key, r.label ?? fieldLabel(t, r.key)]));
     labelFor = (change) => {
       const isAlt = change.field.endsWith(".alt") && !labels.has(change.field);
       const key = isAlt ? change.field.slice(0, -4) : change.field;
       const base = labels.get(key) ?? key;
-      return isAlt ? `${base} (alt-text)` : base;
+      return isAlt ? t(`${base} (alt-text)`, `${base} (alt text)`) : base;
     };
   }
 
@@ -111,7 +114,7 @@ export default async function HistoryPage({
       ? mergePageDraft(live.data as PageData, selected.data as PageData)
       : selected?.data ?? null;
   const changes = restoredData
-    ? diffContentData(type, storedLocale, live.data, restoredData).map((change) => ({ ...change, label: labelFor(change) }))
+    ? diffContentData(type, storedLocale, live.data, restoredData, t).map((change) => ({ ...change, label: labelFor(change) }))
     : [];
 
   let seoId: string | null = null;
@@ -134,33 +137,36 @@ export default async function HistoryPage({
   return (
     <div className="max-w-5xl">
       <PageHeader
-        title={`Historik: ${live.title}`}
-        description={`${ENTITY_TYPE_LABELS[type]}${localeCode ? ` · ${localeLabel(localeCode).toLowerCase()}` : ""} · varje publicering sparas som en version. De 50 senaste och allt från de senaste 90 dagarna finns kvar.`}
-        breadcrumbs={[...(back ? [{ label: live.title, href: back }] : []), { label: "Historik" }]}
+        title={t(`Historik: ${live.title}`, `History: ${live.title}`)}
+        description={t(
+          `${t(ENTITY_TYPE_LABELS[type])}${localeCode ? ` · ${localeLabel(localeCode, t.lang).toLowerCase()}` : ""} · varje publicering sparas som en version. De 50 senaste och allt från de senaste 90 dagarna finns kvar.`,
+          `${t(ENTITY_TYPE_LABELS[type])}${localeCode ? ` · ${localeLabel(localeCode, t.lang)}` : ""} · every publication is saved as a version. The latest 50 and everything from the last 90 days are kept.`,
+        )}
+        breadcrumbs={[...(back ? [{ label: live.title, href: back }] : []), { label: t("Historik", "History") }]}
       />
 
       <div className="mb-6 space-y-3">
         {restored === "draft" ? (
-          <Alert tone="success" title="Versionen är återställd som utkast">
-            Den syns inte på sajten förrän du publicerar utkastet.{" "}
+          <Alert tone="success" title={t("Versionen är återställd som utkast", "Version restored as a draft")}>
+            {t("Den syns inte på sajten förrän du publicerar utkastet.", "It won't appear on the site until you publish the draft.")}{" "}
             {back ? (
               <Link href={back} className="font-medium underline underline-offset-2">
-                Gå till utkastet
+                {t("Gå till utkastet", "Go to the draft")}
               </Link>
             ) : null}
           </Alert>
         ) : restored === "direct" ? (
-          <Alert tone="success" title="Versionen är återställd">
-            Den syns på sajten inom några sekunder.
+          <Alert tone="success" title={t("Versionen är återställd", "Version restored")}>
+            {t("Den syns på sajten inom några sekunder.", "It will appear on the site within a few seconds.")}
           </Alert>
         ) : null}
-        {error ? <Alert tone="danger">{ERRORS[error] ?? "Något gick fel. Försök igen."}</Alert> : null}
+        {error ? <Alert tone="danger">{t(ERRORS[error] ?? tx("Något gick fel. Försök igen.", "Something went wrong. Try again."))}</Alert> : null}
         {draft ? (
           <Alert tone="warning">
-            Det finns ett opublicerat utkast.{" "}
+            {t("Det finns ett opublicerat utkast.", "There is an unpublished draft.")}{" "}
             {draftMode
-              ? "Återställer du en version ersätts utkastet (och en schemaläggning tas bort)."
-              : "Återställer du en version publiceras den direkt; utkastet ligger kvar."}
+              ? t("Återställer du en version ersätts utkastet (och en schemaläggning tas bort).", "Restoring a version replaces the draft (and removes any schedule).")
+              : t("Återställer du en version publiceras den direkt; utkastet ligger kvar.", "Restoring a version publishes it straight away; the draft is kept.")}
           </Alert>
         ) : null}
       </div>
@@ -168,8 +174,8 @@ export default async function HistoryPage({
       {revisions.length === 0 ? (
         <EmptyState
           icon={<History />}
-          title="Ingen historik ännu"
-          description="Historiken börjar när innehållet sparas eller publiceras första gången."
+          title={t("Ingen historik ännu", "No history yet")}
+          description={t("Historiken börjar när innehållet sparas eller publiceras första gången.", "History starts when the content is saved or published for the first time.")}
         />
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -191,12 +197,12 @@ export default async function HistoryPage({
                     >
                       <span className="flex items-center justify-between gap-2">
                         <span className={cn("font-medium", active ? "text-brand-700" : "text-neutral-900")}>
-                          {REVISION_KIND_LABELS[rev.kind]}
+                          {t(REVISION_KIND_LABELS[rev.kind])}
                         </span>
-                        {index === 0 ? <Badge tone="success">Nu</Badge> : null}
+                        {index === 0 ? <Badge tone="success">{t("Nu", "Now")}</Badge> : null}
                       </span>
-                      <span className="mt-0.5 block text-xs text-neutral-500" title={formatDateTime(rev.createdAt)}>
-                        {relativeTime(rev.createdAt)} · {rev.createdByEmail ?? "systemet"}
+                      <span className="mt-0.5 block text-xs text-neutral-500" title={formatDateTime(rev.createdAt, t.lang)}>
+                        {relativeTime(rev.createdAt, undefined, t.lang)} · {rev.createdByEmail ?? t("systemet", "system")}
                       </span>
                     </Link>
                   </li>
@@ -217,37 +223,37 @@ export default async function HistoryPage({
                         data-testid="history-restore"
                         confirmText={
                           draftMode
-                            ? "Återställa den här versionen? Den blir ett utkast som du publicerar när du är klar."
-                            : "Återställa den här versionen? Den publiceras på sajten direkt."
+                            ? t("Återställa den här versionen? Den blir ett utkast som du publicerar när du är klar.", "Restore this version? It becomes a draft that you publish when you're ready.")
+                            : t("Återställa den här versionen? Den publiceras på sajten direkt.", "Restore this version? It will be published to the site straight away.")
                         }
                       >
-                        Återställ den här versionen
+                        {t("Återställ den här versionen", "Restore this version")}
                       </ConfirmButton>
                     </form>
                   )
                 }
               >
                 <CardTitle>
-                  {REVISION_KIND_LABELS[selected.kind]} {formatDateTime(selected.createdAt)}
+                  {t(REVISION_KIND_LABELS[selected.kind])} {formatDateTime(selected.createdAt, t.lang)}
                 </CardTitle>
                 <CardDescription>
                   {isLatest
-                    ? "Det här är versionen som är publicerad nu."
+                    ? t("Det här är versionen som är publicerad nu.", "This is the version that is published now.")
                     : draftMode
-                      ? "Jämfört med det som är publicerat nu. Återställer du blir versionen ett utkast."
-                      : "Jämfört med det som är publicerat nu. Återställer du publiceras versionen direkt."}
+                      ? t("Jämfört med det som är publicerat nu. Återställer du blir versionen ett utkast.", "Compared with what is published now. If you restore it, the version becomes a draft.")
+                      : t("Jämfört med det som är publicerat nu. Återställer du publiceras versionen direkt.", "Compared with what is published now. If you restore it, the version is published straight away.")}
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 {selected.data ? (
                   <ChangeList
                     changes={changes}
-                    beforeLabel="Publicerat nu"
-                    afterLabel="Den här versionen"
-                    emptyText={isLatest ? "Inga skillnader – det här är det som syns på sajten." : "Den här versionen är likadan som det som är publicerat nu."}
+                    beforeLabel={t("Publicerat nu", "Published now")}
+                    afterLabel={t("Den här versionen", "This version")}
+                    emptyText={isLatest ? t("Inga skillnader – det här är det som syns på sajten.", "No differences – this is what appears on the site.") : t("Den här versionen är likadan som det som är publicerat nu.", "This version is the same as what is published now.")}
                   />
                 ) : (
-                  <p className="text-sm text-neutral-500">Versionen går inte att läsa.</p>
+                  <p className="text-sm text-neutral-500">{t("Versionen går inte att läsa.", "The version can't be read.")}</p>
                 )}
               </CardContent>
             </Card>

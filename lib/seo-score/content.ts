@@ -7,6 +7,15 @@
  */
 
 import { markdownToPlainText } from "@/lib/markdown";
+import {
+  DESCRIPTION_MAX,
+  DESCRIPTION_MIN,
+  findingText,
+  STALE_POSTS_DAYS,
+  THIN_CONTENT_WORDS,
+  TITLE_MAX,
+  TITLE_MIN,
+} from "./finding-text";
 import type { ContentResult, Finding, FindingSeverity } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -56,12 +65,7 @@ export type ContentInput = {
 // Gränsvärden
 // ---------------------------------------------------------------------------
 
-export const TITLE_MIN = 30;
-export const TITLE_MAX = 60;
-export const DESCRIPTION_MIN = 70;
-export const DESCRIPTION_MAX = 155;
-export const THIN_CONTENT_WORDS = 300;
-export const STALE_POSTS_DAYS = 90;
+export { DESCRIPTION_MAX, DESCRIPTION_MIN, STALE_POSTS_DAYS, THIN_CONTENT_WORDS, TITLE_MAX, TITLE_MIN };
 
 /** Slugar som alla betyder startsidan. */
 const HOME_SLUGS = new Set(["", "/", "home", "start"]);
@@ -97,11 +101,6 @@ function severityFor(maxPoints: number): FindingSeverity {
   return "low";
 }
 
-/** "1 sida" / "3 sidor" — svensk singular/plural. */
-function plural(count: number, singular: string, pluralForm: string): string {
-  return `${count} ${count === 1 ? singular : pluralForm}`;
-}
-
 function toTime(value: Date | string | null): number | null {
   if (!value) return null;
   const time = value instanceof Date ? value.getTime() : new Date(value).getTime();
@@ -110,8 +109,6 @@ function toTime(value: Date | string | null): number | null {
 
 type RuleHit = {
   id: string;
-  title: string;
-  detail?: string;
   href?: string;
   count?: number;
   /** Poäng per träff. */
@@ -126,10 +123,15 @@ function toFinding(hit: RuleHit): Finding {
   const finding: Finding = {
     id: hit.id,
     severity: severityFor(hit.cap),
-    title: hit.title,
+    title: "",
     points,
   };
-  if (hit.detail) finding.detail = hit.detail;
+  // Lagras på svenska; localizeFinding översätter vid visning.
+  const text = findingText(hit.id, hit.count);
+  if (text) {
+    finding.title = text.title[0];
+    finding.detail = text.detail[0];
+  }
   if (hit.href) finding.href = hit.href;
   if (hit.count !== undefined) finding.count = hit.count;
   return finding;
@@ -150,8 +152,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (titleMissing.length > 0) {
     hits.push({
       id: "seo.title.missing",
-      title: `${plural(titleMissing.length, "sida", "sidor")} saknar SEO-titel`,
-      detail: "Titeln är det Google visar som rubrik i sökresultatet.",
       href: titleMissing.length === 1 ? `/seo/${titleMissing[0].id}` : "/seo",
       count: titleMissing.length,
       perHit: 6,
@@ -168,11 +168,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (titleLength.length > 0) {
     hits.push({
       id: "seo.title.length",
-      title:
-        titleLength.length === 1
-          ? "1 sida har en SEO-titel med fel längd"
-          : `${titleLength.length} sidor har SEO-titlar med fel längd`,
-      detail: `Titeln bör vara ${TITLE_MIN}–${TITLE_MAX} tecken så att den inte klipps i Google.`,
       href: titleLength.length === 1 ? `/seo/${titleLength[0].id}` : "/seo",
       count: titleLength.length,
       perHit: 2,
@@ -185,8 +180,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (descriptionMissing.length > 0) {
     hits.push({
       id: "seo.description.missing",
-      title: `${plural(descriptionMissing.length, "sida", "sidor")} saknar SEO-beskrivning`,
-      detail: "Beskrivningen är texten under rubriken i Google och avgör om folk klickar.",
       href: "/seo",
       count: descriptionMissing.length,
       perHit: 6,
@@ -203,11 +196,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (descriptionLength.length > 0) {
     hits.push({
       id: "seo.description.length",
-      title:
-        descriptionLength.length === 1
-          ? "1 sida har en SEO-beskrivning med fel längd"
-          : `${descriptionLength.length} sidor har SEO-beskrivningar med fel längd`,
-      detail: `Beskrivningen bör vara ${DESCRIPTION_MIN}–${DESCRIPTION_MAX} tecken.`,
       href: descriptionLength.length === 1 ? `/seo/${descriptionLength[0].id}` : "/seo",
       count: descriptionLength.length,
       perHit: 2,
@@ -229,11 +217,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (duplicates > 0) {
     hits.push({
       id: "seo.title.duplicate",
-      title:
-        duplicates === 1
-          ? "1 sida har samma SEO-titel som en annan sida"
-          : `${duplicates} sidor har samma SEO-titel som andra sidor`,
-      detail: "Varje sida bör ha en egen titel så att Google kan skilja dem åt.",
       href: "/seo",
       count: duplicates,
       perHit: 4,
@@ -247,8 +230,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (uncovered.length > 0) {
     hits.push({
       id: "seo.pages.uncovered",
-      title: `${plural(uncovered.length, "sida", "sidor")} saknar SEO-inställningar`,
-      detail: "Sidor utan titel och beskrivning får Googles egna gissningar i sökresultatet.",
       href: "/seo",
       count: uncovered.length,
       perHit: 4,
@@ -261,8 +242,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (homeRow && isBlank(homeRow.ogImage)) {
     hits.push({
       id: "seo.ogimage.missing",
-      title: "Startsidan saknar delningsbild (og-bild)",
-      detail: "Bilden visas när sajten delas på sociala medier och i meddelanden.",
       href: `/seo/${homeRow.id}`,
       perHit: 4,
       cap: 4,
@@ -285,8 +264,6 @@ export function scoreContent(input: ContentInput): ContentResult {
     const pageIds = [...altMissingPages.keys()];
     hits.push({
       id: "images.alt.missing",
-      title: `${plural(altMissing, "bild", "bilder")} saknar beskrivning (alt-text)`,
-      detail: "Alt-texten hjälper Google att förstå bilden och läses upp för den som inte ser den.",
       href: pageIds.length === 1 ? `/pages/${pageIds[0]}` : "/pages",
       count: altMissing,
       perHit: 2,
@@ -301,11 +278,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (coverAltMissing.length > 0) {
     hits.push({
       id: "posts.cover.alt.missing",
-      title:
-        coverAltMissing.length === 1
-          ? "1 inlägg har en omslagsbild utan alt-text"
-          : `${coverAltMissing.length} inlägg har omslagsbilder utan alt-text`,
-      detail: "Beskriv vad omslagsbilden visar så att den räknas i bildsök.",
       href: coverAltMissing.length === 1 ? `/posts/${coverAltMissing[0].id}` : "/posts",
       count: coverAltMissing.length,
       perHit: 1,
@@ -324,8 +296,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (thinPages.length > 0) {
     hits.push({
       id: "content.thin",
-      title: `${plural(thinPages.length, "sida", "sidor")} har lite text (under ${THIN_CONTENT_WORDS} ord)`,
-      detail: "Sidor med mer beskrivande text rankar bättre och svarar på fler sökningar.",
       href: thinPages.length === 1 ? `/pages/${thinPages[0].id}` : "/pages",
       count: thinPages.length,
       perHit: 3,
@@ -337,8 +307,6 @@ export function scoreContent(input: ContentInput): ContentResult {
   if (input.posts.length === 0) {
     hits.push({
       id: "posts.none",
-      title: "Sajten har inga inlägg ännu",
-      detail: "Nyheter och projekt ger Google nytt innehåll att indexera.",
       href: "/posts/new",
       perHit: 3,
       cap: 3,
@@ -353,8 +321,6 @@ export function scoreContent(input: ContentInput): ContentResult {
     if (!recent) {
       hits.push({
         id: "posts.stale",
-        title: `Inget inlägg publicerat de senaste ${STALE_POSTS_DAYS} dagarna`,
-        detail: "Regelbundna inlägg visar Google att sajten lever.",
         href: "/posts/new",
         perHit: 5,
         cap: 5,

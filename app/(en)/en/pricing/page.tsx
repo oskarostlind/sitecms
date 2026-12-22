@@ -131,8 +131,8 @@ export default function PricingPage() {
 
           <TrialCta
             title="Try it on a real customer site"
-            text={`${TRIAL_DAYS} days, every feature and no card. Connect a site with one command and invite the customer. The panel is in Swedish.`}
-            primary={{ href: "/signup", label: t.trial }}
+            text={`${TRIAL_DAYS} days, every feature and no card. Connect a site with one command and invite the customer. The panel is in Swedish or English.`}
+            primary={{ href: "/signup?lang=en", label: t.trial }}
             secondary={{ href: "/en/docs", label: "Read the docs" }}
           />
 

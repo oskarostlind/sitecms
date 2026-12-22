@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { webhookText } from "@/lib/webhook-text";
 import { notFound } from "next/navigation";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import {
@@ -26,8 +27,10 @@ import type { Capability } from "@/lib/permissions";
 import { describeActivity } from "@/lib/audit-labels";
 import { formatDateTime, formatNumber, relativeTime } from "@/lib/format";
 import { displayDomain, siteUrl } from "@/lib/site-url";
+import { getT } from "@/lib/ui-lang-server";
 import { getTrafficSummary, type TrafficSummary } from "@/lib/traffic";
 import { getLatestSeoScore, getSeoScoreOrLive, type ScoreOrLive } from "@/lib/seo-score";
+import { localizeFinding } from "@/lib/seo-score/finding-text";
 import { Sparkline } from "@/components/admin/Sparkline";
 import { scoreTextClass } from "@/components/admin/ScoreRing";
 import { DraftBadge } from "@/components/admin/DraftBadge";
@@ -84,12 +87,13 @@ export default async function SiteOverviewPage({
   const { error } = await searchParams;
   const access = await requireSiteAccessDetails(siteId);
   const { isOwner } = access;
+  const t = await getT();
   const canTraffic = hasPermission(access, "traffic.view");
   const canSeo = hasPermission(access, "seo.edit");
   // Publicerar förfallna schemalagda utkast först (lat publicering, fas 1).
   // Fas 4: bara utkast för enheter rollen får redigera, och begäranden den får publicera.
   const unpublished = await filterEntityItems(siteId, access, await getDraftOverview(siteId));
-  const pendingRequests = await listPendingPublishRequests(siteId, access);
+  const pendingRequests = await listPendingPublishRequests(siteId, access, t);
 
   const [
     [site],
@@ -196,18 +200,25 @@ export default async function SiteOverviewPage({
   // och en varning när senaste webhooken misslyckades. Redaktörer ser bara en
   // neutral rad, och bara när webhooken faktiskt misslyckats.
   const hasRevalidateUrl = Boolean(site.revalidateUrl?.trim());
+  const webhookError = (site.lastWebhookError?.trim() ? webhookText(site.lastWebhookError.trim(), t) : "") || t("okänt fel.", "unknown error.");
   const webhookFailed = hasRevalidateUrl && site.lastWebhookStatus === "failed";
   const ownerDeliveryNotice: { tone: "info" | "warning"; text: string } | null = !isOwner
     ? null
     : !hasRevalidateUrl
       ? {
           tone: "info",
-          text: "Ingen revalidate-URL är inställd — ändringar visas på sajten först när den hämtar nytt innehåll eller byggs om.",
+          text: t(
+            "Ingen revalidate-URL är inställd — ändringar visas på sajten först när den hämtar nytt innehåll eller byggs om.",
+            "No revalidate URL is set — changes won't appear on the site until it fetches new content or is rebuilt.",
+          ),
         }
       : webhookFailed
         ? {
             tone: "warning",
-            text: `Senaste uppdateringen nådde inte sajten: ${site.lastWebhookError?.trim() || "okänt fel."}`,
+            text: t(
+              `Senaste uppdateringen nådde inte sajten: ${webhookError}`,
+              `The latest update didn't reach the site: ${webhookError}`,
+            ),
           }
         : null;
   const showEditorDelayNote = !isOwner && webhookFailed;
@@ -218,6 +229,8 @@ export default async function SiteOverviewPage({
   const visitors7 = traffic?.visitors ?? 0;
   const score = seoScore?.score ?? null;
 
+  const visitorsLabel = t("Besökare 7 dagar", "Visitors, 7 days");
+  const seoScoreLabel = t("SEO-poäng", "SEO score");
   const stats: {
     label: string;
     value: React.ReactNode;
@@ -226,28 +239,31 @@ export default async function SiteOverviewPage({
     icon: LucideIcon;
     extra?: React.ReactNode;
   }[] = [
-    { label: "Sidor", value: pagesCount, href: `${base}/pages`, icon: FileText },
+    { label: t("Sidor", "Pages"), value: pagesCount, href: `${base}/pages`, icon: FileText },
     {
-      label: "Inlägg",
+      label: t("Inlägg", "Posts"),
       value: publishedCount + draftCount,
-      hint: `${publishedCount} publicerade · ${draftCount} utkast`,
+      hint: t(
+        `${publishedCount} publicerade · ${draftCount} utkast`,
+        `${publishedCount} published · ${draftCount} ${draftCount === 1 ? "draft" : "drafts"}`,
+      ),
       href: `${base}/posts`,
       icon: Newspaper,
     },
-    { label: "Tjänster", value: servicesCount, href: `${base}/services`, icon: BriefcaseBusiness },
+    { label: t("Tjänster", "Services"), value: servicesCount, href: `${base}/services`, icon: BriefcaseBusiness },
     { label: "Media", value: mediaCount, href: `${base}/media`, icon: ImageIcon },
     {
-      label: "Besökare 7 dagar",
-      value: traffic?.hasData ? formatNumber(visitors7) : <span className="text-neutral-400">–</span>,
-      hint: traffic?.hasData ? undefined : "Mätning inte igång",
+      label: visitorsLabel,
+      value: traffic?.hasData ? formatNumber(visitors7, t.lang) : <span className="text-neutral-400">–</span>,
+      hint: traffic?.hasData ? undefined : t("Mätning inte igång", "Tracking not started"),
       href: `${base}/seo`,
       icon: TrendingUp,
       extra: traffic?.hasData ? (
-        <Sparkline points={visitorSeries} ariaLabel="Besökare per dag, senaste 7 dagarna" className="mt-2 h-8 w-full" />
+        <Sparkline points={visitorSeries} ariaLabel={t("Besökare per dag, senaste 7 dagarna", "Visitors per day, last 7 days")} className="mt-2 h-8 w-full" />
       ) : null,
     },
     {
-      label: "SEO-poäng",
+      label: seoScoreLabel,
       value:
         score === null ? (
           <span className="text-neutral-400">–</span>
@@ -259,9 +275,9 @@ export default async function SiteOverviewPage({
         ),
       hint:
         score === null
-          ? "Kunde inte räknas just nu"
+          ? t("Kunde inte räknas just nu", "Couldn't be calculated right now")
           : seoScore && !seoScore.stored
-            ? "Bara innehåll · Google mäts i natt"
+            ? t("Bara innehåll · Google mäts i natt", "Content only · Google is measured tonight")
             : undefined,
       href: `${base}/seo`,
       icon: Gauge,
@@ -277,7 +293,7 @@ export default async function SiteOverviewPage({
     todos.push({
       key: `finding:${topFinding.id}`,
       icon: Gauge,
-      text: topFinding.title,
+      text: localizeFinding(topFinding, t).title,
       href: topFinding.href ? `${base}${topFinding.href}` : `${base}/seo`,
     });
   }
@@ -287,8 +303,11 @@ export default async function SiteOverviewPage({
       icon: ImageOff,
       text:
         missingAltCount === 1
-          ? "1 bild saknar beskrivning (alt-text)"
-          : `${missingAltCount} bilder saknar beskrivning (alt-text)`,
+          ? t("1 bild saknar beskrivning (alt-text)", "1 image has no description (alt text)")
+          : t(
+              `${missingAltCount} bilder saknar beskrivning (alt-text)`,
+              `${missingAltCount} images have no description (alt text)`,
+            ),
       // Ligger alla på samma sida – gå direkt dit.
       href: missingAltRows.length === 1 ? `${base}/pages/${missingAltRows[0].pageId}` : `${base}/pages`,
     });
@@ -299,8 +318,8 @@ export default async function SiteOverviewPage({
       icon: Search,
       text:
         seoMissingCount === 1
-          ? "1 sida saknar SEO-beskrivning"
-          : `${seoMissingCount} sidor saknar SEO-beskrivning`,
+          ? t("1 sida saknar SEO-beskrivning", "1 page has no SEO description")
+          : t(`${seoMissingCount} sidor saknar SEO-beskrivning`, `${seoMissingCount} pages have no SEO description`),
       href: `${base}/seo`,
     });
   }
@@ -308,7 +327,10 @@ export default async function SiteOverviewPage({
     todos.push({
       key: "drafts",
       icon: FilePenLine,
-      text: draftCount === 1 ? "1 inlägg är ett opublicerat utkast" : `${draftCount} inlägg är opublicerade utkast`,
+      text:
+        draftCount === 1
+          ? t("1 inlägg är ett opublicerat utkast", "1 post is an unpublished draft")
+          : t(`${draftCount} inlägg är opublicerade utkast`, `${draftCount} posts are unpublished drafts`),
       href: `${base}/posts`,
     });
   }
@@ -320,16 +342,16 @@ export default async function SiteOverviewPage({
     return !required || required.some((c) => hasPermission(access, c));
   };
   const visibleStats = stats.filter((stat) =>
-    stat.label === "Besökare 7 dagar" ? canTraffic : stat.label === "SEO-poäng" ? canSeo : hrefAllowed(stat.href),
+    stat.label === visitorsLabel ? canTraffic : stat.label === seoScoreLabel ? canSeo : hrefAllowed(stat.href),
   );
   const visibleTodos = todos.filter((todo) => hrefAllowed(todo.href) && (!todo.key.startsWith("finding:") || canSeo));
 
   const quickLinks: { label: string; description: string; href: string; icon: LucideIcon }[] = [
-    { label: "Redigera sidor", description: "Ändra texter och bilder på hemsidan.", href: `${base}/pages`, icon: FileText },
-    { label: "Skriv ett inlägg", description: "Berätta om ett nytt projekt eller en nyhet.", href: `${base}/posts/new`, icon: PenLine },
-    { label: "Tjänster & priser", description: "Uppdatera vad du erbjuder och vad det kostar.", href: `${base}/services`, icon: BriefcaseBusiness },
-    { label: "SEO & Trafik", description: "Poäng, besökare och hur sidorna visas i Google.", href: `${base}/seo`, icon: Search },
-    { label: "Mediabibliotek", description: "Ladda upp och hantera bilder och filer.", href: `${base}/media`, icon: ImageIcon },
+    { label: t("Redigera sidor", "Edit pages"), description: t("Ändra texter och bilder på hemsidan.", "Change text and images on the website."), href: `${base}/pages`, icon: FileText },
+    { label: t("Skriv ett inlägg", "Write a post"), description: t("Berätta om ett nytt projekt eller en nyhet.", "Share a new project or some news."), href: `${base}/posts/new`, icon: PenLine },
+    { label: t("Tjänster & priser", "Services & prices"), description: t("Uppdatera vad du erbjuder och vad det kostar.", "Update what you offer and what it costs."), href: `${base}/services`, icon: BriefcaseBusiness },
+    { label: t("SEO & Trafik", "SEO & Traffic"), description: t("Poäng, besökare och hur sidorna visas i Google.", "Score, visitors and how the pages appear in Google."), href: `${base}/seo`, icon: Search },
+    { label: t("Mediabibliotek", "Media library"), description: t("Ladda upp och hantera bilder och filer.", "Upload and manage images and files."), href: `${base}/media`, icon: ImageIcon },
   ];
 
   return (
@@ -347,36 +369,36 @@ export default async function SiteOverviewPage({
             >
               <span className="truncate">{displayDomain(site.domain)}</span>
               <ExternalLink aria-hidden className="size-3.5 shrink-0" />
-              <span className="sr-only">(öppnas i ny flik)</span>
+              <span className="sr-only">{t("(öppnas i ny flik)", "(opens in a new tab)")}</span>
             </a>
           ) : (
-            <span className="italic text-neutral-400">Ingen domän angiven</span>
+            <span className="italic text-neutral-400">{t("Ingen domän angiven", "No domain set")}</span>
           )
         }
         actions={
           <>
             {hasPermission(access, "pages.edit") ? (
               <ButtonLink href={editStartHref} icon={<FileText />}>
-                Redigera startsidan
+                {t("Redigera startsidan", "Edit the home page")}
               </ButtonLink>
             ) : null}
             {hasPermission(access, "posts.edit") ? (
               <ButtonLink href={`${base}/posts/new`} variant="secondary" icon={<Plus />}>
-                Nytt inlägg
+                {t("Nytt inlägg", "New post")}
               </ButtonLink>
             ) : null}
           </>
         }
       />
 
-      {error === FORBIDDEN_PERMISSION_ERROR ? <Alert tone="danger">{FORBIDDEN_PERMISSION_MESSAGE}</Alert> : null}
+      {error === FORBIDDEN_PERMISSION_ERROR ? <Alert tone="danger">{t(FORBIDDEN_PERMISSION_MESSAGE)}</Alert> : null}
 
       {ownerDeliveryNotice ? (
         <Alert
           tone={ownerDeliveryNotice.tone}
           actions={
             <ButtonLink href={`${base}/integration#revalidate`} variant="secondary" size="sm">
-              Gå till integration
+              {t("Gå till integration", "Go to Integration")}
             </ButtonLink>
           }
         >
@@ -385,15 +407,20 @@ export default async function SiteOverviewPage({
       ) : showEditorDelayNote ? (
         <p className="flex items-center gap-2 text-sm text-neutral-500">
           <Info aria-hidden className="size-4 shrink-0 text-neutral-400" />
-          Det kan dröja innan ändringar syns på sajten.
+          {t("Det kan dröja innan ändringar syns på sajten.", "It may take a while before changes appear on the site.")}
         </p>
       ) : null}
 
       {pendingRequests.length > 0 ? (
         <Card data-testid="publish-requests">
           <CardHeader>
-            <CardTitle>Väntar på publicering</CardTitle>
-            <CardDescription>Utkast som någon utan publiceringsrätt har bett dig granska och publicera.</CardDescription>
+            <CardTitle>{t("Väntar på publicering", "Waiting to be published")}</CardTitle>
+            <CardDescription>
+              {t(
+                "Utkast som någon utan publiceringsrätt har bett dig granska och publicera.",
+                "Drafts that someone without publishing rights has asked you to review and publish.",
+              )}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ul className="divide-y divide-neutral-100">
@@ -406,14 +433,14 @@ export default async function SiteOverviewPage({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-neutral-800">{item.title}</span>
                     <span className="block text-xs text-neutral-500">
-                      Begärd av {item.requestedBy} ·{" "}
-                      <time dateTime={item.requestedAt.toISOString()} title={formatDateTime(item.requestedAt)}>
-                        {relativeTime(item.requestedAt)}
+                      {t("Begärd av", "Requested by")} {item.requestedBy} ·{" "}
+                      <time dateTime={item.requestedAt.toISOString()} title={formatDateTime(item.requestedAt, t.lang)}>
+                        {relativeTime(item.requestedAt, undefined, t.lang)}
                       </time>
                     </span>
                   </span>
                   <ButtonLink href={item.href} variant="secondary" size="sm">
-                    Granska
+                    {t("Granska", "Review")}
                   </ButtonLink>
                 </li>
               ))}
@@ -425,9 +452,12 @@ export default async function SiteOverviewPage({
       {unpublished.length > 0 ? (
         <Card data-testid="unpublished-changes">
           <CardHeader>
-            <CardTitle>Opublicerade ändringar</CardTitle>
+            <CardTitle>{t("Opublicerade ändringar", "Unpublished changes")}</CardTitle>
             <CardDescription>
-              Sparade utkast som inte syns på sajten än. Öppna dem för att publicera, schemalägga eller förkasta.
+              {t(
+                "Sparade utkast som inte syns på sajten än. Öppna dem för att publicera, schemalägga eller förkasta.",
+                "Saved drafts that aren't visible on the site yet. Open them to publish, schedule or discard.",
+              )}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -436,11 +466,11 @@ export default async function SiteOverviewPage({
                 <li key={`${item.type}:${item.entityId}:${item.locale}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 last:pb-0">
                   <span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-800">{item.title}</span>
                   <DraftBadge status={item.status} />
-                  <span className="text-xs text-neutral-500" title={formatDateTime(item.updatedAt)}>
-                    {relativeTime(item.updatedAt)}
+                  <span className="text-xs text-neutral-500" title={formatDateTime(item.updatedAt, t.lang)}>
+                    {relativeTime(item.updatedAt, undefined, t.lang)}
                   </span>
                   <ButtonLink href={item.href} variant="secondary" size="sm">
-                    Öppna
+                    {t("Öppna", "Open")}
                   </ButtonLink>
                 </li>
               ))}
@@ -486,14 +516,14 @@ export default async function SiteOverviewPage({
       {/* Förslag / att göra */}
       <Card>
         <CardHeader>
-          <CardTitle>Förslag</CardTitle>
-          <CardDescription>Små saker som gör hemsidan bättre.</CardDescription>
+          <CardTitle>{t("Förslag", "Suggestions")}</CardTitle>
+          <CardDescription>{t("Små saker som gör hemsidan bättre.", "Small things that make the website better.")}</CardDescription>
         </CardHeader>
         <CardContent>
           {visibleTodos.length === 0 ? (
             <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
               <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-600" />
-              Allt ser bra ut – inget att åtgärda just nu.
+              {t("Allt ser bra ut – inget att åtgärda just nu.", "Everything looks good – nothing to fix right now.")}
             </p>
           ) : (
             <ul className="divide-y divide-neutral-100">
@@ -509,7 +539,7 @@ export default async function SiteOverviewPage({
                     </span>
                     <span className="min-w-0 flex-1 text-sm text-neutral-800">{todo.text}</span>
                     <ButtonLink href={todo.href} variant="secondary" size="sm">
-                      Åtgärda
+                      {t("Åtgärda", "Fix")}
                     </ButtonLink>
                   </li>
                 );
@@ -523,11 +553,11 @@ export default async function SiteOverviewPage({
         {/* Senaste aktivitet */}
         <Card className="flex flex-col">
           <CardHeader>
-            <CardTitle>Senaste aktivitet</CardTitle>
+            <CardTitle>{t("Senaste aktivitet", "Recent activity")}</CardTitle>
           </CardHeader>
           <CardContent className="flex-1">
             {recentActivity.length === 0 ? (
-              <p className="text-sm text-neutral-500">Ingen aktivitet ännu.</p>
+              <p className="text-sm text-neutral-500">{t("Ingen aktivitet ännu.", "No activity yet.")}</p>
             ) : (
               <ul className="space-y-4">
                 {recentActivity.map((row) => {
@@ -536,12 +566,12 @@ export default async function SiteOverviewPage({
                     <li key={row.id} className="flex items-start gap-3">
                       <Avatar name={who} size={28} />
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm text-neutral-900 [overflow-wrap:anywhere]">{describeActivity(row)}</p>
+                        <p className="text-sm text-neutral-900 [overflow-wrap:anywhere]">{describeActivity(row, t)}</p>
                         <p className="mt-0.5 flex min-w-0 flex-wrap gap-x-1.5 text-xs text-neutral-500">
                           <span className="truncate">{who}</span>
                           <span aria-hidden>·</span>
-                          <time dateTime={new Date(row.createdAt).toISOString()} title={formatDateTime(row.createdAt)}>
-                            {relativeTime(row.createdAt)}
+                          <time dateTime={new Date(row.createdAt).toISOString()} title={formatDateTime(row.createdAt, t.lang)}>
+                            {relativeTime(row.createdAt, undefined, t.lang)}
                           </time>
                         </p>
                       </div>
@@ -556,7 +586,7 @@ export default async function SiteOverviewPage({
               href={`${base}/aktivitet`}
               className="inline-flex items-center gap-1 rounded-md text-sm font-medium text-brand-700 underline-offset-2 hover:text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2"
             >
-              Visa all aktivitet
+              {t("Visa all aktivitet", "View all activity")}
               <ChevronRight aria-hidden className="size-4" />
             </Link>
           </CardFooter>
@@ -565,7 +595,7 @@ export default async function SiteOverviewPage({
         {/* Snabbval */}
         <Card>
           <CardHeader>
-            <CardTitle>Snabbval</CardTitle>
+            <CardTitle>{t("Snabbval", "Quick links")}</CardTitle>
           </CardHeader>
           <CardContent className="px-2 pb-2 sm:px-3 sm:pb-3">
             <ul>
@@ -600,7 +630,7 @@ export default async function SiteOverviewPage({
         </Card>
       </div>
 
-      <p className="text-xs text-neutral-500">Senast uppdaterad {formatDateTime(lastUpdated)}</p>
+      <p className="text-xs text-neutral-500">{t("Senast uppdaterad", "Last updated")} {formatDateTime(lastUpdated, t.lang)}</p>
     </div>
   );
 }

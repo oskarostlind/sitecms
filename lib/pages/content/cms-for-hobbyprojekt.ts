@@ -96,7 +96,7 @@ const page: ContentPage = {
             "**Ni är flera som redigerar och ingen vill betala.** Gratisnivån gäller en person. Välj Decap CMS eller en gratisplan med fler platser.",
             "**Du vill drifta själv.** sitecms finns bara som tjänst. Payload, Strapi och Directus går att köra på egen server.",
             "**Du behöver GraphQL eller relationer mellan innehållstyper.** Det har sitecms inte.",
-            "**Den som redigerar läser inte svenska.** Panelen finns bara på svenska.",
+            "**Den som redigerar läser varken svenska eller engelska.** Panelen finns bara på de två språken.",
           ],
         },
         {

@@ -114,10 +114,10 @@ test("ägarsakerna är kontraktets och överlappar inte behörighetslistan", () 
 
 test("varje behörighet och ägarsak har svensk etikett och förklaring", () => {
   for (const key of PERMISSION_KEYS) {
-    assert.ok(PERMISSION_INFO[key].label.length > 3, key);
-    assert.ok(PERMISSION_INFO[key].description.length > 20, key);
+    assert.ok(PERMISSION_INFO[key].label[0].length > 3, key);
+    assert.ok(PERMISSION_INFO[key].description[0].length > 20, key);
   }
-  for (const cap of OWNER_CAPABILITIES) assert.ok(OWNER_CAPABILITY_LABELS[cap].length > 3, cap);
+  for (const cap of OWNER_CAPABILITIES) assert.ok(OWNER_CAPABILITY_LABELS[cap][0].length > 3, cap);
 });
 
 // ---------------------------------------------------------------------------

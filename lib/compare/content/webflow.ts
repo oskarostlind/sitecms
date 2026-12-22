@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Webflow eller sitecms? En visuell webbplatsbyggare med eget CMS mot ett CMS för en sajt byggd i kod: prismodell, redaktörer, språk och när Webflow passar.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Webflow om du vill designa och publicera sajten visuellt, med CMS, hosting och flera språk i samma verktyg. Välj sitecms om sajten är byggd i kod av en utvecklare, till exempel i Next.js eller Astro, och kunden bara ska ändra texter, bilder, nyheter och priser. Webflow är en visuell byggare med eget CMS, sitecms är ett CMS för en sajt som ligger i kod.",

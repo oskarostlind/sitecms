@@ -9,7 +9,7 @@ const entry: CompareEntry = {
   description:
     "Ska du bygga ett eget CMS till kundens Next.js-sajt eller använda ett färdigt? Vad som ingår, vad som underskattas och när det lönar sig att bygga själv.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Bygg eget om du har ett särskilt behov som inget färdigt system täcker, eller om CMS:et i sig är en del av det du säljer. Använd ett färdigt som sitecms om målet bara är att kunden ska kunna ändra texter, bilder och priser. Ett eget CMS är sällan svårt att starta men dyrt att underhålla.",

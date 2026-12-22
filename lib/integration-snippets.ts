@@ -10,7 +10,9 @@
  * next-typer — gör om det om du ändrar något.
  */
 
+import { EN_FRAMEWORK_REQUIRES } from "./en/facts";
 import { FRAMEWORKS } from "./site-facts";
+import type { UiLang } from "./ui-lang";
 
 export type SnippetContext = {
   /** Bas-URL till sitecms, utan avslutande snedstreck. */
@@ -141,6 +143,38 @@ export const INIT_STEPS: readonly string[] = [
   `skapar ${SNIPPET_FILES.config} — från strukturen som redan finns i sitecms, annars ett exempel`,
   'lägger till "prebuild": "sitecms-next sync" i package.json och synkar fälten direkt',
 ];
+
+/** INIT_STEPS på engelska (panelen på engelska). Samma ordning. */
+export const INIT_STEPS_EN: readonly string[] = [
+  "checks the key against sitecms and saves CMS_API_KEY in .env.local (which is added to .gitignore)",
+  "installs sitecms-next in the project",
+  `creates ${SNIPPET_FILES.revalidate}, which receives the webhook when the customer saves`,
+  "creates app/api/sitecms/preview/route.ts (live preview) and app/api/sitecms/events/route.ts (traffic) — the layout is not touched",
+  `creates ${SNIPPET_FILES.config} — from the structure already in sitecms, otherwise an example`,
+  'adds "prebuild": "sitecms-next sync" to package.json and syncs the fields right away',
+];
+
+/** Platshållare och kommentarer i snuttarna som visas i panelens huvudsteg. */
+const SNIPPET_EN: readonly (readonly [sv: string, en: string])[] = [
+  ["<klistra-in-api-nyckeln>", "<paste-the-api-key>"], // ui-lang-ok
+  ["<klistra-in-revalidate-hemligheten>", "<paste-the-revalidate-secret>"], // ui-lang-ok
+  ["— en serverkomponent", "— a server component"], // ui-lang-ok
+  ["— exempel (serverkomponent)", "— example (server component)"], // ui-lang-ok
+  ["— next/image med bilder från sitecms", "— next/image with images from sitecms"], // ui-lang-ok
+  ["Bilder som kunden laddar upp i panelen. Lägg till värdar för egna default-bilder.", "Images the customer uploads in the panel. Add hosts for your own default images."], // ui-lang-ok
+  ["Renderar ingenting utanför förhandsgranskningen.", "Renders nothing outside the preview."], // ui-lang-ok
+  ["klickbar i förhandsgranskningen", "clickable in the preview"], // ui-lang-ok
+  ["Ta bort X-Frame-Options om sajten sätter den — CSP:n ersätter den.", "Remove X-Frame-Options if the site sets it — the CSP replaces it."], // ui-lang-ok
+  ["Renderar ingenting i förhandsgranskningen. Inga cookies.", "Renders nothing in the preview. No cookies."], // ui-lang-ok
+];
+
+/**
+ * Snutten med engelska platshållare och kommentarer (bara de som står i SNIPPET_EN).
+ * Svenska (standard) returneras oförändrad.
+ */
+export function localizeSnippet(code: string, lang: UiLang = "sv"): string {
+  return lang === "en" ? SNIPPET_EN.reduce((out, [sv, en]) => out.replaceAll(sv, en), code) : code;
+}
 
 /** app/api/sitecms/revalidate/route.ts med paketet: en rad. */
 export function npmRevalidateSnippet(): string {
@@ -333,6 +367,28 @@ export const FRAMEWORK_PACKAGES: readonly { framework: string; pkg: string; init
 
 /** Node-kravet ordagrant ur `engines` i packages/<paket>/package.json (via FRAMEWORKS). */
 export const NODE_ENGINES: Readonly<Record<string, string>> = Object.fromEntries(FRAMEWORKS.map((f) => [f.pkg, f.engines]));
+
+/** aiPromptSnippet på engelska, för panelen på engelska. */
+export function aiPromptSnippetEn(): string {
+  return `Connect this site to sitecms so that the customer can change text and images themselves. Read ${LLMS_TXT_URL} first – it has the whole integration and the API (in Swedish).
+
+Choose the npm package for the site's framework and run its init command in the project root (or ask me to run it – I have the API key):
+${FRAMEWORKS.map((f) => `- ${f.name} (${EN_FRAMEWORK_REQUIRES[f.key]}): ${f.pkg} → ${f.init}`).join("\n")}
+There is no npm package called just "sitecms"; the command is always named after the package.
+
+Rules:
+1. Use the package above. Don't write your own CMS client or your own fetch against sitecms – the package handles caching, the webhook and the preview.
+2. init saves CMS_API_KEY in .env.local (Nuxt: .env), creates ${SNIPPET_FILES.config} and a prebuild step that syncs the fields. Never write the API key in the code and don't ask me to paste it in the chat.
+3. Declare in ${SNIPPET_FILES.config} all text and images the customer should be able to change. Block types: text, richtext, image. Give every field a label, help and default with the current content. Repeated content (staff, references, projects) is declared as collections. Don't hardcode the content.
+4. Fetch the content on the server only, never in the browser or in a client component (that exposes the API key): Next.js in server components with getContent(); Astro in frontmatter with getContent({ request: Astro }); Nuxt with useSitecmsContent(); SvelteKit with sitecms(event) in +page.server.ts; sitecms-js with createSitecms() on the server or at build time. The helpers text(), image(), block() and seo() are in every package.
+5. Mark the elements that show the fields with editable("page", "key") so they can be clicked in the panel's preview, and follow the package README for the layout steps (preview and cookie-free traffic).
+6. The only environment variable required is CMS_API_KEY. Remind me to add it at the host too.
+
+Also for Next.js (sitecms-next@latest):
+7. Traffic: init has created app/api/sitecms/events/route.ts. Put <SitecmsAnalytics /> from "sitecms-next/analytics" last in <body> in app/layout.tsx. It is cookie-free, so no cookie notice is needed for it.
+8. Live preview: init has created app/api/sitecms/preview/route.ts. Put <SitecmsPreview /> from "sitecms-next/preview" last in <body> and headers: previewFrameHeaders() (from "sitecms-next/preview") in next.config (remove X-Frame-Options). Turn off tracking (GTM, Vercel Analytics etc.) and lock forms when draftMode() is on.
+9. If the site has a quote or contact form: send it with submitQuoteRequest() (and attachments with uploadQuoteAttachment() first) from "sitecms-next" in a server action — never from the browser. Keep the honeypot and time trap, send ipHash from hashIp(ip, process.env.CMS_IP_SALT) and show the field errors from SitecmsError.fields. Phone and consent (consent: true) are required. Example: ${DEFAULT_CMS_URL}/en/docs#quote-requests.`;
+}
 
 /** Kopierbar instruktion. Innehåller aldrig någon nyckel. Fungerar för alla ramverk. */
 export function aiPromptSnippet(): string {

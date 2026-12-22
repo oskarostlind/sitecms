@@ -9,6 +9,7 @@ import { logActivity } from "@/lib/audit";
 import { getDraft, getDraftMode, loadLive, saveEntity, type LiveEntity } from "@/lib/content/store";
 import { servicesEntityId, type ServiceItem, type ServicesData } from "@/lib/content/model";
 import { hasPublishRight, type SiteAccessDetails } from "@/lib/permissions/guard";
+import { getT } from "@/lib/ui-lang-server";
 
 /**
  * Tjänster & priser. Hela listan är en enhet (docs/RELEASE-1.0.md fas 1):
@@ -29,7 +30,8 @@ function servicesRef(siteId: string) {
 /** Listan som användaren ser: utkastet (i utkastläge) eller live. */
 async function currentList(siteId: string): Promise<{ draftMode: boolean; live: LiveEntity<"services">; items: ServiceItem[] }> {
   const ref = servicesRef(siteId);
-  const [draftMode, live] = await Promise.all([getDraftMode(siteId), loadLive(ref)]);
+  const t = await getT();
+  const [draftMode, live] = await Promise.all([getDraftMode(siteId), loadLive(ref, t)]);
   if (!live) throw new Error("Tjänsterna kunde inte läsas.");
   const draft = draftMode ? await getDraft(ref) : null;
   return { draftMode, live, items: (draft?.data ?? live.data).items };
@@ -44,7 +46,7 @@ async function saveList(
   const next: ServicesData = { items };
   const result = await saveEntity(servicesRef(siteId), next, {
     draftMode: current.draftMode,
-    actor: { userId: access.user.id, email: access.user.email },
+    actor: { userId: access.user.id, email: access.user.email, t: await getT() },
     canPublish: hasPublishRight(access),
     live: current.live,
   });
@@ -58,10 +60,11 @@ export async function createService(siteId: string): Promise<void> {
   const access = await requireEntityAction(siteId, { type: "services" }, "save");
   const { user } = access;
   const current = await currentList(siteId);
+  const t = await getT();
 
   await saveList(siteId, access, current, [
     ...current.items,
-    { id: randomUUID(), title: "Ny tjänst", description: "", price: "", visible: true },
+    { id: randomUUID(), title: t("Ny tjänst", "New service"), description: "", price: "", visible: true },
   ]);
 
   if (!current.draftMode) {
@@ -70,7 +73,7 @@ export async function createService(siteId: string): Promise<void> {
       userEmail: user.email,
       siteId,
       action: "services.create",
-      detail: "Lade till en ny tjänst",
+      detail: t("Lade till en ny tjänst", "Added a new service"),
     });
   }
   redirect(`/admin/sites/${siteId}/services`);
@@ -85,7 +88,8 @@ export async function updateService(
   const access = await requireEntityAction(siteId, { type: "services" }, "save");
   const { user } = access;
 
-  const title = readString(formData, "title") || "Namnlös tjänst";
+  const t = await getT();
+  const title = readString(formData, "title") || t("Namnlös tjänst", "Untitled service");
   const description = readString(formData, "description") || null;
   const price = readString(formData, "price") || null;
   const visible = formData.get("visible") === "on";
@@ -104,7 +108,7 @@ export async function updateService(
         userEmail: user.email,
         siteId,
         action: "services.update",
-        detail: `Uppdaterade tjänsten "${title}"`,
+        detail: t(`Uppdaterade tjänsten "${title}"`, `Updated the service "${title}"`),
       });
     }
   }
@@ -125,12 +129,13 @@ export async function deleteService(siteId: string, serviceId: string): Promise<
       current.items.filter((item) => item.id !== serviceId),
     );
     if (!current.draftMode) {
+      const t = await getT();
       await logActivity({
         userId: user.id,
         userEmail: user.email,
         siteId,
         action: "services.delete",
-        detail: `Tog bort tjänsten "${existing.title}"`,
+        detail: t(`Tog bort tjänsten "${existing.title}"`, `Deleted the service "${existing.title}"`),
       });
     }
   }
