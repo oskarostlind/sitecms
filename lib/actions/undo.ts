@@ -9,6 +9,8 @@ import { triggerSiteRevalidation } from "@/lib/revalidate";
 import { logActivity } from "@/lib/audit";
 import { isUndoData, type PostSnapshot, type UndoData } from "@/lib/undo-data";
 import { recordRevision, restoreRevision, type EntityRef } from "@/lib/content/store";
+import { getT } from "@/lib/ui-lang-server";
+import type { T } from "@/lib/ui-lang";
 
 /** Enheterna som en ångring skrev live — de får en revision (docs/RELEASE-1.0.md fas 1). */
 async function undoneEntities(siteId: string, data: UndoData): Promise<EntityRef[]> {
@@ -92,14 +94,15 @@ async function restorePost(siteId: string, snapshot: PostSnapshot): Promise<stri
   return snapshot.title;
 }
 
-async function applyUndo(siteId: string, data: UndoData, actor: { userId: string; email: string }): Promise<string> {
+async function applyUndo(siteId: string, data: UndoData, actor: { userId: string; email: string; t: T }): Promise<string> {
+  const { t } = actor;
   switch (data.kind) {
     case "revision": {
       // Samma upplevelse som för block: ändringen tas tillbaka direkt på sajten
       // (revision `restore`), oavsett utkastläge.
       const result = await restoreRevision(siteId, data.revisionId, { actor, draftMode: false });
       if (!result.ok) throw new Error(result.error);
-      return `"${result.title}" återställdes`;
+      return t(`"${result.title}" återställdes`, `"${result.title}" restored`);
     }
 
     case "blocks": {
@@ -109,17 +112,17 @@ async function applyUndo(siteId: string, data: UndoData, actor: { userId: string
           .set({ value: snapshot.value, alt: snapshot.alt, updatedAt: new Date() })
           .where(and(eq(blocks.id, snapshot.blockId), eq(blocks.siteId, siteId)));
       }
-      return `${data.blocks.length} block återställdes`;
+      return t(`${data.blocks.length} block återställdes`, `${data.blocks.length === 1 ? "1 block" : `${data.blocks.length} blocks`} restored`);
     }
 
     case "post.update": {
       const title = await restorePost(siteId, data.post);
-      return `Inlägget "${title}" återställdes`;
+      return t(`Inlägget "${title}" återställdes`, `Post "${title}" restored`);
     }
 
     case "post.delete": {
       const title = await restorePost(siteId, data.post);
-      return `Inlägget "${title}" lades tillbaka`;
+      return t(`Inlägget "${title}" lades tillbaka`, `Post "${title}" put back`);
     }
   }
 }
@@ -134,6 +137,7 @@ async function applyUndo(siteId: string, data: UndoData, actor: { userId: string
  * historiken förblir komplett.
  */
 export async function undoActivity(logId: string): Promise<UndoResult> {
+  const t = await getT();
   const [entry] = await db
     .select()
     .from(auditLogs)
@@ -141,11 +145,11 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
     .limit(1);
 
   if (!entry) {
-    return { ok: false, error: "Händelsen hittades inte." };
+    return { ok: false, error: t("Händelsen hittades inte.", "The event wasn't found.") };
   }
 
   if (!entry.siteId) {
-    return { ok: false, error: "Den här händelsen går inte att ångra." };
+    return { ok: false, error: t("Den här händelsen går inte att ångra.", "This event can't be undone.") };
   }
 
   // Fas 4: history.restore + redigera + publicera för enheten/sidorna i undo_data, och billing.
@@ -154,11 +158,11 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
   const user = check.access.user;
 
   if (entry.undoneAt) {
-    return { ok: false, error: "Ändringen är redan ångrad." };
+    return { ok: false, error: t("Ändringen är redan ångrad.", "The change has already been undone.") };
   }
 
   if (!isUndoData(entry.undoData)) {
-    return { ok: false, error: "Den här händelsen går inte att ångra." };
+    return { ok: false, error: t("Den här händelsen går inte att ångra.", "This event can't be undone.") };
   }
 
   // Markera posten som ångrad FÖRST, atomiskt: bara den som flyttar undone_at
@@ -170,13 +174,13 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
     .where(and(eq(auditLogs.id, logId), isNull(auditLogs.undoneAt)))
     .returning({ id: auditLogs.id });
   if (claimed.length !== 1) {
-    return { ok: false, error: "Ändringen är redan ångrad." };
+    return { ok: false, error: t("Ändringen är redan ångrad.", "The change has already been undone.") };
   }
 
   let detail: string;
 
   try {
-    detail = await applyUndo(entry.siteId, entry.undoData, { userId: user.id, email: user.email });
+    detail = await applyUndo(entry.siteId, entry.undoData, { userId: user.id, email: user.email, t });
   } catch (err) {
     console.error("undoActivity: kunde inte återställa", err);
     // Ångringen gick inte igenom — släpp markeringen så att den kan provas igen.
@@ -188,7 +192,7 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
     } catch (releaseErr) {
       console.error("undoActivity: kunde inte släppa markeringen", releaseErr);
     }
-    return { ok: false, error: "Kunde inte ångra ändringen. Försök igen." };
+    return { ok: false, error: t("Kunde inte ångra ändringen. Försök igen.", "Couldn't undo the change. Try again.") };
   }
 
   try {
@@ -204,7 +208,7 @@ export async function undoActivity(logId: string): Promise<UndoResult> {
     userEmail: user.email,
     siteId: entry.siteId,
     action: "activity.undo",
-    detail: `Ångrade: ${entry.detail ?? entry.action} (${detail})`,
+    detail: t(`Ångrade: ${entry.detail ?? entry.action} (${detail})`, `Undid: ${entry.detail ?? entry.action} (${detail})`),
   });
 
   revalidatePath(`/admin/sites/${entry.siteId}`, "layout");

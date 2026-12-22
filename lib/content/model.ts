@@ -23,6 +23,10 @@
 import type { EntryData } from "../collections/types";
 import { diffTranslationData, parseTranslationData } from "../i18n/diff";
 import { isDefaultLocale } from "../i18n/locale-key";
+import { translator, tx, type T, type T as Translate, type UiText } from "../ui-lang";
+
+/** Standard när anroparen inte har någon användare (publika API:t, cron). */
+const SV = translator("sv");
 
 export const ENTITY_TYPES = ["page", "post", "services", "seo", "entry"] as const;
 export type EntityType = (typeof ENTITY_TYPES)[number];
@@ -241,35 +245,35 @@ export function parseEntityData<T extends EntityType>(type: T, raw: unknown): En
 export type FieldChange = {
   /** Maskinläsbar sökväg, t.ex. `hero.title`, `hero.image.alt`, `services.<id>.price`, `title`. */
   field: string;
-  /** Svensk etikett. För sidblock är det blocknyckeln — panelen byter till blockets etikett. */
+  /** Etikett på anroparens språk. För sidblock är det blocknyckeln — panelen byter till blockets etikett. */
   label: string;
   kind: "changed" | "added" | "removed";
   before: string | null;
   after: string | null;
 };
 
-const POST_FIELDS: { key: keyof PostData; label: string }[] = [
-  { key: "title", label: "Titel" },
-  { key: "slug", label: "Webbadress" },
-  { key: "excerpt", label: "Utdrag" },
-  { key: "body", label: "Brödtext" },
-  { key: "coverImage", label: "Omslagsbild" },
-  { key: "coverImageAlt", label: "Omslagsbildens alt-text" },
-  { key: "published", label: "Publicerad" },
-  { key: "publishedAt", label: "Publiceringsdatum" },
+const POST_FIELDS: { key: keyof PostData; label: UiText }[] = [
+  { key: "title", label: tx("Titel", "Title") },
+  { key: "slug", label: tx("Webbadress", "Web address") },
+  { key: "excerpt", label: tx("Utdrag", "Excerpt") },
+  { key: "body", label: tx("Brödtext", "Body text") },
+  { key: "coverImage", label: tx("Omslagsbild", "Cover image") },
+  { key: "coverImageAlt", label: tx("Omslagsbildens alt-text", "Cover image alt text") },
+  { key: "published", label: tx("Publicerad", "Published") },
+  { key: "publishedAt", label: tx("Publiceringsdatum", "Publication date") },
 ];
 
-const SEO_FIELDS: { key: keyof SeoData; label: string }[] = [
-  { key: "title", label: "Titel" },
-  { key: "description", label: "Beskrivning" },
-  { key: "ogImage", label: "Delningsbild" },
+const SEO_FIELDS: { key: keyof SeoData; label: UiText }[] = [
+  { key: "title", label: tx("Titel", "Title") },
+  { key: "description", label: tx("Beskrivning", "Description") },
+  { key: "ogImage", label: tx("Delningsbild", "Sharing image") },
 ];
 
-const SERVICE_FIELDS: { key: "title" | "description" | "price" | "visible"; label: string }[] = [
-  { key: "title", label: "Titel" },
-  { key: "description", label: "Beskrivning" },
-  { key: "price", label: "Pris" },
-  { key: "visible", label: "Synlig" },
+const SERVICE_FIELDS: { key: "title" | "description" | "price" | "visible"; label: UiText }[] = [
+  { key: "title", label: tx("Titel", "Title") },
+  { key: "description", label: tx("Beskrivning", "Description") },
+  { key: "price", label: tx("Pris", "Price") },
+  { key: "visible", label: tx("Synlig", "Visible") },
 ];
 
 /** Tom sträng och null är samma sak för en redaktör. */
@@ -277,8 +281,8 @@ function norm(value: string | null | undefined): string | null {
   return value === undefined || value === null || value === "" ? null : value;
 }
 
-function show(value: unknown): string | null {
-  if (typeof value === "boolean") return value ? "Ja" : "Nej";
+function show(value: unknown, t: T): string | null {
+  if (typeof value === "boolean") return value ? t("Ja", "Yes") : t("Nej", "No");
   if (typeof value === "string") return norm(value);
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return null;
@@ -288,9 +292,9 @@ function isImageValue(value: unknown): value is { value?: unknown; alt?: unknown
   return isRecord(value) && ("value" in value || "alt" in value);
 }
 
-function changed(field: string, label: string, before: unknown, after: unknown, out: FieldChange[]) {
-  const b = show(before);
-  const a = show(after);
+function changed(field: string, label: string, before: unknown, after: unknown, out: FieldChange[], t: T) {
+  const b = show(before, t);
+  const a = show(after, t);
   if (b === a) return;
   out.push({ field, label, kind: b === null ? "added" : a === null ? "removed" : "changed", before: b, after: a });
 }
@@ -305,6 +309,7 @@ export function diffEntityData<T extends EntityType>(
   type: T,
   before: EntityDataMap[T] | null,
   after: EntityDataMap[T] | null,
+  t: Translate = SV,
 ): FieldChange[] {
   const out: FieldChange[] = [];
   switch (type) {
@@ -313,28 +318,28 @@ export function diffEntityData<T extends EntityType>(
       const a = (after as PageData | null)?.blocks ?? {};
       const keys = Array.from(new Set([...Object.keys(b), ...Object.keys(a)])).sort();
       for (const key of keys) {
-        changed(key, key, b[key]?.value ?? null, a[key]?.value ?? null, out);
-        changed(`${key}.alt`, `${key} (alt-text)`, b[key]?.alt ?? null, a[key]?.alt ?? null, out);
+        changed(key, key, b[key]?.value ?? null, a[key]?.value ?? null, out, t);
+        changed(`${key}.alt`, t(`${key} (alt-text)`, `${key} (alt text)`), b[key]?.alt ?? null, a[key]?.alt ?? null, out, t);
       }
       return out;
     }
     case "post": {
       const b = before as PostData | null;
       const a = after as PostData | null;
-      for (const { key, label } of POST_FIELDS) changed(key, label, b?.[key] ?? null, a?.[key] ?? null, out);
+      for (const { key, label } of POST_FIELDS) changed(key, t(label), b?.[key] ?? null, a?.[key] ?? null, out, t);
       return out;
     }
     case "seo": {
       const b = before as SeoData | null;
       const a = after as SeoData | null;
-      for (const { key, label } of SEO_FIELDS) changed(key, label, b?.[key] ?? null, a?.[key] ?? null, out);
+      for (const { key, label } of SEO_FIELDS) changed(key, t(label), b?.[key] ?? null, a?.[key] ?? null, out, t);
       return out;
     }
     case "entry": {
       // Fältnyckeln som etikett — panelen byter till fältets namn (samlingens deklaration).
       const b = before as EntryDocumentData | null;
       const a = after as EntryDocumentData | null;
-      changed("slug", "Webbadress", b?.slug ?? null, a?.slug ?? null, out);
+      changed("slug", t("Webbadress", "Web address"), b?.slug ?? null, a?.slug ?? null, out, t);
       const bd = b?.data ?? {};
       const ad = a?.data ?? {};
       const keys = Array.from(new Set([...Object.keys(ad), ...Object.keys(bd)]));
@@ -344,10 +349,10 @@ export function diffEntityData<T extends EntityType>(
         if (isImageValue(bv) || isImageValue(av)) {
           const bi = isImageValue(bv) ? bv : null;
           const ai = isImageValue(av) ? av : null;
-          changed(key, key, bi?.value ?? null, ai?.value ?? null, out);
-          changed(`${key}.alt`, `${key} (alt-text)`, bi?.alt ?? null, ai?.alt ?? null, out);
+          changed(key, key, bi?.value ?? null, ai?.value ?? null, out, t);
+          changed(`${key}.alt`, t(`${key} (alt-text)`, `${key} (alt text)`), bi?.alt ?? null, ai?.alt ?? null, out, t);
         } else {
-          changed(key, key, bv ?? null, av ?? null, out);
+          changed(key, key, bv ?? null, av ?? null, out, t);
         }
       }
       return out;
@@ -360,16 +365,16 @@ export function diffEntityData<T extends EntityType>(
       for (const item of a) {
         const prev = beforeById.get(item.id);
         if (!prev) {
-          out.push({ field: `services.${item.id}`, label: `Tjänst "${item.title}"`, kind: "added", before: null, after: describeService(item) });
+          out.push({ field: `services.${item.id}`, label: t(`Tjänst "${item.title}"`, `Service "${item.title}"`), kind: "added", before: null, after: describeService(item, t) });
           continue;
         }
         for (const { key, label } of SERVICE_FIELDS) {
-          changed(`services.${item.id}.${key}`, `${item.title || prev.title} – ${label}`, prev[key], item[key], out);
+          changed(`services.${item.id}.${key}`, `${item.title || prev.title} – ${t(label)}`, prev[key], item[key], out, t);
         }
       }
       for (const item of b) {
         if (!afterIds.has(item.id)) {
-          out.push({ field: `services.${item.id}`, label: `Tjänst "${item.title}"`, kind: "removed", before: describeService(item), after: null });
+          out.push({ field: `services.${item.id}`, label: t(`Tjänst "${item.title}"`, `Service "${item.title}"`), kind: "removed", before: describeService(item, t), after: null });
         }
       }
       const commonBefore = b.filter((item) => afterIds.has(item.id)).map((item) => item.id);
@@ -377,7 +382,7 @@ export function diffEntityData<T extends EntityType>(
       if (commonBefore.join(",") !== commonAfter.join(",")) {
         const titles = (items: ServiceItem[], ids: string[]) =>
           ids.map((id) => items.find((item) => item.id === id)?.title ?? "").join(", ");
-        out.push({ field: "services.order", label: "Ordning", kind: "changed", before: titles(b, commonBefore), after: titles(a, commonAfter) });
+        out.push({ field: "services.order", label: t("Ordning", "Order"), kind: "changed", before: titles(b, commonBefore), after: titles(a, commonAfter) });
       }
       return out;
     }
@@ -386,8 +391,8 @@ export function diffEntityData<T extends EntityType>(
   }
 }
 
-function describeService(item: ServiceItem): string {
-  return [item.title, item.price, item.visible ? null : "dold"].filter(Boolean).join(" · ");
+function describeService(item: ServiceItem, t: T): string {
+  return [item.title, item.price, item.visible ? null : t("dold", "hidden")].filter(Boolean).join(" · ");
 }
 
 export function entityDataEqual<T extends EntityType>(type: T, a: EntityDataMap[T] | null, b: EntityDataMap[T] | null): boolean {
@@ -414,9 +419,10 @@ export function diffContentData<T extends EntityType>(
   locale: string | null | undefined,
   before: EntityDataMap[T] | null,
   after: EntityDataMap[T] | null,
+  t: Translate = SV,
 ): FieldChange[] {
-  if (isDefaultLocale(locale)) return diffEntityData(type, before, after);
-  return diffTranslationData(type, before as never, after as never);
+  if (isDefaultLocale(locale)) return diffEntityData(type, before, after, t);
+  return diffTranslationData(type, before as never, after as never, t);
 }
 
 export function contentDataEqual<T extends EntityType>(
@@ -588,10 +594,10 @@ export type ScheduleParseResult = { ok: true; at: Date } | { ok: false; error: s
  * söndagen i mars) ger fel; en tid som finns två gånger (klockan ställs
  * tillbaka i oktober) tolkas som den första (sommartid).
  */
-export function stockholmLocalToUtc(date: string, time: string): ScheduleParseResult {
+export function stockholmLocalToUtc(date: string, time: string, t: T = SV): ScheduleParseResult {
   const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date.trim());
   const tm = /^(\d{1,2}):(\d{2})$/.exec(time.trim());
-  if (!dm || !tm) return { ok: false, error: "Välj både datum och klockslag." };
+  if (!dm || !tm) return { ok: false, error: t("Välj både datum och klockslag.", "Choose both a date and a time.") };
   const [year, month, day] = [Number(dm[1]), Number(dm[2]), Number(dm[3])];
   const [hour, minute] = [Number(tm[1]), Number(tm[2])];
   const calendar = new Date(Date.UTC(year, month - 1, day));
@@ -599,7 +605,7 @@ export function stockholmLocalToUtc(date: string, time: string): ScheduleParseRe
     month < 1 || month > 12 || hour > 23 || minute > 59 ||
     calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1 || calendar.getUTCDate() !== day
   ) {
-    return { ok: false, error: "Datumet eller klockslaget är ogiltigt." };
+    return { ok: false, error: t("Datumet eller klockslaget är ogiltigt.", "The date or time is invalid.") };
   }
   const naive = Date.UTC(year, month - 1, day, hour, minute);
   // Sverige är UTC+1 (vintertid) eller UTC+2 (sommartid). Pröva sommartid först
@@ -611,7 +617,10 @@ export function stockholmLocalToUtc(date: string, time: string): ScheduleParseRe
       return { ok: true, at: candidate };
     }
   }
-  return { ok: false, error: "Den tiden finns inte i Sverige den dagen (klockan ställs fram till sommartid). Välj en annan tid." };
+  return {
+    ok: false,
+    error: t("Den tiden finns inte i Sverige den dagen (klockan ställs fram till sommartid). Välj en annan tid.", "That time doesn't exist in Sweden on that day (the clocks go forward to summer time). Choose another time."),
+  };
 }
 
 /** UTC → värden för datum- och tidsfälten i svensk tid. */
@@ -628,33 +637,48 @@ function addOneYear(now: Date): Date {
 }
 
 /** Minst 2 minuter fram, högst 1 år. Null = godkänd. */
-export function validateScheduledAt(at: Date, now: Date): string | null {
-  if (Number.isNaN(at.getTime())) return "Datumet eller klockslaget är ogiltigt.";
+export function validateScheduledAt(at: Date, now: Date, t: T = SV): string | null {
+  if (Number.isNaN(at.getTime())) return t("Datumet eller klockslaget är ogiltigt.", "The date or time is invalid.");
   if (at.getTime() < now.getTime() + SCHEDULE_MIN_LEAD_MS) {
-    return "Välj en tid minst två minuter fram i tiden. Vill du publicera nu – klicka på Publicera.";
+    return t("Välj en tid minst två minuter fram i tiden. Vill du publicera nu – klicka på Publicera.", "Choose a time at least two minutes ahead. To publish now, click Publish.");
   }
-  if (at.getTime() > addOneYear(now).getTime()) return "Du kan schemalägga högst ett år fram.";
+  if (at.getTime() > addOneYear(now).getTime()) return t("Du kan schemalägga högst ett år fram.", "You can schedule at most one year ahead.");
   return null;
 }
 
-const MONTHS_SHORT = ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
-const MONTHS_LONG = ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"];
-const WEEKDAYS = ["söndag", "måndag", "tisdag", "onsdag", "torsdag", "fredag", "lördag"];
+const MONTHS_SHORT = {
+  sv: ["jan", "feb", "mar", "apr", "maj", "jun", "jul", "aug", "sep", "okt", "nov", "dec"],
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+};
+const MONTHS_LONG = {
+  sv: ["januari", "februari", "mars", "april", "maj", "juni", "juli", "augusti", "september", "oktober", "november", "december"],
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+};
+const WEEKDAYS = [
+  tx("söndag", "Sunday"),
+  tx("måndag", "Monday"),
+  tx("tisdag", "Tuesday"),
+  tx("onsdag", "Wednesday"),
+  tx("torsdag", "Thursday"),
+  tx("fredag", "Friday"),
+  tx("lördag", "Saturday"),
+];
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
 /** "20 dec 08:00" (svensk tid). Året läggs till när det inte är innevarande år. */
-export function formatScheduleShort(at: Date, now: Date = new Date()): string {
+export function formatScheduleShort(at: Date, now: Date = new Date(), t: T = SV): string {
   const p = stockholmParts(at);
   const year = p.year === stockholmParts(now).year ? "" : ` ${p.year}`;
-  return `${p.day} ${MONTHS_SHORT[p.month - 1]}${year} ${pad2(p.hour)}:${pad2(p.minute)}`;
+  return `${p.day} ${MONTHS_SHORT[t.lang][p.month - 1]}${year} ${pad2(p.hour)}:${pad2(p.minute)}`;
 }
 
 /** "lördag 20 december 2026 kl. 08:00" (svensk tid). */
-export function formatScheduleLong(at: Date): string {
+export function formatScheduleLong(at: Date, t: T = SV): string {
   const p = stockholmParts(at);
   const weekday = WEEKDAYS[new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()];
-  return `${weekday} ${p.day} ${MONTHS_LONG[p.month - 1]} ${p.year} kl. ${pad2(p.hour)}:${pad2(p.minute)}`;
+  const date = `${t(weekday)} ${p.day} ${MONTHS_LONG[t.lang][p.month - 1]} ${p.year}`;
+  return `${date} ${t("kl.", "at")} ${pad2(p.hour)}:${pad2(p.minute)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -667,25 +691,27 @@ export type DraftStatus =
   | { kind: "waiting-locked"; label: string };
 
 /** Märket i listor och översikt: "Utkast" / "Schemalagd 20 dec 08:00" / "… · väntar – sajten är låst". */
-export function draftStatus(input: { scheduledAt: Date | null; locked: boolean; now?: Date }): DraftStatus {
-  if (!input.scheduledAt) return { kind: "draft", label: "Utkast" };
-  const when = formatScheduleShort(input.scheduledAt, input.now ?? new Date());
-  if (input.locked) return { kind: "waiting-locked", label: `Schemalagd ${when} · väntar – sajten är låst` };
-  return { kind: "scheduled", label: `Schemalagd ${when}` };
+export function draftStatus(input: { scheduledAt: Date | null; locked: boolean; now?: Date }, t: T = SV): DraftStatus {
+  if (!input.scheduledAt) return { kind: "draft", label: t("Utkast", "Draft") };
+  const when = formatScheduleShort(input.scheduledAt, input.now ?? new Date(), t);
+  if (input.locked) {
+    return { kind: "waiting-locked", label: t(`Schemalagd ${when} · väntar – sajten är låst`, `Scheduled ${when} · waiting – the site is locked`) };
+  }
+  return { kind: "scheduled", label: t(`Schemalagd ${when}`, `Scheduled ${when}`) };
 }
 
-export const REVISION_KIND_LABELS: Record<RevisionKind, string> = {
-  publish: "Publicerad",
-  direct: "Sparad direkt",
-  scheduled: "Schemalagd publicering",
-  restore: "Återställd",
-  import: "Ursprunglig version",
+export const REVISION_KIND_LABELS: Record<RevisionKind, UiText> = {
+  publish: tx("Publicerad", "Published"),
+  direct: tx("Sparad direkt", "Saved directly"),
+  scheduled: tx("Schemalagd publicering", "Scheduled publication"),
+  restore: tx("Återställd", "Restored"),
+  import: tx("Ursprunglig version", "Original version"),
 };
 
-export const ENTITY_TYPE_LABELS: Record<EntityType, string> = {
-  page: "Sida",
-  post: "Inlägg",
-  services: "Tjänster & priser",
-  seo: "SEO",
-  entry: "Post",
+export const ENTITY_TYPE_LABELS: Record<EntityType, UiText> = {
+  page: tx("Sida", "Page"),
+  post: tx("Inlägg", "Post"),
+  services: tx("Tjänster & priser", "Services & prices"),
+  seo: tx("SEO", "SEO"),
+  entry: tx("Post", "Entry"),
 };

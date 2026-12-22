@@ -8,6 +8,7 @@ import { db, media } from "@/lib/db";
 import { requireUser } from "@/lib/guard";
 import { checkWritePermission } from "@/lib/permissions/guard";
 import { logActivity } from "@/lib/audit";
+import { getT } from "@/lib/ui-lang-server";
 
 export type DeleteMediaResult = { ok: true } | { ok: false; error: string };
 
@@ -29,6 +30,7 @@ export async function deleteMedia(
   }
   const user = check.access.user;
 
+  const t = await getT();
   const [existing] = await db
     .select()
     .from(media)
@@ -36,7 +38,7 @@ export async function deleteMedia(
     .limit(1);
 
   if (!existing) {
-    return { ok: false, error: "Filen hittades inte." };
+    return { ok: false, error: t("Filen hittades inte.", "The file wasn't found.") };
   }
 
   try {
@@ -54,7 +56,7 @@ export async function deleteMedia(
       .where(and(eq(media.id, mediaId), eq(media.siteId, siteId)));
   } catch (err) {
     console.error("deleteMedia: kunde inte ta bort DB-raden", err);
-    return { ok: false, error: "Kunde inte ta bort filen. Försök igen." };
+    return { ok: false, error: t("Kunde inte ta bort filen. Försök igen.", "Couldn't delete the file. Try again.") };
   }
 
   await logActivity({
@@ -62,7 +64,7 @@ export async function deleteMedia(
     userEmail: user.email,
     siteId,
     action: "media.delete",
-    detail: `Tog bort filen "${existing.filename}"`,
+    detail: t(`Tog bort filen "${existing.filename}"`, `Deleted the file "${existing.filename}"`),
   });
 
   revalidatePath(`/admin/sites/${siteId}/media`);

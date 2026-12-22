@@ -3,8 +3,9 @@
  * Ren modul utan db-import.
  */
 
+import { tx, type T, type UiLang, type UiText } from "@/lib/ui-lang";
+
 const SOURCE_NAMES: Record<string, string> = {
-  direkt: "Direkt",
   google: "Google",
   bing: "Bing",
   duckduckgo: "DuckDuckGo",
@@ -25,32 +26,35 @@ const SOURCE_NAMES: Record<string, string> = {
 };
 
 /** `direkt` → "Direkt", `utm:nyhetsbrev` → "nyhetsbrev (kampanj)", `ref:example.com` → "example.com", `ai:chatgpt` → "ChatGPT". */
-export function sourceLabel(value: string): string {
+export function sourceLabel(value: string, t: T): string {
+  if (value === "direkt") return t("Direkt", "Direct");
   const named = SOURCE_NAMES[value];
   if (named) return named;
-  if (value.startsWith("utm:")) return `${value.slice(4) || "okänd"} (kampanj)`;
-  if (value.startsWith("ref:")) return value.slice(4) || "Okänd hänvisning";
+  if (value.startsWith("utm:")) return `${value.slice(4) || t("okänd", "unknown")} (${t("kampanj", "campaign")})`;
+  if (value.startsWith("ref:")) return value.slice(4) || t("Okänd hänvisning", "Unknown referrer");
   if (value.startsWith("ai:")) {
     const name = value.slice(3);
-    return name ? name.charAt(0).toUpperCase() + name.slice(1) : "AI-assistent";
+    return name ? name.charAt(0).toUpperCase() + name.slice(1) : t("AI-assistent", "AI assistant");
   }
-  return value || "Okänd";
+  return value || t("Okänd", "Unknown");
 }
 
-const regionNames = (() => {
+function createRegionNames(lang: string) {
   try {
-    return new Intl.DisplayNames(["sv"], { type: "region" });
+    return new Intl.DisplayNames([lang], { type: "region" });
   } catch {
     return null;
   }
-})();
+}
+
+const regionNames = { sv: createRegionNames("sv"), en: createRegionNames("en-GB") };
 
 /** "SE" → "Sverige", "ZZ"/okänt → "Okänt". */
-export function countryName(code: string): string {
+export function countryName(code: string, lang: UiLang = "sv"): string {
   const upper = (code || "").toUpperCase();
-  if (!/^[A-Z]{2}$/.test(upper) || upper === "ZZ") return "Okänt";
+  if (!/^[A-Z]{2}$/.test(upper) || upper === "ZZ") return lang === "en" ? "Unknown" : "Okänt"; // ui-lang-ok
   try {
-    const name = regionNames?.of(upper);
+    const name = regionNames[lang]?.of(upper);
     return name && name !== upper ? name : upper;
   } catch {
     return upper;
@@ -65,20 +69,21 @@ export function countryFlag(code: string): string {
   return String.fromCodePoint(base + upper.charCodeAt(0), base + upper.charCodeAt(1));
 }
 
-const DEVICE_NAMES: Record<string, string> = {
-  mobile: "Mobil",
-  tablet: "Surfplatta",
-  desktop: "Dator",
+const DEVICE_NAMES: Record<string, UiText> = {
+  mobile: tx("Mobil", "Mobile"),
+  tablet: tx("Surfplatta", "Tablet"),
+  desktop: tx("Dator", "Computer"),
 };
 
 /** `mobile` → "Mobil", `tablet` → "Surfplatta", `desktop` → "Dator". */
-export function deviceLabel(value: string): string {
-  return DEVICE_NAMES[value] ?? (value || "Okänd");
+export function deviceLabel(value: string, t: T): string {
+  const name = DEVICE_NAMES[value];
+  return name ? t(name) : value || t("Okänd", "Unknown");
 }
 
 /** Sökväg: "/" → "/ (startsidan)", "/…" (överflöd) → "Övriga sidor". */
-export function pathLabel(value: string): string {
-  if (value === "/") return "/ (startsidan)";
-  if (value === "/…") return "Övriga sidor";
+export function pathLabel(value: string, t: T): string {
+  if (value === "/") return t("/ (startsidan)", "/ (home page)");
+  if (value === "/…") return t("Övriga sidor", "Other pages");
   return value || "/";
 }

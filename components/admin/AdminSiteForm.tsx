@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { slugify } from "@/components/content/slugify";
-import { Field, Input, SubmitButton } from "@/components/ui";
+import { Field, Input, SubmitButton, useT } from "@/components/ui";
 
 type AdminSiteFormProps = {
   action: (formData: FormData) => void;
@@ -17,10 +17,11 @@ export function AdminSiteForm({ action }: AdminSiteFormProps) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
+  const t = useT();
 
   return (
     <form action={action} className="space-y-5">
-      <Field htmlFor="name" label="Namn" required>
+      <Field htmlFor="name" label={t("Namn", "Name")} required>
         <Input
           id="name"
           name="name"
@@ -34,11 +35,11 @@ export function AdminSiteForm({ action }: AdminSiteFormProps) {
               setSlug(slugify(nextName));
             }
           }}
-          placeholder="T.ex. Exempel Bygg AB"
+          placeholder={t("T.ex. Exempel Bygg AB", "E.g. Example Building Ltd")}
         />
       </Field>
 
-      <Field htmlFor="slug" label="Slug" hint="Genereras automatiskt från namnet men kan ändras här. Måste vara unik.">
+      <Field htmlFor="slug" label={t("Slug", "Slug")} hint={t("Genereras automatiskt från namnet men kan ändras här. Måste vara unik.", "Generated automatically from the name but can be changed here. Must be unique.")}>
         <Input
           id="slug"
           name="slug"
@@ -48,16 +49,16 @@ export function AdminSiteForm({ action }: AdminSiteFormProps) {
             setSlug(event.target.value);
             setSlugTouched(true);
           }}
-          placeholder="genereras automatiskt från namnet"
+          placeholder={t("genereras automatiskt från namnet", "generated automatically from the name")}
           className="font-mono"
         />
       </Field>
 
-      <Field htmlFor="domain" label="Domän" hint="T.ex. exempel.se – kan läggas till senare.">
-        <Input id="domain" name="domain" type="text" placeholder="T.ex. exempel.se" />
+      <Field htmlFor="domain" label={t("Domän", "Domain")} hint={t("T.ex. exempel.se – kan läggas till senare.", "E.g. example.com – can be added later.")}>
+        <Input id="domain" name="domain" type="text" placeholder={t("T.ex. exempel.se", "E.g. example.com")} />
       </Field>
 
-      <SubmitButton pendingText="Skapar…">Skapa sajt</SubmitButton>
+      <SubmitButton pendingText={t("Skapar…", "Creating…")}>{t("Skapa sajt", "Create site")}</SubmitButton>
     </form>
   );
 }

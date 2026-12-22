@@ -8,6 +8,9 @@ import { displayDomain } from "@/lib/site-url";
 import { cn } from "@/lib/cn";
 import { formatDateTime, formatNumber, formatPercentChange, relativeTime } from "@/lib/format";
 import { getTrafficBreakdown, getTrafficSummary, type TrafficBreakdownRow, type TrafficSummary } from "@/lib/traffic";
+import { tx, type T, type UiText } from "@/lib/ui-lang";
+import { getT } from "@/lib/ui-lang-server";
+import { localizeFinding } from "@/lib/seo-score/finding-text";
 import { getLatestSeoScore, loadContentInput, scoreContent, type Finding, type SeoScore } from "@/lib/seo-score";
 import { CodeBlock } from "@/components/admin/CodeBlock";
 import { ScoreRing, scoreLabel } from "@/components/admin/ScoreRing";
@@ -42,14 +45,14 @@ const TOP_N = 8;
 
 type Period = 7 | 30;
 
-const SCORE_FLASH: Record<string, { tone: "success" | "info" | "danger"; text: string }> = {
-  ok: { tone: "success", text: "Poängen är uppdaterad." },
-  recent: { tone: "info", text: "Nyss beräknad – vänta 10 minuter innan du räknar om igen." },
-  failed: { tone: "danger", text: "Kunde inte räkna om – försök igen." },
+const SCORE_FLASH: Record<string, { tone: "success" | "info" | "danger"; text: UiText }> = {
+  ok: { tone: "success", text: tx("Poängen är uppdaterad.", "The score has been updated.") },
+  recent: { tone: "info", text: tx("Nyss beräknad – vänta 10 minuter innan du räknar om igen.", "Calculated just now – wait 10 minutes before recalculating.") },
+  failed: { tone: "danger", text: tx("Kunde inte räkna om – försök igen.", "Couldn't recalculate – try again.") },
 };
 
-const ANALYTICS_SNIPPET = `export { POST } from "sitecms-next/analytics";   // app/api/sitecms/events/route.ts
-<SitecmsAnalytics />                                // sist i <body> i app/layout.tsx`;
+const analyticsSnippet = (t: T) => `export { POST } from "sitecms-next/analytics";   // app/api/sitecms/events/route.ts
+<SitecmsAnalytics />                                // ${t("sist i <body> i app/layout.tsx", "last in <body> in app/layout.tsx")}`;
 
 function lengthTone(length: number, limit: number) {
   return length > 0 && length <= limit ? "success" : "warning";
@@ -118,6 +121,7 @@ export default async function SeoListPage({
   const { period: periodParam, score: scoreParam } = await searchParams;
   const period: Period = periodParam === "30" ? 30 : 7;
 
+  const t = await getT();
   const badges = await getDraftBadges(siteId);
   const [rows, [site], scoreView, traffic] = await Promise.all([
     canSeo ? db.select().from(seoMeta).where(eq(seoMeta.siteId, siteId)).orderBy(asc(seoMeta.pageSlug)) : Promise.resolve([]),
@@ -127,30 +131,33 @@ export default async function SeoListPage({
   ]);
 
   const base = `/admin/sites/${siteId}`;
-  const host = displayDomain(site?.domain) || "din-sajt.se";
+  const host = displayDomain(site?.domain) || t("din-sajt.se", "your-site.com");
   const siteName = site?.name ?? "";
   const initial = (siteName.trim()[0] ?? host[0] ?? "?").toUpperCase();
   const flash = scoreParam ? SCORE_FLASH[scoreParam] : undefined;
 
   const findings: Finding[] =
     scoreView.kind === "stored" ? scoreView.score.findings : scoreView.kind === "live" ? scoreView.findings : [];
-  const topFindings = [...findings].sort((a, b) => b.points - a.points).slice(0, MAX_FINDINGS);
+  const topFindings = [...findings]
+    .sort((a, b) => b.points - a.points)
+    .slice(0, MAX_FINDINGS)
+    .map((finding) => localizeFinding(finding, t));
 
   return (
     <div className="space-y-6">
       <PageHeader
         className="mb-0"
-        title={canSeo && canTraffic ? "SEO & Trafik" : canSeo ? "SEO" : "Trafik"}
+        title={canSeo && canTraffic ? t("SEO & Trafik", "SEO & Traffic") : canSeo ? "SEO" : t("Trafik", "Traffic")}
         description={
           canSeo && canTraffic
-            ? "Hur sajten mår i Google, vilka som besöker den och vad du kan förbättra."
+            ? t("Hur sajten mår i Google, vilka som besöker den och vad du kan förbättra.", "How the site is doing in Google, who visits it and what you can improve.")
             : canSeo
-              ? "Hur sajten mår i Google och vad du kan förbättra."
-              : "Vilka som besöker sajten."
+              ? t("Hur sajten mår i Google och vad du kan förbättra.", "How the site is doing in Google and what you can improve.")
+              : t("Vilka som besöker sajten.", "Who visits the site.")
         }
       />
 
-      {flash ? <Alert tone={flash.tone}>{flash.text}</Alert> : null}
+      {flash ? <Alert tone={flash.tone}>{t(flash.text)}</Alert> : null}
 
       {canSeo ? (
         <>
@@ -160,36 +167,36 @@ export default async function SeoListPage({
             actions={
               isOwner ? (
                 <form action={runSeoScoreNow.bind(null, siteId)}>
-                  <SubmitButton variant="secondary" size="sm" icon={<RefreshCw />} pendingText="Räknar…">
-                    Räkna om
+                  <SubmitButton variant="secondary" size="sm" icon={<RefreshCw />} pendingText={t("Räknar…", "Calculating…")}>
+                    {t("Räkna om", "Recalculate")}
                   </SubmitButton>
                 </form>
               ) : null
             }
           >
-            <CardTitle>SEO-poäng</CardTitle>
-            <CardDescription>Innehållet i panelen väger 60 %, Googles mätning av sajten 40 %.</CardDescription>
+            <CardTitle>{t("SEO-poäng", "SEO score")}</CardTitle>
+            <CardDescription>{t("Innehållet i panelen väger 60 %, Googles mätning av sajten 40 %.", "The content in the panel counts for 60%, Google's measurement of the site for 40%.")}</CardDescription>
           </CardHeader>
           <CardContent>
             {scoreView.kind === "unavailable" ? (
-              <p className="text-sm text-neutral-500">Poängen kunde inte beräknas just nu. Försök igen om en stund.</p>
+              <p className="text-sm text-neutral-500">{t("Poängen kunde inte beräknas just nu. Försök igen om en stund.", "The score couldn't be calculated right now. Try again in a moment.")}</p>
             ) : (
               <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
-                <ScoreRing score={scoreView.kind === "stored" ? scoreView.score.score : scoreView.score} />
+                <ScoreRing t={t} score={scoreView.kind === "stored" ? scoreView.score.score : scoreView.score} />
                 <div className="min-w-0 flex-1 space-y-3">
                   <p className="text-sm font-medium text-neutral-900">
-                    {scoreLabel(scoreView.kind === "stored" ? scoreView.score.score : scoreView.score)}
-                    <span className="font-normal text-neutral-500"> · av 100 möjliga</span>
+                    {scoreLabel(scoreView.kind === "stored" ? scoreView.score.score : scoreView.score, t)}
+                    <span className="font-normal text-neutral-500"> · {t("av 100 möjliga", "out of 100")}</span>
                   </p>
                   <dl className="grid grid-cols-2 gap-3 sm:max-w-sm">
                     <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
-                      <dt className="text-xs text-neutral-500">Innehåll</dt>
+                      <dt className="text-xs text-neutral-500">{t("Innehåll", "Content")}</dt>
                       <dd className="text-lg font-semibold tabular-nums text-neutral-900">
                         {scoreView.kind === "stored" ? scoreView.score.contentScore : scoreView.score}
                       </dd>
                     </div>
                     <div className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2">
-                      <dt className="text-xs text-neutral-500">Google (Lighthouse)</dt>
+                      <dt className="text-xs text-neutral-500">{"Google (Lighthouse)"}</dt>
                       <dd className="text-lg font-semibold tabular-nums text-neutral-900">
                         {scoreView.kind === "stored" && scoreView.score.lighthouseScore !== null ? (
                           scoreView.score.lighthouseScore
@@ -202,17 +209,17 @@ export default async function SeoListPage({
                   <p className="text-xs text-neutral-500">
                     {scoreView.kind === "stored" ? (
                       <>
-                        Beräknad{" "}
+                        {t("Beräknad", "Calculated")}{" "}
                         <time
                           dateTime={scoreView.score.createdAt.toISOString()}
-                          title={formatDateTime(scoreView.score.createdAt)}
+                          title={formatDateTime(scoreView.score.createdAt, t.lang)}
                         >
-                          {relativeTime(scoreView.score.createdAt)}
+                          {relativeTime(scoreView.score.createdAt, new Date(), t.lang)}
                         </time>
-                        {scoreView.score.lighthouseScore === null ? " · Google-mätning saknas för den här körningen" : null}
+                        {scoreView.score.lighthouseScore === null ? t(" · Google-mätning saknas för den här körningen", " · no Google measurement for this run") : null}
                       </>
                     ) : (
-                      "Google-mätning körs varje natt"
+                      t("Google-mätning körs varje natt", "Google measurement runs every night")
                     )}
                   </p>
                 </div>
@@ -224,14 +231,14 @@ export default async function SeoListPage({
         {/* 2. Att fixa */}
         <Card>
           <CardHeader>
-            <CardTitle>Att fixa</CardTitle>
-            <CardDescription>Det som drar ned poängen mest, i ordning.</CardDescription>
+            <CardTitle>{t("Att fixa", "To fix")}</CardTitle>
+            <CardDescription>{t("Det som drar ned poängen mest, i ordning.", "What lowers the score the most, in order.")}</CardDescription>
           </CardHeader>
           <CardContent>
             {topFindings.length === 0 ? (
               <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm text-emerald-800">
                 <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-600" />
-                Allt ser bra ut – inget att åtgärda just nu.
+                {t("Allt ser bra ut – inget att åtgärda just nu.", "Everything looks good – nothing to fix right now.")}
               </p>
             ) : (
               <ul className="divide-y divide-neutral-100">
@@ -256,7 +263,7 @@ export default async function SeoListPage({
                     </span>
                     {finding.href ? (
                       <ButtonLink href={`${base}${finding.href}`} variant="secondary" size="sm">
-                        Åtgärda
+                        {t("Åtgärda", "Fix")}
                       </ButtonLink>
                     ) : null}
                   </li>
@@ -275,12 +282,12 @@ export default async function SeoListPage({
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="trafik-rubrik" className="text-base font-semibold text-neutral-900">
-                Trafik
+                {t("Trafik", "Traffic")}
               </h2>
-              <p className="text-sm text-neutral-500">Egen mätning utan cookies – inga besökare spåras.</p>
+              <p className="text-sm text-neutral-500">{t("Egen mätning utan cookies – inga besökare spåras.", "Our own cookie-free measurement – no visitors are tracked.")}</p>
             </div>
             {traffic?.summary.hasData ? (
-              <nav aria-label="Period" className="flex gap-1 rounded-lg border border-neutral-200 bg-white p-0.5">
+              <nav aria-label={t("Period", "Period")} className="flex gap-1 rounded-lg border border-neutral-200 bg-white p-0.5">
                 {([7, 30] as Period[]).map((days) => (
                   <Link
                     key={days}
@@ -292,7 +299,7 @@ export default async function SeoListPage({
                       period === days ? "bg-neutral-900 text-white" : "text-neutral-600 hover:bg-neutral-100",
                     )}
                   >
-                    {days} dagar
+                    {days} {t("dagar", "days")}
                   </Link>
                 ))}
               </nav>
@@ -300,22 +307,22 @@ export default async function SeoListPage({
           </div>
 
           {traffic === null ? (
-            <Alert tone="warning">Trafiken kunde inte läsas just nu. Ladda om sidan om en stund.</Alert>
+            <Alert tone="warning">{t("Trafiken kunde inte läsas just nu. Ladda om sidan om en stund.", "Traffic couldn't be loaded right now. Reload the page in a moment.")}</Alert>
           ) : !traffic.summary.hasData ? (
             <EmptyState
               icon={<BarChart3 />}
-              title="Ingen trafik ännu"
-              description="Lägg till två rader i sajtens kod så börjar besöken räknas – cookiefritt och utan samtyckesruta."
+              title={t("Ingen trafik ännu", "No traffic yet")}
+              description={t("Lägg till två rader i sajtens kod så börjar besöken räknas – cookiefritt och utan samtyckesruta.", "Add two lines to the site's code and visits start being counted – without cookies or a consent banner.")}
               className="px-4 sm:px-6"
               action={
                 <div className="w-full max-w-xl space-y-3 text-left">
-                  <CodeBlock code={ANALYTICS_SNIPPET} language="tsx" maxHeight={null} />
+                  <CodeBlock code={analyticsSnippet(t)} language="tsx" maxHeight={null} />
                   <p className="text-center text-sm">
                     <Link
                       href="/docs#trafik"
                       className="inline-flex items-center gap-1 rounded-md font-medium text-brand-700 underline-offset-2 hover:text-brand-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 focus-visible:ring-offset-2"
                     >
-                      Så fungerar trafikmätningen
+                      {t("Så fungerar trafikmätningen", "How traffic measurement works")}
                       <ArrowRight aria-hidden className="size-4" />
                     </Link>
                   </p>
@@ -323,7 +330,7 @@ export default async function SeoListPage({
               }
             />
           ) : (
-            <TrafficSection traffic={traffic} period={period} />
+            <TrafficSection traffic={traffic} period={period} t={t} />
           )}
         </section>
       ) : null}
@@ -333,16 +340,16 @@ export default async function SeoListPage({
         <section aria-labelledby="seo-lista-rubrik" className="space-y-4">
           <div>
             <h2 id="seo-lista-rubrik" className="text-base font-semibold text-neutral-900">
-              Så visas sidorna i Google
+              {t("Så visas sidorna i Google", "How your pages appear in Google")}
             </h2>
-            <p className="text-sm text-neutral-500">Titel och beskrivning per sida.</p>
+            <p className="text-sm text-neutral-500">{t("Titel och beskrivning per sida.", "Title and description for each page.")}</p>
           </div>
 
           {rows.length === 0 ? (
             <EmptyState
               icon={<Search />}
-              title="Ingen SEO-information ännu"
-              description="Lägg till en sida nedan för att styra hur den visas i Google."
+              title={t("Ingen SEO-information ännu", "No SEO information yet")}
+              description={t("Lägg till en sida nedan för att styra hur den visas i Google.", "Add a page below to control how it appears in Google.")}
             />
           ) : (
             <ul className="space-y-3">
@@ -362,7 +369,8 @@ export default async function SeoListPage({
                           <div className="flex items-center gap-3">
                             <SiteFavicon host={host} fallback={initial} />
                             <p className="min-w-0 truncate text-xs text-neutral-500">
-                              https://{host}
+                              {"https://"}
+                              {host}
                               {path ? ` › ${path}` : ""}
                             </p>
                           </div>
@@ -372,7 +380,7 @@ export default async function SeoListPage({
                               title ? "text-brand-700" : "italic text-neutral-400",
                             )}
                           >
-                            {title || "Ingen titel angiven ännu"}
+                            {title || t("Ingen titel angiven ännu", "No title set yet")}
                           </p>
                           <p
                             className={cn(
@@ -380,16 +388,16 @@ export default async function SeoListPage({
                               description ? "text-neutral-600" : "italic text-neutral-400",
                             )}
                           >
-                            {description || "Ingen beskrivning angiven ännu"}
+                            {description || t("Ingen beskrivning angiven ännu", "No description set yet")}
                           </p>
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end">
                           <DraftBadge status={badges.get(draftKey("seo", entry.pageSlug))} />
                           <Badge tone={lengthTone(title.length, TITLE_LIMIT)}>
-                            Titel {title.length}/{TITLE_LIMIT}
+                            {t("Titel", "Title")} {title.length}/{TITLE_LIMIT}
                           </Badge>
                           <Badge tone={lengthTone(description.length, DESCRIPTION_LIMIT)}>
-                            Beskrivning {description.length}/{DESCRIPTION_LIMIT}
+                            {t("Beskrivning", "Description")} {description.length}/{DESCRIPTION_LIMIT}
                           </Badge>
                         </div>
                       </Card>
@@ -402,24 +410,24 @@ export default async function SeoListPage({
 
           <Card>
             <CardHeader>
-              <CardTitle>Lägg till SEO för fler sidor</CardTitle>
+              <CardTitle>{t("Lägg till SEO för fler sidor", "Add SEO for more pages")}</CardTitle>
               <CardDescription>
-                Ange sidans adress utan snedstreck och domän, t.ex. &quot;om-oss&quot; eller &quot;kontakt&quot;.
+                {t('Ange sidans adress utan snedstreck och domän, t.ex. "om-oss" eller "kontakt".', 'Enter the page address without slashes or domain, e.g. "about-us" or "contact".')}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <form action={createSeoMeta.bind(null, siteId)} className="flex flex-wrap items-end gap-3">
-                <Field htmlFor="pageSlug" label="Sidans adress" className="min-w-0 flex-1 basis-60">
+                <Field htmlFor="pageSlug" label={t("Sidans adress", "Page address")} className="min-w-0 flex-1 basis-60">
                   <Input
                     id="pageSlug"
                     name="pageSlug"
                     type="text"
                     required
-                    placeholder="om-oss"
+                    placeholder={t("om-oss", "about-us")}
                   />
                 </Field>
-                <SubmitButton icon={<Plus />} pendingText="Lägger till…">
-                  Lägg till
+                <SubmitButton icon={<Plus />} pendingText={t("Lägger till…", "Adding…")}>
+                  {t("Lägg till", "Add")}
                 </SubmitButton>
               </form>
             </CardContent>
@@ -434,39 +442,39 @@ export default async function SeoListPage({
 // Trafik-sektionen (bara när det finns data)
 // ---------------------------------------------------------------------------
 
-function TrafficSection({ traffic, period }: { traffic: NonNullable<TrafficView>; period: Period }) {
+function TrafficSection({ traffic, period, t }: { traffic: NonNullable<TrafficView>; period: Period; t: T }) {
   const { summary } = traffic;
   const kpis: { label: string; value: number; change: string | null; hint: string }[] = [
     {
-      label: "Besökare",
+      label: t("Besökare", "Visitors"),
       value: summary.visitors,
-      change: formatPercentChange(summary.visitors, summary.prevVisitors),
-      hint: `${formatNumber(summary.prevVisitors)} föregående ${period} dagar`,
+      change: formatPercentChange(summary.visitors, summary.prevVisitors, t.lang),
+      hint: t(`${formatNumber(summary.prevVisitors)} föregående ${period} dagar`, `${formatNumber(summary.prevVisitors, t.lang)} in the previous ${period} days`),
     },
     {
-      label: "Sidvisningar",
+      label: t("Sidvisningar", "Page views"),
       value: summary.views,
-      change: formatPercentChange(summary.views, summary.prevViews),
-      hint: `${formatNumber(summary.prevViews)} föregående ${period} dagar`,
+      change: formatPercentChange(summary.views, summary.prevViews, t.lang),
+      hint: t(`${formatNumber(summary.prevViews)} föregående ${period} dagar`, `${formatNumber(summary.prevViews, t.lang)} in the previous ${period} days`),
     },
   ];
 
   const columns: { title: string; rows: TrafficBreakdownRow[]; render: (value: string) => React.ReactNode }[] = [
-    { title: "Sidor", rows: traffic.paths, render: (v) => <span className="font-mono text-xs">{pathLabel(v)}</span> },
-    { title: "Källor", rows: traffic.sources, render: (v) => sourceLabel(v) },
+    { title: t("Sidor", "Pages"), rows: traffic.paths, render: (v) => <span className="font-mono text-xs">{pathLabel(v, t)}</span> },
+    { title: t("Källor", "Sources"), rows: traffic.sources, render: (v) => sourceLabel(v, t) },
     {
-      title: "Länder",
+      title: t("Länder", "Countries"),
       rows: traffic.countries,
       render: (v) => (
         <>
           <span aria-hidden className="mr-1.5">
             {countryFlag(v)}
           </span>
-          {countryName(v)}
+          {countryName(v, t.lang)}
         </>
       ),
     },
-    { title: "Enheter", rows: traffic.devices, render: (v) => deviceLabel(v) },
+    { title: t("Enheter", "Devices"), rows: traffic.devices, render: (v) => deviceLabel(v, t) },
   ];
 
   return (
@@ -476,9 +484,9 @@ function TrafficSection({ traffic, period }: { traffic: NonNullable<TrafficView>
           <Card key={kpi.label} className="p-4 sm:p-5">
             <p className="text-sm text-neutral-500">{kpi.label}</p>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p className="text-2xl font-semibold tabular-nums text-neutral-900">{formatNumber(kpi.value)}</p>
+              <p className="text-2xl font-semibold tabular-nums text-neutral-900">{formatNumber(kpi.value, t.lang)}</p>
               {kpi.change === null ? (
-                <span className="text-sm text-neutral-400" title="Ingen trafik föregående period att jämföra med">
+                <span className="text-sm text-neutral-400" title={t("Ingen trafik föregående period att jämföra med", "No traffic in the previous period to compare with")}>
                   –
                 </span>
               ) : (
@@ -494,11 +502,11 @@ function TrafficSection({ traffic, period }: { traffic: NonNullable<TrafficView>
 
       <Card>
         <CardHeader>
-          <CardTitle>Per dag</CardTitle>
-          <CardDescription>Senaste {period} dagarna, UTC-dygn.</CardDescription>
+          <CardTitle>{t("Per dag", "Per day")}</CardTitle>
+          <CardDescription>{t(`Senaste ${period} dagarna, UTC-dygn.`, `Last ${period} days, UTC days.`)}</CardDescription>
         </CardHeader>
         <CardContent>
-          <TrafficChart series={summary.series} />
+          <TrafficChart series={summary.series} t={t} />
         </CardContent>
       </Card>
 
@@ -510,7 +518,7 @@ function TrafficSection({ traffic, period }: { traffic: NonNullable<TrafficView>
             </CardHeader>
             <CardContent>
               {column.rows.length === 0 ? (
-                <p className="text-sm text-neutral-500">Inget under perioden.</p>
+                <p className="text-sm text-neutral-500">{t("Inget under perioden.", "Nothing in this period.")}</p>
               ) : (
                 <ol className="space-y-3">
                   {column.rows.map((row) => (
@@ -520,8 +528,8 @@ function TrafficSection({ traffic, period }: { traffic: NonNullable<TrafficView>
                           {column.render(row.value)}
                         </span>
                         <span className="shrink-0 tabular-nums text-neutral-600">
-                          {formatNumber(row.views)}
-                          <span className="ml-1.5 text-xs text-neutral-400">{Math.round(row.share * 100)} %</span>
+                          {formatNumber(row.views, t.lang)}
+                          <span className="ml-1.5 text-xs text-neutral-400">{Math.round(row.share * 100)}{t(" %", "%")}</span>
                         </span>
                       </div>
                       <div aria-hidden className="mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-100">

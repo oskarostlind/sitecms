@@ -3,7 +3,7 @@ import { FIXED_ROLE_LABELS, OWNER_CAPABILITY_LABELS, PERMISSION_INFO, PERMISSION
 import type { ContentPage } from "../types";
 
 const ownerThings = Object.values(OWNER_CAPABILITY_LABELS)
-  .map((label) => label.charAt(0).toLowerCase() + label.slice(1))
+  .map(([label]) => label.charAt(0).toLowerCase() + label.slice(1))
   .join(", ");
 
 const page: ContentPage = {
@@ -13,7 +13,7 @@ const page: ContentPage = {
   description: `Ägare, redaktör och upp till ${LIMITS.roles} egna roller av ${LIMITS.permissions} behörigheter: vad varje behörighet ger, vad som alltid är ägarens och vad roller betyder för API-nyckeln.`,
   eyebrow: "Dokumentation",
   schema: "Article",
-  answer: `Varje sajt har rollerna ${FIXED_ROLE_LABELS.owner} och ${FIXED_ROLE_LABELS.editor}, och ägaren kan skapa upp till ${LIMITS.roles} egna roller av ${LIMITS.permissions} behörigheter, till exempel en roll som bara får skriva inlägg och spara utkast. Roller gäller bara panelen. API-nyckeln påverkas inte och läser allt publicerat innehåll, så den hör hemma på servern.`,
+  answer: `Varje sajt har rollerna ${FIXED_ROLE_LABELS.owner[0]} och ${FIXED_ROLE_LABELS.editor[0]}, och ägaren kan skapa upp till ${LIMITS.roles} egna roller av ${LIMITS.permissions} behörigheter, till exempel en roll som bara får skriva inlägg och spara utkast. Roller gäller bara panelen. API-nyckeln påverkas inte och läser allt publicerat innehåll, så den hör hemma på servern.`,
   published: "2026-12-01",
   modified: "2026-12-01",
   sections: [
@@ -24,8 +24,8 @@ const page: ContentPage = {
         {
           type: "ul",
           items: [
-            `**${FIXED_ROLE_LABELS.owner}** har allt, även det som aldrig går att ge en egen roll: ${ownerThings}.`,
-            `**${FIXED_ROLE_LABELS.editor}** har alla ${LIMITS.permissions} behörigheter nedan. Befintliga redaktörer märker alltså ingen skillnad.`,
+            `**${FIXED_ROLE_LABELS.owner[0]}** har allt, även det som aldrig går att ge en egen roll: ${ownerThings}.`,
+            `**${FIXED_ROLE_LABELS.editor[0]}** har alla ${LIMITS.permissions} behörigheter nedan. Befintliga redaktörer märker alltså ingen skillnad.`,
             `**Egna roller**: högst ${LIMITS.roles} per sajt. Ägaren skapar dem under Roller i panelen och väljer roll när en medlem bjuds in eller byter roll.`,
           ],
         },
@@ -38,7 +38,7 @@ const page: ContentPage = {
         {
           type: "table",
           head: ["Nyckel", "I panelen", "Ger rätt att"],
-          rows: PERMISSION_KEYS.map((key) => [`\`${key}\``, PERMISSION_INFO[key].label, PERMISSION_INFO[key].description]),
+          rows: PERMISSION_KEYS.map((key) => [`\`${key}\``, PERMISSION_INFO[key].label[0], PERMISSION_INFO[key].description[0]]),
         },
         {
           type: "p",

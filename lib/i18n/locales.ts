@@ -11,6 +11,8 @@
  * godtas inte — de behövs inte för en sajts språkväljare.
  */
 
+import { translator, tx, type UiLang, type UiText } from "../ui-lang";
+
 /** Högst så många språk per sajt (inklusive standardspråket). */
 export const MAX_LOCALES = 10;
 
@@ -33,112 +35,116 @@ export function normalizeLocale(input: unknown): string | null {
   return code;
 }
 
-/** Svenska namn för vanliga språk (språkdelen av koden). */
-const LANGUAGE_NAMES: Record<string, string> = {
-  sv: "svenska",
-  en: "engelska",
-  fi: "finska",
-  no: "norska",
-  nb: "norska (bokmål)",
-  nn: "nynorska",
-  da: "danska",
-  is: "isländska",
-  de: "tyska",
-  fr: "franska",
-  es: "spanska",
-  it: "italienska",
-  nl: "nederländska",
-  pt: "portugisiska",
-  pl: "polska",
-  et: "estniska",
-  lv: "lettiska",
-  lt: "litauiska",
-  ru: "ryska",
-  uk: "ukrainska",
-  cs: "tjeckiska",
-  sk: "slovakiska",
-  hu: "ungerska",
-  ro: "rumänska",
-  bg: "bulgariska",
-  el: "grekiska",
-  hr: "kroatiska",
-  sr: "serbiska",
-  bs: "bosniska",
-  sl: "slovenska",
-  sq: "albanska",
-  tr: "turkiska",
-  ar: "arabiska",
-  fa: "persiska",
-  ku: "kurdiska",
-  so: "somaliska",
-  ti: "tigrinja",
-  am: "amhariska",
-  he: "hebreiska",
-  hi: "hindi",
-  ur: "urdu",
-  th: "thailändska",
-  vi: "vietnamesiska",
-  zh: "kinesiska",
-  ja: "japanska",
-  ko: "koreanska",
-  se: "nordsamiska",
-  smj: "lulesamiska",
-  sma: "sydsamiska",
-  fit: "meänkieli",
-  yi: "jiddisch",
-  rom: "romani",
+/** Namn på vanliga språk (språkdelen av koden). */
+const LANGUAGE_NAMES: Record<string, UiText> = {
+  sv: tx("svenska", "Swedish"),
+  en: tx("engelska", "English"),
+  fi: tx("finska", "Finnish"),
+  no: tx("norska", "Norwegian"),
+  nb: tx("norska (bokmål)", "Norwegian (Bokmål)"),
+  nn: tx("nynorska", "Norwegian Nynorsk"),
+  da: tx("danska", "Danish"),
+  is: tx("isländska", "Icelandic"),
+  de: tx("tyska", "German"),
+  fr: tx("franska", "French"),
+  es: tx("spanska", "Spanish"),
+  it: tx("italienska", "Italian"),
+  nl: tx("nederländska", "Dutch"),
+  pt: tx("portugisiska", "Portuguese"),
+  pl: tx("polska", "Polish"),
+  et: tx("estniska", "Estonian"),
+  lv: tx("lettiska", "Latvian"),
+  lt: tx("litauiska", "Lithuanian"),
+  ru: tx("ryska", "Russian"),
+  uk: tx("ukrainska", "Ukrainian"),
+  cs: tx("tjeckiska", "Czech"),
+  sk: tx("slovakiska", "Slovak"),
+  hu: tx("ungerska", "Hungarian"),
+  ro: tx("rumänska", "Romanian"),
+  bg: tx("bulgariska", "Bulgarian"),
+  el: tx("grekiska", "Greek"),
+  hr: tx("kroatiska", "Croatian"),
+  sr: tx("serbiska", "Serbian"),
+  bs: tx("bosniska", "Bosnian"),
+  sl: tx("slovenska", "Slovenian"),
+  sq: tx("albanska", "Albanian"),
+  tr: tx("turkiska", "Turkish"),
+  ar: tx("arabiska", "Arabic"),
+  fa: tx("persiska", "Persian"),
+  ku: tx("kurdiska", "Kurdish"),
+  so: tx("somaliska", "Somali"),
+  ti: tx("tigrinja", "Tigrinya"),
+  am: tx("amhariska", "Amharic"),
+  he: tx("hebreiska", "Hebrew"),
+  hi: tx("hindi", "Hindi"),
+  ur: tx("urdu", "Urdu"),
+  th: tx("thailändska", "Thai"),
+  vi: tx("vietnamesiska", "Vietnamese"),
+  zh: tx("kinesiska", "Chinese"),
+  ja: tx("japanska", "Japanese"),
+  ko: tx("koreanska", "Korean"),
+  se: tx("nordsamiska", "Northern Sami"),
+  smj: tx("lulesamiska", "Lule Sami"),
+  sma: tx("sydsamiska", "Southern Sami"),
+  fit: tx("meänkieli", "Meänkieli"),
+  yi: tx("jiddisch", "Yiddish"),
+  rom: tx("romani", "Romani"),
 };
 
-/** Svenska namn för vanliga regioner. */
-const REGION_NAMES: Record<string, string> = {
-  SE: "Sverige",
-  FI: "Finland",
-  NO: "Norge",
-  DK: "Danmark",
-  US: "USA",
-  GB: "Storbritannien",
-  IE: "Irland",
-  AU: "Australien",
-  CA: "Kanada",
-  DE: "Tyskland",
-  AT: "Österrike",
-  CH: "Schweiz",
-  FR: "Frankrike",
-  BE: "Belgien",
-  ES: "Spanien",
-  MX: "Mexiko",
-  "419": "Latinamerika",
-  PT: "Portugal",
-  BR: "Brasilien",
-  CN: "Kina",
-  TW: "Taiwan",
-  HK: "Hongkong",
+/** Namn på vanliga regioner. */
+const REGION_NAMES: Record<string, UiText> = {
+  SE: tx("Sverige", "Sweden"),
+  FI: tx("Finland", "Finland"),
+  NO: tx("Norge", "Norway"),
+  DK: tx("Danmark", "Denmark"),
+  US: tx("USA", "United States"),
+  GB: tx("Storbritannien", "United Kingdom"),
+  IE: tx("Irland", "Ireland"),
+  AU: tx("Australien", "Australia"),
+  CA: tx("Kanada", "Canada"),
+  DE: tx("Tyskland", "Germany"),
+  AT: tx("Österrike", "Austria"),
+  CH: tx("Schweiz", "Switzerland"),
+  FR: tx("Frankrike", "France"),
+  BE: tx("Belgien", "Belgium"),
+  ES: tx("Spanien", "Spain"),
+  MX: tx("Mexiko", "Mexico"),
+  "419": tx("Latinamerika", "Latin America"),
+  PT: tx("Portugal", "Portugal"),
+  BR: tx("Brasilien", "Brazil"),
+  CN: tx("Kina", "China"),
+  TW: tx("Taiwan", "Taiwan"),
+  HK: tx("Hongkong", "Hong Kong"),
 };
 
-const SCRIPT_NAMES: Record<string, string> = {
-  Hans: "förenklad",
-  Hant: "traditionell",
-  Latn: "latinsk skrift",
-  Cyrl: "kyrillisk skrift",
+const SCRIPT_NAMES: Record<string, UiText> = {
+  Hans: tx("förenklad", "Simplified"),
+  Hant: tx("traditionell", "Traditional"),
+  Latn: tx("latinsk skrift", "Latin script"),
+  Cyrl: tx("kyrillisk skrift", "Cyrillic script"),
 };
 
 /**
- * Visningsnamn på svenska, t.ex. "engelska", "engelska (Storbritannien)",
- * "kinesiska (traditionell)". Okända koder visas som koden själv.
+ * Visningsnamn på panelens språk (standard svenska), t.ex. "engelska",
+ * "engelska (Storbritannien)", "kinesiska (traditionell)". Okända koder visas som koden själv.
  */
-export function localeDisplayName(code: string): string {
+export function localeDisplayName(code: string, lang: UiLang = "sv"): string {
+  const t = translator(lang);
   const normalized = normalizeLocale(code);
   if (!normalized) return code;
   const [language, ...rest] = normalized.split("-");
   const base = LANGUAGE_NAMES[language];
   if (!base) return normalized;
-  const extras = rest.map((part) => (part.length === 4 ? (SCRIPT_NAMES[part] ?? part) : (REGION_NAMES[part] ?? part)));
-  return extras.length > 0 ? `${base} (${extras.join(", ")})` : base;
+  const extras = rest.map((part) => {
+    const name = part.length === 4 ? SCRIPT_NAMES[part] : REGION_NAMES[part];
+    return name ? t(name) : part;
+  });
+  return extras.length > 0 ? `${t(base)} (${extras.join(", ")})` : t(base);
 }
 
 /** Visningsnamn med versal först — för rubriker och knappar. */
-export function localeLabel(code: string): string {
-  const name = localeDisplayName(code);
+export function localeLabel(code: string, lang: UiLang = "sv"): string {
+  const name = localeDisplayName(code, lang);
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
@@ -160,16 +166,24 @@ export type LocaleSettingsError =
   | "locale-not-found"
   | "locale-default-has-translations";
 
-/** Svenska felmeddelanden för inställningssidan (`?error=<kod>`). */
-export const LOCALE_ERROR_MESSAGES: Record<LocaleSettingsError, string> = {
-  "locale-invalid": "Språkkoden ser inte giltig ut. Använd t.ex. en, de, en-GB eller pt-BR.",
-  "locale-duplicate": "Det språket finns redan på sajten.",
-  "locale-limit": `En sajt kan ha högst ${MAX_LOCALES} språk.`,
-  "locale-default-missing": "Standardspråket måste vara ett av sajtens språk.",
-  "locale-is-default": "Standardspråket kan inte tas bort. Byt standardspråk först.",
-  "locale-not-found": "Språket finns inte på sajten.",
-  "locale-default-has-translations":
+/** Felmeddelanden för inställningssidan (`?error=<kod>`). */
+export const LOCALE_ERROR_MESSAGES: Record<LocaleSettingsError, UiText> = {
+  "locale-invalid": tx(
+    "Språkkoden ser inte giltig ut. Använd t.ex. en, de, en-GB eller pt-BR.",
+    "That language code doesn’t look valid. Use, for example, en, de, en-GB or pt-BR.",
+  ),
+  "locale-duplicate": tx("Det språket finns redan på sajten.", "The site already has that language."),
+  "locale-limit": tx(`En sajt kan ha högst ${MAX_LOCALES} språk.`, `A site can have at most ${MAX_LOCALES} languages.`),
+  "locale-default-missing": tx("Standardspråket måste vara ett av sajtens språk.", "The default language must be one of the site’s languages."),
+  "locale-is-default": tx(
+    "Standardspråket kan inte tas bort. Byt standardspråk först.",
+    "The default language can’t be removed. Change the default language first.",
+  ),
+  "locale-not-found": tx("Språket finns inte på sajten.", "The site doesn’t have that language."),
+  "locale-default-has-translations": tx(
     "Standardspråket kan inte bytas när det finns översättningar. Ta bort de andra språken (och deras översättningar) först.",
+    "The default language can’t be changed while there are translations. Remove the other languages (and their translations) first.",
+  ),
 };
 
 export type LocaleResult = { ok: true; settings: LocaleSettings } | { ok: false; error: LocaleSettingsError };
@@ -267,9 +281,11 @@ export function resolveRequestedLocale(
   const available = settings.locales.join(", ");
   const locale = normalizeLocale(param);
   if (!locale) {
+    // ui-lang-ok: svar i API:t
     return { kind: "error", message: `Ogiltig språkkod i ?locale. Sajtens språk: ${available}.` };
   }
   if (!settings.locales.includes(locale)) {
+    // ui-lang-ok: svar i API:t
     return { kind: "error", message: `Språket "${locale}" finns inte på sajten. Sajtens språk: ${available}.` };
   }
   return { kind: "ok", locale, isDefault: locale === settings.defaultLocale, settings };

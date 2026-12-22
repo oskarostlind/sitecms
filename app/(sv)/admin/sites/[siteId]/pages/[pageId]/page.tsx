@@ -32,20 +32,22 @@ import { getEditorState, publishDueLazily } from "@/lib/content/store";
 import { historyHref } from "@/lib/content/links";
 import { isSiteLocked } from "@/lib/billing/guard";
 import { resolveEditorLocale } from "@/lib/i18n/editor";
+import { getT } from "@/lib/ui-lang-server";
+import { tx, type T, type UiText } from "@/lib/ui-lang";
 import { LocaleSwitcher, withLocaleParam } from "@/components/admin/LocaleSwitcher";
 import { TranslationPanel } from "@/components/admin/TranslationPanel";
 
-const ERROR_MESSAGES: Record<string, string> = {
-  "missing-key": "Fyll i en nyckel för fältet, t.ex. hero.title.",
-  "invalid-key": "Nyckeln kan bara innehålla bokstäver a–z, siffror, punkt, bindestreck och understreck – t.ex. hero.title.",
-  "invalid-type": "Välj en giltig fälttyp.",
-  "key-taken": "Det finns redan ett fält med den nyckeln på sidan.",
-  "field-not-found": "Fältet finns inte längre.",
+const ERROR_MESSAGES: Record<string, UiText> = {
+  "missing-key": tx("Fyll i en nyckel för fältet, t.ex. hero.title.", "Enter a key for the field, e.g. hero.title."),
+  "invalid-key": tx("Nyckeln kan bara innehålla bokstäver a–z, siffror, punkt, bindestreck och understreck – t.ex. hero.title.", "The key can only contain letters a–z, digits, full stops, hyphens and underscores – e.g. hero.title."),
+  "invalid-type": tx("Välj en giltig fälttyp.", "Choose a valid field type."),
+  "key-taken": tx("Det finns redan ett fält med den nyckeln på sidan.", "There is already a field with that key on the page."),
+  "field-not-found": tx("Fältet finns inte längre.", "The field no longer exists."),
 };
 
 const FLASH_MESSAGES = {
-  created: { title: "Klart", description: "Ändringen i sidans struktur är sparad." },
-  deleted: { title: "Fältet togs bort" },
+  created: { title: tx("Klart", "Done"), description: tx("Ändringen i sidans struktur är sparad.", "The change to the page structure is saved.") },
+  deleted: { title: tx("Fältet togs bort", "Field deleted") },
 };
 
 export default async function PageEditorPage({
@@ -60,6 +62,7 @@ export default async function PageEditorPage({
   const permission = await requirePageViewById(siteId, pageId);
   const { isOwner } = permission;
   const { error, locale: requestedLocale } = await searchParams;
+  const t = await getT();
 
   const [page] = await db
     .select()
@@ -82,7 +85,7 @@ export default async function PageEditorPage({
     return (
       <div>
         <PageHeader
-          breadcrumbs={[{ label: "Sidor", href: `/admin/sites/${siteId}/pages` }, { label: page.title }]}
+          breadcrumbs={[{ label: t("Sidor", "Pages"), href: `/admin/sites/${siteId}/pages` }, { label: page.title }]}
           title={page.title}
           description={`/${page.slug}`}
           actions={<PreviewToggleButton />}
@@ -156,7 +159,7 @@ export default async function PageEditorPage({
   const groups: BlockGroupDTO[] = Array.from(groupsMap.entries())
     .map(([prefix, groupBlocks]) => ({
       key: prefix,
-      title: groupTitle(prefix),
+      title: groupTitle(t, prefix),
       blocks: groupBlocks.sort((a, b) => a.sortOrder - b.sortOrder),
     }))
     .sort(
@@ -167,37 +170,42 @@ export default async function PageEditorPage({
   const baseUrl = siteUrl(siteDomain);
   const pageUrl = baseUrl ? `${baseUrl}/${page.slug === "home" ? "" : page.slug}` : null;
   const fieldCount = pageBlocks.length;
-  const errorMessage = error ? (ERROR_MESSAGES[error] ?? "Något gick fel. Försök igen.") : null;
+  const errorMessage = error ? t(ERROR_MESSAGES[error] ?? tx("Något gick fel. Försök igen.", "Something went wrong. Try again.")) : null;
 
   return (
     <div>
       <Suspense fallback={null}>
-        <FlashToast messages={FLASH_MESSAGES} />
+        <FlashToast
+          messages={{
+            created: { title: t(FLASH_MESSAGES.created.title), description: t(FLASH_MESSAGES.created.description) },
+            deleted: { title: t(FLASH_MESSAGES.deleted.title) },
+          }}
+        />
       </Suspense>
 
       {/* data-editor-header: döljs när den delade förhandsgranskningsvyn är öppen (globals.css). */}
       <div data-editor-header="">
       <PageHeader
-        breadcrumbs={[{ label: "Sidor", href: `/admin/sites/${siteId}/pages` }, { label: page.title }]}
+        breadcrumbs={[{ label: t("Sidor", "Pages"), href: `/admin/sites/${siteId}/pages` }, { label: page.title }]}
         title={page.title}
         description={
           page.description ? (
             <>
               <span className="block text-neutral-600">{page.description}</span>
               <span className="mt-0.5 block text-xs">
-                /{page.slug} · {fieldCount} fält
+                /{page.slug} · {t(`${fieldCount} fält`, fieldCount === 1 ? "1 field" : `${fieldCount} fields`)}
               </span>
             </>
           ) : (
-            `/${page.slug} · ${fieldCount} fält`
+            t(`/${page.slug} · ${fieldCount} fält`, `/${page.slug} · ${fieldCount === 1 ? "1 field" : `${fieldCount} fields`}`)
           )
         }
         actions={
           <>
             {pageUrl ? (
               <ButtonLink href={pageUrl} target="_blank" rel="noopener noreferrer" variant="ghost">
-                Visa sidan <span aria-hidden>↗</span>
-                <span className="sr-only">(öppnas i ny flik)</span>
+                {t("Visa sidan", "View page")} <span aria-hidden>↗</span>
+                <span className="sr-only">{t("(öppnas i ny flik)", "(opens in a new tab)")}</span>
               </ButtonLink>
             ) : null}
             <ButtonLink
@@ -206,7 +214,7 @@ export default async function PageEditorPage({
               icon={<History />}
               data-testid="history-link"
             >
-              Historik
+              {t("Historik", "History")}
             </ButtonLink>
             <PreviewToggleButton />
           </>
@@ -219,7 +227,7 @@ export default async function PageEditorPage({
         topSlot={errorMessage ? <Alert tone="danger">{errorMessage}</Alert> : undefined}
         preview={{
           pageTitle: page.title,
-          pageMeta: `/${page.slug} · ${fieldCount} fält`,
+          pageMeta: t(`/${page.slug} · ${fieldCount} fält`, `/${page.slug} · ${fieldCount === 1 ? "1 field" : `${fieldCount} fields`}`),
           isOwner,
           sitePages,
         }}
@@ -237,32 +245,34 @@ export default async function PageEditorPage({
           historyHref: historyHref(siteId, "page", page.id),
           access: draftAccess,
         }}
-        structureSlot={isOwner ? <AddFieldCard siteId={siteId} pageId={page.id} /> : undefined}
+        structureSlot={isOwner ? <AddFieldCard siteId={siteId} pageId={page.id} t={t} /> : undefined}
       />
     </div>
   );
 }
 
 /** "Lägg till fält" — bara owners/admin. Server action-formulär, fungerar utan JS. */
-function AddFieldCard({ siteId, pageId }: { siteId: string; pageId: string }) {
+function AddFieldCard({ siteId, pageId, t }: { siteId: string; pageId: string; t: T }) {
   return (
     <Card id="lagg-till-falt" className="scroll-mt-20 border-dashed">
       <CardHeader>
-        <CardTitle>Lägg till fält</CardTitle>
+        <CardTitle>{t("Lägg till fält", "Add field")}</CardTitle>
         <CardDescription>
-          Nya fält hamnar sist i sin grupp. Gruppen är delen före punkten i nyckeln – <code className="font-mono text-xs">hero.title</code> hamnar
-          i gruppen &quot;hero&quot;. Kundsajten hämtar fältet med samma nyckel.
+          {t("Nya fält hamnar sist i sin grupp. Gruppen är delen före punkten i nyckeln –", "New fields go last in their group. The group is the part before the full stop in the key –")}{" "}
+          {/* ui-lang-ok: exempelnyckel */}
+          <code className="font-mono text-xs">hero.title</code>{" "}
+          {t('hamnar i gruppen "hero". Kundsajten hämtar fältet med samma nyckel.', 'goes in the group "hero". The customer site fetches the field using the same key.')}
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={createBlock.bind(null, siteId, pageId)} aria-label="Lägg till fält" className="grid gap-3 sm:grid-cols-2">
-          <Field htmlFor="new-field-key" label="Nyckel" required hint="T.ex. hero.title eller kontakt.telefon.">
+        <form action={createBlock.bind(null, siteId, pageId)} aria-label={t("Lägg till fält", "Add field")} className="grid gap-3 sm:grid-cols-2">
+          <Field htmlFor="new-field-key" label={t("Nyckel", "Key")} required hint={t("T.ex. hero.title eller kontakt.telefon.", "E.g. hero.title or contact.phone.")}>
             <Input
               id="new-field-key"
               name="key"
               type="text"
               required
-              placeholder="grupp.namn"
+              placeholder={t("grupp.namn", "group.name")}
               pattern="[a-zA-Z0-9][a-zA-Z0-9._\-]*"
               maxLength={100}
               autoComplete="off"
@@ -271,14 +281,14 @@ function AddFieldCard({ siteId, pageId }: { siteId: string; pageId: string }) {
               aria-describedby={fieldIds("new-field-key").hintId}
             />
           </Field>
-          <Field htmlFor="new-field-type" label="Typ">
+          <Field htmlFor="new-field-type" label={t("Typ", "Type")}>
             <Select id="new-field-type" name="type" defaultValue="text">
-              <option value="text">Text</option>
-              <option value="richtext">Formaterad text</option>
-              <option value="image">Bild</option>
+              <option value="text">{t("Text", "Text")}</option>
+              <option value="richtext">{t("Formaterad text", "Rich text")}</option>
+              <option value="image">{t("Bild", "Image")}</option>
             </Select>
           </Field>
-          <Field htmlFor="new-field-label" label="Etikett" hint="Det redaktören ser ovanför fältet, t.ex. Rubrik.">
+          <Field htmlFor="new-field-label" label={t("Etikett", "Label")} hint={t("Det redaktören ser ovanför fältet, t.ex. Rubrik.", "What the editor sees above the field, e.g. Heading.")}>
             <Input
               id="new-field-label"
               name="label"
@@ -287,7 +297,7 @@ function AddFieldCard({ siteId, pageId }: { siteId: string; pageId: string }) {
               aria-describedby={fieldIds("new-field-label").hintId}
             />
           </Field>
-          <Field htmlFor="new-field-help" label="Hjälptext" hint="Valfri, t.ex. Max 60 tecken.">
+          <Field htmlFor="new-field-help" label={t("Hjälptext", "Help text")} hint={t("Valfri, t.ex. Max 60 tecken.", "Optional, e.g. Max 60 characters.")}>
             <Input
               id="new-field-help"
               name="help"
@@ -297,8 +307,8 @@ function AddFieldCard({ siteId, pageId }: { siteId: string; pageId: string }) {
             />
           </Field>
           <div className="sm:col-span-2">
-            <SubmitButton variant="secondary" icon={<Plus />} pendingText="Lägger till…">
-              Lägg till fält
+            <SubmitButton variant="secondary" icon={<Plus />} pendingText={t("Lägger till…", "Adding…")}>
+              {t("Lägg till fält", "Add field")}
             </SubmitButton>
           </div>
         </form>

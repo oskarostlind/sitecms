@@ -7,7 +7,7 @@ import { deleteMedia } from "@/lib/actions/media";
 import { formatMaxUploadSize } from "@/lib/actions/upload";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { Alert, Button, EmptyState, PageHeader, Spinner, useToast } from "@/components/ui";
+import { Alert, Button, EmptyState, PageHeader, Spinner, useToast, useT } from "@/components/ui";
 
 export type MediaItemDTO = {
   id: string;
@@ -39,6 +39,7 @@ export default function MediaGrid({
   siteId: string;
   items: MediaItemDTO[];
 }) {
+  const t = useT();
   const router = useRouter();
   const { toast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -70,17 +71,17 @@ export default function MediaGrid({
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error ?? "Uppladdningen misslyckades.");
+        setError(data.error ?? t("Uppladdningen misslyckades.", "The upload failed."));
         return;
       }
 
-      toast({ title: "Uppladdad", tone: "success" });
+      toast({ title: t("Uppladdad", "Uploaded"), tone: "success" });
       // API-routen returnerar bara { url }, inte hela media-raden. Hämta
       // fräscha props från servern så listan (id, storlek, datum m.m.)
       // stämmer med databasen.
       router.refresh();
     } catch {
-      setError("Något gick fel. Kontrollera din uppkoppling och försök igen.");
+      setError(t("Något gick fel. Kontrollera din uppkoppling och försök igen.", "Something went wrong. Check your connection and try again."));
     } finally {
       setUploading(false);
     }
@@ -120,7 +121,7 @@ export default function MediaGrid({
 
   async function handleDelete(item: MediaItemDTO) {
     const confirmed = window.confirm(
-      `Ta bort "${item.filename}"? Det här går inte att ångra.`
+      t(`Ta bort "${item.filename}"? Det här går inte att ångra.`, `Delete "${item.filename}"? This can't be undone.`)
     );
     if (!confirmed) return;
 
@@ -136,7 +137,7 @@ export default function MediaGrid({
       setLocalItems((prev) => prev.filter((i) => i.id !== item.id));
       router.refresh();
     } catch {
-      setError("Kunde inte ta bort filen. Försök igen.");
+      setError(t("Kunde inte ta bort filen. Försök igen.", "Couldn't delete the file. Try again."));
     } finally {
       setDeletingId(null);
     }
@@ -145,20 +146,23 @@ export default function MediaGrid({
   async function handleCopyUrl(item: MediaItemDTO) {
     try {
       await navigator.clipboard.writeText(item.url);
-      toast({ title: "Länk kopierad", tone: "success" });
+      toast({ title: t("Länk kopierad", "Link copied"), tone: "success" });
     } catch {
-      setError("Kunde inte kopiera länken.");
+      setError(t("Kunde inte kopiera länken.", "Couldn't copy the link."));
     }
   }
 
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Mediabibliotek"
-        description={`Bilder som laddats upp till den här sajten. JPG, PNG, WEBP, GIF eller SVG – max ${formatMaxUploadSize()}.`}
+        title={t("Mediabibliotek", "Media library")}
+        description={t(
+          `Bilder som laddats upp till den här sajten. JPG, PNG, WEBP, GIF eller SVG – max ${formatMaxUploadSize()}.`,
+          `Images uploaded to this site. JPG, PNG, WEBP, GIF or SVG – max ${formatMaxUploadSize()}.`,
+        )}
         actions={
           <Button icon={<Upload />} loading={uploading} onClick={() => inputRef.current?.click()}>
-            Ladda upp fil
+            {t("Ladda upp fil", "Upload file")}
           </Button>
         }
       />
@@ -168,7 +172,7 @@ export default function MediaGrid({
       {uploading ? (
         <div className="flex items-center gap-2 text-sm text-neutral-600">
           <Spinner />
-          Laddar upp…
+          {t("Laddar upp…", "Uploading…")}
         </div>
       ) : null}
 
@@ -187,11 +191,11 @@ export default function MediaGrid({
         {localItems.length === 0 ? (
           <EmptyState
             icon={<ImageIcon />}
-            title="Inga filer ännu"
-            description="Dra in en bild här eller klicka på Ladda upp fil."
+            title={t("Inga filer ännu", "No files yet")}
+            description={t("Dra in en bild här eller klicka på Ladda upp fil.", "Drag an image here or click Upload file.")}
             action={
               <Button icon={<Upload />} onClick={() => inputRef.current?.click()}>
-                Ladda upp fil
+                {t("Ladda upp fil", "Upload file")}
               </Button>
             }
           />
@@ -212,7 +216,7 @@ export default function MediaGrid({
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center text-xs text-neutral-400">
-                      Ingen förhandsvisning
+                      {t("Ingen förhandsvisning", "No preview")}
                     </div>
                   )}
                 </div>
@@ -226,7 +230,7 @@ export default function MediaGrid({
                   <button
                     type="button"
                     onClick={() => handleCopyUrl(item)}
-                    aria-label="Kopiera länk"
+                    aria-label={t("Kopiera länk", "Copy link")}
                     className="inline-flex size-7 items-center justify-center rounded-md bg-white/95 text-neutral-700 shadow-sm ring-1 ring-neutral-200 transition-colors duration-150 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
                   >
                     <Copy aria-hidden className="size-4" />
@@ -235,7 +239,7 @@ export default function MediaGrid({
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label="Öppna"
+                    aria-label={t("Öppna", "Open")}
                     className="inline-flex size-7 items-center justify-center rounded-md bg-white/95 text-neutral-700 shadow-sm ring-1 ring-neutral-200 transition-colors duration-150 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
                   >
                     <ExternalLink aria-hidden className="size-4" />
@@ -244,7 +248,7 @@ export default function MediaGrid({
                     type="button"
                     onClick={() => handleDelete(item)}
                     disabled={deletingId === item.id}
-                    aria-label="Ta bort"
+                    aria-label={t("Ta bort", "Delete")}
                     className="inline-flex size-7 items-center justify-center rounded-md bg-white/95 text-red-600 shadow-sm ring-1 ring-red-200 transition-colors duration-150 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50 disabled:opacity-50"
                   >
                     {deletingId === item.id ? (
@@ -252,7 +256,7 @@ export default function MediaGrid({
                     ) : (
                       <Trash2 aria-hidden className="size-4" />
                     )}
-                    <span className="sr-only">Ta bort</span>
+                    <span className="sr-only">{t("Ta bort", "Delete")}</span>
                   </button>
                 </div>
 
@@ -261,7 +265,7 @@ export default function MediaGrid({
                     {item.filename}
                   </p>
                   <p className="text-[11px] text-neutral-500">
-                    {formatSize(item.size)} · {formatDateTime(item.createdAt)}
+                    {formatSize(item.size)} · {formatDateTime(item.createdAt, t.lang)}
                   </p>
                 </div>
               </div>

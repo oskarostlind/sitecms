@@ -236,7 +236,7 @@ ${code("tsx", localeUsageSnippet())}
 
 Ägare och redaktörer, plus upp till ${LIMITS.roles} egna roller per sajt byggda av ${LIMITS.permissions} behörigheter. En redaktör har alla ${LIMITS.permissions}. Inställningar, medlemmar, roller, integration och API-nycklar, sidor och fält (struktur) och abonnemang är alltid ägarens. Roller gäller bara panelen — API-nyckeln läser allt publicerat innehåll oavsett roll.
 
-${PERMISSION_KEYS.map((key) => `- \`${key}\` (${PERMISSION_INFO[key].label}): ${PERMISSION_INFO[key].description}`).join("\n")}
+${PERMISSION_KEYS.map((key) => `- \`${key}\` (${PERMISSION_INFO[key].label[0]}): ${PERMISSION_INFO[key].description[0]}`).join("\n")}
 
 \`pages.edit\` och \`collections.edit\` kan gälla valda sidor (slug) eller samlingar (nyckel). En roll utan \`content.publish\` sparar utkast och begär publicering (kräver utkastläge). Begäran mejlar dem som får publicera, högst ett mejl per innehåll och timme och högst 10 per användare och timme.
 

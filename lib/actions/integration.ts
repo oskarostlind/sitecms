@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { sites } from "@/lib/db/schema";
 import { requireSiteOwnerWrite } from "@/lib/billing/guard";
 import { logActivity } from "@/lib/audit";
+import { getT } from "@/lib/ui-lang-server";
 import { deliverSiteWebhook } from "@/lib/webhook-send";
 import { maskRevalidateUrl, redactUrls } from "@/lib/webhook-url";
 
@@ -44,9 +45,10 @@ export async function checkConnection(siteId: string): Promise<void> {
     redirect("/admin?error=not-found");
   }
 
+  const t = await getT();
   let result: CheckResult;
   if (!site.revalidateUrl) {
-    result = { ok: false, detail: "Ingen revalidate-URL är angiven ännu." };
+    result = { ok: false, detail: t("Ingen revalidate-URL är angiven ännu.", "No revalidate URL has been set yet.") };
   } else {
     result = await deliverSiteWebhook(
       { id: site.id, slug: site.slug, revalidateUrl: site.revalidateUrl, revalidateSecret: site.revalidateSecret },
@@ -71,8 +73,11 @@ export async function checkConnection(siteId: string): Promise<void> {
     siteId,
     action: "sites.connection_check",
     detail: result.ok
-      ? `Testade anslutningen till ${shownUrl} — fungerar (${detail})`
-      : `Testade anslutningen${shownUrl ? ` till ${shownUrl}` : ""} — misslyckades: ${detail}`,
+      ? t(`Testade anslutningen till ${shownUrl} — fungerar (${detail})`, `Tested the connection to ${shownUrl} — working (${detail})`)
+      : t(
+          `Testade anslutningen${shownUrl ? ` till ${shownUrl}` : ""} — misslyckades: ${detail}`,
+          `Tested the connection${shownUrl ? ` to ${shownUrl}` : ""} — failed: ${detail}`,
+        ),
   });
 
   revalidatePath(target);

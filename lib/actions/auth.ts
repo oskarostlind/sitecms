@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { AuthError } from "next-auth";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
@@ -13,6 +14,8 @@ import { accountExistsEmail } from "@/lib/emails";
 import { appUrl } from "@/lib/app-url";
 import { logActivity } from "@/lib/audit";
 import { readAttribution } from "@/lib/attribution-server";
+import { isUiLang, UI_LANG_COOKIE } from "@/lib/ui-lang";
+import { getT } from "@/lib/ui-lang-server";
 import {
   BCRYPT_COST,
   MIN_PASSWORD_LENGTH,
@@ -80,7 +83,12 @@ export async function signupAction(formData: FormData): Promise<void> {
       const base = await appUrl();
       const result = await sendMail({
         to: email,
-        ...accountExistsEmail({ name: existing.name, loginUrl: `${base}/login`, forgotUrl: `${base}/forgot` }),
+        ...accountExistsEmail({
+          name: existing.name,
+          loginUrl: `${base}/login`,
+          forgotUrl: `${base}/forgot`,
+          lang: isUiLang(existing.uiLang) ? existing.uiLang : "sv",
+        }),
       });
       if (!result.ok) console.error(`[mail] konto-finns-mejl till ${email} misslyckades: ${result.error}`);
     }
@@ -89,6 +97,7 @@ export async function signupAction(formData: FormData): Promise<void> {
 
   const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
   const attribution = await readAttribution();
+  const cookieLang = (await cookies()).get(UI_LANG_COOKIE)?.value;
   const [created] = await db
     .insert(users)
     .values({
@@ -99,17 +108,19 @@ export async function signupAction(formData: FormData): Promise<void> {
       emailVerifiedAt: null,
       signupSource: attribution?.source ?? null,
       signupLanding: attribution?.landing ?? null,
+      uiLang: isUiLang(cookieLang) ? cookieLang : null,
     })
     .onConflictDoNothing()
     .returning();
 
   if (created) {
+    const t = await getT();
     await logActivity({
       userId: created.id,
       userEmail: created.email,
       siteId: null,
       action: "account.signup",
-      detail: `Skapade kontot ${created.email}`,
+      detail: t(`Skapade kontot ${created.email}`, `Created the account ${created.email}`),
     });
     await sendVerificationEmail(created);
   }
@@ -137,12 +148,13 @@ export async function verifyEmailAction(formData: FormData): Promise<void> {
       .set({ emailVerifiedAt: new Date(), updatedAt: new Date() })
       .where(eq(users.id, user.id));
 
+    const t = await getT();
     await logActivity({
       userId: user.id,
       userEmail: user.email,
       siteId: null,
       action: "account.verify",
-      detail: `Bekräftade e-postadressen ${user.email}`,
+      detail: t(`Bekräftade e-postadressen ${user.email}`, `Confirmed the email address ${user.email}`),
     });
   }
 
@@ -218,12 +230,13 @@ export async function resetPasswordWithTokenAction(formData: FormData): Promise<
     .set({ passwordHash, emailVerifiedAt: user.emailVerifiedAt ?? new Date(), updatedAt: new Date() })
     .where(eq(users.id, user.id));
 
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId: null,
     action: "account.password_reset",
-    detail: "Valde ett nytt lösenord via e-postlänk",
+    detail: t("Valde ett nytt lösenord via e-postlänk", "Chose a new password via email link"),
   });
 
   try {

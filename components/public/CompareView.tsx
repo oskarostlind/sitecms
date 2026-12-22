@@ -189,7 +189,7 @@ export function CompareView({
             <TrialCta
               title={t.ctaTitle}
               text={t.ctaText}
-              primary={{ href: "/signup", label: ui.trial }}
+              primary={{ href: lang === "en" ? "/signup?lang=en" : "/signup", label: ui.trial }}
               secondary={{ href: t.pricing.href, label: ui.prices }}
             />
 

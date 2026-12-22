@@ -6,6 +6,7 @@ import { requireSiteOwner } from "@/lib/guard";
 import { readCollections, readDraftMode } from "@/lib/permissions/guard";
 import { createRole } from "@/lib/actions/roles";
 import { RoleForm } from "@/components/admin/RoleForm";
+import { getT } from "@/lib/ui-lang-server";
 import { Alert, PageHeader } from "@/components/ui";
 import { roleErrorMessage } from "../errors";
 
@@ -20,6 +21,7 @@ export default async function NewRolePage({
   const { siteId } = await params;
   await requireSiteOwner(siteId);
   const { error, key } = await searchParams;
+  const t = await getT();
 
   const [site] = await db.select({ id: sites.id, name: sites.name }).from(sites).where(eq(sites.id, siteId)).limit(1);
   if (!site) notFound();
@@ -36,14 +38,17 @@ export default async function NewRolePage({
   ]);
   if (count >= MAX_SITE_ROLES) redirect(`/admin/sites/${siteId}/roller?error=limit`);
 
-  const errorMessage = roleErrorMessage(error, key);
+  const errorMessage = roleErrorMessage(t, error, key);
 
   return (
     <div className="max-w-3xl">
       <PageHeader
-        title="Ny roll"
-        description="Ge rollen ett namn och kryssa i vad den får göra. Du väljer roll för varje person under Medlemmar."
-        breadcrumbs={[{ label: "Roller", href: `/admin/sites/${siteId}/roller` }, { label: "Ny roll" }]}
+        title={t("Ny roll", "New role")}
+        description={t(
+          "Ge rollen ett namn och kryssa i vad den får göra. Du väljer roll för varje person under Medlemmar.",
+          "Name the role and tick what it can do. You choose each person's role under Members.",
+        )}
+        breadcrumbs={[{ label: t("Roller", "Roles"), href: `/admin/sites/${siteId}/roller` }, { label: t("Ny roll", "New role") }]}
       />
       {errorMessage ? (
         <Alert tone="danger" className="mb-6">
@@ -56,7 +61,7 @@ export default async function NewRolePage({
         pages={pageRows}
         collections={collections}
         draftMode={draftMode}
-        submitLabel="Skapa rollen"
+        submitLabel={t("Skapa rollen", "Create role")}
         errorKey={key}
       />
     </div>

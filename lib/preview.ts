@@ -1,3 +1,4 @@
+import { translator, tx, type T, type UiText } from "./ui-lang";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, lt } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -138,22 +139,25 @@ export async function replacePreviewOverrides(input: {
   token: string;
   updates: unknown;
   now?: Date;
+  /** Användarens språk för felmeddelandena. Standard svenska. */
+  t?: T;
 }): Promise<ReplaceOverridesResult> {
+  const t = input.t ?? translator("sv");
   const { updates } = input;
   if (!Array.isArray(updates)) {
-    return { ok: false, code: "invalid", error: "Ogiltiga ändringar." };
+    return { ok: false, code: "invalid", error: t("Ogiltiga ändringar.", "Invalid changes.") };
   }
   if (updates.length > PREVIEW_MAX_BLOCKS) {
-    return { ok: false, code: "invalid", error: `För många osparade fält (max ${PREVIEW_MAX_BLOCKS}). Spara först.` };
+    return { ok: false, code: "invalid", error: t(`För många osparade fält (max ${PREVIEW_MAX_BLOCKS}). Spara först.`, `Too many unsaved fields (max ${PREVIEW_MAX_BLOCKS}). Save first.`) };
   }
   let bytes = 0;
   try {
     bytes = new TextEncoder().encode(JSON.stringify(updates)).byteLength;
   } catch {
-    return { ok: false, code: "invalid", error: "Ogiltiga ändringar." };
+    return { ok: false, code: "invalid", error: t("Ogiltiga ändringar.", "Invalid changes.") };
   }
   if (bytes > PREVIEW_MAX_BYTES) {
-    return { ok: false, code: "invalid", error: "De osparade ändringarna är för stora för förhandsgranskningen. Spara först." };
+    return { ok: false, code: "invalid", error: t("De osparade ändringarna är för stora för förhandsgranskningen. Spara först.", "The unsaved changes are too large for the preview. Save first.") };
   }
 
   const next: PreviewOverrides = { blocks: {} };
@@ -166,7 +170,7 @@ export async function replacePreviewOverrides(input: {
       typeof update.value !== "string" ||
       (update.alt !== undefined && update.alt !== null && typeof update.alt !== "string")
     ) {
-      return { ok: false, code: "invalid", error: "Ogiltiga ändringar." };
+      return { ok: false, code: "invalid", error: t("Ogiltiga ändringar.", "Invalid changes.") };
     }
     next.blocks[update.blockId.toLowerCase()] = { value: update.value, alt: update.alt ?? null };
   }
@@ -174,7 +178,7 @@ export async function replacePreviewOverrides(input: {
   const now = input.now ?? new Date();
   const session = await findValidPreviewSession(input.siteId, input.token, { userId: input.userId, now });
   if (!session) {
-    return { ok: false, code: "expired", error: "Förhandsgranskningen har gått ut. Den startas om." };
+    return { ok: false, code: "expired", error: t("Förhandsgranskningen har gått ut. Den startas om.", "The preview has expired. It is restarting.") };
   }
 
   const blockIds = Object.keys(next.blocks);
@@ -184,7 +188,7 @@ export async function replacePreviewOverrides(input: {
       .from(blocks)
       .where(and(eq(blocks.siteId, input.siteId), inArray(blocks.id, blockIds)));
     if (owned.length !== blockIds.length) {
-      return { ok: false, code: "invalid", error: "Ett av fälten finns inte längre. Ladda om sidan." };
+      return { ok: false, code: "invalid", error: t("Ett av fälten finns inte längre. Ladda om sidan.", "One of the fields no longer exists. Reload the page.") };
     }
   }
 
@@ -289,9 +293,11 @@ export function previewBaseUrl(site: {
 
 export type PreviewUrlProblem = "preview-url-invalid";
 
-export const PREVIEW_URL_ERROR_MESSAGES: Record<PreviewUrlProblem, string> = {
-  "preview-url-invalid":
+export const PREVIEW_URL_ERROR_MESSAGES: Record<PreviewUrlProblem, UiText> = {
+  "preview-url-invalid": tx(
     "Adressen för förhandsgranskning måste börja med https:// (eller http://localhost när du utvecklar), t.ex. https://min-sajt.vercel.app.",
+    "The preview address must start with https:// (or http://localhost while developing), e.g. https://my-site.vercel.app.",
+  ),
 };
 
 /**

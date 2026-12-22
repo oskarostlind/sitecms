@@ -7,14 +7,16 @@ import { draftStatus, type DraftStatus, type EntityType } from "@/lib/content/mo
 import { entryTitle } from "@/lib/collections/validate";
 import { isDefaultLocale } from "@/lib/i18n/locale-key";
 import { localeLabel } from "@/lib/i18n/locales";
+import { getT } from "@/lib/ui-lang-server";
+import type { UiLang } from "@/lib/ui-lang";
 
 export type DraftBadgeMap = Map<string, DraftStatus>;
 
 export const draftKey = (type: EntityType, entityId: string) => `${type}:${entityId}`;
 
 /** "Utkast" → "Utkast · Engelska" för ett utkast på ett översättningsspråk. */
-function withLocaleLabel(status: DraftStatus, locale: string): DraftStatus {
-  return isDefaultLocale(locale) ? status : { ...status, label: `${status.label} · ${localeLabel(locale)}` };
+function withLocaleLabel(status: DraftStatus, locale: string, lang: UiLang): DraftStatus {
+  return isDefaultLocale(locale) ? status : { ...status, label: `${status.label} · ${localeLabel(locale, lang)}` };
 }
 
 /**
@@ -34,12 +36,13 @@ export async function getDraftBadges(siteId: string): Promise<DraftBadgeMap> {
     const drafts = await listDrafts(siteId);
     const locked = drafts.some((d) => d.scheduledAt) ? await isSiteLocked(siteId) : false;
     const now = new Date();
+    const t = await getT();
     // Standardspråket först så att det vinner.
     const ordered = [...drafts.filter((d) => isDefaultLocale(d.locale)), ...drafts.filter((d) => !isDefaultLocale(d.locale))];
     for (const d of ordered) {
       const key = draftKey(d.type, d.entityId);
       if (map.has(key)) continue;
-      map.set(key, withLocaleLabel(draftStatus({ scheduledAt: d.scheduledAt, locked, now }), d.locale));
+      map.set(key, withLocaleLabel(draftStatus({ scheduledAt: d.scheduledAt, locked, now }, t), d.locale, t.lang));
     }
   } catch (err) {
     console.error(`getDraftBadges: sajt ${siteId}`, err);
@@ -95,20 +98,21 @@ export async function getDraftOverview(siteId: string): Promise<DraftOverviewIte
     const seoId = new Map(seoRows.map((r) => [r.slug, r.id]));
     const entryInfo = new Map(entryRows.map((r) => [r.id, r]));
     const now = new Date();
+    const t = await getT();
     const items: DraftOverviewItem[] = [];
     for (const d of drafts) {
-      const status = withLocaleLabel(draftStatus({ scheduledAt: d.scheduledAt, locked, now }), d.locale);
+      const status = withLocaleLabel(draftStatus({ scheduledAt: d.scheduledAt, locked, now }, t), d.locale, t.lang);
       const locale = isDefaultLocale(d.locale) ? null : d.locale;
       let title: string | undefined;
       let collectionKey: string | null = null;
       if (d.type === "page") title = pageTitle.get(d.entityId);
-      else if (d.type === "post") title = postTitle.get(d.entityId) ? `Inlägg: ${postTitle.get(d.entityId)}` : undefined;
-      else if (d.type === "services") title = d.entityId === siteId ? "Tjänster & priser" : undefined;
-      else if (d.type === "seo") title = seoId.has(d.entityId) ? `SEO för /${d.entityId}` : undefined;
+      else if (d.type === "post") title = postTitle.get(d.entityId) ? t(`Inlägg: ${postTitle.get(d.entityId)}`, `Post: ${postTitle.get(d.entityId)}`) : undefined;
+      else if (d.type === "services") title = d.entityId === siteId ? t("Tjänster & priser", "Services & prices") : undefined;
+      else if (d.type === "seo") title = seoId.has(d.entityId) ? t(`SEO för /${d.entityId}`, `SEO for /${d.entityId}`) : undefined;
       else if (d.type === "entry") {
         const info = entryInfo.get(d.entityId);
         if (info) {
-          title = `${info.label}: ${entryTitle(info.titleField, info.data) || "(Utan titel)"}`;
+          title = `${info.label}: ${entryTitle(info.titleField, info.data) || t("(Utan titel)", "(Untitled)")}`;
           collectionKey = info.key;
         }
       }

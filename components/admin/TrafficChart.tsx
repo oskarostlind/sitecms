@@ -1,10 +1,12 @@
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 import type { DayPoint } from "@/lib/traffic";
+import type { T, UiLang } from "@/lib/ui-lang";
 
 export type TrafficChartProps = {
   /** En punkt per dag i tidsordning (luckor = 0), från `getTrafficSummary`. */
   series: DayPoint[];
+  t: T;
   className?: string;
 };
 
@@ -12,23 +14,26 @@ const WIDTH = 600;
 const HEIGHT = 160;
 const GAP_RATIO = 0.3;
 
-const shortDay = new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short", timeZone: "UTC" });
-const longDay = new Intl.DateTimeFormat("sv-SE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const LOCALES: Record<UiLang, string> = { sv: "sv-SE", en: "en-GB" };
+const shortOptions: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", timeZone: "UTC" };
+const longOptions: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" };
+const shortDay = { sv: new Intl.DateTimeFormat(LOCALES.sv, shortOptions), en: new Intl.DateTimeFormat(LOCALES.en, shortOptions) };
+const longDay = { sv: new Intl.DateTimeFormat(LOCALES.sv, longOptions), en: new Intl.DateTimeFormat(LOCALES.en, longOptions) };
 
 function parseDay(day: string): Date | null {
   const date = new Date(`${day}T00:00:00Z`);
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function labelShort(day: string) {
+function labelShort(day: string, lang: UiLang) {
   const date = parseDay(day);
-  return date ? shortDay.format(date).replace(".", "") : day;
+  return date ? shortDay[lang].format(date).replace(".", "") : day;
 }
 
-function labelLong(day: string) {
+function labelLong(day: string, lang: UiLang) {
   const date = parseDay(day);
   if (!date) return day;
-  const text = longDay.format(date);
+  const text = longDay[lang].format(date);
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -46,7 +51,7 @@ function showLabel(index: number, count: number) {
  * ligger i HTML under diagrammet så att de aldrig förvrängs när SVG:n
  * sträcks till behållarens bredd.
  */
-export function TrafficChart({ series, className }: TrafficChartProps) {
+export function TrafficChart({ series, t, className }: TrafficChartProps) {
   const count = series.length;
   const max = Math.max(1, ...series.map((p) => Math.max(0, p.views, p.visitors)));
   const slot = count > 0 ? WIDTH / count : WIDTH;
@@ -91,7 +96,10 @@ export function TrafficChart({ series, className }: TrafficChartProps) {
             return (
               <g key={point.day}>
                 <title>
-                  {`${labelLong(point.day)}: ${formatNumber(point.visitors)} besökare, ${formatNumber(point.views)} sidvisningar`}
+                  {t(
+                    `${labelLong(point.day, t.lang)}: ${formatNumber(point.visitors)} besökare, ${formatNumber(point.views)} sidvisningar`,
+                    `${labelLong(point.day, t.lang)}: ${formatNumber(point.visitors, t.lang)} visitors, ${formatNumber(point.views, t.lang)} page views`,
+                  )}
                 </title>
                 {/* Osynlig träffyta för hover över hela kolumnen */}
                 <rect x={i * slot} y={0} width={slot} height={HEIGHT} fill="transparent" />
@@ -110,7 +118,7 @@ export function TrafficChart({ series, className }: TrafficChartProps) {
           })}
         </svg>
         <span className="pointer-events-none absolute right-0 top-0 rounded bg-white/80 px-1 text-[11px] tabular-nums text-neutral-500">
-          {formatNumber(max)}
+          {formatNumber(max, t.lang)}
         </span>
       </div>
 
@@ -122,7 +130,7 @@ export function TrafficChart({ series, className }: TrafficChartProps) {
         >
           {series.map((point, i) => (
             <span key={point.day} className="min-w-0 truncate text-center">
-              {showLabel(i, count) ? labelShort(point.day) : ""}
+              {showLabel(i, count) ? labelShort(point.day, t.lang) : ""}
             </span>
           ))}
         </div>
@@ -131,29 +139,29 @@ export function TrafficChart({ series, className }: TrafficChartProps) {
       <figcaption className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral-500">
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="size-2.5 rounded-sm bg-brand-600" />
-          Besökare
+          {t("Besökare", "Visitors")}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden className="size-2.5 rounded-sm bg-brand-600/20" />
-          Sidvisningar
+          {t("Sidvisningar", "Page views")}
         </span>
       </figcaption>
 
       <table className="sr-only">
-        <caption>Besökare och sidvisningar per dag</caption>
+        <caption>{t("Besökare och sidvisningar per dag", "Visitors and page views per day")}</caption>
         <thead>
           <tr>
-            <th scope="col">Dag</th>
-            <th scope="col">Besökare</th>
-            <th scope="col">Sidvisningar</th>
+            <th scope="col">{t("Dag", "Day")}</th>
+            <th scope="col">{t("Besökare", "Visitors")}</th>
+            <th scope="col">{t("Sidvisningar", "Page views")}</th>
           </tr>
         </thead>
         <tbody>
           {series.map((point) => (
             <tr key={point.day}>
-              <th scope="row">{labelLong(point.day)}</th>
-              <td>{formatNumber(point.visitors)}</td>
-              <td>{formatNumber(point.views)}</td>
+              <th scope="row">{labelLong(point.day, t.lang)}</th>
+              <td>{formatNumber(point.visitors, t.lang)}</td>
+              <td>{formatNumber(point.views, t.lang)}</td>
             </tr>
           ))}
         </tbody>

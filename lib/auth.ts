@@ -2,12 +2,14 @@ import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
+import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { authConfig } from "../auth.config";
 import { db } from "./db";
 import { users } from "./db/schema";
 import { readAttribution } from "./attribution-server";
 import { logActivity } from "./audit";
+import { isUiLang, translator, UI_LANG_COOKIE } from "./ui-lang";
 
 /**
  * Full Auth.js instance, including the Credentials provider and (when
@@ -139,6 +141,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       const name = user.name?.trim() || email.split("@")[0] || email;
       const attribution = await readAttribution();
+      const cookieLang = (await cookies()).get(UI_LANG_COOKIE)?.value;
+      const uiLang = isUiLang(cookieLang) ? cookieLang : null;
       const [created] = await db
         .insert(users)
         .values({
@@ -149,6 +153,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           emailVerifiedAt: new Date(),
           signupSource: attribution?.source ?? null,
           signupLanding: attribution?.landing ?? null,
+          uiLang,
         })
         .onConflictDoNothing()
         .returning({ id: users.id, email: users.email });
@@ -159,7 +164,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           userEmail: created.email,
           siteId: null,
           action: "account.signup",
-          detail: `Skapade kontot ${created.email} med Google`,
+          detail: translator(uiLang)(
+            `Skapade kontot ${created.email} med Google`,
+            `Created the account ${created.email} with Google`,
+          ),
         });
       }
 

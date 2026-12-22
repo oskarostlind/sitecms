@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useT } from "./UiLang";
 
 export type Breadcrumb = { label: React.ReactNode; href?: string };
 
@@ -14,10 +17,11 @@ export type PageHeaderProps = Omit<React.ComponentProps<"header">, "title"> & {
 
 /** Överst i varje vy: brödsmulor, h1, en mening om vyn, åtgärder till höger. */
 export function PageHeader({ title, description, breadcrumbs, actions, className, ...props }: PageHeaderProps) {
+  const t = useT();
   return (
     <header className={cn("mb-6", className)} {...props}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
-        <nav aria-label="Brödsmulor" className="mb-2">
+        <nav aria-label={t("Brödsmulor", "Breadcrumbs")} className="mb-2">
           <ol className="flex flex-wrap items-center gap-1 text-sm text-neutral-500">
             {breadcrumbs.map((crumb, index) => {
               const isLast = index === breadcrumbs.length - 1;

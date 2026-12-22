@@ -10,6 +10,7 @@ import { getVisitorSeriesForSites, type DayPoint } from "@/lib/traffic";
 import { getScoresForSitesOrLive } from "@/lib/seo-score";
 import { Sparkline } from "@/components/admin/Sparkline";
 import { scoreTone } from "@/components/admin/ScoreRing";
+import { getT } from "@/lib/ui-lang-server";
 
 /** Trafik och poäng får aldrig fälla listan (nya/tomma tabeller) → tom Map vid fel. */
 async function safeMap<K, V>(label: string, promise: Promise<Map<K, V>>): Promise<Map<K, V>> {
@@ -26,6 +27,7 @@ export default async function AdminHomePage({
 }: {
   searchParams: Promise<{ error?: string; list?: string }>;
 }) {
+  const t = await getT();
   const { error, list } = await searchParams;
   const user = await requireUser();
   const sites = await getUserSites(user);
@@ -54,35 +56,35 @@ export default async function AdminHomePage({
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Dina sajter"
+        title={t("Dina sajter", "Your sites")}
         description={
           isAdmin
-            ? "Alla sajter i systemet. Välj en sajt för att ändra dess innehåll."
-            : "Välj vilken sajt du vill hantera."
+            ? t("Alla sajter i systemet. Välj en sajt för att ändra dess innehåll.", "All sites in the system. Choose a site to change its content.")
+            : t("Välj vilken sajt du vill hantera.", "Choose which site you want to manage.")
         }
         actions={
           <ButtonLink href="/admin/sites/new" icon={<Plus />}>
-            Ny sajt
+            {t("Ny sajt", "New site")}
           </ButtonLink>
         }
         className="mb-0"
       />
 
       {error === "forbidden" ? (
-        <Alert tone="warning" title="Du har inte åtkomst till den sajten">
-          Välj en av dina sajter nedan i stället.
+        <Alert tone="warning" title={t("Du har inte åtkomst till den sajten", "You don't have access to that site")}>
+          {t("Välj en av dina sajter nedan i stället.", "Choose one of your sites below instead.")}
         </Alert>
       ) : null}
 
       {sorted.length === 0 ? (
         <EmptyState
           icon={<Building2 />}
-          title="Inga sajter kopplade till ditt konto ännu."
-          description="Skapa en sajt för att komma igång, eller be sajtens ägare att bjuda in dig."
+          title={t("Inga sajter kopplade till ditt konto ännu.", "No sites are linked to your account yet.")}
+          description={t("Skapa en sajt för att komma igång, eller be sajtens ägare att bjuda in dig.", "Create a site to get started, or ask the site owner to invite you.")}
           action={
             isAdmin ? (
               <ButtonLink href="/admin/sites/new" icon={<Plus />}>
-                Skapa din första sajt
+                {t("Skapa din första sajt", "Create your first site")}
               </ButtonLink>
             ) : null
           }
@@ -110,7 +112,7 @@ export default async function AdminHomePage({
                           {domain ? (
                             <span className="truncate">{domain}</span>
                           ) : (
-                            <span className="truncate italic text-neutral-400">Ingen domän angiven</span>
+                            <span className="truncate italic text-neutral-400">{t("Ingen domän angiven", "No domain set")}</span>
                           )}
                         </p>
                       </div>
@@ -120,28 +122,28 @@ export default async function AdminHomePage({
                     <div className="mt-4 flex items-center gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm text-neutral-700">
-                          <span className="font-medium tabular-nums text-neutral-900">{formatNumber(visitors)}</span>{" "}
-                          besökare · 7 dagar
+                          <span className="font-medium tabular-nums text-neutral-900">{formatNumber(visitors, t.lang)}</span>{" "}
+                          {t("besökare · 7 dagar", "visitors · 7 days")}
                         </p>
                         <Sparkline
                           points={series.map((point) => point.visitors)}
-                          ariaLabel={`${site.name}: besökare per dag, senaste 7 dagarna`}
+                          ariaLabel={t(`${site.name}: besökare per dag, senaste 7 dagarna`, `${site.name}: visitors per day, last 7 days`)}
                           className="mt-1 h-6 w-full max-w-40"
                         />
                       </div>
                       {typeof score === "number" ? (
-                        <Badge tone={scoreTone(score)} dot title={`SEO-poäng ${score} av 100`}>
+                        <Badge tone={scoreTone(score)} dot title={t(`SEO-poäng ${score} av 100`, `SEO score ${score} out of 100`)}>
                           SEO {score}
                         </Badge>
                       ) : (
-                        <Badge tone="neutral" title="Ingen SEO-poäng beräknad ännu">
+                        <Badge tone="neutral" title={t("Ingen SEO-poäng beräknad ännu", "No SEO score calculated yet")}>
                           SEO –
                         </Badge>
                       )}
                     </div>
 
                     <div className="mt-4 flex items-center justify-between gap-2 border-t border-neutral-100 pt-3 text-xs text-neutral-500">
-                      <span title={formatDateTime(site.updatedAt)}>Uppdaterad {relativeTime(site.updatedAt)}</span>
+                      <span title={formatDateTime(site.updatedAt, t.lang)}>{t("Uppdaterad", "Updated")} {relativeTime(site.updatedAt, undefined, t.lang)}</span>
                       <ArrowRight
                         aria-hidden
                         className="size-4 shrink-0 text-neutral-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-brand-600"

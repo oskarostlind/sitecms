@@ -24,7 +24,7 @@ import {
   type FieldChange,
 } from "@/lib/content/model";
 import { relativeTime } from "@/lib/format";
-import { Badge, Button, Input, useToast } from "@/components/ui";
+import { Badge, Button, Input, useToast, useT } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 /** Utkastets läge som visas i sparraden. null = inga opublicerade ändringar. */
@@ -83,6 +83,7 @@ export function DraftBar({
   layout = "bar",
   access,
 }: DraftBarProps) {
+  const t = useT();
   const router = useRouter();
   const { toast } = useToast();
   const [pending, startTransition] = useTransition();
@@ -120,7 +121,7 @@ export function DraftBar({
         setShowDiff(false);
         return;
       }
-      toast({ tone: "danger", title: "Det gick inte", description: result.error });
+      toast({ tone: "danger", title: t("Det gick inte", "That didn't work"), description: result.error });
       return;
     }
     toast({ tone: kind === "discarded" || kind === "unscheduled" ? "neutral" : "success", title: result.message });
@@ -137,7 +138,7 @@ export function DraftBar({
   }
 
   async function discard() {
-    if (!window.confirm("Förkasta utkastet? Ändringarna som inte är publicerade försvinner. Det som syns på sajten påverkas inte.")) return;
+    if (!window.confirm(t("Förkasta utkastet? Ändringarna som inte är publicerade försvinner. Det som syns på sajten påverkas inte.", "Discard the draft? The unpublished changes will be lost. What appears on the site isn't affected."))) return;
     setBusy("discard");
     const result = await discardContentDraft(target);
     setBusy(null);
@@ -149,7 +150,7 @@ export function DraftBar({
     const result = await requestPublishAction(target);
     setBusy(null);
     if (!result.ok) {
-      toast({ tone: "danger", title: "Det gick inte", description: result.error });
+      toast({ tone: "danger", title: t("Det gick inte", "That didn't work"), description: result.error });
       return;
     }
     setRequest(result.request);
@@ -165,13 +166,13 @@ export function DraftBar({
   }
 
   const status = locked && scheduledAt
-    ? { tone: "danger" as const, text: `Schemalagd ${formatScheduleShort(scheduledAt)} · väntar – sajten är låst` }
+    ? { tone: "danger" as const, text: t(`Schemalagd ${formatScheduleShort(scheduledAt, undefined, t)} · väntar – sajten är låst`, `Scheduled ${formatScheduleShort(scheduledAt, undefined, t)} · waiting – the site is locked`) }
     : scheduledAt
-      ? { tone: "brand" as const, text: `Schemalagd ${formatScheduleShort(scheduledAt)}` }
+      ? { tone: "brand" as const, text: t(`Schemalagd ${formatScheduleShort(scheduledAt, undefined, t)}`, `Scheduled ${formatScheduleShort(scheduledAt, undefined, t)}`) }
       : hasDraft
-        ? { tone: "warning" as const, text: `Utkast sparat ${relativeTime(draft!.updatedAt)}` }
+        ? { tone: "warning" as const, text: t(`Utkast sparat ${relativeTime(draft!.updatedAt, undefined, t.lang)}`, `Draft saved ${relativeTime(draft!.updatedAt, undefined, t.lang)}`) }
         : publishableWithoutDraft
-          ? { tone: "neutral" as const, text: "Inte publicerat" }
+          ? { tone: "neutral" as const, text: t("Inte publicerat", "Not published") }
           : null;
 
   return (
@@ -191,17 +192,17 @@ export function DraftBar({
           </Badge>
         ) : (
           <span data-testid="draft-status" className="text-neutral-500">
-            Inga opublicerade ändringar
+            {t("Inga opublicerade ändringar", "No unpublished changes")}
           </span>
         )}
         {request && hasDraft ? (
-          <Badge tone="brand" data-testid="draft-request-status" title={new Date(request.at).toLocaleString("sv-SE")}>
-            Publicering begärd av {request.by}
+          <Badge tone="brand" data-testid="draft-request-status" title={new Date(request.at).toLocaleString(t.lang === "en" ? "en-GB" : "sv-SE")}>
+            {t("Publicering begärd av", "Publishing requested by")} {request.by}
           </Badge>
         ) : null}
         {dirty && (hasDraft || publishableWithoutDraft) ? (
           <span className="text-xs text-neutral-500">
-            {mayPublish ? "Spara först för att kunna publicera." : "Spara först för att kunna begära publicering."}
+            {mayPublish ? t("Spara först för att kunna publicera.", "Save first to be able to publish.") : t("Spara först för att kunna begära publicering.", "Save first to be able to request publishing.")}
           </span>
         ) : null}
       </div>
@@ -216,9 +217,9 @@ export function DraftBar({
             disabled={dirty || locked || working}
             loading={busy === "request"}
             onClick={requestPublish}
-            title={locked ? "Sajten är låst just nu." : "Be någon som får publicera att granska och publicera utkastet."}
+            title={locked ? t("Sajten är låst just nu.", "The site is locked right now.") : t("Be någon som får publicera att granska och publicera utkastet.", "Ask someone who can publish to review and publish the draft.")}
           >
-            {request ? "Påminn om publicering" : "Begär publicering"}
+            {request ? t("Påminn om publicering", "Send a publishing reminder") : t("Begär publicering", "Request publishing")}
           </Button>
         ) : null}
         {mayRequest && hasDraft ? (
@@ -233,7 +234,7 @@ export function DraftBar({
             onClick={discard}
             className="text-red-700 hover:bg-red-50"
           >
-            Förkasta
+            {t("Förkasta", "Discard")}
           </Button>
         ) : null}
         {mayPublish && (hasDraft || publishableWithoutDraft) ? (
@@ -246,9 +247,9 @@ export function DraftBar({
               disabled={!canPublish || working}
               loading={busy === "publish"}
               onClick={() => publish(false)}
-              title={locked ? "Sajten är låst – inget kan publiceras just nu." : undefined}
+              title={locked ? t("Sajten är låst – inget kan publiceras just nu.", "The site is locked – nothing can be published right now.") : undefined}
             >
-              {scheduledAt ? "Publicera nu" : "Publicera"}
+              {scheduledAt ? t("Publicera nu", "Publish now") : t("Publicera", "Publish")}
             </Button>
             {scheduledAt ? (
               <Button
@@ -261,7 +262,7 @@ export function DraftBar({
                 loading={busy === "cancel"}
                 onClick={cancel}
               >
-                Avbryt schemaläggning
+                {t("Avbryt schemaläggning", "Cancel schedule")}
               </Button>
             ) : null}
             <Button
@@ -274,7 +275,7 @@ export function DraftBar({
               disabled={!canPublish || working}
               onClick={() => setScheduleOpen((open) => !open)}
             >
-              {scheduledAt ? "Ändra tid" : "Schemalägg"}
+              {scheduledAt ? t("Ändra tid", "Change time") : t("Schemalägg", "Schedule")}
             </Button>
             {hasDraft ? (
               <Button
@@ -288,7 +289,7 @@ export function DraftBar({
                 onClick={discard}
                 className="text-red-700 hover:bg-red-50"
               >
-                Förkasta
+                {t("Förkasta", "Discard")}
               </Button>
             ) : null}
           </>
@@ -300,7 +301,7 @@ export function DraftBar({
             className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
           >
             <History aria-hidden className="size-4" />
-            Historik
+            {t("Historik", "History")}
           </Link>
         ) : null}
       </div>
@@ -331,24 +332,24 @@ export function DraftBar({
           <div className="space-y-4 p-5 sm:p-6">
             <div className="space-y-1">
               <h2 id={`${entityId}-conflict-title`} className="text-base font-semibold text-neutral-900">
-                Någon annan har publicerat ändringar
+                {t("Någon annan har publicerat ändringar", "Someone else has published changes")}
               </h2>
               <p className="text-sm text-neutral-600">
-                Sedan du började på utkastet har en annan version publicerats. Publicerar du ändå ersätts den av ditt utkast.
+                {t("Sedan du började på utkastet har en annan version publicerats. Publicerar du ändå ersätts den av ditt utkast.", "Another version has been published since you started the draft. If you publish anyway, your draft replaces it.")}
               </p>
             </div>
             {showDiff ? (
-              <ChangeList changes={conflict} fieldLabel={fieldLabel} emptyText="Ditt utkast är likadant som det som är publicerat nu." />
+              <ChangeList changes={conflict} fieldLabel={fieldLabel} emptyText={t("Ditt utkast är likadant som det som är publicerat nu.", "Your draft is the same as what is published now.")} />
             ) : null}
             <div className="flex flex-wrap justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setConflict(null)}>
-                Avbryt
+                {t("Avbryt", "Cancel")}
               </Button>
               <Button type="button" variant="secondary" data-testid="conflict-diff" onClick={() => setShowDiff((v) => !v)}>
-                {showDiff ? "Dölj skillnad" : "Visa skillnad"}
+                {showDiff ? t("Dölj skillnad", "Hide differences") : t("Visa skillnad", "Show differences")}
               </Button>
               <Button type="button" data-testid="conflict-force" loading={busy === "publish"} onClick={() => publish(true)}>
-                Publicera ändå
+                {t("Publicera ändå", "Publish anyway")}
               </Button>
             </div>
           </div>
@@ -369,6 +370,7 @@ function SchedulePanel({
   onCancel: () => void;
   onSubmit: (date: string, time: string) => void;
 }) {
+  const t = useT();
   const id = useId();
   const defaults = useMemo(() => {
     // Förslag: befintlig tid, annars i morgon 08:00.
@@ -379,8 +381,8 @@ function SchedulePanel({
   const [date, setDate] = useState(defaults.date);
   const [time, setTime] = useState(defaults.time);
 
-  const parsed = stockholmLocalToUtc(date, time);
-  const problem = parsed.ok ? validateScheduledAt(parsed.at, new Date()) : parsed.error;
+  const parsed = stockholmLocalToUtc(date, time, t);
+  const problem = parsed.ok ? validateScheduledAt(parsed.at, new Date(), t) : parsed.error;
 
   return (
     <div
@@ -389,15 +391,15 @@ function SchedulePanel({
       className="basis-full rounded-lg border border-neutral-200 bg-neutral-50 p-3"
     >
       <p id={`${id}-title`} className="mb-2 text-sm font-medium text-neutral-800">
-        Schemalägg publicering
+        {t("Schemalägg publicering", "Schedule publishing")}
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="space-y-1 text-xs font-medium text-neutral-600">
-          <span className="block">Datum</span>
+          <span className="block">{t("Datum", "Date")}</span>
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} data-testid="schedule-date" className="h-9 w-40" />
         </label>
         <label className="space-y-1 text-xs font-medium text-neutral-600">
-          <span className="block">Tid (svensk tid)</span>
+          <span className="block">{t("Tid (svensk tid)", "Time (Swedish time)")}</span>
           <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} data-testid="schedule-time" className="h-9 w-28" step={60} />
         </label>
         <div className="flex gap-2">
@@ -409,10 +411,10 @@ function SchedulePanel({
             loading={busy}
             onClick={() => onSubmit(date, time)}
           >
-            Schemalägg
+            {t("Schemalägg", "Schedule")}
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
-            Avbryt
+            {t("Avbryt", "Cancel")}
           </Button>
         </div>
       </div>
@@ -420,7 +422,10 @@ function SchedulePanel({
         {problem
           ? problem
           : parsed.ok
-            ? `Publiceras ${formatScheduleLong(parsed.at)} (svensk tid). Fram till dess syns ändringen inte på sajten.`
+            ? t(
+                `Publiceras ${formatScheduleLong(parsed.at, t)} (svensk tid). Fram till dess syns ändringen inte på sajten.`,
+                `Will be published ${formatScheduleLong(parsed.at, t)} (Swedish time). Until then the change won't appear on the site.`,
+              )
             : null}
       </p>
     </div>
@@ -432,8 +437,8 @@ export function ChangeList({
   changes,
   fieldLabel,
   emptyText,
-  beforeLabel = "Publicerat nu",
-  afterLabel = "Ditt utkast",
+  beforeLabel,
+  afterLabel,
 }: {
   changes: FieldChange[];
   fieldLabel?: (field: string) => string;
@@ -441,6 +446,7 @@ export function ChangeList({
   beforeLabel?: string;
   afterLabel?: string;
 }) {
+  const t = useT();
   if (changes.length === 0) return <p className="text-sm text-neutral-500">{emptyText}</p>;
   return (
     <ul data-testid="change-list" className="max-h-80 divide-y divide-neutral-200 overflow-y-auto rounded-lg border border-neutral-200">
@@ -448,8 +454,8 @@ export function ChangeList({
         <li key={change.field} data-testid="change-item" data-field={change.field} className="space-y-1.5 px-3 py-2.5 text-sm">
           <p className="font-medium text-neutral-800">{fieldLabel ? fieldLabel(change.field) : change.label}</p>
           <div className="grid gap-2 sm:grid-cols-2">
-            <ChangeValue label={beforeLabel} value={change.before} tone="before" />
-            <ChangeValue label={afterLabel} value={change.after} tone="after" />
+            <ChangeValue label={beforeLabel ?? t("Publicerat nu", "Published now")} value={change.before} tone="before" />
+            <ChangeValue label={afterLabel ?? t("Ditt utkast", "Your draft")} value={change.after} tone="after" />
           </div>
         </li>
       ))}
@@ -458,6 +464,7 @@ export function ChangeList({
 }
 
 function ChangeValue({ label, value, tone }: { label: string; value: string | null; tone: "before" | "after" }) {
+  const t = useT();
   return (
     <div
       className={cn(
@@ -467,7 +474,7 @@ function ChangeValue({ label, value, tone }: { label: string; value: string | nu
     >
       <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{label}</p>
       <p className="whitespace-pre-wrap break-words text-neutral-800">
-        {value === null ? <span className="italic text-neutral-400">(tomt)</span> : truncate(value)}
+        {value === null ? <span className="italic text-neutral-400">{t("(tomt)", "(empty)")}</span> : truncate(value)}
       </p>
     </div>
   );

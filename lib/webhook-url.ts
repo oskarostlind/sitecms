@@ -1,4 +1,5 @@
 import { displayDomain } from "@/lib/site-url";
+import { tx, type UiText } from "@/lib/ui-lang";
 
 /**
  * Rena hjälpare för att räkna fram en sajts revalidate-URL (ingen databas,
@@ -98,13 +99,20 @@ export function revalidateUrlForDomain(domain: string | null | undefined): strin
 /** Felkoder som updateSiteSettings skickar tillbaka som `?error=`. */
 export type RevalidateUrlProblem = "revalidate-url-invalid" | "revalidate-url-credentials" | "revalidate-url-internal";
 
-/** Svenska felmeddelanden för koderna ovan (installningar- och integrationssidan). */
-export const REVALIDATE_URL_ERROR_MESSAGES: Record<RevalidateUrlProblem, string> = {
-  "revalidate-url-invalid":
+/** Felmeddelanden för koderna ovan (installningar- och integrationssidan). */
+export const REVALIDATE_URL_ERROR_MESSAGES: Record<RevalidateUrlProblem, UiText> = {
+  "revalidate-url-invalid": tx(
     "Revalidate-URL:en är inte en giltig adress — ange hela adressen, t.ex. https://kund.se/api/sitecms/revalidate.",
-  "revalidate-url-credentials": "Revalidate-URL:en får inte innehålla användarnamn eller lösenord.",
-  "revalidate-url-internal":
+    "The revalidate URL isn't a valid address — enter the full address, e.g. https://kund.se/api/sitecms/revalidate.",
+  ),
+  "revalidate-url-credentials": tx(
+    "Revalidate-URL:en får inte innehålla användarnamn eller lösenord.",
+    "The revalidate URL must not contain a username or password.",
+  ),
+  "revalidate-url-internal": tx(
     "Revalidate-URL:en pekar på en intern adress (localhost, ett privat nät eller liknande). Ange sajtens publika adress.",
+    "The revalidate URL points to an internal address (localhost, a private network or similar). Enter the site's public address.",
+  ),
 };
 
 /**

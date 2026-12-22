@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { Button, type ButtonProps } from "@/components/ui";
+import { Button, useT, type ButtonProps } from "@/components/ui";
 
 export type CopyButtonProps = {
   /** Texten som kopieras. */
@@ -11,6 +11,8 @@ export type CopyButtonProps = {
   label?: string;
   /** Tillgängligt namn, t.ex. "Kopiera lib/sitecms.ts". */
   "aria-label"?: string;
+  /** Utan `aria-label`: filnamnet (eller null för "kod") så att namnet kan byggas på panelens språk. */
+  codeName?: string | null;
   variant?: ButtonProps["variant"];
   size?: ButtonProps["size"];
   className?: string;
@@ -24,12 +26,20 @@ export type CopyButtonProps = {
  */
 export function CopyButton({
   value,
-  label = "Kopiera",
+  label,
+  codeName,
   variant = "secondary",
   size = "sm",
   className,
   ...rest
 }: CopyButtonProps) {
+  const t = useT();
+  const codeLabel =
+    codeName === undefined
+      ? undefined
+      : codeName
+        ? t(`Kopiera ${codeName}`, `Copy ${codeName}`)
+        : t("Kopiera kod", "Copy code");
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -63,7 +73,12 @@ export function CopyButton({
     timer.current = setTimeout(() => setState("idle"), 2000);
   }
 
-  const text = state === "copied" ? "Kopierat" : state === "failed" ? "Kunde inte kopiera" : label;
+  const text =
+    state === "copied"
+      ? t("Kopierat", "Copied")
+      : state === "failed"
+        ? t("Kunde inte kopiera", "Could not copy")
+        : (label ?? t("Kopiera", "Copy"));
 
   return (
     <Button
@@ -73,7 +88,7 @@ export function CopyButton({
       icon={state === "copied" ? <Check /> : <Copy />}
       onClick={copy}
       className={className}
-      aria-label={rest["aria-label"]}
+      aria-label={rest["aria-label"] ?? codeLabel}
     >
       <span aria-live="polite">{text}</span>
     </Button>

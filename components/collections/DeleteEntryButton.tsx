@@ -2,7 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useFormStatus } from "react-dom";
-import { Button } from "@/components/ui";
+import { Button, useT } from "@/components/ui";
 
 /**
  * Radera-knappen på redigeringssidan. Ligger i ett eget <form> kopplat till
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui";
  */
 export function DeleteEntryButton({ title }: { title: string }) {
   const { pending } = useFormStatus();
+  const t = useT();
   return (
     <Button
       type="submit"
@@ -19,11 +20,11 @@ export function DeleteEntryButton({ title }: { title: string }) {
       loading={pending}
       data-testid="entry-delete"
       onClick={(event) => {
-        const name = title ? `"${title}"` : "posten";
-        if (!window.confirm(`Ta bort ${name}? Det går inte att ångra.`)) event.preventDefault();
+        const name = title ? `"${title}"` : t("posten", "the entry");
+        if (!window.confirm(t(`Ta bort ${name}? Det går inte att ångra.`, `Delete ${name}? This can’t be undone.`))) event.preventDefault();
       }}
     >
-      Ta bort
+      {t("Ta bort", "Delete")}
     </Button>
   );
 }

@@ -180,7 +180,7 @@ export function describeRequirement(req: Requirement): string {
     case "member":
       return "medlem (alla roller)";
     case "owner":
-      return `ägare (${req.capability})`;
+      return `ägare (${req.capability})`; // ui-lang-ok: matrisens beskrivning (tester), visas inte i panelen
     case "permission":
       return req.permission;
     case "any":
@@ -200,15 +200,15 @@ const ENTITY_PERMISSION_LABEL: Record<EntityKind, string> = {
 };
 
 const ENTITY_ACTION_LABEL: Record<EntityAction, string> = {
-  save: "spara (utkastläge: redigera; annars + content.publish)",
+  save: "spara (utkastläge: redigera; annars + content.publish)", // ui-lang-ok: matrisens beskrivning (tester), visas inte i panelen
   publish: "+ content.publish",
-  restore: "+ history.restore (utan utkastläge + content.publish)",
+  restore: "+ history.restore (utan utkastläge + content.publish)", // ui-lang-ok: matrisens beskrivning (tester), visas inte i panelen
   discard: "redigera",
   delete: "publicerad: + content.publish, annars redigera",
   undo: "+ history.restore + content.publish",
-  request: "redigera, utkastläge, saknar content.publish",
+  request: "redigera, utkastläge, saknar content.publish", // ui-lang-ok: matrisens beskrivning (tester), visas inte i panelen
   edit: "redigera",
-  view: "redigera (läsa)",
+  view: "redigera (läsa)", // ui-lang-ok: matrisens beskrivning (tester), visas inte i panelen
 };
 
 // ---------------------------------------------------------------------------

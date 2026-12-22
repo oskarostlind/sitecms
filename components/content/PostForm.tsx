@@ -27,6 +27,7 @@ import {
   Tabs,
   Textarea,
   fieldIds,
+  useT,
 } from "@/components/ui";
 
 type PostFormPost = {
@@ -78,6 +79,7 @@ type PostFormProps = {
  * `form:has(input[name=title]) button[type=submit]`.
  */
 export function PostForm({ siteId, action, post = null, drafts }: PostFormProps) {
+  const t = useT();
   const draftMode = Boolean(drafts?.draftMode);
   const [title, setTitle] = useState(post?.title ?? "");
   const [slug, setSlug] = useState(post?.slug ?? "");
@@ -146,20 +148,20 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
         <Card className="min-w-0">
           <CardContent className="pt-3 sm:pt-4">
             <Tabs value={tab} onValueChange={(next) => setTab(next === "preview" ? "preview" : "write")}>
-              <TabList aria-label="Redigera eller förhandsgranska">
+              <TabList aria-label={t("Redigera eller förhandsgranska", "Edit or preview")}>
                 <Tab value="write">
                   <PenLine aria-hidden className="size-4" />
-                  Skriv
+                  {t("Skriv", "Write")}
                 </Tab>
                 <Tab value="preview">
                   <Eye aria-hidden className="size-4" />
-                  Förhandsgranska
+                  {t("Förhandsgranska", "Preview")}
                 </Tab>
               </TabList>
 
               {/* keepMounted: fälten måste finnas kvar i formuläret även när förhandsgranskningen visas. */}
               <TabPanel value="write" keepMounted className="space-y-5 pt-5">
-                <Field htmlFor="title" label="Titel" required>
+                <Field htmlFor="title" label={t("Titel", "Title")} required>
                   <Input
                     id="title"
                     name="title"
@@ -173,14 +175,14 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
                         setSlug(slugify(nextTitle));
                       }
                     }}
-                    placeholder="T.ex. Så väljer du rätt altandäck"
+                    placeholder={t("T.ex. Så väljer du rätt altandäck", "E.g. How to choose the right decking")}
                   />
                 </Field>
 
                 <Field
                   htmlFor="slug"
-                  label="Webbadress"
-                  hint="Skapas automatiskt från titeln, men du kan ändra den. Använd små bokstäver och bindestreck."
+                  label={t("Webbadress", "URL")}
+                  hint={t("Skapas automatiskt från titeln, men du kan ändra den. Använd små bokstäver och bindestreck.", "Created automatically from the title, but you can change it. Use lowercase letters and hyphens.")}
                 >
                   <div className="flex items-stretch">
                     <span
@@ -198,7 +200,7 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
                         setSlug(event.target.value);
                         setSlugTouched(true);
                       }}
-                      placeholder="genereras-fran-titeln"
+                      placeholder={t("genereras-fran-titeln", "generated-from-title")}
                       aria-describedby={slugHint}
                       className="rounded-l-none font-mono"
                     />
@@ -207,8 +209,8 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
 
                 <Field
                   htmlFor="excerpt"
-                  label="Utdrag"
-                  hint="En eller två meningar som visas i listor och när inlägget delas."
+                  label={t("Utdrag", "Excerpt")}
+                  hint={t("En eller två meningar som visas i listor och när inlägget delas.", "One or two sentences shown in lists and when the post is shared.")}
                 >
                   <Textarea
                     id="excerpt"
@@ -216,18 +218,18 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
                     rows={2}
                     value={excerpt}
                     onChange={(event) => setExcerpt(event.target.value)}
-                    placeholder="Kort sammanfattning av inlägget"
+                    placeholder={t("Kort sammanfattning av inlägget", "Short summary of the post")}
                     aria-describedby={excerptHint}
                   />
                 </Field>
 
                 <div className="space-y-1.5">
-                  <span className="block text-sm font-medium text-neutral-800">Brödtext</span>
+                  <span className="block text-sm font-medium text-neutral-800">{t("Brödtext", "Body")}</span>
                   <RichTextEditor
                     value={body}
                     onChange={setBody}
-                    ariaLabel="Brödtext"
-                    placeholder="Skriv inlägget här. Markera text och klicka på Fet eller Rubrik för att formatera."
+                    ariaLabel={t("Brödtext", "Body")}
+                    placeholder={t("Skriv inlägget här. Markera text och klicka på Fet eller Rubrik för att formatera.", "Write the post here. Select text and click Bold or Heading to format it.")}
                     minHeight={260}
                   />
                 </div>
@@ -235,7 +237,7 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
 
               <TabPanel value="preview" className="pt-5">
                 <p className="mb-4 text-xs font-medium uppercase tracking-wide text-neutral-500">
-                  Så här kommer inlägget att se ut
+                  {t("Så här kommer inlägget att se ut", "This is how the post will look")}
                 </p>
 
                 {coverImage && (
@@ -248,7 +250,7 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
                 )}
 
                 <h1 className="text-2xl font-semibold tracking-tight text-neutral-900">
-                  {title || "Namnlöst inlägg"}
+                  {title || t("Namnlöst inlägg", "Untitled post")}
                 </h1>
 
                 {excerpt.trim() && <p className="mt-2 text-base text-neutral-600">{excerpt}</p>}
@@ -256,7 +258,7 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
                 {body.trim() ? (
                   <div className="rte-preview mt-5" dangerouslySetInnerHTML={{ __html: markdownToHtml(body) }} />
                 ) : (
-                  <p className="mt-5 text-sm text-neutral-500">Inlägget har ingen brödtext ännu.</p>
+                  <p className="mt-5 text-sm text-neutral-500">{t("Inlägget har ingen brödtext ännu.", "The post has no body text yet.")}</p>
                 )}
               </TabPanel>
             </Tabs>
@@ -270,15 +272,15 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
               <CardHeader
                 actions={
                   <Badge tone={drafts!.livePublished ? "success" : "neutral"} dot data-testid="post-live-status">
-                    {drafts!.livePublished ? "Publicerad" : "Inte publicerad"}
+                    {drafts!.livePublished ? t("Publicerad", "Published") : t("Inte publicerad", "Not published")}
                   </Badge>
                 }
               >
-                <CardTitle>Publicering</CardTitle>
+                <CardTitle>{t("Publicering", "Publishing")}</CardTitle>
                 <CardDescription>
                   {post
-                    ? "Spara skriver ett utkast. Det syns på sajten först när du publicerar."
-                    : "Inlägget skapas opublicerat. Du publicerar det i nästa steg."}
+                    ? t("Spara skriver ett utkast. Det syns på sajten först när du publicerar.", "Save writes a draft. It only shows on the site when you publish.")
+                    : t("Inlägget skapas opublicerat. Du publicerar det i nästa steg.", "The post is created unpublished. You publish it in the next step.")}
                 </CardDescription>
               </CardHeader>
               {post ? (
@@ -296,7 +298,7 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
                     access={drafts!.access}
                   />
                   {post.publishedAt ? (
-                    <p className="mt-3 text-xs text-neutral-500">Publicerad {formatDate(post.publishedAt)}</p>
+                    <p className="mt-3 text-xs text-neutral-500">{t("Publicerad", "Published")} {formatDate(post.publishedAt, t.lang)}</p>
                   ) : null}
                 </CardContent>
               ) : null}
@@ -306,11 +308,11 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
             <CardHeader
               actions={
                 <Badge tone={published ? "success" : "neutral"} dot>
-                  {published ? "Publicerad" : "Utkast"}
+                  {published ? t("Publicerad", "Published") : t("Utkast", "Draft")}
                 </Badge>
               }
             >
-              <CardTitle>Publicering</CardTitle>
+              <CardTitle>{t("Publicering", "Publishing")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <Checkbox
@@ -318,12 +320,12 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
                 name="published"
                 checked={published}
                 onChange={(event) => setPublished(event.target.checked)}
-                label="Publicerad"
-                description="Syns på den publika sajten när du sparar."
+                label={t("Publicerad", "Published")}
+                description={t("Syns på den publika sajten när du sparar.", "Shows on the public site when you save.")}
               />
-              <p className="text-xs text-neutral-500">Opublicerade inlägg syns bara här i panelen.</p>
+              <p className="text-xs text-neutral-500">{t("Opublicerade inlägg syns bara här i panelen.", "Unpublished posts are only visible here in the panel.")}</p>
               {post?.publishedAt ? (
-                <p className="text-xs text-neutral-500">Publicerad {formatDate(post.publishedAt)}</p>
+                <p className="text-xs text-neutral-500">{t("Publicerad", "Published")} {formatDate(post.publishedAt, t.lang)}</p>
               ) : null}
             </CardContent>
           </Card>
@@ -331,8 +333,8 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
 
           <Card>
             <CardHeader>
-              <CardTitle>Omslagsbild</CardTitle>
-              <CardDescription>Visas överst i inlägget och i listor.</CardDescription>
+              <CardTitle>{t("Omslagsbild", "Cover image")}</CardTitle>
+              <CardDescription>{t("Visas överst i inlägget och i listor.", "Shown at the top of the post and in lists.")}</CardDescription>
             </CardHeader>
             <CardContent>
               <ImageField
@@ -358,15 +360,15 @@ export function PostForm({ siteId, action, post = null, drafts }: PostFormProps)
               className={cn("size-2 rounded-full", dirty ? "bg-amber-500" : "bg-neutral-300")}
             />
             <span className={dirty ? "font-medium text-amber-800" : "text-neutral-500"}>
-              {dirty ? "Osparade ändringar" : "Inga osparade ändringar"}
+              {dirty ? t("Osparade ändringar", "Unsaved changes") : t("Inga osparade ändringar", "No unsaved changes")}
             </span>
             {draftMode && post ? (
-              <span className="hidden text-neutral-500 sm:inline">· sparas som utkast, publiceras separat</span>
+              <span className="hidden text-neutral-500 sm:inline">· {t("sparas som utkast, publiceras separat", "saved as a draft, published separately")}</span>
             ) : !published ? (
-              <span className="hidden text-neutral-500 sm:inline">· sparas som utkast</span>
+              <span className="hidden text-neutral-500 sm:inline">· {t("sparas som utkast", "saved as a draft")}</span>
             ) : null}
           </p>
-          <SubmitButton pendingText="Sparar…">Spara</SubmitButton>
+          <SubmitButton pendingText={t("Sparar…", "Saving…")}>{t("Spara", "Save")}</SubmitButton>
         </div>
       </div>
     </form>

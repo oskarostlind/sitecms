@@ -6,6 +6,7 @@ import { trialEndedEmail, trialEndingEmail } from "@/lib/emails";
 import { allSitePayers, ensureBillingAccount, getBillingState } from "./access";
 import { billingEnforced } from "./stripe";
 import { daysLeft, trialMailDue } from "./rules";
+import { isUiLang } from "@/lib/ui-lang";
 
 export type TrialMailSummary = { reminders: number; ended: number; failed: number };
 
@@ -35,14 +36,14 @@ export async function sendTrialMails(baseUrl: string, now: Date = new Date()): P
   }
 
   const rows = await db
-    .select({ account: billingAccounts, email: users.email, name: users.name })
+    .select({ account: billingAccounts, email: users.email, name: users.name, uiLang: users.uiLang })
     .from(billingAccounts)
     .innerJoin(users, eq(users.id, billingAccounts.userId))
     .where(inArray(billingAccounts.userId, payerIds));
 
   const url = `${baseUrl}/admin/abonnemang`;
 
-  for (const { account, email, name } of rows) {
+  for (const { account, email, name, uiLang } of rows) {
     const due = trialMailDue(account, now);
     if (!due) continue;
 
@@ -54,10 +55,11 @@ export async function sendTrialMails(baseUrl: string, now: Date = new Date()): P
       .returning({ userId: billingAccounts.userId });
     if (claimed.length === 0) continue;
 
+    const lang = isUiLang(uiLang) ? uiLang : "sv";
     const mail =
       due === "reminder"
-        ? trialEndingEmail({ name, endsAt: account.trialEndsAt, daysLeft: daysLeft(account.trialEndsAt, now), url })
-        : trialEndedEmail({ name, url, hobby: (await getBillingState(account.userId, now)).kind === "free" });
+        ? trialEndingEmail({ name, endsAt: account.trialEndsAt, daysLeft: daysLeft(account.trialEndsAt, now), url, lang })
+        : trialEndedEmail({ name, url, lang, hobby: (await getBillingState(account.userId, now)).kind === "free" });
     const result = await sendMail({ to: email, ...mail });
     if (result.ok) {
       if (due === "reminder") summary.reminders += 1;

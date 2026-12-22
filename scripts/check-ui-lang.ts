@@ -17,13 +17,15 @@ const SCOPE = [
   "app/(sv)/verify", "components/admin", "components/auth", "components/collections", "components/content",
   "components/ui", "lib/actions", "lib/seo-score", "lib/content", "lib/permissions", "lib/collections", "lib/i18n",
   "lib/billing", "lib/audit-labels.ts", "lib/undo-data.ts", "lib/emails.ts", "lib/quote-mail.ts",
-  "lib/account-flows.ts", "lib/auth-actions.ts",
+  "lib/account-flows.ts", "lib/auth-actions.ts", "app/api/upload",
 ];
 /** Bara för sitecms egna administratörer, eller svar i API:er och loggar. */
 const SKIP = [
   "app/(sv)/admin/anvandare", "app/(sv)/admin/aktivitet", "app/(sv)/admin/tillvaxt", "components/admin/AdminUserForm.tsx",
   "components/admin/UserBillingControls.tsx", "lib/actions/users.ts", "lib/actions/billing-admin.ts",
   "lib/collections/sync.ts",
+  // Testdata för behörighetsmatrisen (scripts/permissions-*.ts), visas inte i panelen.
+  "lib/permissions/matrix.ts",
 ];
 const TEXT_ATTRIBUTES = new Set([
   "label", "title", "description", "placeholder", "alt", "aria-label", "hint", "pendingText", "confirmText", "heading",

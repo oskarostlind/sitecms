@@ -6,6 +6,8 @@ import { logActivity } from "@/lib/audit";
 import { sendMail } from "@/lib/mail";
 import { paymentFailedEmail } from "@/lib/emails";
 import { appUrl } from "@/lib/app-url";
+import { formatDate } from "@/lib/format";
+import { translator, type T, type UiLang, isUiLang } from "@/lib/ui-lang";
 import { getPlan, formatKr } from "./plans";
 import { getStripe } from "./stripe";
 import { countPayerSites, ensureBillingAccount } from "./access";
@@ -65,10 +67,15 @@ function idOf(value: string | { id: string } | null | undefined): string | null 
   return typeof value === "string" ? value : value.id;
 }
 
-async function userExists(userId: string): Promise<{ email: string; name: string } | null> {
+/** `lang` = valet på kontot; styr mejlet och loggraderna (ingen agerande användare i webhooken). */
+async function userExists(userId: string): Promise<{ email: string; name: string; lang: UiLang } | null> {
   if (!/^[0-9a-f-]{36}$/i.test(userId)) return null;
-  const [row] = await db.select({ email: users.email, name: users.name }).from(users).where(eq(users.id, userId)).limit(1);
-  return row ?? null;
+  const [row] = await db
+    .select({ email: users.email, name: users.name, uiLang: users.uiLang })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return row ? { email: row.email, name: row.name, lang: isUiLang(row.uiLang) ? row.uiLang : "sv" } : null;
 }
 
 /** Vem prenumerationen tillhör: vår egen koppling först, sedan metadata/ledtråd. */
@@ -93,10 +100,12 @@ async function resolveUserId(snap: SubscriptionSnapshot, hintUserId: string | nu
   return null;
 }
 
-function planLabel(plan: string | null, interval: string | null): string {
+function planLabel(plan: string | null, interval: string | null, t: T): string {
   const p = getPlan(plan);
-  if (!p) return "okänd plan";
-  return interval === "year" ? `${p.name} (årsvis, ${formatKr(p.yearly)}/år)` : `${p.name} (${formatKr(p.monthly)}/mån)`;
+  if (!p) return t("okänd plan", "unknown plan");
+  return interval === "year"
+    ? t(`${p.name} (årsvis, ${formatKr(p.yearly)}/år)`, `${p.name} (annual, ${formatKr(p.yearly, "en")}/year)`)
+    : t(`${p.name} (${formatKr(p.monthly)}/mån)`, `${p.name} (${formatKr(p.monthly, "en")}/month)`);
 }
 
 export type SyncResult =
@@ -110,6 +119,7 @@ export async function syncSubscription(subscriptionId: string, hintUserId: strin
 
   const userId = await resolveUserId(snap, hintUserId);
   if (!userId) {
+    // Bara för serverloggen. ui-lang-ok
     return { ok: false, reason: `ingen användare för prenumeration ${snap.subscriptionId}` };
   }
   const base = { ok: true as const, userId, customerId: snap.customerId, live: snap.status !== "canceled" };
@@ -163,16 +173,23 @@ export async function syncSubscription(subscriptionId: string, hintUserId: strin
   }
   if (transitions.length > 0) {
     const user = await userExists(userId);
+    const t = translator(user?.lang);
     for (const action of transitions) {
       let detail: string;
-      if (action === "billing.subscribed") detail = `Startade abonnemanget ${planLabel(plan, interval)}`;
+      if (action === "billing.subscribed") detail = t(`Startade abonnemanget ${planLabel(plan, interval, t)}`, `Started the ${planLabel(plan, interval, t)} subscription`);
       else if (action === "billing.plan_changed")
-        detail = `Bytte abonnemang från ${planLabel(prev.plan, prev.interval)} till ${planLabel(plan, interval)}`;
-      else if (snap.status === "canceled") detail = "Abonnemanget avslutades";
+        detail = t(
+          `Bytte abonnemang från ${planLabel(prev.plan, prev.interval, t)} till ${planLabel(plan, interval, t)}`,
+          `Changed subscription from ${planLabel(prev.plan, prev.interval, t)} to ${planLabel(plan, interval, t)}`,
+        );
+      else if (snap.status === "canceled") detail = t("Abonnemanget avslutades", "The subscription ended");
       else
         detail = snap.currentPeriodEnd
-          ? `Sade upp abonnemanget – det gäller till ${snap.currentPeriodEnd.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" })}`
-          : "Sade upp abonnemanget";
+          ? t(
+              `Sade upp abonnemanget – det gäller till ${snap.currentPeriodEnd.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" })}`,
+              `Cancelled the subscription – it runs until ${formatDate(snap.currentPeriodEnd, "en")}`,
+            )
+          : t("Sade upp abonnemanget", "Cancelled the subscription");
       await logActivity({ userId, userEmail: user?.email ?? "stripe", siteId: null, action, detail });
     }
   }
@@ -208,12 +225,18 @@ export async function reconcileDuplicates(customerId: string, userId: string): P
     );
     const refunded = await refundLatestInvoice(canceled.latest_invoice, subId);
     if (await claimOnce(`audit:duplicate_canceled:${subId}`, "audit.billing.duplicate_canceled")) {
+      const t = translator(user?.lang);
       await logActivity({
         userId,
         userEmail: user?.email ?? "stripe",
         siteId: null,
         action: "billing.duplicate_canceled",
-        detail: `Avslutade ett dubblettabonnemang direkt${refunded ? " och återbetalade det" : ""} (det äldsta behålls)`,
+        detail: refunded
+          ? t(
+              "Avslutade ett dubblettabonnemang direkt och återbetalade det (det äldsta behålls)",
+              "Ended a duplicate subscription immediately and refunded it (the oldest one is kept)",
+            )
+          : t("Avslutade ett dubblettabonnemang direkt (det äldsta behålls)", "Ended a duplicate subscription immediately (the oldest one is kept)"),
       });
     }
   }
@@ -269,12 +292,13 @@ async function handlePaymentFailed(invoiceId: string | undefined): Promise<void>
   }
   const user = await userExists(result.userId);
 
+  const t = translator(user?.lang);
   await logActivity({
     userId: result.userId,
     userEmail: user?.email ?? "stripe",
     siteId: null,
     action: "billing.payment_failed",
-    detail: "Betalningen för abonnemanget misslyckades",
+    detail: t("Betalningen för abonnemanget misslyckades", "The subscription payment failed"),
   });
 
   if (!user || (await countPayerSites(result.userId)) === 0) return;
@@ -287,7 +311,7 @@ async function handlePaymentFailed(invoiceId: string | undefined): Promise<void>
     .returning({ userId: billingAccounts.userId });
   if (claimed.length === 0) return;
 
-  const mail = paymentFailedEmail({ name: user.name, url: `${await appUrl()}/admin/abonnemang` });
+  const mail = paymentFailedEmail({ name: user.name, url: `${await appUrl()}/admin/abonnemang`, lang: user.lang });
   const sent = await sendMail({ to: user.email, ...mail });
   if (!sent.ok) {
     console.error(`stripe webhook: mejl om misslyckad betalning kunde inte skickas: ${sent.error}`);

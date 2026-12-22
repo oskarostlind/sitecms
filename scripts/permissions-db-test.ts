@@ -541,8 +541,8 @@ async function runLoud(key: string, call: () => Promise<unknown>): Promise<Outco
     const result = await call();
     if (result && typeof result === "object" && "ok" in result && (result as { ok: unknown }).ok === false) {
       const r = result as { error?: string; code?: string };
-      if (r.code === "forbidden" || r.error === FORBIDDEN_PERMISSION_MESSAGE || r.error === NO_ACCESS_MESSAGE) return "nekad";
-      if (r.code === "locked" || r.error === SITE_LOCKED_MESSAGE) return "låst";
+      if (r.code === "forbidden" || r.error === FORBIDDEN_PERMISSION_MESSAGE[0] || r.error === NO_ACCESS_MESSAGE) return "nekad";
+      if (r.code === "locked" || r.error === SITE_LOCKED_MESSAGE[0]) return "låst";
     }
     return "tillåten";
   } catch (err) {

@@ -44,7 +44,7 @@ import {
 const cta = {
   title: "Try it on a real site",
   text: `${TRIAL_DAYS} days, every feature and no card. Connect a site with one command and invite the customer. The panel is in Swedish.`,
-  primary: { href: "/signup", label: `Try free for ${TRIAL_DAYS} days` },
+  primary: { href: "/signup?lang=en", label: `Try free for ${TRIAL_DAYS} days` },
   secondary: { href: "/en/pricing", label: "See pricing" },
 };
 

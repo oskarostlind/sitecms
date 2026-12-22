@@ -11,6 +11,7 @@ import { logActivity } from "@/lib/audit";
 import type { BlockSnapshot } from "@/lib/undo-data";
 import { getDraft, loadLive, saveEntity } from "@/lib/content/store";
 import { applyPagePatch, type BlockPatch } from "@/lib/content/model";
+import { getT } from "@/lib/ui-lang-server";
 
 export type BlockUpdate = {
   blockId: string;
@@ -65,6 +66,7 @@ export async function updateBlocks(
     return { ok: true, undoId: null, mode: draftMode ? "draft" : "direct" };
   }
 
+  const t = await getT();
   const blockIds = updates.map((update) => update.blockId);
   let rows: { id: string; key: string; pageId: string; value: string | null; alt: string | null }[] = [];
   try {
@@ -74,7 +76,7 @@ export async function updateBlocks(
       .where(and(inArray(blocks.id, blockIds), eq(blocks.siteId, siteId)));
   } catch (err) {
     console.error("updateBlocks: kunde inte läsa blocken", err);
-    return { ok: false, error: "Kunde inte spara ändringarna. Försök igen." };
+    return { ok: false, error: t("Kunde inte spara ändringarna. Försök igen.", "Couldn't save the changes. Try again.") };
   }
 
   const before: BlockSnapshot[] = rows.map((row) => ({ blockId: row.id, value: row.value, alt: row.alt }));
@@ -88,13 +90,13 @@ export async function updateBlocks(
     patchesByPage.set(row.pageId, list);
   }
 
-  const actor = { userId: user.id, email: user.email };
+  const actor = { userId: user.id, email: user.email, t };
   let draftState: { updatedAt: string; scheduledAt: string | null } | null = null;
 
   try {
     for (const [pageId, patch] of patchesByPage) {
       const ref = { siteId, type: "page" as const, entityId: pageId };
-      const live = await loadLive(ref);
+      const live = await loadLive(ref, t);
       if (!live) continue;
       const draft = draftMode ? await getDraft(ref) : null;
       const next = applyPagePatch(draft?.data ?? live.data, patch);
@@ -114,7 +116,7 @@ export async function updateBlocks(
     }
   } catch (err) {
     console.error("updateBlocks: misslyckades att spara block", err);
-    return { ok: false, error: "Kunde inte spara ändringarna. Försök igen." };
+    return { ok: false, error: t("Kunde inte spara ändringarna. Försök igen.", "Couldn't save the changes. Try again.") };
   }
 
   // Revalidera hela adminträdet för sajten (översikt, sidlista, redigerare).
@@ -147,14 +149,14 @@ export async function updateBlocks(
     const pageLabel =
       affectedPages.length === 1
         ? affectedPages[0].title
-        : `${affectedPages.length} sidor`;
+        : t(`${affectedPages.length} sidor`, `${affectedPages.length} pages`);
 
     undoId = await logActivity({
       userId: user.id,
       userEmail: user.email,
       siteId,
       action: "blocks.update",
-      detail: `Uppdaterade ${updates.length} block på ${pageLabel}`,
+      detail: t(`Uppdaterade ${updates.length} block på ${pageLabel}`, `Updated ${updates.length === 1 ? "1 block" : `${updates.length} blocks`} on ${pageLabel}`),
       undoData: before.length > 0 ? { kind: "blocks", blocks: before } : null,
     });
   } catch (err) {

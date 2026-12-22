@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { requireSiteAccess, requireSiteAccessWithRole, requireSiteOwner, type AuthUser, type SiteAccess } from "@/lib/guard";
 import { getSiteBilling } from "./access";
 import { billingEnforced } from "./stripe";
+import { tx } from "@/lib/ui-lang";
 
 /**
  * Skriv-guards för låsningen (docs/BILLING.md "Låsning").
@@ -17,8 +18,10 @@ import { billingEnforced } from "./stripe";
  * stoppa kunderna.
  */
 
-export const SITE_LOCKED_MESSAGE =
-  "Sajten är låst eftersom kontot som äger den saknar ett aktivt abonnemang. Innehållet på hemsidan ligger kvar.";
+export const SITE_LOCKED_MESSAGE = tx(
+  "Sajten är låst eftersom kontot som äger den saknar ett aktivt abonnemang. Innehållet på hemsidan ligger kvar.",
+  "The site is locked because the account that owns it has no active subscription. The content on the website is still there.",
+);
 
 /** Är sajten låst just nu? Fail-open vid fel. */
 export async function isSiteLocked(siteId: string): Promise<boolean> {

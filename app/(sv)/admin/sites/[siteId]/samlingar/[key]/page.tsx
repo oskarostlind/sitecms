@@ -12,6 +12,7 @@ import { formatDate, formatDateTime, relativeTime } from "@/lib/format";
 import { cn } from "@/lib/cn";
 import { FlashToast } from "@/components/admin/FlashToast";
 import { EntryList, type EntryListRow } from "@/components/collections/EntryList";
+import { getT } from "@/lib/ui-lang-server";
 import { Alert, Button, ButtonLink, EmptyState, Input, PageHeader, buttonClassName } from "@/components/ui";
 
 const PAGE_SIZE = 50;
@@ -31,6 +32,7 @@ export default async function CollectionEntriesPage({
 }) {
   const { siteId, key: rawKey } = await params;
   const query = await searchParams;
+  const t = await getT();
   const access = await requireCollectionView(siteId, rawKey);
 
   const key = decodeURIComponent(rawKey);
@@ -61,10 +63,10 @@ export default async function CollectionEntriesPage({
       published: row.published,
       statusLine: row.published
         ? row.publishedAt
-          ? `Publicerad ${formatDate(row.publishedAt)}`
-          : "Publicerad"
-        : `Utkast · uppdaterad ${relativeTime(row.updatedAt)}`,
-      statusTitle: formatDateTime(row.published && row.publishedAt ? row.publishedAt : row.updatedAt),
+          ? t(`Publicerad ${formatDate(row.publishedAt, t.lang)}`, `Published ${formatDate(row.publishedAt, t.lang)}`)
+          : t("Publicerad", "Published")
+        : t(`Utkast · uppdaterad ${relativeTime(row.updatedAt, new Date(), t.lang)}`, `Draft · updated ${relativeTime(row.updatedAt, new Date(), t.lang)}`),
+      statusTitle: formatDateTime(row.published && row.publishedAt ? row.publishedAt : row.updatedAt, t.lang),
       thumbnail: image && typeof image === "object" && typeof image.value === "string" && image.value ? image.value : null,
       draftStatus: badges.get(draftKey("entry", row.id)) ?? null,
     };
@@ -82,9 +84,9 @@ export default async function CollectionEntriesPage({
   };
 
   const filters: { value: StatusFilter; label: string; count: number }[] = [
-    { value: "all", label: "Alla", count: counts.all },
-    { value: "published", label: "Publicerade", count: counts.published },
-    { value: "draft", label: "Utkast", count: counts.draft },
+    { value: "all", label: t("Alla", "All"), count: counts.all },
+    { value: "published", label: t("Publicerade", "Published"), count: counts.published },
+    { value: "draft", label: t("Utkast", "Drafts"), count: counts.draft },
   ];
   const totalPages = Math.max(1, Math.ceil(matching / PAGE_SIZE));
   // Ordningen skrivs direkt till sajten (moveEntryAction/reorderVisibleEntriesAction kräver content.publish):
@@ -97,44 +99,44 @@ export default async function CollectionEntriesPage({
   return (
     <div>
       <Suspense fallback={null}>
-        <FlashToast messages={{ deleted: { title: "Posten togs bort" } }} />
+        <FlashToast messages={{ deleted: { title: t("Posten togs bort", "Entry deleted") } }} />
       </Suspense>
       <PageHeader
         title={collection.label}
         description={
           collection.description ??
           (collection.sortable
-            ? "Ordningen här är ordningen på sajten. Bara publicerade poster syns där."
-            : "Bara publicerade poster syns på sajten.")
+            ? t("Ordningen här är ordningen på sajten. Bara publicerade poster syns där.", "The order here is the order on the site. Only published entries appear there.")
+            : t("Bara publicerade poster syns på sajten.", "Only published entries appear on the site."))
         }
         actions={
           <ButtonLink href={`${basePath}/ny`} icon={<Plus />} data-testid="entry-new">
-            Ny {singular}
+            {t(`Ny ${singular}`, `New ${singular}`)}
           </ButtonLink>
         }
       />
 
       {errorParam === "not-found" ? (
         <Alert tone="warning" className="mb-4">
-          Posten hittades inte – den kan redan ha tagits bort.
+          {t("Posten hittades inte – den kan redan ha tagits bort.", "The entry couldn’t be found – it may already have been deleted.")}
         </Alert>
       ) : null}
 
       {counts.all === 0 ? (
         <EmptyState
           icon={<Library />}
-          title={`Inga poster i ${collection.label} ännu`}
-          description="Skapa den första. Den syns på sajten när du publicerar den."
+          title={t(`Inga poster i ${collection.label} ännu`, `No entries in ${collection.label} yet`)}
+          description={t("Skapa den första. Den syns på sajten när du publicerar den.", "Create the first one. It appears on the site when you publish it.")}
           action={
             <ButtonLink href={`${basePath}/ny`} icon={<Plus />}>
-              Ny {singular}
+              {t(`Ny ${singular}`, `New ${singular}`)}
             </ButtonLink>
           }
         />
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <nav aria-label={`Filtrera ${collection.label}`} className="flex flex-wrap gap-2">
+            <nav aria-label={t(`Filtrera ${collection.label}`, `Filter ${collection.label}`)} className="flex flex-wrap gap-2">
               {filters.map((filter) => {
                 const active = filter.value === status;
                 return (
@@ -160,31 +162,31 @@ export default async function CollectionEntriesPage({
             <form role="search" action={basePath} className="flex w-full max-w-xs items-center gap-2 sm:w-auto">
               {status !== "all" ? <input type="hidden" name="status" value={status} /> : null}
               <label htmlFor="entry-search" className="sr-only">
-                Sök i {collection.label}
+                {t("Sök i", "Search")} {collection.label}
               </label>
               <Input
                 id="entry-search"
                 name="q"
                 type="search"
                 defaultValue={q}
-                placeholder="Sök på titel"
+                placeholder={t("Sök på titel", "Search by title")}
                 className="h-9"
                 data-testid="entry-search"
               />
-              <Button type="submit" variant="secondary" size="sm" icon={<Search />} aria-label="Sök">
-                Sök
+              <Button type="submit" variant="secondary" size="sm" icon={<Search />} aria-label={t("Sök", "Search")}>
+                {t("Sök", "Search")}
               </Button>
             </form>
           </div>
 
           {collection.sortable && !mayReorder ? (
-            <p className="text-xs text-neutral-500">Ordningen kan bara ändras av den som får publicera.</p>
+            <p className="text-xs text-neutral-500">{t("Ordningen kan bara ändras av den som får publicera.", "Only someone who can publish can change the order.")}</p>
           ) : null}
           {mayReorder && !canReorder ? (
             <p className="text-xs text-neutral-500">
-              Rensa sökning och filter för att ändra ordningen.{" "}
+              {t("Rensa sökning och filter för att ändra ordningen.", "Clear the search and filters to change the order.")}{" "}
               <Link href={basePath} className="text-brand-700 underline-offset-2 hover:underline">
-                Visa alla
+                {t("Visa alla", "Show all")}
               </Link>
             </p>
           ) : null}
@@ -192,11 +194,11 @@ export default async function CollectionEntriesPage({
           {listRows.length === 0 ? (
             <EmptyState
               icon={<Search />}
-              title="Inga träffar"
-              description={q ? `Ingen post matchar "${q}".` : "Inga poster med den statusen."}
+              title={t("Inga träffar", "No matches")}
+              description={q ? t(`Ingen post matchar "${q}".`, `No entry matches "${q}".`) : t("Inga poster med den statusen.", "No entries with that status.")}
               action={
                 <Link href={basePath} className={buttonClassName({ variant: "secondary" })}>
-                  Visa alla
+                  {t("Visa alla", "Show all")}
                 </Link>
               }
             />
@@ -214,20 +216,20 @@ export default async function CollectionEntriesPage({
           )}
 
           {totalPages > 1 ? (
-            <nav aria-label="Sidor" className="flex items-center justify-between gap-3 text-sm text-neutral-600">
+            <nav aria-label={t("Sidor", "Pages")} className="flex items-center justify-between gap-3 text-sm text-neutral-600">
               {pageNumber > 1 ? (
                 <Link href={href({ page: pageNumber - 1 })} className={buttonClassName({ variant: "secondary", size: "sm" })}>
-                  Föregående
+                  {t("Föregående", "Previous")}
                 </Link>
               ) : (
                 <span />
               )}
               <span className="tabular-nums">
-                Sida {pageNumber} av {totalPages}
+                {t(`Sida ${pageNumber} av ${totalPages}`, `Page ${pageNumber} of ${totalPages}`)}
               </span>
               {pageNumber < totalPages ? (
                 <Link href={href({ page: pageNumber + 1 })} className={buttonClassName({ variant: "secondary", size: "sm" })}>
-                  Nästa
+                  {t("Nästa", "Next")}
                 </Link>
               ) : (
                 <span />

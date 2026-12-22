@@ -8,7 +8,7 @@ import { useLivePreviewPrefs } from "@/components/admin/live-preview-prefs";
 import { previewPathForPage } from "@/lib/preview-protocol";
 import type { EntityType } from "@/lib/content/model";
 import type { DraftAccess } from "@/lib/permissions/rules";
-import { SubmitButton } from "@/components/ui";
+import { SubmitButton, useT } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 export type TranslationFormProps = {
@@ -47,6 +47,9 @@ export type TranslationFormProps = {
  */
 export function TranslationForm(props: TranslationFormProps) {
   const { action, siteId, type, entityId, locale, localeName, sourceName, returnTo, baseRevisionId, draftMode, draft, locked, access, historyHref, preview, empty, children } = props;
+  const t = useT();
+  // Språknamnen mitt i en mening: gemener på svenska, versal på engelska.
+  const inSentence = (name: string) => (t.lang === "en" ? name : name.toLowerCase());
   const [dirty, setDirty] = useState(false);
   const [prefs, setPrefs] = useLivePreviewPrefs();
   const previewOpen = Boolean(preview) && prefs.open;
@@ -92,7 +95,9 @@ export function TranslationForm(props: TranslationFormProps) {
           <p aria-live="polite" className="mr-auto flex items-center gap-2 text-sm">
             <span aria-hidden className={cn("size-2 rounded-full", dirty ? "bg-amber-500" : "bg-neutral-300")} />
             <span className={dirty ? "font-medium text-amber-800" : "text-neutral-500"}>
-              {dirty ? "Osparade ändringar" : `Tomma fält visar ${sourceName.toLowerCase()} på sajten.`}
+              {dirty
+                ? t("Osparade ändringar", "Unsaved changes")
+                : t(`Tomma fält visar ${inSentence(sourceName)} på sajten.`, `Empty fields show ${inSentence(sourceName)} on the site.`)}
             </span>
           </p>
           {!draftMode && !draft ? (
@@ -101,12 +106,14 @@ export function TranslationForm(props: TranslationFormProps) {
               data-testid="history-link"
               className="inline-flex h-8 items-center rounded-lg px-2 text-sm text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
             >
-              Historik
+              {t("Historik", "History")}
             </Link>
           ) : null}
           {empty ? null : (
-            <SubmitButton pendingText="Sparar…" data-testid="translation-save">
-              {draftMode ? `Spara utkast (${localeName.toLowerCase()})` : `Spara översättning (${localeName.toLowerCase()})`}
+            <SubmitButton pendingText={t("Sparar…", "Saving…")} data-testid="translation-save">
+              {draftMode
+                ? t(`Spara utkast (${inSentence(localeName)})`, `Save draft (${inSentence(localeName)})`)
+                : t(`Spara översättning (${inSentence(localeName)})`, `Save translation (${inSentence(localeName)})`)}
             </SubmitButton>
           )}
         </div>

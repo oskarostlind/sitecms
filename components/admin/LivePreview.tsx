@@ -20,7 +20,7 @@ import {
   previewStartUrl,
   type PanelMessage,
 } from "@/lib/preview-protocol";
-import { Button, ButtonLink, Spinner } from "@/components/ui";
+import { Button, ButtonLink, Spinner, useT } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { PreviewDevice } from "@/components/admin/live-preview-prefs";
 
@@ -128,6 +128,7 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
   },
   ref,
 ) {
+  const t = useT();
   const [connection, setConnection] = useState<Connection>("starting");
   const [syncState, setSyncState] = useState<SyncState>("idle");
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -454,13 +455,13 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
   const openUrl = baseUrl && tokenRef.current ? previewStartUrl(baseUrl, tokenRef.current, path, locale) : null;
   const loading = connection === "starting" || connection === "connecting";
   const status = (() => {
-    if (connection === "starting" || connection === "connecting") return { tone: "muted", label: "Ansluter…", spin: true } as const;
-    if (connection === "timeout") return { tone: "warning", label: "Sajten svarar inte" } as const;
-    if (connection === "no-url") return { tone: "warning", label: "Adress saknas" } as const;
-    if (connection === "error") return { tone: "danger", label: "Kunde inte starta" } as const;
-    if (syncState === "updating") return { tone: "muted", label: "Uppdaterar…", spin: true } as const;
-    if (syncState === "error") return { tone: "danger", label: "Kunde inte uppdatera" } as const;
-    return { tone: "success", label: "Uppdaterad" } as const;
+    if (connection === "starting" || connection === "connecting") return { tone: "muted", label: t("Ansluter…", "Connecting…"), spin: true } as const;
+    if (connection === "timeout") return { tone: "warning", label: t("Sajten svarar inte", "The site isn't responding") } as const;
+    if (connection === "no-url") return { tone: "warning", label: t("Adress saknas", "Address missing") } as const;
+    if (connection === "error") return { tone: "danger", label: t("Kunde inte starta", "Couldn't start") } as const;
+    if (syncState === "updating") return { tone: "muted", label: t("Uppdaterar…", "Updating…"), spin: true } as const;
+    if (syncState === "error") return { tone: "danger", label: t("Kunde inte uppdatera", "Couldn't update") } as const;
+    return { tone: "success", label: t("Uppdaterad", "Updated") } as const;
   })();
 
   const showHelp = connection === "timeout" && !helpDismissed;
@@ -500,39 +501,39 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
             title={baseUrl ? `${displayHost(baseUrl)}${path}` : undefined}
           >
             <Globe aria-hidden className="size-3.5 shrink-0 text-neutral-400" />
-            <span className="sr-only">Sökväg: </span>
+            <span className="sr-only">{t("Sökväg:", "Path:")} </span>
             <span className="hidden shrink-0 text-neutral-400 @[44rem]:inline">{displayHost(baseUrl)}</span>
             <span className="truncate font-mono text-neutral-800">{path}</span>
           </div>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <div role="group" aria-label="Skärmstorlek" className="hidden items-center rounded-lg bg-neutral-100 p-0.5 @[26rem]:flex">
-            <SegmentButton active={device === "desktop"} onClick={() => onDeviceChange("desktop")} label="Dator" icon={<Monitor />} />
-            <SegmentButton active={device === "mobile"} onClick={() => onDeviceChange("mobile")} label="Mobil" icon={<Smartphone />} />
+          <div role="group" aria-label={t("Skärmstorlek", "Screen size")} className="hidden items-center rounded-lg bg-neutral-100 p-0.5 @[26rem]:flex">
+            <SegmentButton active={device === "desktop"} onClick={() => onDeviceChange("desktop")} label={t("Dator", "Desktop")} icon={<Monitor />} />
+            <SegmentButton active={device === "mobile"} onClick={() => onDeviceChange("mobile")} label={t("Mobil", "Mobile")} icon={<Smartphone />} />
           </div>
           <ToolButton
-            label="Klicka för att redigera"
+            label={t("Klicka för att redigera", "Click to edit")}
             pressed={overlays}
             onClick={() => onOverlaysChange(!overlays)}
             icon={<MousePointerClick />}
             showLabel="@[52rem]:not-sr-only"
           />
-          <ToolButton label="Ladda om" onClick={reload} icon={<RotateCw />} />
+          <ToolButton label={t("Ladda om", "Reload")} onClick={reload} icon={<RotateCw />} />
           {openUrl ? (
             <a
               href={openUrl}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Öppna förhandsgranskningen i ny flik"
-              title="Öppna i ny flik"
+              aria-label={t("Öppna förhandsgranskningen i ny flik", "Open the preview in a new tab")}
+              title={t("Öppna i ny flik", "Open in a new tab")}
               className={toolButtonClass(false)}
             >
               <ExternalLink aria-hidden className="size-4" />
             </a>
           ) : null}
           <span aria-hidden className="mx-0.5 h-5 w-px bg-neutral-200" />
-          <ToolButton label="Stäng förhandsgranskningen" onClick={onClose} icon={<X />} />
+          <ToolButton label={t("Stäng förhandsgranskningen", "Close the preview")} onClick={onClose} icon={<X />} />
         </div>
       </div>
 
@@ -550,7 +551,7 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
               key={frameKey}
               ref={iframeRef}
               src={frameSrc}
-              title="Förhandsgranskning av sajten"
+              title={t("Förhandsgranskning av sajten", "Preview of the site")}
               className={cn(
                 "h-full bg-white transition-opacity duration-300",
                 device === "mobile"
@@ -565,7 +566,7 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
         {connection === "starting" || (connection === "connecting" && !frameSrc) ? (
           <CenterCard>
             <div className="flex items-center gap-3 text-sm text-neutral-600">
-              <Spinner /> Startar förhandsgranskningen…
+              <Spinner /> {t("Startar förhandsgranskningen…", "Starting the preview…")}
             </div>
           </CenterCard>
         ) : null}
@@ -574,24 +575,25 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
           <CenterCard>
             <PanelCard
               icon={<Settings />}
-              title="Ange sajtens adress"
+              title={t("Ange sajtens adress", "Enter the site address")}
               actions={
                 isOwner ? (
                   <ButtonLink href={`/admin/sites/${siteId}/installningar#previewUrl`} size="sm">
-                    Gå till Inställningar
+                    {t("Gå till Inställningar", "Go to Settings")}
                   </ButtonLink>
                 ) : null
               }
             >
               {isOwner ? (
                 <p>
-                  Förhandsgranskningen behöver veta var sajten finns. Fyll i <strong>Adress för förhandsgranskning</strong>{" "}
-                  (eller sajtens domän) under Inställningar.
+                  {t("Förhandsgranskningen behöver veta var sajten finns. Fyll i", "The preview needs to know where the site is. Enter the")}{" "}
+                  <strong>{t("Adress för förhandsgranskning", "Preview address")}</strong>{" "}
+                  {t("(eller sajtens domän) under Inställningar.", "(or the site's domain) under Settings.")}
                 </p>
               ) : (
                 <p>
-                  Förhandsgranskningen behöver veta var sajten finns. Be sajtens ägare att fylla i{" "}
-                  <strong>Adress för förhandsgranskning</strong> under Inställningar.
+                  {t("Förhandsgranskningen behöver veta var sajten finns. Be sajtens ägare att fylla i", "The preview needs to know where the site is. Ask the site owner to fill in the")}{" "}
+                  <strong>{t("Adress för förhandsgranskning", "Preview address")}</strong> {t("under Inställningar.", "under Settings.")}
                 </p>
               )}
             </PanelCard>
@@ -603,14 +605,14 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
             <PanelCard
               tone="danger"
               icon={<CircleAlert />}
-              title="Förhandsgranskningen kunde inte starta"
+              title={t("Förhandsgranskningen kunde inte starta", "The preview couldn't start")}
               actions={
                 <Button size="sm" variant="secondary" icon={<RotateCw />} onClick={reload}>
-                  Försök igen
+                  {t("Försök igen", "Try again")}
                 </Button>
               }
             >
-              <p>{errorText ?? "Något gick fel. Försök igen."}</p>
+              <p>{errorText ?? t("Något gick fel. Försök igen.", "Something went wrong. Try again.")}</p>
             </PanelCard>
           </CenterCard>
         ) : null}
@@ -620,18 +622,18 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
             <PanelCard
               tone="warning"
               icon={<CircleAlert />}
-              title="Sajten svarar inte på förhandsgranskning"
+              title={t("Sajten svarar inte på förhandsgranskning", "The site isn't responding to the preview")}
               actions={
                 <>
                   <Button size="sm" variant="secondary" icon={<RotateCw />} onClick={reload}>
-                    Försök igen
+                    {t("Försök igen", "Try again")}
                   </Button>
                   <ButtonLink href="/docs#forhandsgranskning" target="_blank" rel="noopener noreferrer" size="sm" variant="ghost">
-                    Instruktionen <ExternalLink aria-hidden className="size-3.5" />
-                    <span className="sr-only">(öppnas i ny flik)</span>
+                    {t("Instruktionen", "Instructions")} <ExternalLink aria-hidden className="size-3.5" />
+                    <span className="sr-only">{t("(öppnas i ny flik)", "(opens in a new tab)")}</span>
                   </ButtonLink>
                   <Button size="sm" variant="ghost" onClick={() => setHelpDismissed(true)}>
-                    Visa sajten ändå
+                    {t("Visa sajten ändå", "Show the site anyway")}
                   </Button>
                 </>
               }
@@ -639,24 +641,29 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
               <p>
                 {displayHost(baseUrl) ? (
                   <>
-                    <span className="font-mono text-[13px]">{displayHost(baseUrl)}</span> har inte kopplat på
-                    förhandsgranskningen ännu.{" "}
+                    <span className="font-mono text-[13px]">{displayHost(baseUrl)}</span>{" "}
+                    {t("har inte kopplat på förhandsgranskningen ännu.", "hasn't enabled the preview yet.")}{" "}
                   </>
                 ) : null}
-                {isOwner ? "Det här behöver finnas på sajten:" : "Be den som byggt sajten att lägga till:"}
+                {isOwner ? t("Det här behöver finnas på sajten:", "The site needs the following:") : t("Be den som byggt sajten att lägga till:", "Ask whoever built the site to add:")}
               </p>
               <ul className="mt-2 list-disc space-y-1 pl-5">
                 <li>
-                  <span className="font-mono text-[13px]">sitecms-next</span> 0.4 eller senare
+                  {/* ui-lang-ok: kodnamn */}
+                  <span className="font-mono text-[13px]">sitecms-next</span> {t("0.4 eller senare", "0.4 or later")}
                 </li>
                 <li>
-                  Routen <span className="font-mono text-[13px] break-all">app/api/sitecms/preview/route.ts</span>
+                  {/* ui-lang-ok: kodnamn */}
+                  {t("Routen", "The route")} <span className="font-mono text-[13px] break-all">app/api/sitecms/preview/route.ts</span>
                 </li>
                 <li>
-                  <span className="font-mono text-[13px]">&lt;SitecmsPreview /&gt;</span> sist i layoutens body
+                  {/* ui-lang-ok: kodnamn */}
+                  <span className="font-mono text-[13px]">&lt;SitecmsPreview /&gt;</span> {t("sist i layoutens body", "last in the layout body")}
                 </li>
                 <li>
-                  <span className="font-mono text-[13px]">previewFrameHeaders()</span> i next.config och ingen{" "}
+                  {/* ui-lang-ok: kodnamn */}
+                  <span className="font-mono text-[13px]">previewFrameHeaders()</span> {t("i next.config och ingen", "in next.config and no")}{" "}
+                  {/* ui-lang-ok: kodnamn */}
                   <span className="font-mono text-[13px]">X-Frame-Options</span>
                 </li>
               </ul>
@@ -673,22 +680,22 @@ const LivePreview = forwardRef<LivePreviewHandle, LivePreviewProps>(function Liv
               <span className="min-w-0 flex-1">
                 {notice.status === "other-page" ? (
                   <>
-                    Fältet finns på sidan <strong className="font-medium text-neutral-900">{notice.title}</strong>.{" "}
+                    {t("Fältet finns på sidan", "The field is on the page")} <strong className="font-medium text-neutral-900">{notice.title}</strong>.{" "}
                     <Link
                       href={notice.href}
                       className="font-medium text-brand-700 underline-offset-2 hover:text-brand-800 hover:underline"
                     >
-                      Öppna sidan
+                      {t("Öppna sidan", "Open the page")}
                     </Link>
                   </>
                 ) : (
-                  "Det här fältet finns inte på den här sidan."
+                  t("Det här fältet finns inte på den här sidan.", "This field isn't on this page.")
                 )}
               </span>
               <button
                 type="button"
                 onClick={() => setNotice(null)}
-                aria-label="Stäng meddelandet"
+                aria-label={t("Stäng meddelandet", "Close the message")}
                 className="-mr-1 rounded-md p-0.5 text-neutral-400 transition-colors duration-150 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
               >
                 <X aria-hidden className="size-4" />

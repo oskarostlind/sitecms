@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { collections, memberships, pages, siteRoles, sites } from "@/lib/db/schema";
 import { requireUser, type AuthUser, type SiteRole } from "@/lib/guard";
 import { isSiteLocked, SITE_LOCKED_MESSAGE } from "@/lib/billing/guard";
+import { tx } from "@/lib/ui-lang";
+import { getT } from "@/lib/ui-lang-server";
 import {
   can,
   canAny,
@@ -46,7 +48,10 @@ export type SiteAccessDetails = {
 };
 
 export const FORBIDDEN_PERMISSION_ERROR = "forbidden-permission";
-export const FORBIDDEN_PERMISSION_MESSAGE = "Din roll på den här sajten ger inte behörighet till det.";
+export const FORBIDDEN_PERMISSION_MESSAGE = tx(
+  "Din roll på den här sajten ger inte behörighet till det.",
+  "Your role on this site doesn't permit that.",
+);
 
 function asAccess(details: SiteAccessDetails): Access {
   return { isOwner: details.isOwner, permissions: details.permissions };
@@ -171,11 +176,12 @@ export async function checkPermission(
   test: (access: Access) => boolean,
   options: { write: boolean },
 ): Promise<PermissionCheck> {
-  if (!user) return { ok: false, code: "unauthenticated", error: "Du är inte inloggad." };
+  const t = await getT();
+  if (!user) return { ok: false, code: "unauthenticated", error: t("Du är inte inloggad.", "You are not signed in.") };
   const details = await getSiteAccess(user, siteId);
-  if (!details) return { ok: false, code: "no-access", error: "Du har inte åtkomst till den här sajten." };
-  if (!test(asAccess(details))) return { ok: false, code: "forbidden", error: FORBIDDEN_PERMISSION_MESSAGE };
-  if (options.write && (await isSiteLocked(siteId))) return { ok: false, code: "locked", error: SITE_LOCKED_MESSAGE };
+  if (!details) return { ok: false, code: "no-access", error: t("Du har inte åtkomst till den här sajten.", "You don't have access to this site.") };
+  if (!test(asAccess(details))) return { ok: false, code: "forbidden", error: t(FORBIDDEN_PERMISSION_MESSAGE) };
+  if (options.write && (await isSiteLocked(siteId))) return { ok: false, code: "locked", error: t(SITE_LOCKED_MESSAGE) };
   return { ok: true, access: details };
 }
 

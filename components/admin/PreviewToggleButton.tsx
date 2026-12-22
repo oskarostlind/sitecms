@@ -1,11 +1,12 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui";
+import { Button, useT } from "@/components/ui";
 import { useLivePreviewPrefs } from "@/components/admin/live-preview-prefs";
 
 /** "Förhandsgranska" i sidredigerarens sidhuvud. Läget kommer ihåg per webbläsare. */
 export function PreviewToggleButton() {
+  const t = useT();
   const [prefs, setPrefs] = useLivePreviewPrefs();
   return (
     <Button
@@ -14,7 +15,7 @@ export function PreviewToggleButton() {
       aria-pressed={prefs.open}
       onClick={() => setPrefs({ open: !prefs.open })}
     >
-      {prefs.open ? "Stäng förhandsgranskning" : "Förhandsgranska"}
+      {prefs.open ? t("Stäng förhandsgranskning", "Close preview") : t("Förhandsgranska", "Preview")}
     </Button>
   );
 }

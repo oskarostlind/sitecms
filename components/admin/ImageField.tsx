@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ImagePlus, TriangleAlert, Upload } from "lucide-react";
 import { formatMaxUploadSize } from "@/lib/actions/upload";
-import { Alert, Button, Field, Input, Spinner, fieldIds } from "@/components/ui";
+import { Alert, Button, Field, Input, Spinner, fieldIds, useT } from "@/components/ui";
 import { cn } from "@/lib/cn";
 
 /**
@@ -32,9 +32,10 @@ export default function ImageField({
   value,
   alt,
   onChange,
-  altLabel = "Bildbeskrivning (alt-text)",
-  altPlaceholder = "T.ex. Nybyggd altan i lärkträ sedd från trädgården",
+  altLabel,
+  altPlaceholder,
 }: ImageFieldProps) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const altId = useId();
   const [uploading, setUploading] = useState(false);
@@ -66,13 +67,13 @@ export default function ImageField({
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error ?? "Uppladdningen misslyckades.");
+        setError(data.error ?? t("Uppladdningen misslyckades.", "The upload failed."));
         return;
       }
 
       onChange({ value: data.url as string, alt });
     } catch {
-      setError("Något gick fel. Kontrollera din uppkoppling och försök igen.");
+      setError(t("Något gick fel. Kontrollera din uppkoppling och försök igen.", "Something went wrong. Check your connection and try again."));
     } finally {
       setUploading(false);
     }
@@ -90,7 +91,7 @@ export default function ImageField({
     const file = event.dataTransfer.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setError("Det där ser inte ut som en bild. Använd JPG, PNG, WEBP, GIF eller SVG.");
+      setError(t("Det där ser inte ut som en bild. Använd JPG, PNG, WEBP, GIF eller SVG.", "That doesn't look like an image. Use JPG, PNG, WEBP, GIF or SVG."));
       return;
     }
     void upload(file);
@@ -125,10 +126,12 @@ export default function ImageField({
       >
         {value && broken ? (
           <div className="p-3">
-            <Alert tone="info" title="Bilden kan inte visas här" className="bg-white">
+            <Alert tone="info" title={t("Bilden kan inte visas här", "The image can't be shown here")} className="bg-white">
               <p>
-                Den ligger på din sajt, inte i mediabiblioteket. Ladda upp den här så visas den — och kan
-                bytas härifrån i fortsättningen.
+                {t(
+                  "Den ligger på din sajt, inte i mediabiblioteket. Ladda upp den här så visas den — och kan bytas härifrån i fortsättningen.",
+                  "It is stored on your site, not in the media library. Upload it here and it will be shown — and you can replace it from here from now on.",
+                )}
               </p>
               <code className="mt-1.5 block max-w-full truncate rounded bg-white/70 px-2 py-1 font-mono text-xs text-neutral-600 ring-1 ring-brand-200">
                 {value}
@@ -160,8 +163,8 @@ export default function ImageField({
             >
               {uploading ? <Spinner size={20} /> : <ImagePlus className="size-5" />}
             </span>
-            <span className="font-medium">{uploading ? "Laddar upp…" : "Välj en bild"}</span>
-            <span className="text-xs text-neutral-500">eller dra hit en fil från datorn</span>
+            <span className="font-medium">{uploading ? t("Laddar upp…", "Uploading…") : t("Välj en bild", "Choose an image")}</span>
+            <span className="text-xs text-neutral-500">{t("eller dra hit en fil från datorn", "or drag a file here from your computer")}</span>
           </button>
         )}
 
@@ -170,7 +173,7 @@ export default function ImageField({
           <div className="absolute inset-0 flex items-center justify-center bg-white/70 backdrop-blur-[1px]">
             <span className="flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 shadow-sm ring-1 ring-neutral-200">
               <Spinner />
-              Laddar upp…
+              {t("Laddar upp…", "Uploading…")}
             </span>
           </div>
         ) : null}
@@ -184,7 +187,7 @@ export default function ImageField({
           loading={uploading}
           onClick={() => inputRef.current?.click()}
         >
-          {uploading ? "Laddar upp…" : value ? "Byt bild" : "Ladda upp bild"}
+          {uploading ? t("Laddar upp…", "Uploading…") : value ? t("Byt bild", "Replace image") : t("Ladda upp bild", "Upload image")}
         </Button>
 
         {value && (
@@ -195,12 +198,12 @@ export default function ImageField({
             disabled={uploading}
             className="text-neutral-600 hover:bg-red-50 hover:text-red-700"
           >
-            Ta bort bild
+            {t("Ta bort bild", "Remove image")}
           </Button>
         )}
 
         <span className="text-xs text-neutral-500">
-          JPG, PNG, WEBP, GIF eller SVG. Max {formatMaxUploadSize()}.
+          {t("JPG, PNG, WEBP, GIF eller SVG. Max", "JPG, PNG, WEBP, GIF or SVG. Max")} {formatMaxUploadSize()}.
         </span>
       </div>
 
@@ -214,22 +217,25 @@ export default function ImageField({
       <div className={value ? undefined : "hidden"}>
         <Field
           htmlFor={altId}
-          label={altLabel}
-          hint="Beskriv kort vad bilden visar. Texten läses upp för besökare med skärmläsare och hjälper Google att förstå bilden."
+          label={altLabel ?? t("Bildbeskrivning (alt-text)", "Image description (alt text)")}
+          hint={t(
+            "Beskriv kort vad bilden visar. Texten läses upp för besökare med skärmläsare och hjälper Google att förstå bilden.",
+            "Briefly describe what the image shows. The text is read aloud to visitors using screen readers and helps Google understand the image.",
+          )}
         >
           <Input
             id={altId}
             type="text"
             value={alt}
             onChange={(event) => onChange({ value, alt: event.target.value })}
-            placeholder={altPlaceholder}
+            placeholder={altPlaceholder ?? t("T.ex. Nybyggd altan i lärkträ sedd från trädgården", "E.g. Newly built larch deck seen from the garden")}
             aria-describedby={missingAlt ? `${hintId} ${missingAltId}` : hintId}
           />
         </Field>
         {missingAlt && (
           <p id={missingAltId} className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-amber-700">
             <TriangleAlert aria-hidden className="size-3.5 shrink-0" />
-            Bilden saknar beskrivning.
+            {t("Bilden saknar beskrivning.", "The image has no description.")}
           </p>
         )}
       </div>

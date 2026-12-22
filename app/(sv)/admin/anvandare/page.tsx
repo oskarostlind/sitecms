@@ -311,9 +311,9 @@ export default async function UsersPage({
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {row.sites.map((s) => (
-                          <Badge key={s.id} tone={s.role === "owner" ? "brand" : "neutral"} title={MEMBERSHIP_ROLE_LABELS[s.role]}>
+                          <Badge key={s.id} tone={s.role === "owner" ? "brand" : "neutral"} title={MEMBERSHIP_ROLE_LABELS[s.role][0]}>
                             {s.name}
-                            <span className="font-normal opacity-70">· {MEMBERSHIP_ROLE_LABELS[s.role]}</span>
+                            <span className="font-normal opacity-70">· {MEMBERSHIP_ROLE_LABELS[s.role][0]}</span>
                           </Badge>
                         ))}
                       </div>

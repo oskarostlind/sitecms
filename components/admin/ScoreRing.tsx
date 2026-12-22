@@ -1,5 +1,6 @@
 import { cn } from "@/lib/cn";
 import type { BadgeTone } from "@/components/ui";
+import type { T } from "@/lib/ui-lang";
 
 /** Ton för en SEO-poäng: ≥ 80 grön, 50–79 amber, < 50 röd (docs/SEO-TRAFIK.md §8). */
 export function scoreTone(score: number): Extract<BadgeTone, "success" | "warning" | "danger"> {
@@ -21,12 +22,13 @@ export function scoreTextClass(score: number): string {
 }
 
 /** Kort ord för tonen – används som förklaring intill siffran. */
-export function scoreLabel(score: number): string {
+export function scoreLabel(score: number, t: T): string {
   const tone = scoreTone(score);
-  return tone === "success" ? "Bra" : tone === "warning" ? "Okej" : "Behöver jobb";
+  return tone === "success" ? t("Bra", "Good") : tone === "warning" ? t("Okej", "Fair") : t("Behöver jobb", "Needs work");
 }
 
 export type ScoreRingProps = {
+  t: T;
   /** 0–100. */
   score: number;
   /** Diameter i px (default 120). */
@@ -40,7 +42,7 @@ export type ScoreRingProps = {
  * Stor poängsiffra i en ring som fylls i proportion till poängen. Inline-SVG,
  * serverkomponent. Färgton efter `scoreTone`.
  */
-export function ScoreRing({ score, size = 120, className, ariaLabel }: ScoreRingProps) {
+export function ScoreRing({ t, score, size = 120, className, ariaLabel }: ScoreRingProps) {
   const value = Math.max(0, Math.min(100, Math.round(Number.isFinite(score) ? score : 0)));
   const tone = scoreToneClasses[scoreTone(value)];
   const stroke = 8;
@@ -51,7 +53,7 @@ export function ScoreRing({ score, size = 120, className, ariaLabel }: ScoreRing
   return (
     <div
       role="img"
-      aria-label={ariaLabel ?? `SEO-poäng ${value} av 100`}
+      aria-label={ariaLabel ?? t(`SEO-poäng ${value} av 100`, `SEO score ${value} out of 100`)}
       className={cn("relative inline-flex shrink-0 items-center justify-center", className)}
       style={{ width: size, height: size }}
     >

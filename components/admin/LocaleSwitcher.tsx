@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { localeLabel } from "@/lib/i18n/locales";
 import { isDefaultLocale, toStoredLocale } from "@/lib/i18n/locale-key";
 import type { LocaleSettings } from "@/lib/i18n/locales";
+import { getT } from "@/lib/ui-lang-server";
 
 /**
  * Språkväljaren överst i redigeringsvyerna (docs/RELEASE-1.0.md
@@ -13,7 +14,7 @@ import type { LocaleSettings } from "@/lib/i18n/locales";
  *
  * data-testid: `locale-switcher`, `locale-option-<kod>` (aria-current på valt).
  */
-export function LocaleSwitcher({
+export async function LocaleSwitcher({
   settings,
   current,
   hrefFor,
@@ -27,11 +28,12 @@ export function LocaleSwitcher({
   className?: string;
 }) {
   if (settings.locales.length < 2) return null;
+  const t = await getT();
   return (
-    <nav aria-label="Språk" data-testid="locale-switcher" className={cn("mb-6 flex flex-wrap items-center gap-2", className)}>
+    <nav aria-label={t("Språk", "Language")} data-testid="locale-switcher" className={cn("mb-6 flex flex-wrap items-center gap-2", className)}>
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-neutral-500">
         <Languages aria-hidden className="size-3.5" />
-        Språk
+        {t("Språk", "Language")}
       </span>
       <ul className="flex flex-wrap gap-1 rounded-lg border border-neutral-200 bg-white p-1">
         {settings.locales.map((code) => {
@@ -48,8 +50,8 @@ export function LocaleSwitcher({
                   active ? "bg-brand-600 font-medium text-white" : "text-neutral-700 hover:bg-neutral-100",
                 )}
               >
-                {localeLabel(code)}
-                {isDefault ? <span className={cn("text-xs", active ? "text-white/80" : "text-neutral-500")}>(standard)</span> : null}
+                {localeLabel(code, t.lang)}
+                {isDefault ? <span className={cn("text-xs", active ? "text-white/80" : "text-neutral-500")}>{t("(standard)", "(default)")}</span> : null}
               </Link>
             </li>
           );

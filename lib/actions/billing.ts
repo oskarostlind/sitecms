@@ -16,6 +16,7 @@ import {
   portalConfigurationId,
   billingEnforced,
 } from "@/lib/billing/stripe";
+import { getT } from "@/lib/ui-lang-server";
 
 const PAGE = "/admin/abonnemang";
 
@@ -37,11 +38,12 @@ async function ensureStripeCustomer(user: { id: string; email: string; name: str
   const row = await ensureBillingAccount(user.id);
   if (row.stripeCustomerId) return row.stripeCustomerId;
 
+  const t = await getT();
   const customer = await getStripe().customers.create(
     {
       email: user.email,
       name: user.name || undefined,
-      preferred_locales: ["sv"],
+      preferred_locales: [t("sv", "en-GB")],
       metadata: { userId: user.id },
     },
     // Två snabba klick ska inte ge två kunder.
@@ -98,6 +100,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
   // Nedgradering under antalet ägda sajter blockeras i kassan.
   if (plan.maxSites < owned) redirect(`${PAGE}?error=plan-too-small`);
 
+  const t = await getT();
   let url: string | null = null;
   try {
     const customerId = await ensureStripeCustomer(user);
@@ -117,7 +120,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
         client_reference_id: user.id,
         metadata: { userId: user.id, plan: plan.id, interval },
         subscription_data: { metadata: { userId: user.id } },
-        locale: "sv",
+        locale: t("sv", "en-GB") as "sv" | "en-GB",
         // Företaget är inte momsregistrerat: ingen moms och inga momsnummer.
         // STRIPE_AUTOMATIC_TAX=1 slår på båda den dag det ändras (docs/BILLING.md "Moms").
         tax_id_collection: { enabled: automaticTaxEnabled() },
@@ -140,7 +143,10 @@ export async function startCheckout(formData: FormData): Promise<void> {
     userEmail: user.email,
     siteId: null,
     action: "billing.checkout_started",
-    detail: `Gick till kassan för ${plan.name} (${interval === "year" ? "årsvis" : "månadsvis"})`,
+    detail:
+      interval === "year"
+        ? t(`Gick till kassan för ${plan.name} (årsvis)`, `Went to checkout for ${plan.name} (annual)`)
+        : t(`Gick till kassan för ${plan.name} (månadsvis)`, `Went to checkout for ${plan.name} (monthly)`),
   });
 
   redirect(url);
@@ -154,13 +160,14 @@ export async function openBillingPortal(): Promise<void> {
   const row = await ensureBillingAccount(user.id);
   if (!row.stripeCustomerId) redirect(`${PAGE}?error=no-customer`);
 
+  const t = await getT();
   let url: string | null = null;
   try {
     const configuration = portalConfigurationId();
     const session = await getStripe().billingPortal.sessions.create({
       customer: row.stripeCustomerId,
       return_url: `${await appUrl()}${PAGE}`,
-      locale: "sv",
+      locale: t("sv", "en-GB") as "sv" | "en-GB",
       ...(configuration ? { configuration } : {}),
     });
     url = session.url;

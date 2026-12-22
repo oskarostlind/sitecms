@@ -46,6 +46,7 @@ import { logActivity } from "@/lib/audit";
 import { isSiteLocked } from "@/lib/billing/guard";
 import { triggerSiteRevalidation, triggerSiteRevalidationInBackground } from "@/lib/revalidate";
 import { ceilToMinute, schedulePublishWake } from "@/lib/qstash";
+import { translator, type T, type T as Translate } from "@/lib/ui-lang";
 import {
   DEFAULT_LOCALE_KEY,
   servicesEntityId,
@@ -87,7 +88,12 @@ export type EntityRef<T extends EntityType = EntityType> = {
 };
 
 /** Den som gör ändringen. null = systemet (t.ex. schemalagd publicering utan känd användare). */
-export type Actor = { userId: string; email: string } | null;
+export type Actor = {
+  userId: string;
+  email: string;
+  /** Den inloggades språk (fel och aktivitetsloggen). Utelämnat (cron, API) = svenska. */
+  t?: T;
+} | null;
 
 export type LiveEntity<T extends EntityType = EntityType> = {
   data: EntityDataMap[T];
@@ -146,6 +152,9 @@ export type StoreError = {
   fieldErrors?: Record<string, string>;
 };
 
+const SV = translator("sv");
+const tOf = (actor: Actor): T => actor?.t ?? SV;
+
 const SYSTEM_USER_ID = "00000000-0000-0000-0000-000000000000";
 const SYSTEM_EMAIL = "schemalagt@sitecms";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -182,8 +191,8 @@ type Q = AtomicQ;
  * Översättningens publicerade läge: raden i content_translations (eller en tom
  * översättning). null när enheten inte finns på standardspråket.
  */
-async function loadTranslationLive<T extends EntityType>(ref: EntityRef<T>): Promise<LiveEntity<T> | null> {
-  const base = await loadLive({ siteId: ref.siteId, type: ref.type, entityId: ref.entityId });
+async function loadTranslationLive<T extends EntityType>(ref: EntityRef<T>, t: Translate): Promise<LiveEntity<T> | null> {
+  const base = await loadLive({ siteId: ref.siteId, type: ref.type, entityId: ref.entityId }, t);
   if (!base) return null;
   const locale = localeOf(ref);
   const translation = await getTranslation(ref.siteId, ref.type, ref.entityId, locale);
@@ -197,7 +206,7 @@ async function loadTranslationLive<T extends EntityType>(ref: EntityRef<T>): Pro
   }
   return {
     data: (translation ?? emptyTranslation(ref.type)) as unknown as EntityDataMap[T],
-    title: `${base.title} (${localeLabel(locale).toLowerCase()})`,
+    title: `${base.title} (${t.lang === "en" ? localeLabel(locale, "en") : localeLabel(locale).toLowerCase()})`,
     collection: base.collection,
     blockTypes,
   };
@@ -207,8 +216,8 @@ async function loadTranslationLive<T extends EntityType>(ref: EntityRef<T>): Pro
  * Enhetens publicerade läge, eller null om den inte finns på sajten. På ett
  * översättningsspråk (`ref.locale` ≠ '') är det översättningen.
  */
-export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise<LiveEntity<T> | null> {
-  if (isTranslationRef(ref)) return loadTranslationLive(ref);
+export async function loadLive<T extends EntityType>(ref: EntityRef<T>, t: Translate = SV): Promise<LiveEntity<T> | null> {
+  if (isTranslationRef(ref)) return loadTranslationLive(ref, t);
   const { siteId, entityId } = ref;
   switch (ref.type) {
     case "page": {
@@ -234,7 +243,7 @@ export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise
         .where(and(eq(posts.id, entityId), eq(posts.siteId, siteId)))
         .limit(1);
       if (!row) return null;
-      return { data: serializePost(row) as EntityDataMap[T], title: row.title || "(Utan titel)", published: row.published };
+      return { data: serializePost(row) as EntityDataMap[T], title: row.title || t("(Utan titel)", "(Untitled)"), published: row.published };
     }
     case "services": {
       // entity_id = sajtens id; ett kvarlämnat "all" (före beslutet) finns inte.
@@ -244,7 +253,7 @@ export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise
         .from(services)
         .where(eq(services.siteId, siteId))
         .orderBy(asc(services.sortOrder), asc(services.createdAt));
-      return { data: serializeServices(rows) as EntityDataMap[T], title: "Tjänster & priser" };
+      return { data: serializeServices(rows) as EntityDataMap[T], title: t("Tjänster & priser", "Services & prices") };
     }
     case "seo": {
       const [row] = await db
@@ -253,7 +262,7 @@ export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise
         .where(and(eq(seoMeta.siteId, siteId), eq(seoMeta.pageSlug, entityId)))
         .limit(1);
       if (!row) return null;
-      return { data: serializeSeo(row) as EntityDataMap[T], title: `SEO för /${row.pageSlug}` };
+      return { data: serializeSeo(row) as EntityDataMap[T], title: t(`SEO för /${row.pageSlug}`, `SEO for /${row.pageSlug}`) };
     }
     case "entry": {
       if (!UUID_PATTERN.test(entityId)) return null;
@@ -274,7 +283,7 @@ export async function loadLive<T extends EntityType>(ref: EntityRef<T>): Promise
         .limit(1);
       if (!row) return null;
       const data: EntryDocumentData = { slug: row.slug ?? null, data: JSON.parse(JSON.stringify(row.data ?? {})) };
-      const title = entryTitle(row.titleField, row.data) || "(Utan titel)";
+      const title = entryTitle(row.titleField, row.data) || t("(Utan titel)", "(Untitled)");
       return {
         data: data as EntityDataMap[T],
         title: `${row.label}: ${title}`,
@@ -759,7 +768,7 @@ async function writeLive<T extends EntityType>(
       // Utkastet är borta (publicerat av någon annan) eller ändrat sedan det lästes.
       if ((input.claim || input.claimUnpublished) && isDivisionByZero(err)) return { ok: false, claimLost: true };
       if (!isUniqueViolation(err)) throw err;
-      const fresh = await loadLive(ref);
+      const fresh = await loadLive(ref, tOf(input.actor));
       if (!fresh) return { ok: false, conflict: true };
       live = fresh;
     }
@@ -804,8 +813,9 @@ export async function saveEntity<T extends EntityType>(
   next: EntityDataMap[T],
   options: { draftMode: boolean; actor: Actor; canPublish: boolean; baseRevisionId?: string | null; live?: LiveEntity<T> | null },
 ): Promise<SaveResult> {
-  const live = options.live ?? (await loadLive(ref));
-  if (!live) return { ok: false, code: "not-found", error: "Innehållet finns inte längre. Ladda om sidan." };
+  const t = tOf(options.actor);
+  const live = options.live ?? (await loadLive(ref, t));
+  if (!live) return { ok: false, code: "not-found", error: t("Innehållet finns inte längre. Ladda om sidan.", "The content no longer exists. Reload the page.") };
   const draft = await getDraft(ref);
   // Utan publiceringsrätt överlever ingen schemaläggning sparningen.
   const clearSchedule = !options.canPublish;
@@ -823,7 +833,7 @@ export async function saveEntity<T extends EntityType>(
   if (plan.action === "direct") {
     const toWrite = await withFreeSlug(ref, live, next);
     const result = await writeLive(ref, { live, next: toWrite, kind: "direct", actor: options.actor, retry: true });
-    if (!result.ok) return { ok: false, code: "conflict", error: "Någon annan sparade samtidigt. Ladda om sidan och försök igen." };
+    if (!result.ok) return { ok: false, code: "conflict", error: t("Någon annan sparade samtidigt. Ladda om sidan och försök igen.", "Someone else saved at the same time. Reload the page and try again.") };
     return { ok: true, mode: "direct", revisionId: result.revisionId, previousRevisionId: result.previousRevisionId };
   }
 
@@ -880,7 +890,7 @@ export async function saveEntity<T extends EntityType>(
       userEmail: options.actor.email,
       siteId: ref.siteId,
       action: "content.draft_saved",
-      detail: `Sparade ett utkast: ${live.title}`,
+      detail: t(`Sparade ett utkast: ${live.title}`, `Saved a draft: ${live.title}`),
     });
   }
 
@@ -898,12 +908,16 @@ export async function saveEntity<T extends EntityType>(
  * nollningen sker atomiskt i spar-satsen; loggraden är information).
  */
 async function logScheduleCleared(ref: EntityRef, title: string, actor: Actor): Promise<void> {
+  const t = tOf(actor);
   await logActivity({
     userId: actor?.userId ?? SYSTEM_USER_ID,
     userEmail: actor?.email ?? SYSTEM_EMAIL,
     siteId: ref.siteId,
     action: "content.schedule_canceled",
-    detail: `Schemaläggningen togs bort: ${title} ändrades av någon utan publiceringsrätt och behöver publiceras på nytt`,
+    detail: t(
+      `Schemaläggningen togs bort: ${title} ändrades av någon utan publiceringsrätt och behöver publiceras på nytt`,
+      `Schedule removed: ${title} was changed by someone without publishing rights and needs to be published again`,
+    ),
   });
 }
 
@@ -915,7 +929,7 @@ async function logScheduleCleared(ref: EntityRef, title: string, actor: Actor): 
  */
 export async function recordRevision(ref: EntityRef, kind: RevisionKind, actor: Actor): Promise<string | null> {
   try {
-    const live = await loadLive(ref);
+    const live = await loadLive(ref, tOf(actor));
     if (!live) return null;
     for (let attempt = 0; attempt < 2; attempt += 1) {
       const parent = await latestRevisionStrict(ref);
@@ -991,10 +1005,11 @@ export async function publishDraft<T extends EntityType>(
     const second = await publishDraftOnce(ref, options);
     if (second !== "changed") return second;
   }
+  const t = tOf(options.actor);
   return {
     ok: false,
     code: "conflict",
-    error: "Utkastet ändrades medan det publicerades. Ladda om sidan och försök igen.",
+    error: t("Utkastet ändrades medan det publicerades. Ladda om sidan och försök igen.", "The draft changed while it was being published. Reload the page and try again."),
   };
 }
 
@@ -1003,27 +1018,29 @@ async function publishDraftOnce<T extends EntityType>(
   options: { actor: Actor; force?: boolean; kind?: "publish" | "scheduled"; skipRevalidate?: boolean; now?: Date },
 ): Promise<PublishResult | "changed"> {
   const now = options.now ?? new Date();
-  const live = await loadLive(ref);
+  // Schemalagd publicering sker utan inloggad användare: svenska.
+  const t = options.kind === "scheduled" ? SV : tOf(options.actor);
+  const live = await loadLive(ref, t);
   const draft = await getDraft(ref);
   const kind = options.kind ?? "publish";
   if (kind === "scheduled" && (!draft?.scheduledAt || draft.scheduledAt.getTime() > now.getTime())) {
     // Schemaläggningen togs bort (t.ex. av en sparning utan publiceringsrätt) eller flyttades.
-    return { ok: false, code: "no-draft", error: "Utkastet är inte schemalagt längre." };
+    return { ok: false, code: "no-draft", error: t("Utkastet är inte schemalagt längre.", "The draft is no longer scheduled.") };
   }
   if (!live) {
     // Enheten har tagits bort — ett kvarlämnat utkast kan aldrig publiceras.
     if (draft) await db.delete(contentDrafts).where(and(eq(contentDrafts.id, draft.id), eq(contentDrafts.siteId, ref.siteId)));
-    return { ok: false, code: "not-found", error: "Innehållet finns inte längre." };
+    return { ok: false, code: "not-found", error: t("Innehållet finns inte längre.", "The content no longer exists.") };
   }
 
   let draftData: EntityDataMap[T];
   if (draft) {
-    if (!draft.data) return { ok: false, code: "invalid", error: "Utkastet går inte att läsa. Förkasta det och försök igen." };
+    if (!draft.data) return { ok: false, code: "invalid", error: t("Utkastet går inte att läsa. Förkasta det och försök igen.", "The draft can't be read. Discard it and try again.") };
     draftData = draft.data;
   } else if (publishableWithoutDraft(ref, live)) {
     draftData = live.data;
   } else {
-    return { ok: false, code: "no-draft", error: "Det finns inget utkast att publicera." };
+    return { ok: false, code: "no-draft", error: t("Det finns inget utkast att publicera.", "There is no draft to publish.") };
   }
 
   const next = await withFreeSlug(ref, live, mergeForPublish(ref.type, live.data, draftData, now, isTranslationRef(ref)));
@@ -1031,12 +1048,12 @@ async function publishDraftOnce<T extends EntityType>(
   // Poster: obligatoriska fält måste vara ifyllda innan posten syns publikt
   // (fält kan ha blivit obligatoriska i configen efter att utkastet sparades).
   if (ref.type === "entry" && live.collection && !isTranslationRef(ref)) {
-    const check = validateEntryData(live.collection.fields, { ...(next as EntryDocumentData).data });
+    const check = validateEntryData(live.collection.fields, { ...(next as EntryDocumentData).data }, t);
     if (!check.ok) {
       return {
         ok: false,
         code: "invalid",
-        error: "Posten kan inte publiceras förrän de markerade fälten är ifyllda.",
+        error: t("Posten kan inte publiceras förrän de markerade fälten är ifyllda.", "The entry can't be published until the highlighted fields are filled in."),
         fieldErrors: check.fieldErrors,
       };
     }
@@ -1048,8 +1065,8 @@ async function publishDraftOnce<T extends EntityType>(
       return {
         ok: false,
         code: "conflict",
-        error: "Någon annan har publicerat ändringar sedan du började på utkastet.",
-        changes: diffContentData(ref.type, localeOf(ref), live.data, next),
+        error: t("Någon annan har publicerat ändringar sedan du började på utkastet.", "Someone else has published changes since you started the draft."),
+        changes: diffContentData(ref.type, localeOf(ref), live.data, next, t),
       };
     }
   }
@@ -1068,17 +1085,17 @@ async function publishDraftOnce<T extends EntityType>(
   if (!result.ok && "claimLost" in result) {
     // Antingen hann en samtidig publicering (cron + lat, två flikar) före med samma
     // utkast, eller så sparade någon i utkastet medan vi publicerade.
-    if (!draft) return { ok: false, code: "no-draft", error: "Det har redan publicerats." };
+    if (!draft) return { ok: false, code: "no-draft", error: t("Det har redan publicerats.", "It has already been published.") };
     const current = await getDraft(ref);
-    if (!current || current.id !== draft.id) return { ok: false, code: "no-draft", error: "Utkastet har redan publicerats." };
+    if (!current || current.id !== draft.id) return { ok: false, code: "no-draft", error: t("Utkastet har redan publicerats.", "The draft has already been published.") };
     return "changed";
   }
   if (!result.ok) {
     return {
       ok: false,
       code: "conflict",
-      error: "Någon annan publicerade samtidigt. Ladda om sidan och försök igen.",
-      changes: diffContentData(ref.type, localeOf(ref), (await loadLive(ref))?.data ?? null, next),
+      error: t("Någon annan publicerade samtidigt. Ladda om sidan och försök igen.", "Someone else published at the same time. Reload the page and try again."),
+      changes: diffContentData(ref.type, localeOf(ref), (await loadLive(ref, t))?.data ?? null, next, t),
     };
   }
 
@@ -1087,7 +1104,7 @@ async function publishDraftOnce<T extends EntityType>(
     userEmail: options.actor?.email ?? SYSTEM_EMAIL,
     siteId: ref.siteId,
     action: "content.published",
-    detail: kind === "scheduled" ? `Publicerade enligt schema: ${live.title}` : `Publicerade: ${live.title}`,
+    detail: kind === "scheduled" ? t(`Publicerade enligt schema: ${live.title}`, `Published on schedule: ${live.title}`) : t(`Publicerade: ${live.title}`, `Published: ${live.title}`),
   });
 
   if (!options.skipRevalidate) await triggerSiteRevalidation(ref.siteId);
@@ -1103,13 +1120,14 @@ export async function discardDraft(ref: EntityRef, actor: Actor): Promise<{ ok: 
     publishRequestDelete(q, ref),
   ]);
   if (actor) {
-    const live = await loadLive(ref);
+    const t = tOf(actor);
+    const live = await loadLive(ref, t);
     await logActivity({
       userId: actor.userId,
       userEmail: actor.email,
       siteId: ref.siteId,
       action: "content.draft_discarded",
-      detail: `Förkastade utkastet: ${live?.title ?? ref.entityId}`,
+      detail: t(`Förkastade utkastet: ${live?.title ?? ref.entityId}`, `Discarded the draft: ${live?.title ?? ref.entityId}`),
     });
   }
   return { ok: true, discarded: true };
@@ -1144,11 +1162,12 @@ export async function scheduleDraft(
   options: { actor: Actor; now?: Date },
 ): Promise<{ ok: true; scheduledAt: Date } | StoreError> {
   const now = options.now ?? new Date();
-  const problem = validateScheduledAt(at, now);
+  const t = tOf(options.actor);
+  const problem = validateScheduledAt(at, now, t);
   if (problem) return { ok: false, code: "invalid", error: problem };
 
-  const live = await loadLive(ref);
-  if (!live) return { ok: false, code: "not-found", error: "Innehållet finns inte längre." };
+  const live = await loadLive(ref, t);
+  if (!live) return { ok: false, code: "not-found", error: t("Innehållet finns inte längre.", "The content no longer exists.") };
   let draft = await getDraft(ref);
 
   if (!draft) {
@@ -1169,7 +1188,7 @@ export async function scheduleDraft(
         .onConflictDoNothing();
       draft = await getDraft(ref);
     }
-    if (!draft) return { ok: false, code: "no-draft", error: "Det finns inget utkast att schemalägga. Spara en ändring först." };
+    if (!draft) return { ok: false, code: "no-draft", error: t("Det finns inget utkast att schemalägga. Spara en ändring först.", "There is no draft to schedule. Save a change first.") };
   }
 
   await db
@@ -1189,7 +1208,7 @@ export async function scheduleDraft(
       userEmail: options.actor.email,
       siteId: ref.siteId,
       action: "content.scheduled",
-      detail: `Schemalade publicering av ${live.title} till ${formatScheduleLong(at)}`,
+      detail: t(`Schemalade publicering av ${live.title} till ${formatScheduleLong(at, t)}`, `Scheduled publication of ${live.title} for ${formatScheduleLong(at, t)}`),
     });
   }
   return { ok: true, scheduledAt: at };
@@ -1203,13 +1222,14 @@ export async function cancelSchedule(ref: EntityRef, actor: Actor): Promise<{ ok
     .set({ scheduledAt: null, scheduledBy: null })
     .where(and(eq(contentDrafts.id, draft.id), eq(contentDrafts.siteId, ref.siteId)));
   if (actor) {
-    const live = await loadLive(ref);
+    const t = tOf(actor);
+    const live = await loadLive(ref, t);
     await logActivity({
       userId: actor.userId,
       userEmail: actor.email,
       siteId: ref.siteId,
       action: "content.schedule_canceled",
-      detail: `Avbröt schemalagd publicering: ${live?.title ?? ref.entityId}`,
+      detail: t(`Avbröt schemalagd publicering: ${live?.title ?? ref.entityId}`, `Cancelled scheduled publication: ${live?.title ?? ref.entityId}`),
     });
   }
   return { ok: true, canceled: true };
@@ -1375,7 +1395,7 @@ async function stopSchedule(ref: EntityRef, now: Date, reason: string): Promise<
     userEmail: SYSTEM_EMAIL,
     siteId: ref.siteId,
     action: "content.schedule_canceled",
-    detail: `Schemalagd publicering stoppades: ${live?.title ?? ref.entityId} — ${reason} Utkastet finns kvar.`,
+    detail: `Schemalagd publicering stoppades: ${live?.title ?? ref.entityId} — ${reason} Utkastet finns kvar.`, // ui-lang-ok: cron utan användare, loggas på svenska
   });
 }
 
@@ -1411,12 +1431,13 @@ export async function restoreRevision(
   revisionId: string,
   options: { actor: Actor; draftMode: boolean },
 ): Promise<RestoreResult> {
+  const t = tOf(options.actor);
   const revision = await getRevision(siteId, revisionId);
-  if (!revision) return { ok: false, code: "not-found", error: "Versionen finns inte." };
-  if (!revision.data) return { ok: false, code: "invalid", error: "Versionen går inte att läsa." };
+  if (!revision) return { ok: false, code: "not-found", error: t("Versionen finns inte.", "The version doesn't exist.") };
+  if (!revision.data) return { ok: false, code: "invalid", error: t("Versionen går inte att läsa.", "The version can't be read.") };
   const ref: EntityRef = { siteId, type: revision.type, entityId: revision.entityId, locale: revision.locale };
-  const live = await loadLive(ref);
-  if (!live) return { ok: false, code: "not-found", error: "Innehållet finns inte längre." };
+  const live = await loadLive(ref, t);
+  if (!live) return { ok: false, code: "not-found", error: t("Innehållet finns inte längre.", "The content no longer exists.") };
 
   const merged =
     revision.type === "page" && !isTranslationRef(ref)
@@ -1443,7 +1464,7 @@ export async function restoreRevision(
       });
   } else {
     const result = await writeLive(ref, { live, next, kind: "restore", actor: options.actor, retry: true });
-    if (!result.ok) return { ok: false, code: "conflict", error: "Någon annan sparade samtidigt. Försök igen." };
+    if (!result.ok) return { ok: false, code: "conflict", error: t("Någon annan sparade samtidigt. Försök igen.", "Someone else saved at the same time. Try again.") };
     await triggerSiteRevalidation(siteId);
   }
 
@@ -1454,8 +1475,8 @@ export async function restoreRevision(
       siteId,
       action: "content.restored",
       detail: options.draftMode
-        ? `Återställde en tidigare version som utkast: ${live.title}`
-        : `Återställde en tidigare version: ${live.title}`,
+        ? t(`Återställde en tidigare version som utkast: ${live.title}`, `Restored an earlier version as a draft: ${live.title}`)
+        : t(`Återställde en tidigare version: ${live.title}`, `Restored an earlier version: ${live.title}`),
     });
   }
   return { ok: true, mode: options.draftMode ? "draft" : "direct", title: live.title };

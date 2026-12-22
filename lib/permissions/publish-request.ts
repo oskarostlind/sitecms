@@ -5,6 +5,8 @@ import { sendMail } from "@/lib/mail";
 import { publishRequestEmail } from "@/lib/emails";
 import { logActivity } from "@/lib/audit";
 import { appUrl } from "@/lib/app-url";
+import { translator, type UiText } from "@/lib/ui-lang";
+import { getT } from "@/lib/ui-lang-server";
 import type { AuthUser } from "@/lib/guard";
 import {
   PUBLISH_REQUEST_MAIL_INTERVAL_MS,
@@ -39,8 +41,8 @@ export type PublishRequestInput = {
   entityId: string;
   /** '' = standardspråket. */
   locale?: string;
-  /** Läsbar etikett i mejlet, t.ex. "sidan Startsida". */
-  entityLabel: string;
+  /** Läsbar etikett i mejlet och loggen, t.ex. "sidan Startsida" (tx-par ger rätt språk per mottagare). */
+  entityLabel: string | UiText;
   /** Sökväg i panelen där utkastet granskas, t.ex. "/admin/sites/…/pages/…". */
   path: string;
   requestedBy: AuthUser;
@@ -115,12 +117,14 @@ export async function notifyPublishRequest(input: PublishRequestInput): Promise<
     })
     .returning({ id: publishRequests.id });
 
+  const t = await getT();
+  const label = (lang: typeof t) => (typeof input.entityLabel === "string" ? input.entityLabel : lang(input.entityLabel));
   await logActivity({
     userId: input.requestedBy.id,
     userEmail: input.requestedBy.email,
     siteId: input.siteId,
     action: "content.publish_requested",
-    detail: `Bad om publicering av ${input.entityLabel}`,
+    detail: t(`Bad om publicering av ${label(t)}`, `Requested publishing of ${label(t)}`),
   });
 
   // 2a. Användarens kvot för sajten (högst PUBLISH_REQUEST_USER_MAIL_LIMIT utskick per timme).
@@ -152,6 +156,7 @@ export async function notifyPublishRequest(input: PublishRequestInput): Promise<
       userId: users.id,
       email: users.email,
       name: users.name,
+      uiLang: users.uiLang,
       membershipRole: memberships.role,
       customRoleId: memberships.customRoleId,
       rolePermissions: siteRoles.permissions,
@@ -172,14 +177,18 @@ export async function notifyPublishRequest(input: PublishRequestInput): Promise<
   const recipients = publishRequestRecipients(candidates, input.entity, input.requestedBy.id);
 
   const url = `${await appUrl()}${input.path.startsWith("/") ? input.path : `/${input.path}`}`;
+  const langs = new Map(rows.map((r) => [r.userId, r.uiLang]));
   let mailed = 0;
   for (const recipient of recipients) {
+    // Mejlet går till någon annan: mottagarens språkval gäller, inte avsändarens.
+    const rt = translator(langs.get(recipient.userId) === "en" ? "en" : "sv");
     const content = publishRequestEmail({
       name: recipient.name,
       requesterName: input.requestedBy.name || input.requestedBy.email,
-      siteName: site?.name ?? "sajten",
-      entityLabel: input.entityLabel,
+      siteName: site?.name ?? rt("sajten", "the site"),
+      entityLabel: label(rt),
       url,
+      lang: rt.lang,
     });
     const result = await sendMail({ to: recipient.email, ...content });
     if (result.ok) mailed += 1;

@@ -16,12 +16,7 @@ import { isSiteLocked } from "@/lib/billing/guard";
 import { resolveEditorLocale } from "@/lib/i18n/editor";
 import { LocaleSwitcher, withLocaleParam } from "@/components/admin/LocaleSwitcher";
 import { TranslationPanel } from "@/components/admin/TranslationPanel";
-
-const FLASH_MESSAGES = {
-  draftsaved: { title: "Utkast sparat", description: "Ändringen syns inte på sajten förrän du klickar på Publicera." },
-  draftcreated: { title: "Inlägget är skapat", description: "Det är inte publicerat ännu. Publicera eller schemalägg det här." },
-  unpublished: { title: "Inlägget är avpublicerat", description: "Det syns inte längre på sajten." },
-};
+import { getT } from "@/lib/ui-lang-server";
 
 export default async function EditPostPage({
   params,
@@ -34,6 +29,21 @@ export default async function EditPostPage({
   // Fas 4: posts.edit — samma på alla språk.
   const permission = await requirePermission(siteId, "posts.edit");
   const { error, locale: requestedLocale } = await searchParams;
+  const t = await getT();
+  const flashMessages = {
+    draftsaved: {
+      title: t("Utkast sparat", "Draft saved"),
+      description: t("Ändringen syns inte på sajten förrän du klickar på Publicera.", "The change won't show on the site until you click Publish."),
+    },
+    draftcreated: {
+      title: t("Inlägget är skapat", "Post created"),
+      description: t("Det är inte publicerat ännu. Publicera eller schemalägg det här.", "It isn't published yet. Publish or schedule it here."),
+    },
+    unpublished: {
+      title: t("Inlägget är avpublicerat", "Post unpublished"),
+      description: t("Det syns inte längre på sajten.", "It no longer shows on the site."),
+    },
+  };
 
   // Förfallna schemalagda utkast publiceras innan sidan visas (fas 1).
   await publishDueLazily(siteId);
@@ -57,8 +67,8 @@ export default async function EditPostPage({
     return (
       <div>
         <PageHeader
-          title={post.title || "(Utan titel)"}
-          breadcrumbs={[{ label: "Inlägg", href: `/admin/sites/${siteId}/posts` }, { label: post.title || "(Utan titel)" }]}
+          title={post.title || t("(Utan titel)", "(Untitled)")}
+          breadcrumbs={[{ label: t("Inlägg", "Posts"), href: `/admin/sites/${siteId}/posts` }, { label: post.title || t("(Utan titel)", "(Untitled)") }]}
         />
         {switcher}
         <TranslationPanel
@@ -86,23 +96,23 @@ export default async function EditPostPage({
   return (
     <div>
       <Suspense fallback={null}>
-        <FlashToast messages={FLASH_MESSAGES} />
+        <FlashToast messages={flashMessages} />
       </Suspense>
       <PageHeader
-        title={formPost.title || "(Utan titel)"}
+        title={formPost.title || t("(Utan titel)", "(Untitled)")}
         description={
           state.draftMode
-            ? "Spara skriver ett utkast. Publicera eller schemalägg när du är klar – först då syns ändringen på sajten."
-            : "Ändringar syns på sajten så snart du sparar. Tar du bort inlägget kan du lägga tillbaka det från aktivitetsloggen."
+            ? t("Spara skriver ett utkast. Publicera eller schemalägg när du är klar – först då syns ändringen på sajten.", "Save writes a draft. Publish or schedule when you're done – only then does the change show on the site.")
+            : t("Ändringar syns på sajten så snart du sparar. Tar du bort inlägget kan du lägga tillbaka det från aktivitetsloggen.", "Changes show on the site as soon as you save. If you delete the post, you can restore it from the activity log.")
         }
         breadcrumbs={[
-          { label: "Inlägg", href: `/admin/sites/${siteId}/posts` },
-          { label: formPost.title || "(Utan titel)" },
+          { label: t("Inlägg", "Posts"), href: `/admin/sites/${siteId}/posts` },
+          { label: formPost.title || t("(Utan titel)", "(Untitled)") },
         ]}
         actions={
           <>
             <ButtonLink href={history} variant="ghost" icon={<History />} data-testid="history-link">
-              Historik
+              {t("Historik", "History")}
             </ButtonLink>
             {state.draftMode && post.published && draftAccess.canPublish ? (
               // Avpublicera i utkastläge (kryssrutan Publicerad finns inte där).
@@ -110,21 +120,21 @@ export default async function EditPostPage({
                 <ConfirmButton
                   variant="secondary"
                   data-testid="post-unpublish"
-                  confirmText="Avpublicera inlägget? Det försvinner från sajten direkt. Du kan publicera det igen."
+                  confirmText={t("Avpublicera inlägget? Det försvinner från sajten direkt. Du kan publicera det igen.", "Unpublish the post? It is removed from the site immediately. You can publish it again.")}
                 >
                   <EyeOff aria-hidden className="size-4" />
-                  Avpublicera
+                  {t("Avpublicera", "Unpublish")}
                 </ConfirmButton>
               </form>
             ) : null}
             {/* Eget formulär, utanför inläggsformuläret (det ska bara ha en submit-knapp). */}
             <form action={deletePost.bind(null, siteId, post.id)}>
               <ConfirmButton
-                confirmText="Ta bort inlägget? Du kan lägga tillbaka det från aktivitetsloggen efteråt."
+                confirmText={t("Ta bort inlägget? Du kan lägga tillbaka det från aktivitetsloggen efteråt.", "Delete the post? You can restore it from the activity log afterwards.")}
                 className={buttonClassName({ variant: "danger" })}
               >
                 <Trash2 aria-hidden className="size-4" />
-                Ta bort
+                {t("Ta bort", "Delete")}
               </ConfirmButton>
             </form>
           </>
@@ -133,7 +143,7 @@ export default async function EditPostPage({
       {switcher}
       {error === "save" ? (
         <div className="mb-6">
-          <Alert tone="danger">Kunde inte spara utkastet. Ladda om sidan och försök igen.</Alert>
+          <Alert tone="danger">{t("Kunde inte spara utkastet. Ladda om sidan och försök igen.", "Couldn't save the draft. Reload the page and try again.")}</Alert>
         </div>
       ) : null}
       <PostForm

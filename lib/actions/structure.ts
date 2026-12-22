@@ -16,6 +16,7 @@ import {
   SCHEMA_SLUG_PATTERN,
   type SchemaBlockType,
 } from "@/lib/schema-validate";
+import { getT } from "@/lib/ui-lang-server";
 
 /**
  * Strukturhantering i panelen: sidor och fält (block). Bara owners och
@@ -129,12 +130,13 @@ export async function createPage(siteId: string, formData: FormData): Promise<vo
   }
 
   await afterChange(siteId);
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "pages.create",
-    detail: `Skapade sidan "${title}" (/${slug})`,
+    detail: t(`Skapade sidan "${title}" (/${slug})`, `Created the page "${title}" (/${slug})`),
   });
   redirect(`${editorPath(siteId, pageId)}?created=1`);
 }
@@ -198,10 +200,11 @@ export async function renamePage(siteId: string, pageId: string, formData: FormD
 
   await afterChange(siteId);
 
+  const t = await getT();
   const changes: string[] = [];
-  if (title !== page.title) changes.push(`bytte namn från "${page.title}" till "${title}"`);
-  if (slug !== page.slug) changes.push(`ny adress /${slug} (tidigare /${page.slug})`);
-  if ((page.description ?? null) !== description) changes.push("ny beskrivning");
+  if (title !== page.title) changes.push(t(`bytte namn från "${page.title}" till "${title}"`, `renamed from "${page.title}" to "${title}"`));
+  if (slug !== page.slug) changes.push(t(`ny adress /${slug} (tidigare /${page.slug})`, `new address /${slug} (previously /${page.slug})`));
+  if ((page.description ?? null) !== description) changes.push(t("ny beskrivning", "new description"));
 
   if (changes.length > 0) {
     await logActivity({
@@ -209,7 +212,7 @@ export async function renamePage(siteId: string, pageId: string, formData: FormD
       userEmail: user.email,
       siteId,
       action: "pages.update",
-      detail: `Sidan "${title}": ${changes.join(", ")}`,
+      detail: t(`Sidan "${title}": ${changes.join(", ")}`, `Page "${title}": ${changes.join(", ")}`),
     });
   }
   redirect(`${pagesPath(siteId)}?saved=1`);
@@ -234,12 +237,13 @@ export async function deletePage(siteId: string, pageId: string): Promise<void> 
   await deleteEntityContent({ siteId, type: "page", entityId: page.id });
 
   await afterChange(siteId);
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "pages.delete",
-    detail: `Tog bort sidan "${page.title}" (/${page.slug}) med ${fieldCount} fält`,
+    detail: t(`Tog bort sidan "${page.title}" (/${page.slug}) med ${fieldCount} fält`, `Deleted the page "${page.title}" (/${page.slug}) with ${fieldCount === 1 ? "1 field" : `${fieldCount} fields`}`),
   });
   redirect(`${pagesPath(siteId)}?deleted=1`);
 }
@@ -309,12 +313,13 @@ export async function createBlock(siteId: string, pageId: string, formData: Form
   }
 
   await afterChange(siteId);
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "blocks.create",
-    detail: `Lade till fältet "${label ?? key}" (${key}) på ${page.title}`,
+    detail: t(`Lade till fältet "${label ?? key}" (${key}) på ${page.title}`, `Added the field "${label ?? key}" (${key}) on ${page.title}`),
   });
 
   const dot = key.indexOf(".");
@@ -338,12 +343,13 @@ export async function deleteBlock(siteId: string, pageId: string, blockId: strin
   await db.delete(blocks).where(and(eq(blocks.id, block.id), eq(blocks.siteId, siteId)));
 
   await afterChange(siteId);
+  const t = await getT();
   await logActivity({
     userId: user.id,
     userEmail: user.email,
     siteId,
     action: "blocks.delete",
-    detail: `Tog bort fältet "${block.label ?? block.key}" (${block.key}) på ${block.pageTitle}`,
+    detail: t(`Tog bort fältet "${block.label ?? block.key}" (${block.key}) på ${block.pageTitle}`, `Deleted the field "${block.label ?? block.key}" (${block.key}) on ${block.pageTitle}`),
   });
   redirect(`${back}?deleted=1`);
 }

@@ -20,6 +20,13 @@
  * En behörighet som saknas är inte beviljad. Listor är sorterade och unika.
  */
 
+// Modulen har inga beroenden (testas), därför en egen motsvarighet till tx()/UiText i lib/ui-lang.ts.
+type UiText = readonly [sv: string, en: string];
+const tx = (sv: string, en: string): UiText => [sv, en];
+/** Väljer språk ur ett par. `t` från lib/ui-lang.ts passar; standard är svenska. */
+type Pick2 = (text: UiText) => string;
+const swedish: Pick2 = (text) => text[0];
+
 // ---------------------------------------------------------------------------
 // Behörighetslistan
 // ---------------------------------------------------------------------------
@@ -99,86 +106,119 @@ export const PERMISSION_LIMITS = {
 export const TARGET_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 
 // ---------------------------------------------------------------------------
-// Etiketter (svenska)
+// Etiketter (svenska och engelska, lib/ui-lang.ts)
 // ---------------------------------------------------------------------------
 
 export type PermissionGroup = "content" | "publishing" | "inbox" | "insight";
 
-export const PERMISSION_GROUP_LABELS: Record<PermissionGroup, string> = {
-  content: "Innehåll",
-  publishing: "Publicering och historik",
-  inbox: "Förfrågningar",
-  insight: "Statistik",
+export const PERMISSION_GROUP_LABELS: Record<PermissionGroup, UiText> = {
+  content: tx("Innehåll", "Content"),
+  publishing: tx("Publicering och historik", "Publishing and history"),
+  inbox: tx("Förfrågningar", "Quote requests"),
+  insight: tx("Statistik", "Statistics"),
 };
 
-export const PERMISSION_INFO: Record<PermissionKey, { label: string; description: string; group: PermissionGroup }> = {
+export const PERMISSION_INFO: Record<PermissionKey, { label: UiText; description: UiText; group: PermissionGroup }> = {
   "pages.edit": {
-    label: "Redigera sidor",
-    description: "Ändra texter och bilder på sajtens sidor — alla sidor eller bara de du väljer. Att skapa och ta bort sidor eller fält är alltid ägarens sak.",
+    label: tx("Redigera sidor", "Edit pages"),
+    description: tx(
+      "Ändra texter och bilder på sajtens sidor — alla sidor eller bara de du väljer. Att skapa och ta bort sidor eller fält är alltid ägarens sak.",
+      "Change text and images on the site's pages — all pages or only the ones you choose. Creating and deleting pages or fields is always up to the owner.",
+    ),
     group: "content",
   },
   "posts.edit": {
-    label: "Redigera inlägg",
-    description: "Skriva nya inlägg och ändra eller ta bort befintliga.",
+    label: tx("Redigera inlägg", "Edit posts"),
+    description: tx(
+      "Skriva nya inlägg och ändra eller ta bort befintliga.",
+      "Write new posts and change or delete existing ones.",
+    ),
     group: "content",
   },
   "services.edit": {
-    label: "Redigera tjänster & priser",
-    description: "Lägga till, ändra, sortera och ta bort tjänster och priser.",
+    label: tx("Redigera tjänster & priser", "Edit services & prices"),
+    description: tx(
+      "Lägga till, ändra, sortera och ta bort tjänster och priser.",
+      "Add, change, reorder and delete services and prices.",
+    ),
     group: "content",
   },
   "seo.edit": {
-    label: "Redigera SEO",
-    description: "Ändra hur sidorna visas i Google: titel, beskrivning och delningsbild.",
+    label: tx("Redigera SEO", "Edit SEO"),
+    description: tx(
+      "Ändra hur sidorna visas i Google: titel, beskrivning och delningsbild.",
+      "Change how the pages appear in Google: title, description and sharing image.",
+    ),
     group: "content",
   },
   "media.manage": {
-    label: "Hantera mediabiblioteket",
-    description: "Se hela mediabiblioteket och ta bort filer. Bilder kan alltid laddas upp i de fält man får redigera.",
+    label: tx("Hantera mediabiblioteket", "Manage the media library"),
+    description: tx(
+      "Se hela mediabiblioteket och ta bort filer. Bilder kan alltid laddas upp i de fält man får redigera.",
+      "See the whole media library and delete files. Images can always be uploaded in the fields you are allowed to edit.",
+    ),
     group: "content",
   },
   "collections.edit": {
-    label: "Redigera samlingar",
-    description: "Skapa, ändra och ta bort poster i sajtens samlingar (t.ex. medarbetare eller referenser) — alla eller bara de du väljer.",
+    label: tx("Redigera samlingar", "Edit collections"),
+    description: tx(
+      "Skapa, ändra och ta bort poster i sajtens samlingar (t.ex. medarbetare eller referenser) — alla eller bara de du väljer.",
+      "Create, change and delete entries in the site's collections (e.g. staff or references) — all of them or only the ones you choose.",
+    ),
     group: "content",
   },
   "content.publish": {
-    label: "Publicera",
-    description: "Göra ändringar synliga på sajten. Utan den här kan rollen bara spara utkast och be om publicering — det kräver att sajten har utkastläge.",
+    label: tx("Publicera", "Publish"),
+    description: tx(
+      "Göra ändringar synliga på sajten. Utan den här kan rollen bara spara utkast och be om publicering — det kräver att sajten har utkastläge.",
+      "Make changes visible on the site. Without it the role can only save drafts and request publishing — this requires the site to have draft mode.",
+    ),
     group: "publishing",
   },
   "history.restore": {
-    label: "Återställa versioner",
-    description: "Återställa en tidigare version från historiken för det rollen får redigera.",
+    label: tx("Återställa versioner", "Restore versions"),
+    description: tx(
+      "Återställa en tidigare version från historiken för det rollen får redigera.",
+      "Restore an earlier version from the history for whatever the role is allowed to edit.",
+    ),
     group: "publishing",
   },
   "quotes.view": {
-    label: "Läsa förfrågningar",
-    description: "Se offertförfrågningar från sajtens formulär, med kontaktuppgifter och bilagor.",
+    label: tx("Läsa förfrågningar", "Read quote requests"),
+    description: tx(
+      "Se offertförfrågningar från sajtens formulär, med kontaktuppgifter och bilagor.",
+      "See quote requests from the site's forms, including contact details and attachments.",
+    ),
     group: "inbox",
   },
   "quotes.manage": {
-    label: "Hantera förfrågningar",
-    description: "Markera förfrågningar som besvarade eller arkiverade och radera dem. Kräver att rollen även får läsa dem.",
+    label: tx("Hantera förfrågningar", "Manage quote requests"),
+    description: tx(
+      "Markera förfrågningar som besvarade eller arkiverade och radera dem. Kräver att rollen även får läsa dem.",
+      "Mark quote requests as answered or archived and delete them. Requires that the role can also read them.",
+    ),
     group: "inbox",
   },
   "traffic.view": {
-    label: "Se trafik",
-    description: "Se besökarstatistiken under SEO & Trafik och på översikten.",
+    label: tx("Se trafik", "View traffic"),
+    description: tx(
+      "Se besökarstatistiken under SEO & Trafik och på översikten.",
+      "See visitor statistics under SEO & Traffic and on the overview.",
+    ),
     group: "insight",
   },
 };
 
-export const OWNER_CAPABILITY_LABELS: Record<OwnerCapability, string> = {
-  settings: "Inställningar",
-  members: "Medlemmar och inbjudningar",
-  roles: "Roller",
-  integration: "Integration och API-nycklar",
-  structure: "Sidor och fält (struktur)",
-  billing: "Abonnemang",
+export const OWNER_CAPABILITY_LABELS: Record<OwnerCapability, UiText> = {
+  settings: tx("Inställningar", "Settings"),
+  members: tx("Medlemmar och inbjudningar", "Members and invitations"),
+  roles: tx("Roller", "Roles"),
+  integration: tx("Integration och API-nycklar", "Integration and API keys"),
+  structure: tx("Sidor och fält (struktur)", "Pages and fields (structure)"),
+  billing: tx("Abonnemang", "Subscription"),
 };
 
-export const FIXED_ROLE_LABELS = { owner: "Ägare", editor: "Redaktör" } as const;
+export const FIXED_ROLE_LABELS = { owner: tx("Ägare", "Owner"), editor: tx("Redaktör", "Editor") } as const;
 
 // ---------------------------------------------------------------------------
 // Typvakter
@@ -339,7 +379,7 @@ export function normalizeRoleName(value: unknown): string | null {
   if (!name || name.length > PERMISSION_LIMITS.maxNameLength) return null;
   // Fasta rollnamn får inte återanvändas — det skulle bli förvirrande i listor.
   const lower = name.toLocaleLowerCase("sv-SE");
-  if (lower === "ägare" || lower === "redaktör" || lower === "admin" || lower === "administratör") return null;
+  if (lower === "ägare" || lower === "redaktör" || lower === "admin" || lower === "administratör") return null; // ui-lang-ok: reserverade namn
   return name;
 }
 
@@ -632,19 +672,23 @@ export function publishRequestRecipients(
 // ---------------------------------------------------------------------------
 
 /** Kort sammanfattning av en roll, t.ex. "Redigera sidor (2), Redigera inlägg". */
-export function describePermissions(permissions: PermissionSet): string {
+export function describePermissions(permissions: PermissionSet, t: Pick2 = swedish): string {
   const parts: string[] = [];
   for (const key of PERMISSION_KEYS) {
     const value = permissions[key];
     if (value === undefined) continue;
-    const label = PERMISSION_INFO[key].label;
+    const label = t(PERMISSION_INFO[key].label);
     parts.push(Array.isArray(value) ? `${label} (${value.length})` : label);
   }
-  return parts.length ? parts.join(", ") : "Inga behörigheter";
+  return parts.length ? parts.join(", ") : t(tx("Inga behörigheter", "No permissions"));
 }
 
 /** Visningsnamn för en medlems roll: egen roll, annars Ägare/Redaktör. */
-export function roleDisplayName(role: FixedRole, customRoleName: string | null | undefined): string {
-  if (role === "owner") return FIXED_ROLE_LABELS.owner;
-  return customRoleName?.trim() || FIXED_ROLE_LABELS.editor;
+export function roleDisplayName(
+  role: FixedRole,
+  customRoleName: string | null | undefined,
+  t: Pick2 = swedish,
+): string {
+  if (role === "owner") return t(FIXED_ROLE_LABELS.owner);
+  return customRoleName?.trim() || t(FIXED_ROLE_LABELS.editor);
 }

@@ -5,7 +5,7 @@
  *   validateEntryData()               en posts värden per fälttyp
  *
  * Inga beroenden: används av lib/schema-validate.ts, server actions och
- * scripts/collections-test.ts. Felmeddelanden på svenska.
+ * scripts/collections-test.ts. Postfelen följer panelens språk (`t`); deklarationsfelen (API/CLI) är alltid på svenska.
  */
 import {
   COLLECTION_FIELD_KEY_PATTERN,
@@ -19,6 +19,7 @@ import {
   type SchemaCollection,
   type SelectOption,
 } from "./types";
+import { translator, type T } from "../ui-lang";
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -54,11 +55,11 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
   function optionalString(value: unknown, at: string, max: number): string | null {
     if (value === undefined || value === null) return null;
     if (typeof value !== "string") {
-      issues.push(`${at}: måste vara en textsträng (fick ${describe(value)}).`);
+      issues.push(`${at}: måste vara en textsträng (fick ${describe(value)}).`); // ui-lang-ok: API/CLI
       return null;
     }
     const trimmed = value.trim();
-    if (trimmed.length > max) issues.push(`${at}: får vara högst ${max} tecken (är ${trimmed.length}).`);
+    if (trimmed.length > max) issues.push(`${at}: får vara högst ${max} tecken (är ${trimmed.length}).`); // ui-lang-ok: API/CLI
     return trimmed === "" ? null : trimmed;
   }
 
@@ -73,23 +74,23 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
   function optionalBoolean(value: unknown, at: string): boolean {
     if (value === undefined || value === null) return false;
     if (typeof value === "boolean") return value;
-    issues.push(`${at}: måste vara true eller false (fick ${describe(value)}).`);
+    issues.push(`${at}: måste vara true eller false (fick ${describe(value)}).`); // ui-lang-ok: API/CLI
     return false;
   }
 
   function optionalNumber(value: unknown, at: string): number | null {
     if (value === undefined || value === null) return null;
     if (typeof value === "number" && Number.isFinite(value)) return value;
-    issues.push(`${at}: måste vara ett tal (fick ${describe(value)}).`);
+    issues.push(`${at}: måste vara ett tal (fick ${describe(value)}).`); // ui-lang-ok: API/CLI
     return null;
   }
 
   if (!Array.isArray(input)) {
-    issues.push(`${path}: måste vara en lista (fick ${describe(input)}).`);
+    issues.push(`${path}: måste vara en lista (fick ${describe(input)}).`); // ui-lang-ok: API/CLI
     return { collections, issues };
   }
   if (input.length > COLLECTION_LIMITS.collections) {
-    issues.push(`${path}: högst ${COLLECTION_LIMITS.collections} samlingar per sajt (fick ${input.length}).`);
+    issues.push(`${path}: högst ${COLLECTION_LIMITS.collections} samlingar per sajt (fick ${input.length}).`); // ui-lang-ok: API/CLI
     return { collections, issues };
   }
 
@@ -98,7 +99,7 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
   input.forEach((raw, index) => {
     const at = `${path}[${index}]`;
     if (!isPlainObject(raw)) {
-      issues.push(`${at}: måste vara ett objekt med key, label och fields.`);
+      issues.push(`${at}: måste vara ett objekt med key, label och fields.`); // ui-lang-ok: API/CLI
       return;
     }
 
@@ -106,7 +107,7 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
     if (key) {
       if (!COLLECTION_KEY_PATTERN.test(key)) {
         issues.push(
-          `${at}.key: ${describe(key)} är ogiltig – använd små bokstäver a–z, siffror, bindestreck eller understreck (t.ex. "medarbetare").`,
+          `${at}.key: ${describe(key)} är ogiltig – använd små bokstäver a–z, siffror, bindestreck eller understreck (t.ex. "medarbetare").`, // ui-lang-ok: API/CLI
         );
       } else if (seenKeys.has(key)) {
         issues.push(`${at}.key: ${describe(key)} finns redan i ${path}[${seenKeys.get(key)}].`);
@@ -125,26 +126,26 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
     if (!Array.isArray(raw.fields)) {
       issues.push(
         raw.fields === undefined
-          ? `${at}.fields: saknas – ange en lista med fält.`
-          : `${at}.fields: måste vara en lista (fick ${describe(raw.fields)}).`,
+          ? `${at}.fields: saknas – ange en lista med fält.` // ui-lang-ok: API/CLI
+          : `${at}.fields: måste vara en lista (fick ${describe(raw.fields)}).`, // ui-lang-ok: API/CLI
       );
     } else if (raw.fields.length === 0) {
-      issues.push(`${at}.fields: listan är tom – deklarera minst ett fält.`);
+      issues.push(`${at}.fields: listan är tom – deklarera minst ett fält.`); // ui-lang-ok: API/CLI
     } else if (raw.fields.length > COLLECTION_LIMITS.fields) {
-      issues.push(`${at}.fields: högst ${COLLECTION_LIMITS.fields} fält per samling (fick ${raw.fields.length}).`);
+      issues.push(`${at}.fields: högst ${COLLECTION_LIMITS.fields} fält per samling (fick ${raw.fields.length}).`); // ui-lang-ok: API/CLI
     } else {
       const seenFieldKeys = new Map<string, number>();
       raw.fields.forEach((rawField, fieldIndex) => {
         const fieldAt = `${at}.fields[${fieldIndex}]`;
         if (!isPlainObject(rawField)) {
-          issues.push(`${fieldAt}: måste vara ett objekt med key och type.`);
+          issues.push(`${fieldAt}: måste vara ett objekt med key och type.`); // ui-lang-ok: API/CLI
           return;
         }
         const fieldKey = requiredString(rawField.key, `${fieldAt}.key`, COLLECTION_LIMITS.keyLength);
         if (fieldKey) {
           if (!COLLECTION_FIELD_KEY_PATTERN.test(fieldKey)) {
             issues.push(
-              `${fieldAt}.key: ${describe(fieldKey)} är ogiltig – börja med en bokstav och använd bokstäver a–z, siffror, bindestreck eller understreck.`,
+              `${fieldAt}.key: ${describe(fieldKey)} är ogiltig – börja med en bokstav och använd bokstäver a–z, siffror, bindestreck eller understreck.`, // ui-lang-ok: API/CLI
             );
           } else if (seenFieldKeys.has(fieldKey)) {
             issues.push(`${fieldAt}.key: ${describe(fieldKey)} finns redan i ${at}.fields[${seenFieldKeys.get(fieldKey)}].`);
@@ -158,7 +159,7 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
           if (typeof rawField.type === "string" && (COLLECTION_FIELD_TYPES as readonly string[]).includes(rawField.type)) {
             type = rawField.type as CollectionFieldType;
           } else {
-            issues.push(`${fieldAt}.type: ${describe(rawField.type)} stöds inte – använd ${COLLECTION_FIELD_TYPES.join(", ")}.`);
+            issues.push(`${fieldAt}.type: ${describe(rawField.type)} stöds inte – använd ${COLLECTION_FIELD_TYPES.join(", ")}.`); // ui-lang-ok: API/CLI
           }
         }
 
@@ -173,9 +174,9 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
         if (type === "select") {
           const options: SelectOption[] = [];
           if (!Array.isArray(rawField.options) || rawField.options.length === 0) {
-            issues.push(`${fieldAt}.options: ett val-fält behöver en lista med minst ett alternativ.`);
+            issues.push(`${fieldAt}.options: ett val-fält behöver en lista med minst ett alternativ.`); // ui-lang-ok: API/CLI
           } else if (rawField.options.length > COLLECTION_LIMITS.selectOptions) {
-            issues.push(`${fieldAt}.options: högst ${COLLECTION_LIMITS.selectOptions} alternativ (fick ${rawField.options.length}).`);
+            issues.push(`${fieldAt}.options: högst ${COLLECTION_LIMITS.selectOptions} alternativ (fick ${rawField.options.length}).`); // ui-lang-ok: API/CLI
           } else {
             const seenValues = new Set<string>();
             rawField.options.forEach((rawOption, optionIndex) => {
@@ -190,11 +191,11 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
                 optionLabel =
                   optionalString(rawOption.label, `${optionAt}.label`, COLLECTION_LIMITS.optionLength) ?? value;
               } else {
-                issues.push(`${optionAt}: måste vara en textsträng eller { value, label }.`);
+                issues.push(`${optionAt}: måste vara en textsträng eller { value, label }.`); // ui-lang-ok: API/CLI
                 return;
               }
               if (!value) {
-                issues.push(`${optionAt}: värdet saknas.`);
+                issues.push(`${optionAt}: värdet saknas.`); // ui-lang-ok: API/CLI
                 return;
               }
               if (seenValues.has(value)) {
@@ -207,13 +208,13 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
           }
           field.options = options;
         } else if (rawField.options !== undefined) {
-          issues.push(`${fieldAt}.options: gäller bara fält av typen select.`);
+          issues.push(`${fieldAt}.options: gäller bara fält av typen select.`); // ui-lang-ok: API/CLI
         }
 
         if (type === "number") {
           const min = optionalNumber(rawField.min, `${fieldAt}.min`);
           const max = optionalNumber(rawField.max, `${fieldAt}.max`);
-          if (min !== null && max !== null && min > max) issues.push(`${fieldAt}: min (${min}) är större än max (${max}).`);
+          if (min !== null && max !== null && min > max) issues.push(`${fieldAt}: min (${min}) är större än max (${max}).`); // ui-lang-ok: API/CLI
           field.min = min;
           field.max = max;
           field.integer = optionalBoolean(rawField.integer, `${fieldAt}.integer`);
@@ -222,7 +223,7 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
         if (type === "text") {
           const maxLength = optionalNumber(rawField.maxLength, `${fieldAt}.maxLength`);
           if (maxLength !== null && (!Number.isInteger(maxLength) || maxLength < 1 || maxLength > COLLECTION_LIMITS.textLength)) {
-            issues.push(`${fieldAt}.maxLength: måste vara ett heltal mellan 1 och ${COLLECTION_LIMITS.textLength}.`);
+            issues.push(`${fieldAt}.maxLength: måste vara ett heltal mellan 1 och ${COLLECTION_LIMITS.textLength}.`); // ui-lang-ok: API/CLI
           }
           field.maxLength = maxLength;
           field.multiline = optionalBoolean(rawField.multiline, `${fieldAt}.multiline`);
@@ -237,16 +238,16 @@ export function validateCollectionDeclarations(input: unknown, path = "collectio
     if (titleField) {
       const match = fields.find((f) => f.key === titleField);
       if (fields.length > 0 && !match) {
-        issues.push(`${at}.titleField: ${describe(titleField)} finns inte bland samlingens fält.`);
+        issues.push(`${at}.titleField: ${describe(titleField)} finns inte bland samlingens fält.`); // ui-lang-ok: API/CLI
       } else if (match && match.type !== "text") {
-        issues.push(`${at}.titleField: ${describe(titleField)} måste vara ett fält av typen text (är ${match.type}).`);
+        issues.push(`${at}.titleField: ${describe(titleField)} måste vara ett fält av typen text (är ${match.type}).`); // ui-lang-ok: API/CLI
       }
     } else if (fields.length > 0) {
       const firstText = fields.find((f) => f.type === "text");
       if (firstText) {
         titleField = firstText.key;
       } else {
-        issues.push(`${at}: samlingen behöver minst ett fält av typen text som titel (ange titleField).`);
+        issues.push(`${at}: samlingen behöver minst ett fält av typen text som titel (ange titleField).`); // ui-lang-ok: API/CLI
       }
     }
 
@@ -304,8 +305,8 @@ function isAllowedImageUrl(value: string): boolean {
   }
 }
 
-function formatNumber(value: number): string {
-  return String(value).replace(".", ",");
+function formatNumber(value: number, t: T): string {
+  return t.lang === "en" ? String(value) : String(value).replace(".", ",");
 }
 
 /**
@@ -314,7 +315,11 @@ function formatNumber(value: number): string {
  * null (boolean som false). Strängar från formulär godtas för number
  * ("12,5"), boolean ("on"/"true") och bild ({ value, alt }).
  */
-export function validateEntryData(fields: CollectionField[], input: Record<string, unknown>): ValidateEntryResult {
+export function validateEntryData(
+  fields: CollectionField[],
+  input: Record<string, unknown>,
+  t: T = translator("sv"),
+): ValidateEntryResult {
   const data: EntryData = {};
   const fieldErrors: Record<string, string> = {};
 
@@ -332,14 +337,14 @@ export function validateEntryData(fields: CollectionField[], input: Record<strin
       case "select":
       case "richtext": {
         if (raw !== undefined && raw !== null && typeof raw !== "string") {
-          setError(`${name} måste vara text.`);
+          setError(t(`${name} måste vara text.`, `${name} must be text.`));
           break;
         }
         let value = typeof raw === "string" ? raw : "";
         value = field.type === "richtext" ? value.replace(/\r\n?/g, "\n") : value.trim();
         if (field.type === "richtext" && value.trim() === "") value = "";
         if (value === "") {
-          if (field.required) setError(`${name} måste fyllas i.`);
+          if (field.required) setError(t(`${name} måste fyllas i.`, `${name} is required.`));
           data[field.key] = null;
           break;
         }
@@ -347,31 +352,38 @@ export function validateEntryData(fields: CollectionField[], input: Record<strin
           const max = field.maxLength ?? COLLECTION_LIMITS.textLength;
           if (!field.multiline) value = value.replace(/\s*\r?\n\s*/g, " ");
           if (value.length > max) {
-            setError(`${name} får vara högst ${max} tecken (är ${value.length}).`);
+            setError(t(`${name} får vara högst ${max} tecken (är ${value.length}).`, `${name} can be at most ${max} characters (it is ${value.length}).`));
             break;
           }
         } else if (field.type === "richtext") {
           if (value.length > COLLECTION_LIMITS.richtextLength) {
-            setError(`${name} är för lång (högst ${COLLECTION_LIMITS.richtextLength} tecken).`);
+            setError(
+              t(`${name} är för lång (högst ${COLLECTION_LIMITS.richtextLength} tecken).`, `${name} is too long (at most ${COLLECTION_LIMITS.richtextLength} characters).`),
+            );
             break;
           }
         } else if (field.type === "url") {
           if (value.length > COLLECTION_LIMITS.urlLength) {
-            setError(`${name} får vara högst ${COLLECTION_LIMITS.urlLength} tecken.`);
+            setError(t(`${name} får vara högst ${COLLECTION_LIMITS.urlLength} tecken.`, `${name} can be at most ${COLLECTION_LIMITS.urlLength} characters.`));
             break;
           }
           if (!isAllowedUrl(value)) {
-            setError(`${name}: ange en hel adress som börjar med https://, en sökväg som /kontakt, mailto: eller tel:.`);
+            setError(
+              t(
+                `${name}: ange en hel adress som börjar med https://, en sökväg som /kontakt, mailto: eller tel:.`,
+                `${name}: enter a full address starting with https://, a path such as /contact, mailto: or tel:.`,
+              ),
+            );
             break;
           }
         } else if (field.type === "date") {
           if (!isValidIsoDate(value)) {
-            setError(`${name}: ange ett giltigt datum (ÅÅÅÅ-MM-DD).`);
+            setError(t(`${name}: ange ett giltigt datum (ÅÅÅÅ-MM-DD).`, `${name}: enter a valid date (YYYY-MM-DD).`));
             break;
           }
         } else if (field.type === "select") {
           if (!(field.options ?? []).some((option) => option.value === value)) {
-            setError(`${name}: välj ett av alternativen.`);
+            setError(t(`${name}: välj ett av alternativen.`, `${name}: choose one of the options.`));
             break;
           }
         }
@@ -387,28 +399,28 @@ export function validateEntryData(fields: CollectionField[], input: Record<strin
           const normalized = raw.trim().replace(/\s/g, "").replace(",", ".");
           value = /^[-+]?(\d+\.?\d*|\.\d+)$/.test(normalized) ? Number(normalized) : Number.NaN;
         } else if (raw !== undefined && raw !== null && raw !== "") {
-          setError(`${name} måste vara ett tal.`);
+          setError(t(`${name} måste vara ett tal.`, `${name} must be a number.`));
           break;
         }
         if (value === null) {
-          if (field.required) setError(`${name} måste fyllas i.`);
+          if (field.required) setError(t(`${name} måste fyllas i.`, `${name} is required.`));
           data[field.key] = null;
           break;
         }
         if (!Number.isFinite(value)) {
-          setError(`${name} måste vara ett tal.`);
+          setError(t(`${name} måste vara ett tal.`, `${name} must be a number.`));
           break;
         }
         if (field.integer && !Number.isInteger(value)) {
-          setError(`${name} måste vara ett heltal.`);
+          setError(t(`${name} måste vara ett heltal.`, `${name} must be a whole number.`));
           break;
         }
         if (field.min !== null && field.min !== undefined && value < field.min) {
-          setError(`${name} får inte vara mindre än ${formatNumber(field.min)}.`);
+          setError(t(`${name} får inte vara mindre än ${formatNumber(field.min, t)}.`, `${name} can’t be less than ${formatNumber(field.min, t)}.`));
           break;
         }
         if (field.max !== null && field.max !== undefined && value > field.max) {
-          setError(`${name} får inte vara större än ${formatNumber(field.max)}.`);
+          setError(t(`${name} får inte vara större än ${formatNumber(field.max, t)}.`, `${name} can’t be greater than ${formatNumber(field.max, t)}.`));
           break;
         }
         data[field.key] = value;
@@ -430,22 +442,27 @@ export function validateEntryData(fields: CollectionField[], input: Record<strin
           url = typeof raw.value === "string" ? raw.value : typeof raw.url === "string" ? raw.url : "";
           alt = typeof raw.alt === "string" ? raw.alt : "";
         } else if (raw !== undefined && raw !== null) {
-          setError(`${name}: ogiltig bild.`);
+          setError(t(`${name}: ogiltig bild.`, `${name}: invalid image.`));
           break;
         }
         url = url.trim();
         alt = alt.trim();
         if (url === "") {
-          if (field.required) setError(`${name}: välj en bild.`);
+          if (field.required) setError(t(`${name}: välj en bild.`, `${name}: choose an image.`));
           data[field.key] = null;
           break;
         }
         if (url.length > COLLECTION_LIMITS.urlLength || !isAllowedImageUrl(url)) {
-          setError(`${name}: ogiltig bildadress.`);
+          setError(t(`${name}: ogiltig bildadress.`, `${name}: invalid image address.`));
           break;
         }
         if (alt.length > COLLECTION_LIMITS.altLength) {
-          setError(`${name}: bildbeskrivningen får vara högst ${COLLECTION_LIMITS.altLength} tecken.`);
+          setError(
+            t(
+              `${name}: bildbeskrivningen får vara högst ${COLLECTION_LIMITS.altLength} tecken.`,
+              `${name}: the image description can be at most ${COLLECTION_LIMITS.altLength} characters.`,
+            ),
+          );
           break;
         }
         data[field.key] = { value: url, alt: alt === "" ? null : alt };

@@ -7,11 +7,13 @@ import { db, quoteRequests, quoteStatusValues, type QuoteStatus } from "@/lib/db
 import { requirePermission } from "@/lib/permissions/guard";
 import { logActivity } from "@/lib/audit";
 import { deleteAttachmentBlobs } from "@/lib/quote-attachments";
+import { tx, type UiText } from "@/lib/ui-lang";
+import { getT } from "@/lib/ui-lang-server";
 
-const STATUS_LABELS: Record<QuoteStatus, string> = {
-  ny: "ny",
-  besvarad: "besvarad",
-  arkiverad: "arkiverad",
+const STATUS_LABELS: Record<QuoteStatus, UiText> = {
+  ny: tx("ny", "new"),
+  besvarad: tx("besvarad", "answered"),
+  arkiverad: tx("arkiverad", "archived"),
 };
 
 /*
@@ -34,12 +36,16 @@ export async function setQuoteStatus(siteId: string, quoteId: string, formData: 
     .returning({ name: quoteRequests.name });
 
   if (row) {
+    const t = await getT();
     await logActivity({
       userId: user.id,
       userEmail: user.email,
       siteId,
       action: "quotes.status",
-      detail: `Markerade förfrågan från ${row.name} som ${STATUS_LABELS[status as QuoteStatus]}`,
+      detail: t(
+        `Markerade förfrågan från ${row.name} som ${STATUS_LABELS[status as QuoteStatus][0]}`,
+        `Marked the request from ${row.name} as ${STATUS_LABELS[status as QuoteStatus][1]}`,
+      ),
     });
   }
 
@@ -57,12 +63,13 @@ export async function deleteQuote(siteId: string, quoteId: string): Promise<void
 
   if (row) {
     await deleteAttachmentBlobs(row.attachments);
+    const t = await getT();
     await logActivity({
       userId: user.id,
       userEmail: user.email,
       siteId,
       action: "quotes.delete",
-      detail: `Raderade förfrågan från ${row.name}`,
+      detail: t(`Raderade förfrågan från ${row.name}`, `Deleted the request from ${row.name}`),
     });
   }
   revalidatePath(`/admin/sites/${siteId}/forfragningar`, "layout");

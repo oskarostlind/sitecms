@@ -6,6 +6,7 @@ import { requireTranslationSave } from "@/lib/permissions/content-guard";
 import { hasPublishRight } from "@/lib/permissions/guard";
 import { isViewEntityType } from "@/lib/i18n/entities";
 import { saveTranslation } from "@/lib/i18n/save";
+import { getT } from "@/lib/ui-lang-server";
 
 /**
  * Sparar en översättning — från språkväljaren i redigeringsvyerna (sida,
@@ -39,6 +40,7 @@ export async function saveTranslationAction(
     entityId,
     locale,
     user,
+    t: await getT(),
     canPublish: hasPublishRight(access),
     baseRevisionId: typeof baseRevisionId === "string" && baseRevisionId ? baseRevisionId : null,
     read: (name) => {

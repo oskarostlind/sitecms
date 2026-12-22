@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { CircleCheck, CircleX, Info, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useT } from "./UiLang";
 
 export type ToastTone = "neutral" | "success" | "warning" | "danger" | "info";
 
@@ -138,6 +139,7 @@ function useSavebarOffset(active: boolean): number {
  */
 export function ToastViewport({ className }: { className?: string }) {
   const state = useContext(ToastStateContext);
+  const t = useT();
   if (!state) throw new Error("ToastViewport måste ligga inuti <ToastProvider>.");
   const { toasts, dismiss } = state;
   const savebarOffset = useSavebarOffset(toasts.length > 0);
@@ -146,7 +148,7 @@ export function ToastViewport({ className }: { className?: string }) {
     <div
       aria-live="polite"
       aria-relevant="additions text"
-      aria-label="Aviseringar"
+      aria-label={t("Aviseringar", "Notifications")}
       data-toast-viewport=""
       style={savebarOffset > 0 ? { bottom: savebarOffset + 8 } : undefined}
       className={cn(
@@ -154,8 +156,8 @@ export function ToastViewport({ className }: { className?: string }) {
         className,
       )}
     >
-      {toasts.map((t) => (
-        <ToastCard key={t.id} toast={t} dismiss={dismiss} />
+      {toasts.map((item) => (
+        <ToastCard key={item.id} toast={item} dismiss={dismiss} />
       ))}
     </div>
   );
@@ -163,6 +165,7 @@ export function ToastViewport({ className }: { className?: string }) {
 
 function ToastCard({ toast, dismiss }: { toast: ToastItem; dismiss: (id?: string) => void }) {
   const { id, title, description, tone = "success", action, duration } = toast;
+  const t = useT();
   const onDismiss = () => dismiss(id);
   const ms = duration ?? (tone === "danger" ? 8000 : 5000);
   const [paused, setPaused] = useState(false);
@@ -210,7 +213,7 @@ function ToastCard({ toast, dismiss }: { toast: ToastItem; dismiss: (id?: string
       <button
         type="button"
         onClick={onDismiss}
-        aria-label="Stäng avisering"
+        aria-label={t("Stäng avisering", "Dismiss notification")}
         className="-m-1 rounded-md p-1 text-neutral-400 transition-colors duration-150 hover:bg-neutral-100 hover:text-neutral-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/50"
       >
         <X aria-hidden className="size-4" />

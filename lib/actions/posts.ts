@@ -13,6 +13,7 @@ import { logActivity } from "@/lib/audit";
 import type { PostSnapshot } from "@/lib/undo-data";
 import { deleteEntityContent, recordRevision, saveEntity } from "@/lib/content/store";
 import { postDraftFromForm, serializePost, type PostData } from "@/lib/content/model";
+import { getT } from "@/lib/ui-lang-server";
 
 function readString(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -74,12 +75,13 @@ export async function savePost(formData: FormData): Promise<void> {
   const postId = readString(formData, "postId");
   const access = await requireEntityAction(siteId, { type: "post" }, "save");
   const { user } = access;
-  const actor = { userId: user.id, email: user.email };
+  const t = await getT();
+  const actor = { userId: user.id, email: user.email, t };
   const canPublish = hasPublishRight(access);
   // Samma utkastläge som guarden bedömde (granskningen, fynd 13b).
   const draftMode = access.draftMode;
 
-  const title = readString(formData, "title") || "Namnlöst inlägg";
+  const title = readString(formData, "title") || t("Namnlöst inlägg", "Untitled post");
   const slugInput = readString(formData, "slug");
   const baseSlug = slugify(slugInput || title) || `inlagg-${nanoid(8)}`;
   const slug = await uniqueSlug(siteId, baseSlug, postId || undefined);
@@ -144,8 +146,8 @@ export async function savePost(formData: FormData): Promise<void> {
       siteId,
       action: justPublished ? "posts.publish" : "posts.update",
       detail: justPublished
-        ? `Publicerade inlägget "${title}"`
-        : `Uppdaterade inlägget "${title}"`,
+        ? t(`Publicerade inlägget "${title}"`, `Published the post "${title}"`)
+        : t(`Uppdaterade inlägget "${title}"`, `Updated the post "${title}"`),
       // Hela inlägget som det såg ut innan, så att en felredigering (eller en
       // publicering som inte var tänkt) går att ta tillbaka.
       undoData: { kind: "post.update", post: snapshotPost(existing) },
@@ -175,8 +177,8 @@ export async function savePost(formData: FormData): Promise<void> {
       siteId,
       action: "posts.create",
       detail: published
-        ? `Skapade och publicerade inlägget "${title}"`
-        : `Skapade inlägget "${title}"`,
+        ? t(`Skapade och publicerade inlägget "${title}"`, `Created and published the post "${title}"`)
+        : t(`Skapade inlägget "${title}"`, `Created the post "${title}"`),
     });
 
     if (draftMode) {
@@ -215,15 +217,16 @@ export async function unpublishPost(siteId: string, postId: string): Promise<voi
     const result = await saveEntity(
       { siteId, type: "post", entityId: postId },
       { ...live.data, published: false },
-      { draftMode: false, actor: { userId: user.id, email: user.email }, canPublish: hasPublishRight(access), live },
+      { draftMode: false, actor: { userId: user.id, email: user.email, t: await getT() }, canPublish: hasPublishRight(access), live },
     );
     if (!result.ok) throw new Error(result.error);
+    const t = await getT();
     await logActivity({
       userId: user.id,
       userEmail: user.email,
       siteId,
       action: "posts.update",
-      detail: `Avpublicerade inlägget "${existing.title}"`,
+      detail: t(`Avpublicerade inlägget "${existing.title}"`, `Unpublished the post "${existing.title}"`),
       undoData: { kind: "post.update", post: snapshotPost(existing) },
     });
     await triggerSiteRevalidation(siteId);
@@ -252,12 +255,13 @@ export async function deletePost(siteId: string, postId: string): Promise<void> 
 
   if (existing) {
     await deleteEntityContent({ siteId, type: "post", entityId: postId });
+    const t = await getT();
     await logActivity({
       userId: user.id,
       userEmail: user.email,
       siteId,
       action: "posts.delete",
-      detail: `Tog bort inlägget "${existing.title}"`,
+      detail: t(`Tog bort inlägget "${existing.title}"`, `Deleted the post "${existing.title}"`),
       // Hela raden sparas i loggen så att ett felaktigt borttaget inlägg går
       // att lägga tillbaka från aktivitetsloggen.
       undoData: { kind: "post.delete", post: snapshotPost(existing) },

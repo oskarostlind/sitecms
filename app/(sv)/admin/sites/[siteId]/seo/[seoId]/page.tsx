@@ -18,10 +18,7 @@ import { isSiteLocked } from "@/lib/billing/guard";
 import { resolveEditorLocale } from "@/lib/i18n/editor";
 import { LocaleSwitcher, withLocaleParam } from "@/components/admin/LocaleSwitcher";
 import { TranslationPanel } from "@/components/admin/TranslationPanel";
-
-const FLASH_MESSAGES = {
-  draftsaved: { title: "Utkast sparat", description: "Ändringen syns inte på sajten förrän du klickar på Publicera." },
-};
+import { getT } from "@/lib/ui-lang-server";
 
 export default async function EditSeoPage({
   params,
@@ -32,6 +29,13 @@ export default async function EditSeoPage({
 }) {
   const { siteId, seoId } = await params;
   const permission = await requirePermission(siteId, "seo.edit");
+  const t = await getT();
+  const flashMessages = {
+    draftsaved: {
+      title: t("Utkast sparat", "Draft saved"),
+      description: t("Ändringen syns inte på sajten förrän du klickar på Publicera.", "The change won't show on the site until you click Publish."),
+    },
+  };
   await publishDueLazily(siteId);
   const { locale: requestedLocale, error } = await searchParams;
 
@@ -84,29 +88,29 @@ export default async function EditSeoPage({
   return (
     <div className="max-w-3xl">
       <Suspense fallback={null}>
-        <FlashToast messages={FLASH_MESSAGES} />
+        <FlashToast messages={flashMessages} />
       </Suspense>
       <PageHeader
         title={`SEO: ${entry.pageSlug}`}
         description={
           state.draftMode
-            ? "Styr hur sidan visas i Google och när den delas. Spara skriver ett utkast som du publicerar när du är klar."
-            : "Styr hur sidan visas i Google och när den delas i sociala medier."
+            ? t("Styr hur sidan visas i Google och när den delas. Spara skriver ett utkast som du publicerar när du är klar.", "Control how the page appears in Google and when it is shared. Save writes a draft that you publish when you're done.")
+            : t("Styr hur sidan visas i Google och när den delas i sociala medier.", "Control how the page appears in Google and when it is shared on social media.")
         }
         breadcrumbs={[{ label: "SEO", href: `/admin/sites/${siteId}/seo` }, { label: entry.pageSlug }]}
         actions={
           <>
             <ButtonLink href={history} variant="ghost" icon={<History />} data-testid="history-link">
-              Historik
+              {t("Historik", "History")}
             </ButtonLink>
             {/* Eget formulär, utanför SEO-formuläret (det ska bara ha en submit-knapp). */}
             <form action={deleteSeoMeta.bind(null, siteId, entry.id)}>
               <ConfirmButton
-                confirmText="Ta bort SEO-posten för denna sida?"
+                confirmText={t("Ta bort SEO-posten för denna sida?", "Delete the SEO entry for this page?")}
                 className={buttonClassName({ variant: "danger" })}
               >
                 <Trash2 aria-hidden className="size-4" />
-                Ta bort
+                {t("Ta bort", "Delete")}
               </ConfirmButton>
             </form>
           </>
