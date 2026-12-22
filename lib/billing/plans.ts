@@ -52,6 +52,13 @@ export const PLANS: readonly Plan[] = [
   plan("byra", "Byrå", "Upp till tjugo sajter – byrån som sköter många.", 20, 1490),
 ];
 
+/**
+ * Gratisnivån efter provperioden (docs/BILLING.md "Hobby"): alla funktioner, en
+ * sajt, och kontot är ensamt på den. Ingen Stripe-plan och ingen rad i databasen,
+ * utan ett härlett tillstånd (lib/billing/rules.ts hobbyOrLocked).
+ */
+export const HOBBY = { name: "Hobby", maxSites: 1 } as const;
+
 /** Under provperioden får kontot allt, upp till Byrå-planens antal sajter. */
 export const TRIAL_MAX_SITES = 20;
 

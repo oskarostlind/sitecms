@@ -13,7 +13,7 @@ grund av en obetald faktura.
   publicering, versionshistorik, flera språk, egna innehållstyper, egna roller och alla ramverkspaket, med samma gränser
   per sajt i alla planer (`INCLUDED_FEATURES` i plans.ts, `LIMITS` i `lib/site-facts.ts`).
 - **30 dagar gratis**, fullt ut, utan kort. Upp till 20 sajter under provperioden.
-- **Efter provperioden utan betalning: panelen låses, API:t lever.** Kundsajten visar
+- **Efter provperioden utan betalning:** Hobby om kontot har en sajt och är ensamt på den, annars låses panelen. API:t lever. Kundsajten visar
   senast sparat innehåll. Ingen kan redigera förrän ägaren betalar.
 
 ## Modell
@@ -46,6 +46,17 @@ Migration `drizzle-manual/0010_billing.sql` (idempotent):
   som redaktörer) → `trialing` med `trial_ends_at = now() + 30 dagar` (de får hela
   provperioden från lanseringen, inte från när de skapade kontot).
 - Nya konton får raden när den först behövs: `trial_ends_at = users.created_at + 30 d`.
+
+## Hobby (gratisnivå, 2026-12-22)
+
+Efter provperioden, eller när ett abonnemang avslutats, fortsätter kontot gratis om det är betalansvarigt
+för **högst en sajt** och **ingen annan är medlem** på den. Alla funktioner ingår. Härlett tillstånd
+`{ kind: "free" }` ur `hobbyOrLocked` (`lib/billing/rules.ts`); ingen kolumn, inget Stripe-pris.
+
+- Admin-konton räknas inte som medlemmar. `over_limit` påverkas inte.
+- Inbjudan på en Hobby-sajt nekas (`?error=hobby-solo`). En inbjudan från provperioden som accepteras
+  efteråt låser sajten tills medlemmen tas bort eller ägaren väljer en plan.
+- `/api/stats` räknar dem i `billing.free`.
 
 ## Vem betalar för en sajt
 

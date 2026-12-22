@@ -491,7 +491,7 @@ function BillingBanner({
     content = (
       <>
         {own.reason === "canceled" ? "Ditt abonnemang har avslutats" : "Din provperiod är slut"} och panelen är låst.
-        Hemsidorna fungerar som vanligt.{" "}
+        Hemsidorna fungerar som vanligt. Välj en plan, eller fortsätt gratis med högst en sajt där du är ensam medlem.{" "}
         {onBillingPage ? null : (
           <Link href="/admin/abonnemang" className={bannerLink}>
             Välj plan

@@ -21,7 +21,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   missing: "Fyll i ett namn för sajten.",
   "invalid-slug": "Kunde inte generera en giltig slug från namnet. Ange en slug manuellt.",
   locked: "Ditt konto saknar ett aktivt abonnemang, så du kan inte skapa nya sajter just nu.",
-  "site-limit": "Du har nått antalet sajter som ingår i din plan. Byt till en större plan för att skapa fler.",
+  "site-limit": "Du har nått antalet sajter som ingår i din plan. Välj en större plan för att skapa fler.",
 };
 
 /** Fel som löses på abonnemangssidan (docs/BILLING.md). */

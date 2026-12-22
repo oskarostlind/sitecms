@@ -235,7 +235,7 @@ export function trialEndingEmail({
   const subject = `Din provperiod på sitecms tar slut ${when}`;
   const intro = `Din kostnadsfria provperiod på sitecms tar slut ${when} (${swedishDate(endsAt)}).`;
   const what = "Välj en plan för att fortsätta redigera dina sajter. Planerna skiljer sig bara i antal sajter — allt ingår i alla.";
-  const safe = "Väljer du ingen plan låses panelen, men dina hemsidor fortsätter att fungera och visa det senast sparade innehållet.";
+  const safe = "Har du bara en sajt och är ensam på den fortsätter du gratis på Hobby utan att göra något. Annars låses panelen om du inte väljer en plan, men dina hemsidor fortsätter att fungera och visa det senast sparade innehållet.";
   const footer = "Frågor? Svara på det här mejlet så hör vi av oss.";
 
   return {
@@ -252,7 +252,24 @@ export function trialEndingEmail({
 }
 
 /** Dagen provperioden tar slut (dagliga cronen). */
-export function trialEndedEmail({ name, url }: { name?: string | null; url: string }): EmailContent {
+export function trialEndedEmail({ name, url, hobby = false }: { name?: string | null; url: string; hobby?: boolean }): EmailContent {
+  if (hobby) {
+    const subject = "Du fortsätter gratis på sitecms Hobby";
+    const intro = "Din provperiod på sitecms är slut. Eftersom du har högst en sajt och är ensam på den fortsätter du gratis på Hobby, med alla funktioner.";
+    const what = "Vill du bjuda in en kund eller kollega, eller ha fler sajter, väljer du en plan.";
+    const footer = "Frågor? Svara på det här mejlet så hör vi av oss.";
+    return {
+      subject,
+      text: [greeting(name), "", intro, "", what, "", url, "", footer].join("\n"),
+      html: layout({
+        preheader: "Du behöver inte göra något. Panelen fungerar som förut.",
+        heading: "Du fortsätter gratis på Hobby",
+        paragraphs: [greeting(name), intro, what],
+        button: { label: "Se planerna", url },
+        footer,
+      }),
+    };
+  }
   const subject = "Din provperiod på sitecms är slut";
   const intro = "Din kostnadsfria provperiod på sitecms är slut, och panelen är låst tills du väljer en plan.";
   const safe = "Dina hemsidor fungerar som vanligt och visar det senast sparade innehållet. Inga besökarförfrågningar går förlorade.";

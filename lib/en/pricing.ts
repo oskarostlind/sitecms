@@ -1,18 +1,22 @@
-import { PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "../billing/plans";
+import { HOBBY, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "../billing/plans";
 import type { GuideFaq } from "../guides/types";
 import { LIMITS } from "../site-facts";
-import { EN_AFTER_TRIAL, EN_LANGUAGE_NOTE, sek } from "./facts";
+import { EN_LANGUAGE_NOTE, sek } from "./facts";
 
 const [solo, studio, byra] = PLANS;
 
 export function enPricingAnswer(): string {
-  return `sitecms costs ${solo.name} ${sek(solo.monthly)} per month for ${solo.maxSites} site, ${studio.name} ${sek(studio.monthly)} for ${studio.maxSites} sites and ${byra.name} ${sek(byra.monthly)} for ${byra.maxSites} sites. No VAT is added. Annual billing costs ten months. Every feature is in every plan. The first ${TRIAL_DAYS} days are free and need no card.`;
+  return `sitecms costs ${solo.name} ${sek(solo.monthly)} per month for ${solo.maxSites} site, ${studio.name} ${sek(studio.monthly)} for ${studio.maxSites} sites and ${byra.name} ${sek(byra.monthly)} for ${byra.maxSites} sites. No VAT is added. Annual billing costs ten months. Every feature is in every plan. The first ${TRIAL_DAYS} days are free and need no card. After that, ${HOBBY.name} is free for one site where you are the only member.`;
 }
 
 export const EN_PRICING_FAQ: GuideFaq[] = [
   {
     q: "What does sitecms cost?",
     a: `${enPricingAnswer().split(". ").slice(0, 1).join("")}. That is the price per account, not per editor: the number of editors is unlimited.`,
+  },
+  {
+    q: "Is there a free tier?",
+    a: `Yes, ${HOBBY.name}. It covers one site where you are the only member, with every feature. New accounts start with the trial and then move to ${HOBBY.name} automatically. To invite a customer or a colleague, or to have more sites, you choose ${solo.name}, ${studio.name} or ${byra.name}.`,
   },
   {
     q: "Are drafts, scheduling, languages and custom roles included in every plan?",
@@ -32,7 +36,7 @@ export const EN_PRICING_FAQ: GuideFaq[] = [
   },
   {
     q: "What happens to the website if I stop paying?",
-    a: `${EN_AFTER_TRIAL} Visitors notice nothing, but nobody can change the content until the subscription is paid. Quote requests and visitor statistics keep being received.`,
+    a: `If you have one site and are its only member, the account moves to ${HOBBY.name}, which is free. Otherwise the panel is locked and nobody can change the content until the subscription is paid. The website keeps showing the content that was saved last. Quote requests and visitor statistics keep being received.`,
   },
   {
     q: "Who pays, the developer or the customer?",

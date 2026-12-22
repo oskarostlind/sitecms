@@ -5,7 +5,7 @@ import { BYTA_INDEX_MODIFIED, DOCS_PAGES, PAGES } from "@/lib/pages";
 import { EN_COMPARISONS, latestEnComparisonDate } from "@/lib/compare/en";
 import { EN_PAGES } from "@/lib/en/pages";
 import { absoluteUrl } from "@/lib/seo";
-import { DOCS_MODIFIED, LAUNCH_DATE, RELEASE_DATE } from "@/lib/site-facts";
+import { DOCS_MODIFIED, LAUNCH_DATE, PRICING_MODIFIED, RELEASE_DATE } from "@/lib/site-facts";
 
 const latest = (...dates: string[]) => dates.sort().at(-1) as string;
 const pageModified = (slug: string) => PAGES.find((p) => p.slug === slug)?.modified ?? RELEASE_DATE;
@@ -20,7 +20,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const latestPage = PAGES.map((p) => p.modified).sort().at(-1) ?? LAUNCH_DATE;
   return [
     { url: absoluteUrl("/"), lastModified: latest(LAUNCH_DATE, latestPage), changeFrequency: "monthly", priority: 1 },
-    { url: absoluteUrl("/priser"), lastModified: RELEASE_DATE, changeFrequency: "monthly", priority: 0.9 },
+    { url: absoluteUrl("/priser"), lastModified: PRICING_MODIFIED, changeFrequency: "monthly", priority: 0.9 },
     ...PAGES.filter((p) => p.slug !== "om" && p.slug !== "fakta").map((p) => ({
       url: absoluteUrl(`/${p.slug}`),
       lastModified: p.modified,
@@ -52,7 +52,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly" as const,
       priority: p.slug === "en" || p.slug === "en/features" ? 0.8 : 0.7,
     })),
-    { url: absoluteUrl("/en/pricing"), lastModified: RELEASE_DATE, changeFrequency: "monthly", priority: 0.7 },
+    { url: absoluteUrl("/en/pricing"), lastModified: PRICING_MODIFIED, changeFrequency: "monthly", priority: 0.7 },
     { url: absoluteUrl("/en/compare"), lastModified: latestEnComparisonDate(), changeFrequency: "monthly", priority: 0.7 },
     ...EN_COMPARISONS.map((c) => ({
       url: absoluteUrl(`/en/compare/${c.slug}`),

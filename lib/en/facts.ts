@@ -1,4 +1,4 @@
-import { PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "../billing/plans";
+import { HOBBY, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "../billing/plans";
 import { AUTHOR, FRAMEWORKS, LIMITS, RELEASE_FEATURES } from "../site-facts";
 
 /**
@@ -82,7 +82,7 @@ export const EN_PRICE_NOTE =
 export const EN_TRIAL = `${TRIAL_DAYS} days free, no card`;
 
 export const EN_AFTER_TRIAL =
-  "If you do not pay when the trial ends, the panel is locked so nobody can edit. The website keeps showing the content that was saved last.";
+  `When the trial ends you continue for free on ${HOBBY.name} if you have one site and are its only member, with every feature. With more sites or members you choose a plan, otherwise the panel is locked so nobody can edit. The website keeps showing the content that was saved last.`;
 
 export const EN_INCLUDED: readonly string[] = [
   "Text, images, posts, services and prices",

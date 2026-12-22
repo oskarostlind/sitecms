@@ -1,4 +1,4 @@
-import { formatKr, INCLUDED_FEATURES, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "./billing/plans";
+import { formatKr, HOBBY, INCLUDED_FEATURES, PLANS, TRIAL_DAYS, TRIAL_MAX_SITES } from "./billing/plans";
 import { COLLECTION_FIELD_TYPES, COLLECTION_LIMITS } from "./collections/types";
 import { REVISION_KEEP_COUNT, REVISION_KEEP_DAYS } from "./content/model";
 import { MAX_LOCALES } from "./i18n/locales";
@@ -34,6 +34,9 @@ export const NEXT_MIN_VERSION = "14.2";
 
 /** Datum då dokumentationen på /docs senast ändrades i sak (sitemap och /docs). */
 export const DOCS_MODIFIED = "2026-12-01";
+
+/** Datum då priserna och nivåerna senast ändrades (sitemap, /priser och /en/pricing). */
+export const PRICING_MODIFIED = "2026-12-22";
 
 /** Release 1.0: datum för texterna om de nya funktionerna. */
 export const RELEASE_DATE = "2026-12-01";
@@ -168,7 +171,7 @@ export const PRICE_NOTE =
   "Priset är hela beloppet: ingen moms tillkommer, eftersom företaget bakom sitecms inte är momsregistrerat. Årsbetalning kostar tio månader i stället för tolv.";
 
 export const AFTER_TRIAL =
-  "Betalar du inte när provperioden är slut låses panelen, så att ingen kan redigera. Sajten fortsätter visa det innehåll som sparades senast.";
+  `När provperioden är slut fortsätter du gratis på ${HOBBY.name} om du har en sajt och är ensam på den, med alla funktioner. Har du fler sajter eller medlemmar väljer du en plan, annars låses panelen så att ingen kan redigera. Sajten fortsätter visa det innehåll som sparades senast.`;
 
 /** Nyckelfakta för /fakta, llms.txt och llms-full.txt. */
 export function keyFacts(): [label: string, value: string][] {

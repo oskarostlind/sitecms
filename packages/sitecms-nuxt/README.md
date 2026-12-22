@@ -40,8 +40,10 @@ i 0.1.
 - **Ingen moms tillkommer** — priset är hela beloppet.
 - Aktuella priser och planer: <https://sitecms.se/priser>
 
-**Utan abonnemang:** när provperioden är slut och kontot som äger sajten inte har
-ett aktivt abonnemang låses panelen så att ingen kan redigera. Innehålls-API:t
+**Gratis efter provperioden:** Hobby gäller en sajt där kontot är enda medlem, med alla funktioner.
+
+**Utan abonnemang:** har kontot fler sajter eller medlemmar när provperioden är slut och
+inget aktivt abonnemang låses panelen så att ingen kan redigera. Innehålls-API:t
 fortsätter svara, så sajten visar det innehåll som sparades senast. CLI:ts `sync`
 (`sitecms-next sync`, `sitecms-astro sync`, `sitecms-nuxt sync`, `sitecms-sveltekit sync`
 eller `sitecms-js sync`) hoppar då över synken med en varning i byggloggen och avslutas

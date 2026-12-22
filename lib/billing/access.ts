@@ -1,10 +1,12 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { billingAccounts, memberships, sites, users } from "@/lib/db/schema";
+import { HOBBY } from "./plans";
 import { billingEnforced } from "./stripe";
 import {
   choosePayer,
   defaultTrialEnd,
+  hobbyOrLocked,
   resolveBillingState,
   siteBillingState,
   type BillingRow,
@@ -19,6 +21,7 @@ import {
  */
 export {
   resolveBillingState,
+  hobbyOrLocked,
   canCreateSite,
   choosePayer,
   maxSitesFor,
@@ -89,6 +92,27 @@ export async function accountTrialEnd(userId: string): Promise<Date | null> {
   return row.trialEndsAt ?? defaultTrialEnd(row.createdAt);
 }
 
+/**
+ * Andra medlemmar än den betalansvarige på sajterna hen betalar för, per
+ * betalansvarig (Hobby kräver noll). Admin-konton räknas inte: supporten ska
+ * kunna hjälpa till utan att låsa sajten.
+ */
+export async function otherMembersByPayer(payers: Map<string, string | null>): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const siteIds = [...payers.entries()].filter(([, payer]) => payer).map(([siteId]) => siteId);
+  if (siteIds.length === 0) return out;
+  const rows = await db
+    .select({ siteId: memberships.siteId, userId: memberships.userId })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(and(inArray(memberships.siteId, siteIds), ne(users.role, "admin")));
+  for (const r of rows) {
+    const payer = payers.get(r.siteId);
+    if (payer && payer !== r.userId) out.set(payer, (out.get(payer) ?? 0) + 1);
+  }
+  return out;
+}
+
 /** Owner-medlemmar (med roll och när de blev ägare) för en mängd sajter. */
 async function ownersBySite(siteIds: string[]): Promise<Map<string, OwnerCandidate[]>> {
   const map = new Map<string, OwnerCandidate[]>();
@@ -155,15 +179,14 @@ export async function countPayerSites(userId: string): Promise<number> {
   return (await payerSiteIds(userId)).length;
 }
 
-/** Antal betalansvariga sajter för flera konton på en gång. */
-async function payerSiteCounts(userIds: string[]): Promise<Map<string, number>> {
+/** Alla sajter kontona äger, med betalansvarig. */
+async function payersForOwners(userIds: string[]): Promise<Map<string, string | null>> {
   if (userIds.length === 0) return new Map();
   const owned = await db
     .select({ siteId: memberships.siteId })
     .from(memberships)
     .where(and(inArray(memberships.userId, userIds), eq(memberships.role, "owner")));
-  const payers = await payersForSites([...new Set(owned.map((r) => r.siteId))]);
-  return countByPayer(payers);
+  return payersForSites([...new Set(owned.map((r) => r.siteId))]);
 }
 
 /**
@@ -181,7 +204,10 @@ export async function getBillingState(userId: string, now: Date = new Date(), si
   if (!row) return { kind: "locked", reason: "trial_ended" };
   if (row.role === "admin") return { kind: "exempt" };
   const count = siteCount ?? (await countPayerSites(userId));
-  return resolveBillingState(row.account ? toBillingRow(row.account) : null, row.createdAt, now, count);
+  const state = resolveBillingState(row.account ? toBillingRow(row.account) : null, row.createdAt, now, count);
+  if (state.kind !== "locked" || state.reason === "over_limit" || count > HOBBY.maxSites) return state;
+  const others = await otherMembersByPayer(new Map((await payerSiteIds(userId)).map((id) => [id, userId])));
+  return hobbyOrLocked(state, count, others.get(userId) ?? 0);
 }
 
 /**
@@ -247,13 +273,15 @@ export async function lockedSites(siteIds: string[], now: Date = new Date()): Pr
   const payers = await payersForSites(siteIds);
   const payerIds = [...new Set([...payers.values()].filter((p): p is string => Boolean(p)))];
   if (payerIds.length === 0) return [];
-  const [rows, counts, dates] = await Promise.all([
+  const allPayers = await payersForOwners(payerIds);
+  const counts = countByPayer(allPayers);
+  const [rows, others, dates] = await Promise.all([
     db
       .select({ userId: users.id, createdAt: users.createdAt, role: users.role, account: billingAccounts })
       .from(users)
       .leftJoin(billingAccounts, eq(billingAccounts.userId, users.id))
       .where(inArray(users.id, payerIds)),
-    payerSiteCounts(payerIds),
+    otherMembersByPayer(allPayers),
     siteTrialDates(payers),
   ]);
   const payerStates = new Map<string, BillingState>();
@@ -262,7 +290,11 @@ export async function lockedSites(siteIds: string[], now: Date = new Date()): Pr
       r.userId,
       r.role === "admin"
         ? { kind: "exempt" }
-        : resolveBillingState(r.account ? toBillingRow(r.account) : null, r.createdAt, now, counts.get(r.userId) ?? 0),
+        : hobbyOrLocked(
+            resolveBillingState(r.account ? toBillingRow(r.account) : null, r.createdAt, now, counts.get(r.userId) ?? 0),
+            counts.get(r.userId) ?? 0,
+            others.get(r.userId) ?? 0,
+          ),
     );
   }
   const out: LockedSite[] = [];

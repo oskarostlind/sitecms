@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { billingAccounts, users } from "@/lib/db/schema";
 import { sendMail } from "@/lib/mail";
 import { trialEndedEmail, trialEndingEmail } from "@/lib/emails";
-import { allSitePayers, ensureBillingAccount } from "./access";
+import { allSitePayers, ensureBillingAccount, getBillingState } from "./access";
 import { billingEnforced } from "./stripe";
 import { daysLeft, trialMailDue } from "./rules";
 
@@ -57,7 +57,7 @@ export async function sendTrialMails(baseUrl: string, now: Date = new Date()): P
     const mail =
       due === "reminder"
         ? trialEndingEmail({ name, endsAt: account.trialEndsAt, daysLeft: daysLeft(account.trialEndsAt, now), url })
-        : trialEndedEmail({ name, url });
+        : trialEndedEmail({ name, url, hobby: (await getBillingState(account.userId, now)).kind === "free" });
     const result = await sendMail({ to: email, ...mail });
     if (result.ok) {
       if (due === "reminder") summary.reminders += 1;
