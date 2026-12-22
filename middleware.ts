@@ -7,6 +7,7 @@ import {
   computeAttribution,
   encodeAttribution,
 } from "./lib/attribution";
+import { isUiLang, UI_LANG_COOKIE, UI_LANG_MAX_AGE } from "./lib/ui-lang";
 import { NOT_FOUND_LANG_HEADER, notFoundLangForPath } from "./lib/not-found-lang";
 
 /**
@@ -54,12 +55,35 @@ function stripLegacySecrets(url: URL): Response | null {
   return res;
 }
 
+/**
+ * ?lang=en från de engelska sidorna: sparar panelens språk i en kaka och tar bort
+ * parametern. Bara på kontosidorna och i panelen, så att publika adresser inte ändras.
+ */
+function applyUiLang(url: URL): Response | null {
+  const lang = url.searchParams.get("lang");
+  if (!isUiLang(lang) || !/^\/(admin|login|signup|forgot|reset|invite|verify)(\/|$)/.test(url.pathname)) return null;
+  const clean = new URL(url);
+  clean.searchParams.delete("lang");
+  const res = NextResponse.redirect(clean, 303);
+  res.cookies.set(UI_LANG_COOKIE, lang, {
+    maxAge: UI_LANG_MAX_AGE,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: url.protocol === "https:",
+    path: "/",
+  });
+  return res;
+}
+
 export default auth((req) => {
   const stripped = stripLegacySecrets(req.nextUrl);
   if (stripped) return stripped;
 
   const redirectToCanonical = canonicalRedirect(req.nextUrl);
   if (redirectToCanonical) return redirectToCanonical;
+
+  const withLang = applyUiLang(req.nextUrl);
+  if (withLang) return withLang;
 
   const isLoggedIn = !!req.auth?.user;
   const { pathname, search } = req.nextUrl;

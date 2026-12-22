@@ -8,6 +8,8 @@ import { countPayerSites, getBillingState, lockedSites, TRIAL_BANNER_DAYS } from
 import { getPlan } from "@/lib/billing/plans";
 import { billingEnforced } from "@/lib/billing/stripe";
 import { listCollectionNav } from "@/lib/collections/queries";
+import { getUiLang } from "@/lib/ui-lang-server";
+import { UiLangProvider } from "@/components/ui";
 
 export const metadata: Metadata = {
   title: "Panel",
@@ -65,9 +67,14 @@ export default async function AdminLayout({
     getCustomRoleNav(user),
   ]);
   const siteIds = sites.map((s) => s.id);
-  const [billing, collectionNav] = await Promise.all([loadBilling(user, siteIds), listCollectionNav(siteIds)]);
+  const [billing, collectionNav, lang] = await Promise.all([
+    loadBilling(user, siteIds),
+    listCollectionNav(siteIds),
+    getUiLang(),
+  ]);
 
   return (
+    <UiLangProvider lang={lang}>
     <AdminShell
       user={user}
       sites={sites}
@@ -79,5 +86,6 @@ export default async function AdminLayout({
     >
       {children}
     </AdminShell>
+    </UiLangProvider>
   );
 }

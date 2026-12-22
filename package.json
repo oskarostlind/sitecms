@@ -38,6 +38,7 @@
     "test:not-found": "tsx scripts/not-found-lang-test.ts",
     "stripe:setup": "tsx scripts/stripe-setup.ts",
     "e2e": "node e2e/run.mjs",
+    "test:ui-lang": "tsx scripts/check-ui-lang.ts",
     "test:templates": "node e2e/templates.mjs"
   },
   "dependencies": {

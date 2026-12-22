@@ -24,6 +24,8 @@ export { Checkbox, type CheckboxProps } from "./Checkbox";
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
 export { Field, fieldIds, type FieldProps } from "./Field";
 export { Input, type InputProps } from "./Input";
+export { LanguageSwitch } from "./LanguageSwitch";
+export { UiLangProvider, useT } from "./UiLang";
 export { Kbd } from "./Kbd";
 export { Logo, LogoMark, type LogoProps } from "./Logo";
 export { PageHeader, type Breadcrumb, type PageHeaderProps } from "./PageHeader";
