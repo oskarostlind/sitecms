@@ -37,7 +37,8 @@
     "test:openapi": "node scripts/openapi.mjs --check && tsx scripts/openapi-test.ts",
     "test:not-found": "tsx scripts/not-found-lang-test.ts",
     "stripe:setup": "tsx scripts/stripe-setup.ts",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs",
+    "test:templates": "node e2e/templates.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
