@@ -851,7 +851,7 @@ const spec = {
     summary: "Content API for sites connected to sitecms, a Swedish headless CMS run as a service.",
     description:
       "sitecms är ett svenskt headless CMS där företagare redigerar texter, bilder, nyheter, tjänster och priser på sin hemsida själva, och där utvecklaren kopplar sajten med ett npm-paket för Next.js, Astro, Nuxt, SvelteKit eller ren JavaScript.\n\n" +
-      "This is the key-based API the npm packages use. The site is identified by the `x-api-key` header. Only published content is returned. All responses are JSON (except `events`, which answers 204) with `Cache-Control: private, no-store`; cache on your side. Error messages are in Swedish. The editing panel is in Swedish. sitecms is a hosted service and cannot be self-hosted.\n\n" +
+      "This is the key-based API the npm packages use. The site is identified by the `x-api-key` header. Only published content is returned. All responses are JSON (except `events`, which answers 204) with `Cache-Control: private, no-store`; cache on your side. Error messages are in Swedish. The editing panel is in Swedish and English. sitecms is a hosted service and cannot be self-hosted.\n\n" +
       "Documentation: https://sitecms.se/docs (Swedish). For AI assistants: https://sitecms.se/llms.txt",
     contact: { name: "sitecms", url: "https://sitecms.se", email: "info@oskarostlind.se" },
   },

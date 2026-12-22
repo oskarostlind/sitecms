@@ -3,7 +3,7 @@
 En liten sajt med startsida och inlägg som du redigerar i [sitecms](https://sitecms.se). Gratis för en sajt
 så länge du är den enda medlemmen.
 
-*A small Astro starter where the content is edited in sitecms, a hosted headless CMS. The panel is in Swedish.*
+*A small Astro starter where the content is edited in sitecms, a hosted headless CMS. The panel is in Swedish or English.*
 
 ## Kom igång
 

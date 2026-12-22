@@ -11,7 +11,7 @@ const page: ContentPage = {
   answer:
     "För ett litet företag finns tre vägar: en hemsidebyggare som Squarespace där allt ingår, WordPress om du vill ha ett färdigt sajtsystem med många tillägg, eller ett CMS kopplat till en skräddarsydd sajt, till exempel sitecms för sajter byggda i Next.js, Astro, Nuxt eller SvelteKit. Rätt väg beror på om du redan har en sajt och vem som ska ändra den.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   sections: [
     {
       id: "tre-vagar",
@@ -101,7 +101,7 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: "Panelen i sitecms är på svenska. Det sitecms inte har är en sidbyggare där du flyttar block fritt, e-handel och tillägg som bokningssystem. Behöver du det passar en hemsidebyggare eller WordPress bättre.",
+          text: "Panelen i sitecms finns på svenska och engelska, supporten på svenska. Det sitecms inte har är en sidbyggare där du flyttar block fritt, e-handel och tillägg som bokningssystem. Behöver du det passar en hemsidebyggare eller WordPress bättre.",
         },
       ],
     },

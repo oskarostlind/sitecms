@@ -38,7 +38,8 @@ export async function run(t) {
     "select description as v from site_roles", "select detail as v from audit_logs", "select title as v from seo_meta", "select description as v from seo_meta",
     "select label as v from collections",
   ]) for (const row of await t.sql(sql).catch(() => [])) if (row.v) content.add(String(row.v).trim());
-  const isContent = (text) => [...content].some((v) => v.length > 2 && text.includes(v));
+  // Fältnamn ur kundens sitecms.config, t.ex. "Namn in Swedish".
+  const isContent = (text) => / in Swedish$/.test(text) || [...content].some((v) => v.length > 2 && text.includes(v));
 
   const visit = async (path, target = page) => {
     await target.goto(`${t.panelUrl}${path}`, { waitUntil: "networkidle" });
@@ -79,7 +80,7 @@ export async function run(t) {
         }
       }
       for (const code of ["locked", "forbidden", "missing", "hobby-solo"]) await visit(`${base}/medlemmar?error=${code}`);
-      t.assert(findings.size === 0, `svenska texter kvar:\n${[...findings].map(([p, v]) => `${p}\n   ${v.join("\n   ")}`).join("\n")}`);
+      t.assert(findings.size === 0, `svenska texter kvar: ${JSON.stringify([...findings])}`);
     });
 
     await t.step("kontosidorna finns på engelska, och ?lang=sv byter tillbaka", async () => {

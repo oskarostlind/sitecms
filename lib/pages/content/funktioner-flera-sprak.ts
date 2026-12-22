@@ -12,7 +12,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Ja. Ägaren lägger till upp till ${LIMITS.locales} språk per sajt under Inställningar. Kunden översätter texterna fält för fält med standardspråkets text bredvid, och kundsajten hämtar ett språk med parametern ?locale=. Saknas en översättning används standardspråkets text. Språkväljare, adresser och hreflang på kundsajten bygger utvecklaren själv.`,
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "lagga-till",
@@ -134,7 +134,7 @@ const posts = await getPosts({ locale: "en" });`,
             "**Ingen routing på kundsajten.** sitecms lämnar ut innehållet per språk. Adresser per språk, språkväljaren och hreflang är utvecklarens ansvar.",
             "**Etiketterna i valfält översätts inte.** Ett fält av typen val (select) har samma värde på alla språk. Kundsajten kan översätta etiketten själv, eftersom värdet är stabilt.",
             "**Inga olika adresser per språk för inlägg och poster.** Adressen (slug) delas mellan språken.",
-            "**Panelen är bara på svenska.** Den som översätter till engelska arbetar i en svensk panel.",
+            "**Panelen finns bara på svenska och engelska.** Den som översätter till ett tredje språk arbetar i en panel på ett av de två.",
             "**Behörighet per språk finns inte.** Den som får redigera en sida får redigera den på alla språk.",
           ],
         },

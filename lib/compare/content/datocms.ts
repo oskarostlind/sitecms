@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "DatoCMS eller sitecms för en Next.js-sajt? Prismodell med tillägg och användning, GraphQL, språk och förhandsvisning, och när DatoCMS passar bättre.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj DatoCMS om du vill ha ett flexibelt headless CMS med GraphQL och egna modeller, och är beredd att bygga hämtning och förhandsvisning själv. Välj sitecms om du vill ha en färdig panel för texter, bilder, nyheter, priser och enklare egna innehållstyper på en liten sajt, med fast pris per sajt. DatoCMS är byggsten, sitecms är färdig lösning.",

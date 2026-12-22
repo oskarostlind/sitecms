@@ -194,7 +194,7 @@ export function keyFacts(): [label: string, value: string][] {
     ],
     [
       "Vad det inte gör",
-      "Ingen hemsidebyggare och ingen sidbyggare med dra och släpp. Inget e-handelssystem. Inget GraphQL-API och inga relationer mellan innehållstyper. Panelen finns bara på svenska. Fungerar inte för WordPress, Wix eller Squarespace. Erbjuds som tjänst och går inte att köra på egen server.",
+      "Ingen hemsidebyggare och ingen sidbyggare med dra och släpp. Inget e-handelssystem. Inget GraphQL-API och inga relationer mellan innehållstyper. Supporten finns bara på svenska. Fungerar inte för WordPress, Wix eller Squarespace. Erbjuds som tjänst och går inte att köra på egen server.",
     ],
     ["Byggt av", `${AUTHOR.name}, ${AUTHOR.place}.`],
     ["Kontakt", AUTHOR.email],

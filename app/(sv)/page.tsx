@@ -388,7 +388,7 @@ const LANDING_FAQ = [
   },
   {
     q: "Stöder sitecms flera språk?",
-    a: `Ja, upp till ${LIMITS.locales} språk per sajt. Texter översätts fält för fält i panelen, och API:t lämnar ut ett språk med ?locale= och faller tillbaka på standardspråket där en översättning saknas. Panelen finns bara på svenska, och hur sajten väljer språk i adressen avgör utvecklaren.`,
+    a: `Ja, upp till ${LIMITS.locales} språk per sajt. Texter översätts fält för fält i panelen, och API:t lämnar ut ett språk med ?locale= och faller tillbaka på standardspråket där en översättning saknas. Panelen finns på svenska och engelska, och hur sajten väljer språk i adressen avgör utvecklaren.`,
   },
   {
     q: "Går sitecms att köra på egen server?",

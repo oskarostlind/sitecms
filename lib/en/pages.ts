@@ -43,7 +43,7 @@ import {
 
 const cta = {
   title: "Try it on a real site",
-  text: `${TRIAL_DAYS} days, every feature and no card. Connect a site with one command and invite the customer. The panel is in Swedish.`,
+  text: `${TRIAL_DAYS} days, every feature and no card. Connect a site with one command and invite the customer. The panel is in Swedish or English.`,
   primary: { href: "/signup?lang=en", label: `Try free for ${TRIAL_DAYS} days` },
   secondary: { href: "/en/pricing", label: "See pricing" },
 };
@@ -73,9 +73,9 @@ export const EN_HOME: ContentPage = {
     "sitecms lets small businesses edit text, images and prices on their own site. One command connects Next.js, Astro, Nuxt, SvelteKit or JavaScript. 30 days free.",
   eyebrow: "sitecms in English",
   schema: "WebPage",
-  answer: `sitecms is a Swedish headless CMS for small business websites. The developer connects the site with one command and an npm package for ${enFrameworkList()}, and the customer edits text, images, news, services and prices in a panel. It costs from ${sek(solo.monthly)} per month, with ${TRIAL_DAYS} days free and no card. The panel and support are in Swedish.`,
+  answer: `sitecms is a Swedish headless CMS for small business websites. The developer connects the site with one command and an npm package for ${enFrameworkList()}, and the customer edits text, images, news, services and prices in a panel. It costs from ${sek(solo.monthly)} per month, with ${TRIAL_DAYS} days free and no card. The panel is in Swedish or English, support in Swedish.`,
   published: "2026-11-30",
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "what-it-is",
@@ -107,7 +107,7 @@ export const EN_HOME: ContentPage = {
         },
         {
           type: "p",
-          text: "If you are building for a non-Swedish audience, check that a Swedish-only panel works for your customers. If it does not, [Sanity](/en/compare/sanity) or [Payload](/en/compare/payload) are better fits.",
+          text: "Support is in Swedish only. If you or your customers need support in English, sitecms is not the right choice.",
         },
       ],
     },
@@ -179,7 +179,7 @@ export const EN_HOME: ContentPage = {
     { q: "What is sitecms?", a: EN_ENTITY_DESCRIPTION },
     {
       q: "Is there an English interface?",
-      a: `No. The editing panel, the emails and support are in Swedish. This site has an English integration guide, feature pages, a page per framework and ${comparisonsPhrase()}; the full documentation and the guides are in Swedish. The npm packages and the API are language-neutral.`,
+      a: `Yes. The panel, sign-up, login and account emails are in Swedish and English. Support is in Swedish. This site has an English integration guide, feature pages, a page per framework and ${comparisonsPhrase()}; the full documentation and the guides are in Swedish. The npm packages and the API are language-neutral.`,
     },
     {
       q: "What does sitecms cost?",
@@ -193,7 +193,7 @@ export const EN_HOME: ContentPage = {
     },
     {
       q: "Does it support multiple languages?",
-      a: `Yes, as content. A site can have up to ${LIMITS.locales} languages, and the customer translates text field by field in the panel. The API returns one language at a time with \`?locale=\` and falls back to the default language where a translation is missing. The panel itself stays in Swedish, and routing and hreflang tags on the customer's site are the developer's job.`,
+      a: `Yes, as content. A site can have up to ${LIMITS.locales} languages, and the customer translates text field by field in the panel. The API returns one language at a time with \`?locale=\` and falls back to the default language where a translation is missing. The panel itself is available in Swedish and English only, and routing and hreflang tags on the customer's site are the developer's job.`,
     },
     {
       q: "Are there drafts?",
@@ -227,12 +227,12 @@ export const EN_WHAT_IS: ContentPage = {
   title: "What is sitecms? Key facts, pricing and limits",
   h1: "What is sitecms? Key facts in one table",
   description:
-    "Key facts about sitecms: what it is, who it is for, pricing in SEK, frameworks, features and limits, what it does not do, and that the panel is in Swedish.",
+    "Key facts about sitecms: what it is, who it is for, pricing in SEK, frameworks, features and limits, what it does not do, and which languages the panel has.",
   eyebrow: "Key facts",
   schema: "WebPage",
-  answer: `sitecms is a Swedish headless CMS for small business websites, connected with an npm package for ${enFrameworkList()}. It costs ${PLANS.map((p) => `${sek(p.monthly)} per month for ${p.maxSites} ${p.maxSites === 1 ? "site" : "sites"}`).join(", ")}, with no VAT added. The first ${TRIAL_DAYS} days are free without a card. The panel and support are in Swedish.`,
+  answer: `sitecms is a Swedish headless CMS for small business websites, connected with an npm package for ${enFrameworkList()}. It costs ${PLANS.map((p) => `${sek(p.monthly)} per month for ${p.maxSites} ${p.maxSites === 1 ? "site" : "sites"}`).join(", ")}, with no VAT added. The first ${TRIAL_DAYS} days are free without a card. The panel is in Swedish or English, support in Swedish.`,
   published: "2026-11-30",
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "key-facts",
@@ -291,7 +291,7 @@ export const EN_WHAT_IS: ContentPage = {
         { type: "p", text: EN_LANGUAGE_NOTE },
         {
           type: "p",
-          text: `This English section covers the product, pricing, an integration guide, a page per framework and ${comparisonsPhrase()}. The full documentation at /docs, the guides, the sign-up and the panel are in Swedish. The npm packages, the REST API and the documentation work the same regardless of language. Do not confuse this with the multiple-language feature: a site can serve up to ${LIMITS.locales} languages to its visitors, but the panel the customer edits in is Swedish.`,
+          text: `This English section covers the product, pricing, an integration guide, a page per framework and ${comparisonsPhrase()}. The full documentation at /docs, the guides and support are in Swedish. The sign-up and the panel are in Swedish or English. The npm packages, the REST API and the documentation work the same regardless of language. Do not confuse this with the multiple-language feature: a site can serve up to ${LIMITS.locales} languages to its visitors, while the panel the customer edits in has two: Swedish and English.`,
         },
       ],
     },
@@ -303,7 +303,7 @@ export const EN_WHAT_IS: ContentPage = {
       a: `${enPlanSummary()}. ${EN_PRICE_NOTE}`,
     },
     { q: "Is there a free trial?", a: `Yes, ${TRIAL_DAYS} days without entering a card.` },
-    { q: "Is the panel in English?", a: `No, it is in Swedish only today. Websites built with sitecms can still have content in up to ${LIMITS.locales} languages.` },
+    { q: "Is the panel in English?", a: `Yes. Swedish is the default and each user can pick English. Websites built with sitecms can still have content in up to ${LIMITS.locales} languages.` },
   ],
   related: [
     { href: "/en", label: "sitecms in English" },
@@ -328,7 +328,7 @@ export const EN_DOCS: ContentPage = {
   schema: "Article",
   answer: `Run the init command for your framework in the project root (for example \`${INIT_COMMAND}\`), paste in the API key from the panel, declare editable fields in \`sitecms.config.ts\` and read them on the server with \`getContent()\`. There are packages for Next.js, Astro, Nuxt, SvelteKit and plain JavaScript. The only environment variable is \`CMS_API_KEY\`. Saving in the panel (or publishing, if the site has draft mode) refreshes the site within seconds.`,
   published: "2026-11-30",
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "packages",
@@ -356,7 +356,7 @@ export const EN_DOCS: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: "Create an account and a site in the panel (the panel is in Swedish), copy the API key, and run this in the project root, where `package.json` is:",
+          text: "Create an account and a site in the panel, copy the API key, and run this in the project root, where `package.json` is:",
         },
         { type: "code", lang: "bash", code: INIT_COMMAND },
         {
@@ -366,7 +366,7 @@ export const EN_DOCS: ContentPage = {
         {
           type: "tip",
           title: "About the snippets",
-          text: "The code on this page is the same code as in the Swedish documentation. Field labels, help texts and comments inside the snippets are in Swedish because that is what the customer sees in the panel. Replace them with your own.",
+          text: "The code on this page is the same code as in the Swedish documentation. Field labels, help texts and comments inside the snippets are in Swedish because the example is written for a Swedish editor. Replace them with your own.",
         },
       ],
     },
@@ -714,7 +714,7 @@ const cms = createSitecms({ locale: "en" }); // or for every call`,
         {
           type: "warning",
           title: "Routing and hreflang are yours",
-          text: "sitecms delivers the content per language. The language switcher, the URL structure (`/en/...`) and the hreflang tags on the customer's site are built by the developer. The panel stays in Swedish.",
+          text: "sitecms delivers the content per language. The language switcher, the URL structure (`/en/...`) and the hreflang tags on the customer's site are built by the developer. The panel's own language is separate: Swedish or English.",
         },
       ],
     },
@@ -816,9 +816,9 @@ export const EN_FEATURES: ContentPage = {
     "The sitecms features and their limits: drafts and publishing, scheduling, version history, up to 10 languages, custom content types, custom roles, frameworks.",
   eyebrow: "Features",
   schema: "WebPage",
-  answer: `sitecms lets the business owner edit texts, images, posts, services and SEO on their own website. Release 1.0 adds drafts and publishing, scheduled publishing, version history, up to ${LIMITS.locales} languages per site, custom content types, custom roles and packages for five frameworks. Every feature is in every plan, and the panel is in Swedish.`,
+  answer: `sitecms lets the business owner edit texts, images, posts, services and SEO on their own website. Release 1.0 adds drafts and publishing, scheduled publishing, version history, up to ${LIMITS.locales} languages per site, custom content types, custom roles and packages for five frameworks. Every feature is in every plan, and the panel is in Swedish or English.`,
   published: "2026-12-01",
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "overview",
@@ -841,7 +841,7 @@ export const EN_FEATURES: ContentPage = {
         {
           type: "tip",
           title: "Read this first",
-          text: "The panel is in Swedish. \"Multiple languages\" means that the content of the customer's website can be translated. It does not mean that the panel has an English interface.",
+          text: "The panel is in Swedish or English. \"Multiple languages\" means that the content of the customer's website can be translated. It is separate from the language of the panel.",
         },
       ],
     },
@@ -941,7 +941,7 @@ export const EN_FEATURES: ContentPage = {
         {
           type: "warning",
           title: "What is up to the developer",
-          text: "Routing, the language switcher and hreflang tags on the customer's site are built by the developer. sitecms delivers the content. The panel the customer edits in stays Swedish.",
+          text: "Routing, the language switcher and hreflang tags on the customer's site are built by the developer. sitecms delivers the content. The panel the customer edits in is in Swedish or English.",
         },
       ],
     },
@@ -1026,7 +1026,7 @@ export const EN_FEATURES: ContentPage = {
     { q: "Do the new features cost extra?", a: "No. Every feature is in every plan. The plans differ only in the number of sites." },
     {
       q: "Does sitecms support multiple languages?",
-      a: `Yes. A site can have up to ${LIMITS.locales} languages, translated field by field in the panel and fetched with \`?locale=\`. The panel itself is only in Swedish, and routing and hreflang on the customer's site are the developer's job.`,
+      a: `Yes. A site can have up to ${LIMITS.locales} languages, translated field by field in the panel and fetched with \`?locale=\`. The panel itself is only in Swedish and English, and routing and hreflang on the customer's site are the developer's job.`,
     },
     {
       q: "Are there drafts?",
@@ -1050,7 +1050,7 @@ export const EN_FEATURES: ContentPage = {
     },
     {
       q: "Is there an English interface?",
-      a: "No. The panel, the emails and support are in Swedish.",
+      a: "Yes. The panel, sign-up, login and account emails are in Swedish and English. Support is in Swedish.",
     },
   ],
   related: [
@@ -1074,7 +1074,7 @@ export const EN_FRAMEWORKS: ContentPage = {
   schema: "Article",
   answer: `sitecms has one npm package per framework: ${FRAMEWORKS.map((f) => `${f.pkg} for ${f.key === "js" ? "plain JavaScript" : EN_FRAMEWORK_NAMES[f.key]}`).join(", ")}. Each package is a typed client that is set up with one command, for example \`npx sitecms-astro init\`, and the environment variable CMS_API_KEY. All of them are MIT-licensed.`,
   published: "2026-12-01",
-  modified: RELEASE_DATE,
+  modified: "2026-12-22",
   sections: [
     {
       id: "packages",
@@ -1245,7 +1245,7 @@ console.log(text(content, "home", "hero.title"));`,
         {
           type: "ul",
           items: [
-            "The panel is in Swedish whichever framework you use.",
+            "The panel is in Swedish or English whichever framework you use. Support is in Swedish.",
             "Routing, language switcher and hreflang tags on the customer's site are the developer's job, for every framework.",
             `Current versions: ${FRAMEWORKS.map((f) => `${f.pkg} ${f.version}`).join(", ")}. Four of the five are at 0.1, so expect changes.`,
             "sitecms is offered as a hosted service and cannot be run on your own server.",

@@ -8,7 +8,7 @@ connects the site with one npm package: `sitecms-next` (Next.js 14.2 or later),
 (SvelteKit 2 or 3 with Svelte 5) or the framework-agnostic core `sitecms-js`, each a typed
 client plus a one-command setup with live preview. Drafts, scheduled publishing,
 version history, multiple languages, custom content types and custom roles are
-included in every plan. The admin panel and support are in
+included in every plan. The admin panel is in Swedish and English, support is in
 Swedish, and prices are in SEK. There are 30 days free without a card. More at
 [sitecms.se](https://sitecms.se).
 

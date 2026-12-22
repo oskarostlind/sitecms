@@ -16,7 +16,7 @@ const page: ContentPage = {
   schema: "WebPage",
   answer: `sitecms passar småföretag vars hemsida är byggd i kod och där ägaren vill ändra innehållet själv: byggföretag och hantverkare som byter tjänster och bilder, redovisningsbyråer med medarbetare, frisörer med prislistor och restauranger med meny och öppettider. Varje branschsida visar typiska ändringar, förslag på fält och vad sitecms inte gör.`,
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   sections: [
     {
       id: "gemensamt",
@@ -65,7 +65,7 @@ const page: ContentPage = {
             "När du vill bygga sidor själv med dra och släpp. Då passar en hemsidebyggare bättre, se [CMS eller hemsidebyggare](/guider/cms-eller-hemsidebyggare).",
             "När sajten är en webbutik. sitecms är inget e-handelssystem.",
             "När sajten redan körs i WordPress, Wix eller Squarespace.",
-            "När panelen måste finnas på något annat språk än svenska.",
+            "När panelen måste finnas på något annat språk än svenska eller engelska.",
           ],
         },
       ],

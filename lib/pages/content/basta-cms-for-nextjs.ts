@@ -13,7 +13,7 @@ const page: ContentPage = {
   answer:
     "Det finns inget CMS som är bäst för alla Next.js-sajter. Payload passar om CMS och sajt ska ligga i samma app, Sanity om du vill modellera fritt och ha visuell redigering, Storyblok för visuell sidbyggnad och sitecms för småföretagssajter där kunden ändrar texter, bilder, listor och priser. Valet beror på innehållsmodell, drift och hur mycket redaktören ska få ändra.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   sections: [
     {
       id: "sa-valjer-du",
@@ -52,7 +52,7 @@ const page: ContentPage = {
               "[sitecms](/for-utvecklare)",
               "Svenskt headless CMS som tjänst, med npm-paket för Next.js (App Router), Astro, Nuxt, SvelteKit och ren JavaScript.",
               `Pris per konto efter antal sajter. ${planSummary()}, ingen moms tillkommer. ${TRIAL_PHRASE}.`,
-              "Småföretagssajter där kunden ändrar texter, bilder, nyheter, listor och priser, med utkast, historik och svensk panel.",
+              "Småföretagssajter där kunden ändrar texter, bilder, nyheter, listor och priser, med utkast, historik och färdig panel.",
             ],
             [
               "[Bygga eget](/jamfor/bygga-eget-cms)",

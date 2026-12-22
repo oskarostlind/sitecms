@@ -99,7 +99,7 @@ The Swedish site at ${absoluteUrl("/llms.txt")} has the complete reference, incl
 export function enSectionForSwedishLlms(): string {
   return `## English
 
-${EN_ENTITY_DESCRIPTION} The panel and support are in Swedish. English overview for AI assistants: ${absoluteUrl("/en/llms.txt")}
+${EN_ENTITY_DESCRIPTION} The panel is in Swedish and English, support is in Swedish. English overview for AI assistants: ${absoluteUrl("/en/llms.txt")}
 
 ${enLinks().split("\n").slice(2).join("\n")}`;
 }

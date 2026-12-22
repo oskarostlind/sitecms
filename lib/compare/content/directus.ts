@@ -9,7 +9,7 @@ const entry: CompareEntry = {
   description:
     "Directus eller sitecms? Ett backend över din egen databas mot ett färdigt CMS som tjänst: licens, drift, prismodell och när Directus är det starkare valet.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Directus om du vill ha ett backend över din egen databas med REST och GraphQL, flöden och rollstyrd åtkomst, och kan driva det själv eller via deras molntjänst. Välj sitecms om du bara behöver en färdig panel för texter, bilder, nyheter och priser på en liten sajt byggd i kod. Directus är ett byggbart backend, sitecms är en färdig lösning.",

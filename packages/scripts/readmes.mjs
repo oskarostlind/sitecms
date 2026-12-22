@@ -36,7 +36,7 @@ export function billingFacts(text = readFileSync(join(REPO, "lib/billing/plans.t
     if (!m) throw new Error(`Hittar inte ${name} i lib/billing/plans.ts`);
     return Number(m[1]);
   };
-  const plans = [...text.matchAll(/plan\("([a-z]+)",\s*"([^"]+)",\s*"[^"]*",\s*(\d+),\s*(\d+)/g)].map((m) => ({
+  const plans = [...text.matchAll(/plan\("([a-z]+)",\s*"([^"]+)",\s*(?:"[^"]*"|tx\("[^"]*",\s*"[^"]*"\)),\s*(\d+),\s*(\d+)/g)].map((m) => ({
     id: m[1],
     name: m[2],
     maxSites: Number(m[3]),
@@ -60,7 +60,7 @@ export function introBlock(facts = billingFacts(), entity = entityDescription())
     "(SvelteKit 2 or 3 with Svelte 5) or the framework-agnostic core `sitecms-js`, each a typed",
     "client plus a one-command setup with live preview. Drafts, scheduled publishing,",
     "version history, multiple languages, custom content types and custom roles are",
-    "included in every plan. The admin panel and support are in",
+    "included in every plan. The admin panel is in Swedish and English, support is in",
     `Swedish, and prices are in SEK. There are ${facts.trialDays} days free without a card. More at`,
     "[sitecms.se](https://sitecms.se).",
     "",

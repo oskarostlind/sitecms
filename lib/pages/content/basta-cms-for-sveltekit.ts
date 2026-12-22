@@ -21,9 +21,9 @@ const page: ContentPage = {
   schema: "Article",
   pair: { sv: "/basta-cms-for-sveltekit", en: "/en/sveltekit-cms" },
   answer:
-    "Det finns inget CMS som är bäst för alla SvelteKit-sajter. Markdown i repot räcker när utvecklaren skriver själv, och Decap passar när innehållet ska ligga i Git. Sanity och Storyblok har egna Svelte-paket för fri modellering och visuell redigering, och sitecms passar när en småföretagare ska ändra texter, bilder och priser i en svensk panel.",
+    "Det finns inget CMS som är bäst för alla SvelteKit-sajter. Markdown i repot räcker när utvecklaren skriver själv, och Decap passar när innehållet ska ligga i Git. Sanity och Storyblok har egna Svelte-paket för fri modellering och visuell redigering, och sitecms passar när en småföretagare ska ändra texter, bilder och priser i en färdig panel.",
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   sections: [
     {
       id: "sa-valjer-du",
@@ -91,7 +91,7 @@ const page: ContentPage = {
             [
               "[sitecms](/for-utvecklare)",
               `Paketet \`${kit.pkg}\` (${kit.requires}). \`${kit.init}\` skapar endpoints, \`hooks.server.ts\` och \`sitecms.config.ts\`. Innehållet hämtas med \`sitecms(event)\`.`,
-              "Hos sitecms (tjänst med svensk panel)",
+              "Hos sitecms (tjänst med färdig panel)",
               "Småföretagssajter där kunden ändrar texter, bilder, nyheter, listor och priser, med utkast, historik och flera språk.",
             ],
           ],
@@ -128,7 +128,7 @@ const page: ContentPage = {
       blocks: [
         {
           type: "p",
-          text: `sitecms passar en SvelteKit-sajt för ett litet eller medelstort företag där kunden ska ändra innehåll i en svensk panel utan att röra koden. Fälten deklareras i \`sitecms.config\`, så kunden kan inte ha sönder layouten. [Utkast](/funktioner/utkast-och-publicering), [schemalagd publicering](/funktioner/schemalagd-publicering), [versionshistorik](/funktioner/versionshistorik), [upp till ${LIMITS.locales} språk](/funktioner/flera-sprak), [${LIMITS.collections} egna innehållstyper](/funktioner/egna-innehallstyper) och [egna roller](/funktioner/roller-och-behorigheter) ingår i alla planer. Priset är per konto efter antal sajter: ${planSummary()}. ${TRIAL_PHRASE}.`,
+          text: `sitecms passar en SvelteKit-sajt för ett litet eller medelstort företag där kunden ska ändra innehåll i en färdig panel utan att röra koden. Fälten deklareras i \`sitecms.config\`, så kunden kan inte ha sönder layouten. [Utkast](/funktioner/utkast-och-publicering), [schemalagd publicering](/funktioner/schemalagd-publicering), [versionshistorik](/funktioner/versionshistorik), [upp till ${LIMITS.locales} språk](/funktioner/flera-sprak), [${LIMITS.collections} egna innehållstyper](/funktioner/egna-innehallstyper) och [egna roller](/funktioner/roller-och-behorigheter) ingår i alla planer. Priset är per konto efter antal sajter: ${planSummary()}. ${TRIAL_PHRASE}.`,
         },
         { type: "h3", text: "sitecms passar inte när" },
         {
@@ -137,7 +137,7 @@ const page: ContentPage = {
             "sajten kör **Svelte 4** eller en äldre SvelteKit än 2 (paketet kräver Svelte 5),",
             "innehållet behöver **relationer mellan innehållstyper**,",
             "du vill ha **GraphQL** eller **köra CMS:et på egen server** (sitecms erbjuds bara som tjänst),",
-            "redaktörerna behöver en panel på **något annat språk än svenska**,",
+            "redaktörerna behöver en panel på **något annat språk än svenska eller engelska**,",
             "redaktören ska **bygga sidor fritt** av block, eller",
             "innehållet ska ligga **som filer i Git**.",
           ],
@@ -182,7 +182,7 @@ const page: ContentPage = {
             "**Redaktören ska ha ett formulär men innehållet ska ligga i Git:** [Decap CMS](/jamfor/decap-cms).",
             "**Visuell redigering och fri modellering:** [Sanity](/jamfor/sanity) eller [Storyblok](/jamfor/storyblok).",
             "**Du vill drifta själv:** [Strapi](/jamfor/strapi) eller [Directus](/jamfor/directus).",
-            "**Småföretagssajt där kunden ändrar texter, bilder och priser i en svensk panel:** sitecms. Läs också [CMS åt kunden i Astro, Nuxt eller SvelteKit](/guider/valja-cms-at-kund-astro-nuxt-sveltekit).",
+            "**Småföretagssajt där kunden ändrar texter, bilder och priser i en färdig panel:** sitecms. Läs också [CMS åt kunden i Astro, Nuxt eller SvelteKit](/guider/valja-cms-at-kund-astro-nuxt-sveltekit).",
           ],
         },
       ],
@@ -199,7 +199,7 @@ const page: ContentPage = {
     },
     {
       q: "Finns det ett svenskt CMS för SvelteKit?",
-      a: `sitecms är ett svenskt headless CMS med paketet sitecms-sveltekit för ${kit.requires}. Panelen och supporten är på svenska. Läs [vad det inte gör](/for-utvecklare#begransningar) innan du väljer.`,
+      a: `sitecms är ett svenskt headless CMS med paketet sitecms-sveltekit för ${kit.requires}. Panelen finns på svenska och engelska, supporten på svenska. Läs [vad det inte gör](/for-utvecklare#begransningar) innan du väljer.`,
     },
     {
       q: "Var ska jag hämta innehållet i SvelteKit?",

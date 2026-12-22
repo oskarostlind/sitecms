@@ -14,7 +14,7 @@ const page: ContentPage = {
   eyebrow: "Jag bygger sajter åt kunder",
   answer: `Kör ramverkets kommando i projektet, till exempel \`${INIT_CMD}\` eller \`npx sitecms-astro init\`, och lägg in miljövariabeln CMS_API_KEY. Då skapas routes och en config-fil där du deklarerar fälten. Kunden bjuds in som redaktör, ändrar innehållet och sparar eller publicerar, och sajten hämtar det nya utan ny deploy. Det finns paket för ${frameworkList()}.`,
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   sections: [
     {
       id: "koppla",

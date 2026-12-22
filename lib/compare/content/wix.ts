@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Wix eller sitecms? Skillnaden mellan en hemsidebyggare där allt ligger i Wix och ett CMS för en sajt byggd i kod: prismodell, redigering och när Wix passar.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Wix om du vill bygga, hosta och redigera hela sajten själv i en visuell editor, utan utvecklare. Välj sitecms om sajten är byggd i kod av en utvecklare, till exempel i Next.js eller Astro, och kunden bara ska ändra texter, bilder, nyheter och priser. De löser olika problem: Wix är en hemsidebyggare, sitecms är ett CMS för en sajt som redan finns i kod.",

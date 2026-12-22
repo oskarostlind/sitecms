@@ -10,7 +10,7 @@ const entry: CompareEntry = {
   description:
     "Squarespace eller sitecms? En hemsidebyggare med hosting mot ett CMS för en sajt byggd i kod: prismodell, redigering och när Squarespace passar bättre.",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-22",
   reviewed: "2026-11-30",
   answer:
     "Välj Squarespace om du vill bygga och publicera hela sajten själv med färdiga mallar och en dra-och-släpp-editor, utan utvecklare. Välj sitecms om sajten är byggd i kod, till exempel i Next.js eller Astro, och kunden bara ska ändra texter, bilder, nyheter och priser. Squarespace är en hemsidebyggare med hosting, sitecms är ett CMS för en sajt som redan finns i kod.",
