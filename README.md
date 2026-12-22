@@ -43,6 +43,10 @@ synkar fälten. De andra paketens `init` gör motsvarande för sitt ramverk (se 
 Utvecklardokumentation: `/docs` (källa `app/(sv)/docs/page.tsx`, snuttar i `lib/integration-snippets.ts`) och funktionssidorna under
 `/funktioner`. Kontrakt och status för release 1.0: `docs/RELEASE-1.0.md`.
 
+## Startmallar
+
+`templates/{next,astro,sveltekit}` är färdiga sajter (MIT) som hämtas med `npx degit oskarostlind/sitecms/templates/<namn> min-sajt`. De använder paketen från npm. `npm run test:templates` provar dem som en ny användare: installation, `init`, bygge och start mot en mock.
+
 ## Release 1.0
 
 Alla funktioner ingår i alla planer; planerna skiljer sig bara i antal sajter. Gränserna kommer ur koden och står i `LIMITS`

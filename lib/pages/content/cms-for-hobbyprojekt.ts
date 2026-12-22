@@ -63,6 +63,11 @@ const page: ContentPage = {
         },
         {
           type: "p",
+          text: "Har du inget projekt än finns färdiga startmallar med startsida, inlägg och förhandsgranskning för [Next.js](https://github.com/oskarostlind/sitecms/tree/main/templates/next), [Astro](https://github.com/oskarostlind/sitecms/tree/main/templates/astro) och [SvelteKit](https://github.com/oskarostlind/sitecms/tree/main/templates/sveltekit). Byt `next` mot `astro` eller `sveltekit`:",
+        },
+        { type: "code", lang: "bash", code: "npx degit oskarostlind/sitecms/templates/next min-sajt" },
+        {
+          type: "p",
           text: "Stegen i detalj: [Next.js](/docs/lagga-till-cms-i-nextjs), [Astro](/docs/lagga-till-cms-i-astro), [Nuxt](/docs/lagga-till-cms-i-nuxt), [SvelteKit](/docs/lagga-till-cms-i-sveltekit) och [ren JavaScript](/docs/lagga-till-cms-med-javascript).",
         },
       ],

@@ -1,0 +1,20 @@
+{
+  "name": "sitecms-starter-astro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "prebuild": "sitecms-astro sync",
+    "build": "astro build",
+    "start": "node dist/server/entry.mjs"
+  },
+  "dependencies": {
+    "@astrojs/node": "^11.2.2",
+    "astro": "^7.5.3",
+    "sitecms-astro": "^0.1.1"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}
