@@ -13,7 +13,7 @@ const page: ContentPage = {
   answer:
     "När sajten har utkastläge sparas varje ändring som ett utkast som bara syns i panelen och i förhandsgranskningen. Sajten ändras först när någon klickar på Publicera eller när en schemalagd tid inträffar. Utkastläget slås på per sajt under Inställningar: nya sajter har det på, sajter skapade före release 1.0 har det av.",
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-28",
   sections: [
     {
       id: "tva-lagen",
@@ -152,7 +152,7 @@ const page: ContentPage = {
             "**Inlägg och poster i samlingar kan inte förhandsgranskas på kundsajten.** Sidor kan, och förhandsgranskningen öppnas från sidredigeraren.",
             "**Allt går inte som utkast.** Att ta bort ett inlägg, en sida, en SEO-rad eller en post, att avpublicera, att sortera poster och att ladda upp bilder till mediabiblioteket sker direkt.",
             "**Strukturen versioneras inte.** Nya sidor och fält kommer från utvecklarens konfiguration och syns direkt i panelen.",
-            "**En låst sajt publicerar inget.** Har provperioden gått ut utan betalning kan utkast varken publiceras eller schemaläggas förrän sajten låses upp.",
+            "**En låst sajt publicerar inget.** En sajt låses när provperioden är slut utan betalning och kontot har fler sajter eller medlemmar än gratisnivån Hobby rymmer. Då kan utkast varken publiceras eller schemaläggas förrän sajten låses upp.",
           ],
         },
       ],

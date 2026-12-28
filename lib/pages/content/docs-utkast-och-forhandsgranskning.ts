@@ -12,7 +12,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Med utkastläge sparas kundens ändringar som utkast, och API:t lämnar fortsatt bara ut det publicerade. Webhooken till sajten skickas när någon publicerar, eller när ett schemalagt utkast publiceras. Panelens förhandsgranskning av en sida visar utkasten plus osparade ändringar. Inget behöver ändras i sajtens kod, och äldre paket fungerar som förut.`,
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-28",
   sections: [
     {
       id: "lage",
@@ -49,7 +49,7 @@ const page: ContentPage = {
         {
           type: "warning",
           title: "Låst sajt",
-          text: "En sajt utan aktivt abonnemang publicerar inte schemalagda utkast. De ligger kvar och publiceras när sajten låses upp. Innehålls-API:t fortsätter svara med det publicerade.",
+          text: "En låst sajt publicerar inte schemalagda utkast. Sajten låses när provperioden eller abonnemanget är slut och kontot inte ryms på gratisnivån Hobby (en sajt, en medlem). Utkasten ligger kvar och publiceras när sajten låses upp. Innehålls-API:t fortsätter svara med det publicerade.",
         },
       ],
     },

@@ -1559,7 +1559,7 @@ export default function DocsPage() {
                   <strong>Schemalagt</strong> publiceras vid vald tid, inom någon minut: ett jobb startas vid den
                   schemalagda tiden, och varje anrop till content-, posts- och collections-API:t publicerar förfallna utkast
                   först. Kan ett utkast inte publiceras (till exempel ett tomt obligatoriskt fält) tas schemaläggningen
-                  bort och utkastet ligger kvar. En låst sajt (inget abonnemang) publicerar inte schemalagda utkast; de
+                  bort och utkastet ligger kvar. En låst sajt (inget abonnemang och inte Hobby) publicerar inte schemalagda utkast; de
                   ligger kvar och publiceras när sajten låses upp. Sparar någon utan publiceringsrätt i ett schemalagt
                   utkast tas schemaläggningen bort.
                 </li>
@@ -2568,7 +2568,7 @@ export default function DocsPage() {
                   <code>Content-Type: application/json</code>, och valfritt <code>siteUrl</code>. Svaret berättar vad som
                   skapades, uppdaterades och (med <code>prune</code>) togs bort, samt sajtens <code>revalidateUrl</code>{" "}
                   (maskerad som i health). <code>collections</code> finns bara när deklarationen hade samlingar. På en
-                  låst sajt (inget abonnemang) är svaret ändå 200 med <code>{`"locked": true`}</code> och nollor, så att
+                  låst sajt (inget abonnemang och inte Hobby) är svaret ändå 200 med <code>{`"locked": true`}</code> och nollor, så att
                   bygget inte stoppas. Uppdaterar &quot;Senaste schema-sync&quot; i panelen.
                 </p>
               }

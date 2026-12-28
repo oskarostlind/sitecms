@@ -11,7 +11,7 @@ const page: ContentPage = {
   eyebrow: "Jag har ett företag",
   answer: `Med sitecms loggar du in i en panel och ändrar texter, bilder, nyheter, tjänster och priser. Ändringen syns på hemsidan när du sparar, eller när du publicerar om sajten har utkastläge. Det fungerar om din sajt är byggd i ${frameworkList()} och din utvecklare kopplar den en gång. Du kan inte ha sönder layouten, och tidigare versioner går att återställa.`,
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-28",
   sections: [
     {
       id: "vad-kan-jag-andra",
@@ -123,7 +123,7 @@ const page: ContentPage = {
     },
     {
       q: "Vad händer när gratisperioden är slut?",
-      a: `Panelen låses om ni inte börjar betala, men sajten fortsätter visa det innehåll som sparades sist. Därefter kostar det från ${planSummary().split(",")[0]}.`,
+      a: `${AFTER_TRIAL} Betalplanerna börjar på ${planSummary().split(",")[0]}.`,
     },
     {
       q: "Kan jag redigera på mobilen?",

@@ -13,7 +13,7 @@ const page: ContentPage = {
   answer:
     "Spara ändringen som ett utkast, klicka på Schemalägg i sparraden och välj datum och klockslag i svensk tid. sitecms publicerar utkastet vid den tiden, inom någon minut, och sajten uppdateras som vid en vanlig publicering. Tiden måste ligga minst två minuter och högst ett år fram. Schemaläggning kräver att sajten har utkastläge.",
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-28",
   sections: [
     {
       id: "steg-for-steg",
@@ -93,7 +93,7 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: "En schemaläggning publiceras även om personen som gjorde den har loggat ut eller tagits bort från sajten. Undantaget är en låst sajt: har provperioden gått ut utan betalning ligger utkastet kvar med märket \"väntar – sajten är låst\" och publiceras när sajten låses upp.",
+          text: "En schemaläggning publiceras även om personen som gjorde den har loggat ut eller tagits bort från sajten. Undantaget är en låst sajt: har provperioden gått ut utan betalning, och kontot har fler sajter eller medlemmar än gratisnivån Hobby rymmer, ligger utkastet kvar med märket \"väntar – sajten är låst\" och publiceras när sajten låses upp.",
         },
         {
           type: "p",
