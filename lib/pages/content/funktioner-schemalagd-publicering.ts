@@ -13,7 +13,7 @@ const page: ContentPage = {
   answer:
     "Spara ändringen som ett utkast, klicka på Schemalägg i sparraden och välj datum och klockslag i svensk tid. sitecms publicerar utkastet vid den tiden, inom någon minut, och sajten uppdateras som vid en vanlig publicering. Tiden måste ligga minst två minuter och högst ett år fram. Schemaläggning kräver att sajten har utkastläge.",
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-28",
   sections: [
     {
       id: "steg-for-steg",

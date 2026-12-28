@@ -13,7 +13,7 @@ const page: ContentPage = {
   answer:
     "När sajten har utkastläge sparas varje ändring som ett utkast som bara syns i panelen och i förhandsgranskningen. Sajten ändras först när någon klickar på Publicera eller när en schemalagd tid inträffar. Utkastläget slås på per sajt under Inställningar: nya sajter har det på, sajter skapade före release 1.0 har det av.",
   published: RELEASE_DATE,
-  modified: RELEASE_DATE,
+  modified: "2026-12-28",
   sections: [
     {
       id: "tva-lagen",

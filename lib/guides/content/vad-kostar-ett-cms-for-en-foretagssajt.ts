@@ -15,7 +15,7 @@ const guide: Guide = {
     "Vad ett CMS kostar för en företagssajt beror på prismodellen: gratis programvara med drift, pris per användare, per sajt eller efter användning. Så räknar du.",
   primaryQuery: "vad kostar ett cms",
   published: "2026-11-30",
-  modified: "2026-12-01",
+  modified: "2026-12-28",
   intro: [
     "Vad ett CMS kostar beror mindre på listpriset och mer på prismodellen. Det finns fyra vanliga: gratis programvara där du betalar drift, pris per användare, pris per sajt och pris efter användning. Räkna därför alltid totalen, inte bara listpriset: abonnemang, drift och tiden det tar att sätta upp och underhålla.",
     "Guiden går igenom modellerna utan att ange konkurrenters priser, eftersom de ändras. Du får i stället länkar till deras prissidor och ett sätt att räkna själv.",

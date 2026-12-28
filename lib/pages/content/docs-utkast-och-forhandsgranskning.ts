@@ -12,7 +12,7 @@ const page: ContentPage = {
   schema: "Article",
   answer: `Med utkastläge sparas kundens ändringar som utkast, och API:t lämnar fortsatt bara ut det publicerade. Webhooken till sajten skickas när någon publicerar, eller när ett schemalagt utkast publiceras. Panelens förhandsgranskning av en sida visar utkasten plus osparade ändringar. Inget behöver ändras i sajtens kod, och äldre paket fungerar som förut.`,
   published: "2026-12-01",
-  modified: "2026-12-01",
+  modified: "2026-12-28",
   sections: [
     {
       id: "lage",

@@ -33,7 +33,7 @@ export const INIT_CMD = "npx sitecms-next init";
 export const NEXT_MIN_VERSION = "14.2";
 
 /** Datum då dokumentationen på /docs senast ändrades i sak (sitemap och /docs). */
-export const DOCS_MODIFIED = "2026-12-01";
+export const DOCS_MODIFIED = "2026-12-28";
 
 /** Datum då priserna och nivåerna senast ändrades (sitemap, /priser och /en/pricing). */
 export const PRICING_MODIFIED = "2026-12-22";

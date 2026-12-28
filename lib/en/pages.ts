@@ -328,7 +328,7 @@ export const EN_DOCS: ContentPage = {
   schema: "Article",
   answer: `Run the init command for your framework in the project root (for example \`${INIT_COMMAND}\`), paste in the API key from the panel, declare editable fields in \`sitecms.config.ts\` and read them on the server with \`getContent()\`. There are packages for Next.js, Astro, Nuxt, SvelteKit and plain JavaScript. The only environment variable is \`CMS_API_KEY\`. Saving in the panel (or publishing, if the site has draft mode) refreshes the site within seconds.`,
   published: "2026-11-30",
-  modified: "2026-12-22",
+  modified: "2026-12-28",
   sections: [
     {
       id: "packages",
@@ -818,7 +818,7 @@ export const EN_FEATURES: ContentPage = {
   schema: "WebPage",
   answer: `sitecms lets the business owner edit texts, images, posts, services and SEO on their own website. Release 1.0 adds drafts and publishing, scheduled publishing, version history, up to ${LIMITS.locales} languages per site, custom content types, custom roles and packages for five frameworks. Every feature is in every plan, and the panel is in Swedish or English.`,
   published: "2026-12-01",
-  modified: "2026-12-22",
+  modified: "2026-12-28",
   sections: [
     {
       id: "overview",
