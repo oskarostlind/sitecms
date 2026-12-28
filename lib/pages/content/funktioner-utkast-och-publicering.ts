@@ -152,7 +152,7 @@ const page: ContentPage = {
             "**Inlägg och poster i samlingar kan inte förhandsgranskas på kundsajten.** Sidor kan, och förhandsgranskningen öppnas från sidredigeraren.",
             "**Allt går inte som utkast.** Att ta bort ett inlägg, en sida, en SEO-rad eller en post, att avpublicera, att sortera poster och att ladda upp bilder till mediabiblioteket sker direkt.",
             "**Strukturen versioneras inte.** Nya sidor och fält kommer från utvecklarens konfiguration och syns direkt i panelen.",
-            "**En låst sajt publicerar inget.** Har provperioden gått ut utan betalning kan utkast varken publiceras eller schemaläggas förrän sajten låses upp.",
+            "**En låst sajt publicerar inget.** En sajt låses när provperioden är slut utan betalning och kontot har fler sajter eller medlemmar än gratisnivån Hobby rymmer. Då kan utkast varken publiceras eller schemaläggas förrän sajten låses upp.",
           ],
         },
       ],

@@ -93,7 +93,7 @@ const page: ContentPage = {
         },
         {
           type: "p",
-          text: "En schemaläggning publiceras även om personen som gjorde den har loggat ut eller tagits bort från sajten. Undantaget är en låst sajt: har provperioden gått ut utan betalning ligger utkastet kvar med märket \"väntar – sajten är låst\" och publiceras när sajten låses upp.",
+          text: "En schemaläggning publiceras även om personen som gjorde den har loggat ut eller tagits bort från sajten. Undantaget är en låst sajt: har provperioden gått ut utan betalning, och kontot har fler sajter eller medlemmar än gratisnivån Hobby rymmer, ligger utkastet kvar med märket \"väntar – sajten är låst\" och publiceras när sajten låses upp.",
         },
         {
           type: "p",

@@ -134,7 +134,7 @@ const guide: Guide = {
             "Är priset exklusive eller inklusive moms?",
             "Finns det bindningstid, och vad kostar årsbetalning jämfört med månadsbetalning?",
             "Får jag ut mitt innehåll om jag vill byta?",
-            "Vad händer med sajten om abonnemanget upphör? Hos sitecms låses panelen men sajten visar sitt innehåll.",
+            "Vad händer med sajten om abonnemanget upphör? Hos sitecms fortsätter en sajt med en enda medlem gratis. Annars låses panelen, men sajten visar sitt innehåll.",
             "Vad kostar en extra användare, ett extra språk eller en extra sajt?",
           ],
         },

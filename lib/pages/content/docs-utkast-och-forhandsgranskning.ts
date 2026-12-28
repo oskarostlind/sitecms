@@ -49,7 +49,7 @@ const page: ContentPage = {
         {
           type: "warning",
           title: "Låst sajt",
-          text: "En sajt utan aktivt abonnemang publicerar inte schemalagda utkast. De ligger kvar och publiceras när sajten låses upp. Innehålls-API:t fortsätter svara med det publicerade.",
+          text: "En låst sajt publicerar inte schemalagda utkast. Sajten låses när provperioden eller abonnemanget är slut och kontot inte ryms på gratisnivån Hobby (en sajt, en medlem). Utkasten ligger kvar och publiceras när sajten låses upp. Innehålls-API:t fortsätter svara med det publicerade.",
         },
       ],
     },
